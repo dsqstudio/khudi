@@ -1,0 +1,21 @@
+[book]
+title = "خودی · Khudi"
+authors = ["DSQ Studio"]
+description = "Agnostic recursive self alignment harness. Two-Voice wisdoms, Dreaming, and sovereign everyday tools."
+language = "en"
+src = "docs"
+
+[build]
+build-dir = "book-out"
+
+[output.html]
+default-theme = "coal"
+preferred-dark-theme = "coal"
+additional-css = ["docs/theme/khudi.css"]
+git-repository-url = "https://github.com/dsqstudio/khudi"
+edit-url-template = "https://github.com/dsqstudio/khudi/edit/main/{path}"
+site-url = "/khudi/"
+
+[output.html.fold]
+enable = true
+level = 1

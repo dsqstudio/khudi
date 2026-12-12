@@ -1,0 +1,580 @@
+"""BrainStore abstraction and SQLite FTS5 hydration engine (stdlib only; optional sqlite-vec hook)."""
+from __future__ import annotations
+
+import datetime
+import hashlib
+import importlib.util
+import json
+import os
+import re
+import sqlite3
+from abc import ABC, abstractmethod
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from . import wisdoms as W
+
+STOPWORDS = frozenset({
+    "a", "an", "and", "are", "as", "at", "be", "but", "by", "can", "could",
+    "do", "does", "for", "from", "get", "had", "has", "have", "he", "her",
+    "here", "his", "how", "i", "if", "in", "into", "is", "it", "its", "just",
+    "me", "my", "no", "not", "of", "on", "or", "our", "out", "she", "should",
+    "so", "some", "that", "the", "their", "them", "then", "there", "these",
+    "they", "this", "to", "up", "us", "was", "we", "what", "when", "where",
+    "which", "who", "why", "will", "with", "would", "you", "your",
+})
+
+TOKEN_RE = re.compile(r"[a-z0-9]+", re.I)
+
+
+@dataclass
+class BrainObject:
+    """Canonical indexed memory unit across WISDOM.md, playbooks.md, log.md, skills/, and tools/."""
+
+    id: str
+    kind: str  # wisdom | playbook | log | skill | tool
+    title: str
+    body: str
+    source: str
+    date: str = ""
+    status: str = "active"
+    entry_type: str = ""
+    tasks: list[str] = field(default_factory=list)
+    lanes: list[str] = field(default_factory=list)
+    tags: list[str] = field(default_factory=list)
+    citations: list[str] = field(default_factory=list)
+
+
+@dataclass
+class SearchHit:
+    """Ranked result from BrainStore.search()."""
+
+    obj: BrainObject
+    score: float
+    bm25: float = 0.0
+
+
+class BrainStore(ABC):
+    """Minimal 3-method interface for Khudi memory backends (FTS5 in V0, pluggable later)."""
+
+    @abstractmethod
+    def upsert(self, obj: BrainObject) -> None:
+        """Insert or update a BrainObject."""
+
+    @abstractmethod
+    def search(self, query: str, *, task: str | None = None, limit: int = 8) -> list[SearchHit]:
+        """Search active objects using relevance, importance, and task/tag boosts (recency off by default)."""
+
+    @abstractmethod
+    def list_objects(self, *, kind: str | None = None, status: str | None = None) -> list[BrainObject]:
+        """List stored objects filtered optionally by kind and status."""
+
+
+def sqlite_vec_available() -> bool:
+    """Optional hook: return True only if sqlite_vec is installed in this environment."""
+    return importlib.util.find_spec("sqlite_vec") is not None
+
+
+class SQLiteFTSStore(BrainStore):
+    """Stdlib sqlite3 + FTS5 BrainStore implementation."""
+
+    def __init__(self, db_path: str | Path) -> None:
+        self.db_path = Path(db_path)
+        if str(db_path) != ":memory:":
+            self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self.conn = sqlite3.connect(str(db_path))
+        self.conn.row_factory = sqlite3.Row
+        self.has_vec = sqlite_vec_available()
+        self._init_schema()
+
+    def close(self) -> None:
+        self.conn.close()
+
+    def _init_schema(self) -> None:
+        self.conn.executescript(
+            """
+            PRAGMA journal_mode=WAL;
+            CREATE TABLE IF NOT EXISTS objects (
+                id TEXT PRIMARY KEY,
+                kind TEXT NOT NULL,
+                title TEXT NOT NULL,
+                body TEXT NOT NULL,
+                source TEXT NOT NULL,
+                date TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'active',
+                entry_type TEXT NOT NULL DEFAULT '',
+                tasks_json TEXT NOT NULL DEFAULT '[]',
+                lanes_json TEXT NOT NULL DEFAULT '[]',
+                tags_json TEXT NOT NULL DEFAULT '[]',
+                citations_json TEXT NOT NULL DEFAULT '[]'
+            );
+            CREATE VIRTUAL TABLE IF NOT EXISTS objects_fts USING fts5(
+                id UNINDEXED,
+                title,
+                tags_tasks,
+                body,
+                citations,
+                tokenize='porter unicode61'
+            );
+            CREATE TABLE IF NOT EXISTS sources_meta (
+                source TEXT PRIMARY KEY,
+                sha256 TEXT NOT NULL,
+                mtime_ns INTEGER NOT NULL
+            );
+            """
+        )
+        self.conn.commit()
+
+    def upsert(self, obj: BrainObject) -> None:
+        tags_tasks = " ".join(dict.fromkeys([*obj.tags, *obj.tasks, *obj.lanes, obj.kind, obj.entry_type]))
+        cites_text = " ".join(obj.citations)
+        with self.conn:
+            self.conn.execute(
+                """
+                INSERT INTO objects (
+                    id, kind, title, body, source, date, status, entry_type,
+                    tasks_json, lanes_json, tags_json, citations_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                    kind=excluded.kind,
+                    title=excluded.title,
+                    body=excluded.body,
+                    source=excluded.source,
+                    date=excluded.date,
+                    status=excluded.status,
+                    entry_type=excluded.entry_type,
+                    tasks_json=excluded.tasks_json,
+                    lanes_json=excluded.lanes_json,
+                    tags_json=excluded.tags_json,
+                    citations_json=excluded.citations_json
+                """,
+                (
+                    obj.id,
+                    obj.kind,
+                    obj.title,
+                    obj.body,
+                    obj.source,
+                    obj.date,
+                    obj.status,
+                    obj.entry_type,
+                    json.dumps(obj.tasks),
+                    json.dumps(obj.lanes),
+                    json.dumps(obj.tags),
+                    json.dumps(obj.citations),
+                ),
+            )
+            self.conn.execute("DELETE FROM objects_fts WHERE id = ?", (obj.id,))
+            self.conn.execute(
+                "INSERT INTO objects_fts (id, title, tags_tasks, body, citations) VALUES (?, ?, ?, ?, ?)",
+                (obj.id, obj.title, tags_tasks, obj.body, cites_text),
+            )
+
+    def delete_by_source(self, source: str) -> None:
+        with self.conn:
+            self.conn.execute("DELETE FROM objects_fts WHERE id IN (SELECT id FROM objects WHERE source = ?)", (source,))
+            self.conn.execute("DELETE FROM objects WHERE source = ?", (source,))
+            self.conn.execute("DELETE FROM sources_meta WHERE source = ?", (source,))
+
+    def _row_to_obj(self, row: sqlite3.Row) -> BrainObject:
+        return BrainObject(
+            id=row["id"],
+            kind=row["kind"],
+            title=row["title"],
+            body=row["body"],
+            source=row["source"],
+            date=row["date"],
+            status=row["status"],
+            entry_type=row["entry_type"],
+            tasks=json.loads(row["tasks_json"]),
+            lanes=json.loads(row["lanes_json"]),
+            tags=json.loads(row["tags_json"]),
+            citations=json.loads(row["citations_json"]),
+        )
+
+    def list_objects(self, *, kind: str | None = None, status: str | None = None) -> list[BrainObject]:
+        clauses: list[str] = []
+        params: list[str] = []
+        if kind is not None:
+            clauses.append("kind = ?")
+            params.append(kind)
+        if status is not None:
+            clauses.append("status = ?")
+            params.append(status)
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        rows = self.conn.execute(f"SELECT * FROM objects {where} ORDER BY date DESC, id ASC", params).fetchall()
+        return [self._row_to_obj(r) for r in rows]
+
+    @staticmethod
+    def _tokenize(query: str) -> list[str]:
+        raw = [t.lower() for t in TOKEN_RE.findall(query) if len(t) >= 2]
+        filtered = [t for t in raw if t not in STOPWORDS]
+        return list(dict.fromkeys(filtered or raw))
+
+    @staticmethod
+    def _fts_expr(tokens: list[str]) -> str:
+        # Prefix match on content tokens joined by OR gives high recall while BM25 ranks multi-term matches highest.
+        return " OR ".join(f'"{t}"*' for t in tokens[:12])
+
+    @staticmethod
+    def _recency_boost(date_str: str, today: datetime.date) -> float:
+        # Recency decay is intentionally off by default:
+        # staleness is handled via status: superseded, not time decay; date breaks ties only.
+        return 0.0
+
+    @staticmethod
+    def _date_tiebreak(date_str: str) -> int:
+        if not re.match(r"^\d{4}-\d{2}-\d{2}$", date_str):
+            return 0
+        return int(date_str.replace("-", ""))
+
+    def _score_hit(
+        self,
+        obj: BrainObject,
+        raw_bm25: float,
+        tokens: list[str],
+        task: str | None,
+        today: datetime.date,
+    ) -> float:
+        # sqlite3 FTS5 bm25() is negative (more negative = stronger match)
+        relevance = max(-raw_bm25, 0.0)
+        tag_task_set = {x.lower() for x in [*obj.tags, *obj.tasks, *obj.lanes]}
+        token_overlap = sum(0.9 for t in tokens if t in tag_task_set or any(t in x for x in tag_task_set))
+        task_boost = 0.0
+        if task:
+            tnorm = task.lower()
+            if tnorm in {x.lower() for x in obj.tasks} or obj.id == f"playbook:{tnorm}":
+                task_boost += 3.0
+            elif "global" in {x.lower() for x in obj.tasks}:
+                task_boost += 1.0
+        kind_boost = {
+            "wisdom": 0.55,
+            "playbook": 0.40,
+            "skill": 0.15,
+            "tool": 0.10,
+        }.get(obj.kind, 0.0)
+        type_boost = {
+            "rule": 0.65,
+            "wisdom": 0.25,
+            "decision": 0.20,
+            "taste": 0.10,
+        }.get(obj.entry_type, 0.0)
+        if "correction" in tag_task_set:
+            type_boost += 0.45
+        return relevance + token_overlap + task_boost + kind_boost + type_boost
+
+    def search(self, query: str, *, task: str | None = None, limit: int = 8) -> list[SearchHit]:
+        tokens = self._tokenize(query)
+        today = datetime.date.today()
+        candidates: list[tuple[BrainObject, float]] = []
+
+        if tokens:
+            expr = self._fts_expr(tokens)
+            rows = self.conn.execute(
+                """
+                SELECT o.*, bm25(objects_fts, 4.0, 2.5, 1.5, 1.0) AS score
+                FROM objects_fts f
+                JOIN objects o ON o.id = f.id
+                WHERE objects_fts MATCH ? AND o.status != 'superseded'
+                ORDER BY score ASC
+                LIMIT ?
+                """,
+                (expr, max(limit * 6, 40)),
+            ).fetchall()
+            candidates = [(self._row_to_obj(r), float(r["score"])) for r in rows]
+
+        # If task is specified, also include direct task playbook / active entries matching task so they aren't missed
+        if task:
+            seen_ids = {obj.id for obj, _ in candidates}
+            task_rows = self.conn.execute(
+                "SELECT * FROM objects WHERE status != 'superseded' AND (kind = 'wisdom' OR tasks_json LIKE ?)",
+                (f'%"{task}"%',),
+            ).fetchall()
+            for r in task_rows:
+                obj = self._row_to_obj(r)
+                if obj.id not in seen_ids:
+                    candidates.append((obj, -0.1))
+                    seen_ids.add(obj.id)
+
+        # Pure fallback if query had no tokens or FTS returned nothing
+        if not candidates:
+            rows = self.conn.execute(
+                "SELECT * FROM objects WHERE status != 'superseded' ORDER BY kind = 'wisdom' DESC, date DESC LIMIT ?",
+                (max(limit, 8),),
+            ).fetchall()
+            candidates = [(self._row_to_obj(r), 0.0) for r in rows]
+
+        hits = [
+            SearchHit(obj=obj, score=self._score_hit(obj, bm, tokens, task, today), bm25=bm)
+            for obj, bm in candidates
+            if obj.status != "superseded"
+        ]
+        hits.sort(key=lambda h: (-round(h.score, 6), -self._date_tiebreak(h.obj.date), h.obj.id))
+        return hits[:limit]
+
+
+def _parse_wisdom_file(path: Path) -> list[BrainObject]:
+    txt = path.read_text(encoding="utf-8")
+    out: list[BrainObject] = []
+    for line in txt.splitlines():
+        m = re.match(r"^(\d+)\.\s+(.*)$", line)
+        if not m:
+            continue
+        num, body = m.group(1), m.group(2).strip()
+        cites = W.CITE.findall(body)
+        title_m = re.match(r"^\*\*([^*]+)\*\*", body)
+        title = title_m.group(1).rstrip(".") if title_m else f"Principle {num}"
+        out.append(
+            BrainObject(
+                id=f"wisdom:{num}",
+                kind="wisdom",
+                title=title,
+                body=body,
+                source=str(path),
+                status="active",
+                entry_type="wisdom",
+                tasks=["global"],
+                citations=cites,
+            )
+        )
+    return out
+
+
+def _parse_playbooks_file(path: Path) -> list[BrainObject]:
+    txt = path.read_text(encoding="utf-8")
+    out: list[BrainObject] = []
+    parts = re.split(r"(?m)^(?=## )", txt)
+    for part in parts[1:]:
+        lines = part.splitlines()
+        heading = lines[0][3:].strip()
+        slug = re.sub(r"[^a-z0-9-]+", "-", heading.lower()).strip("-")
+        body = "\n".join(l for l in lines[1:] if l.strip())
+        if not body:
+            continue
+        cites = W.CITE.findall(body)
+        out.append(
+            BrainObject(
+                id=f"playbook:{slug}",
+                kind="playbook",
+                title=f"Playbook: {heading}",
+                body=body,
+                source=str(path),
+                status="active",
+                entry_type="playbook",
+                tasks=[slug],
+                citations=cites,
+            )
+        )
+    return out
+
+
+def _parse_log_file(path: Path) -> list[BrainObject]:
+    txt = path.read_text(encoding="utf-8")
+    ents = W.entries(txt)
+    heads = W.known_ids(txt)
+    imp = W.implicit_superseded(ents, heads)
+    out: list[BrainObject] = []
+    for eid, _, lines in ents:
+        if not eid:
+            continue
+        m = W.meta(lines) or {}
+        explicit = m.get("status", "")
+        is_sup = explicit == "superseded" or (eid in imp and not explicit)
+        status = "superseded" if is_sup else (explicit or "active")
+        head_line = lines[0][4:]
+        _, _, headline = head_line.partition(" · ")
+        split_list = lambda v: [x.strip() for x in (v or "").split(",") if x.strip() and x.strip() != "—"]
+        tasks = split_list(m.get("task"))
+        lanes = split_list(m.get("lanes"))
+        tags = split_list(m.get("tags"))
+        sups = W.supersedes(lines)
+        body_lines = [l for l in lines[1:] if not l.startswith(("meta: ", "by: ", "via: "))]
+        out.append(
+            BrainObject(
+                id=eid,
+                kind="log",
+                title=headline.strip() or eid,
+                body="\n".join(body_lines).strip(),
+                source=str(path),
+                date=eid[:10] if re.match(r"^\d{4}-\d{2}-\d{2}", eid) else "",
+                status=status,
+                entry_type=m.get("type", ""),
+                tasks=tasks,
+                lanes=lanes,
+                tags=tags,
+                citations=sups,
+            )
+        )
+    return out
+
+
+def _parse_skill_file(path: Path, root: Path) -> BrainObject:
+    txt = path.read_text(encoding="utf-8")
+    name = path.parent.name
+    desc = ""
+    if txt.startswith("---"):
+        parts = txt.split("---", 2)
+        if len(parts) >= 3:
+            fm = parts[1]
+            nm = re.search(r"^name:\s*(.+)$", fm, re.M)
+            if nm:
+                name = nm.group(1).strip().strip('"')
+            dm = re.search(r"^description:\s*>-\n((?:\s+.+\n?)+)", fm, re.M)
+            if dm:
+                desc = " ".join(l.strip() for l in dm.group(1).splitlines())
+            else:
+                dm2 = re.search(r"^description:\s*(.+)$", fm, re.M)
+                if dm2:
+                    desc = dm2.group(1).strip()
+            body = parts[2].strip()
+        else:
+            body = txt.strip()
+    else:
+        body = txt.strip()
+    rel = path.relative_to(root).as_posix()
+    full_body = f"{desc}\n\n{body}".strip() if desc else body
+    return BrainObject(
+        id=f"skill:{rel}",
+        kind="skill",
+        title=f"Skill: {name}",
+        body=full_body,
+        source=str(path),
+        status="active",
+        entry_type="skill",
+        tags=[path.parent.name, path.parent.parent.name],
+    )
+
+
+def _parse_tool_file(path: Path, root: Path) -> BrainObject:
+    txt = path.read_text(encoding="utf-8", errors="replace")
+    rel = path.relative_to(root).as_posix()
+    return BrainObject(
+        id=f"tool:{rel}",
+        kind="tool",
+        title=f"Tool: {rel}",
+        body="\n".join(txt.splitlines()[:60]),
+        source=str(path),
+        status="active",
+        entry_type="tool",
+        tags=["tool", path.stem],
+    )
+
+
+def sync_from_brain(
+    store: SQLiteFTSStore,
+    brain_dir: Path,
+    *,
+    skill_dirs: list[Path] | None = None,
+) -> dict[str, int]:
+    """Incrementally index WISDOM.md, playbooks.md, log.md, skills/, and brain/tools/ into SQLiteFTSStore."""
+    files: list[tuple[Path, str, Path]] = []
+    for fname, fkind in (("WISDOM.md", "wisdom"), ("playbooks.md", "playbook"), ("log.md", "log")):
+        p = brain_dir / fname
+        if p.exists():
+            files.append((p, fkind, brain_dir))
+
+    all_skill_roots: list[Path] = []
+    if (brain_dir / "skills").is_dir():
+        all_skill_roots.append(brain_dir / "skills")
+    if skill_dirs:
+        all_skill_roots.extend(d for d in skill_dirs if d.is_dir())
+    for sroot in all_skill_roots:
+        for sp in sorted(sroot.rglob("SKILL.md")):
+            files.append((sp, "skill", sroot))
+
+    tools_dir = brain_dir / "tools"
+    if tools_dir.is_dir():
+        for tp in sorted(tools_dir.rglob("*")):
+            if not tp.is_file():
+                continue
+            if "__pycache__" in tp.parts or tp.suffix in (".pyc", ".sqlite", ".db", ".lock"):
+                continue
+            if tp.suffix in (".py", ".sh", ".md", ".sql", ".js") or os.access(tp, os.X_OK):
+                files.append((tp, "tool", tools_dir))
+
+    existing_meta = {
+        row["source"]: (row["sha256"], row["mtime_ns"])
+        for row in store.conn.execute("SELECT source, sha256, mtime_ns FROM sources_meta").fetchall()
+    }
+    live_sources = {str(p) for p, _, _ in files}
+    removed = 0
+    for stale in set(existing_meta) - live_sources:
+        store.delete_by_source(stale)
+        removed += 1
+
+    updated = 0
+    total_objs = 0
+    for path, fkind, root in files:
+        src = str(path)
+        st = path.stat()
+        prev = existing_meta.get(src)
+        if prev and prev[1] == st.st_mtime_ns:
+            continue
+        raw = path.read_bytes()
+        sha = hashlib.sha256(raw).hexdigest()
+        if prev and prev[0] == sha:
+            with store.conn:
+                store.conn.execute("UPDATE sources_meta SET mtime_ns = ? WHERE source = ?", (st.st_mtime_ns, src))
+            continue
+
+        # Re-parse and replace objects from this source
+        store.delete_by_source(src)
+        if fkind == "wisdom":
+            objs = _parse_wisdom_file(path)
+        elif fkind == "playbook":
+            objs = _parse_playbooks_file(path)
+        elif fkind == "log":
+            objs = _parse_log_file(path)
+        elif fkind == "skill":
+            objs = [_parse_skill_file(path, root)]
+        else:
+            objs = [_parse_tool_file(path, root)]
+
+        for obj in objs:
+            store.upsert(obj)
+        with store.conn:
+            store.conn.execute(
+                "INSERT OR REPLACE INTO sources_meta (source, sha256, mtime_ns) VALUES (?, ?, ?)",
+                (src, sha, st.st_mtime_ns),
+            )
+        updated += 1
+        total_objs += len(objs)
+
+    return {"files_updated": updated, "files_removed": removed, "objects_indexed": total_objs}
+
+
+def format_context(hits: list[SearchHit], *, query: str = "", budget_bytes: int = 1536) -> str:
+    """Render compact ~1.5 KB context block with exact IDs and citations."""
+    if not hits:
+        return "No active Khudi entries matched."
+    header = f"Khudi recall ({len(hits)} hits" + (f" for: {query}" if query else "") + "):\n"
+    blocks: list[str] = [header]
+    used = len(header.encode("utf-8"))
+
+    for hit in hits:
+        o = hit.obj
+        meta_bits = [o.kind]
+        if o.entry_type and o.entry_type != o.kind:
+            meta_bits.append(o.entry_type)
+        if o.tasks:
+            meta_bits.append("task=" + ",".join(o.tasks[:3]))
+        if o.tags:
+            meta_bits.append("tags=" + ",".join(o.tags[:4]))
+        cites = f" (cites: {', '.join(o.citations[:4])})" if o.citations else ""
+        # Condense body whitespace for token efficiency
+        snippet = " ".join(l.strip() for l in o.body.splitlines() if l.strip())
+        if len(snippet) > 220:
+            snippet = snippet[:217].rstrip() + "..."
+        entry = f"- [{o.id}] {o.title} ({' · '.join(meta_bits)}){cites}\n  {snippet}\n"
+        ebytes = len(entry.encode("utf-8"))
+        if used + ebytes > budget_bytes and len(blocks) > 1:
+            break
+        if used + ebytes > budget_bytes:
+            # Ensure at least 1 hit fits inside budget
+            avail = max(budget_bytes - used - 64, 80)
+            entry = f"- [{o.id}] {o.title} ({' · '.join(meta_bits)}){cites}\n  {snippet[:avail]}...\n"
+            blocks.append(entry)
+            break
+        blocks.append(entry)
+        used += ebytes
+
+    return "".join(blocks).rstrip() + "\n"

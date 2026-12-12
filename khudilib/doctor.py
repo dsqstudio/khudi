@@ -1,0 +1,108 @@
+"""Health diagnostics for Khudi: Python 3, SQLite FTS5, harnesses, brain/, lint, and backups."""
+from __future__ import annotations
+
+import datetime
+import os
+import shutil
+import sqlite3
+import sys
+from pathlib import Path
+
+from .config import REPO_ROOT, config_path, khudi_home, resolve_paths
+from .harnesses import detect_harnesses
+from .store import sqlite_vec_available
+from .updater import check_update
+from .wisdoms import lint as run_lint
+
+
+def _check_fts5() -> tuple[bool, str]:
+    try:
+        conn = sqlite3.connect(":memory:")
+        conn.execute("CREATE VIRTUAL TABLE _t USING fts5(x)")
+        conn.close()
+        return True, sqlite3.sqlite_version
+    except sqlite3.Error as e:
+        return False, str(e)
+
+
+def _backup_status(brain_dir: Path) -> tuple[str, str]:
+    stamp = khudi_home() / "last-backup"
+    rclone = shutil.which("rclone")
+    if stamp.exists():
+        mtime = datetime.datetime.fromtimestamp(stamp.stat().st_mtime, tz=datetime.timezone.utc)
+        age_h = int((datetime.datetime.now(tz=datetime.timezone.utc) - mtime).total_seconds() // 3600)
+        return "ok" if age_h <= 168 else "stale", f"last backup stamp {age_h}h ago (rclone: {'yes' if rclone else 'missing'})"
+    if (brain_dir / ".git").exists() or (brain_dir.parent / ".git").exists():
+        return "ok", f"git tracked (rclone: {'yes' if rclone else 'not installed'})"
+    return "warn", f"no backup stamp yet; set up rclone or tar snapshots (rclone: {'installed' if rclone else 'not installed'})"
+
+
+def run_doctor(profile: str | None = None, dir_override: str | None = None) -> tuple[int, list[str]]:
+    """Run all Khudi diagnostics and return (exit_code, formatted_lines)."""
+    lines: list[str] = []
+    failed = False
+
+    py_ok = sys.version_info >= (3, 9)
+    lines.append(f"[{'ok' if py_ok else 'FAIL'}] Python: {sys.version.split()[0]}")
+    if not py_ok:
+        failed = True
+
+    fts_ok, fts_info = _check_fts5()
+    vec_note = " + sqlite-vec" if sqlite_vec_available() else " (sqlite-vec optional, not installed)"
+    lines.append(f"[{'ok' if fts_ok else 'FAIL'}] SQLite FTS5: {fts_info}{vec_note}")
+    if not fts_ok:
+        failed = True
+
+    prof_name, brain_dir, db_path, prof_cfg = resolve_paths(profile, dir_override)
+    cfg_exists = config_path().exists()
+    lines.append(f"[{'ok' if cfg_exists else 'info'}] Config: {config_path()} ({'present' if cfg_exists else 'not created yet; run khudi init'})")
+    lines.append(f"[{'ok' if brain_dir.is_dir() else 'FAIL'}] Profile '{prof_name}' brain: {brain_dir}")
+    if not brain_dir.is_dir():
+        failed = True
+
+    required = ("WISDOM.md", "playbooks.md", "log.md", "index.md", "dreams.md")
+    missing = [f for f in required if not (brain_dir / f).exists()]
+    if missing:
+        lines.append(f"[WARN] Missing brain files: {', '.join(missing)}")
+    else:
+        lines.append(f"[ok] Core brain files present ({', '.join(required)})")
+
+    if brain_dir.is_dir() and not missing:
+        warns, ids = run_lint(
+            brain_dir,
+            read_only=True,
+            pronoun_name=prof_cfg.get("pronoun_name"),
+            preferred_pronouns=prof_cfg.get("pronouns", "they/them"),
+        )
+        if warns:
+            lines.append(f"[WARN] khudi lint: {len(warns)} warning(s) across {len(ids)} entries")
+            for w in warns[:5]:
+                lines.append(f"       - {w}")
+        else:
+            lines.append(f"[ok] khudi lint: clean ({len(ids)} entries)")
+
+    lines.append(f"[{'ok' if db_path.exists() else 'info'}] FTS5 index DB: {db_path} ({'warm' if db_path.exists() else 'will build on first hydrate'})")
+
+    detected_list = []
+    for spec, detected, sdir in detect_harnesses():
+        if detected:
+            synced = len(list(sdir.glob("khudi-*"))) if sdir.is_dir() else 0
+            detected_list.append(f"{spec.label} ({synced} skills)")
+    if detected_list:
+        lines.append(f"[ok] Harnesses: {', '.join(detected_list)}")
+    else:
+        lines.append("[info] Harnesses: none auto-detected (~/.claude, ~/.codex, ~/.cursor, ~/.gemini/antigravity, ~/.rakazo)")
+
+    bk_state, bk_msg = _backup_status(brain_dir)
+    lines.append(f"[{bk_state}] Backup: {bk_msg}")
+
+    if os.environ.get("KHUDI_NO_UPDATE_CHECK") != "1":
+        upd = check_update(REPO_ROOT, fetch=True, timeout=3)
+        if upd["status"] == "update-available":
+            lines.append(f"[info] Update: {upd['detail']} (ask user to accept/deny: ./khudi update --apply)")
+        elif upd["status"] == "up-to-date":
+            lines.append("[ok] Update: up to date")
+        else:
+            lines.append(f"[info] Update check: {upd['detail']}")
+
+    return (1 if failed else 0), lines

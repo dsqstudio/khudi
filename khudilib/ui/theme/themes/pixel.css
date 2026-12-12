@@ -1,0 +1,17 @@
+/* theme "pixel" (default): hot pink + orange on cream (light) / plum (dark). Variables only. */
+:root:not([data-theme]),[data-theme=pixel][data-mode=light]{
+  --px-bg:#fff3e4; --px-card:#fffaf2; --px-soft:#ffe0ec; --px-ink:#2a1033; --px-mute:#6e3f5f;
+  --px-pink:#ff3d8b; --px-pink-t:#c2185b; --px-orange:#ff8c2a; --px-orange-t:#a84a00;
+  --px-ok:#17683a; --px-bad:#c0261e; --px-on-acc:#2a1033;
+  --px-line:#2a1033; --px-shadow:#ff3d8b; --px-btn-line:#2a1033; --px-btn-shadow:#2a1033;
+  --px-scan:rgba(42,16,51,.035);
+  --px-pet-body:#ff7eb0; --px-pet-cheek:#ff8c2a; --px-pet-line:#2a1033;
+}
+[data-theme=pixel][data-mode=dark]{
+  --px-bg:#1d0b24; --px-card:#2b1335; --px-soft:#4a1f45; --px-ink:#ffeede; --px-mute:#e3b9d3;
+  --px-pink:#ff5fa2; --px-pink-t:#ff7ab4; --px-orange:#ff9d4a; --px-orange-t:#ffb066;
+  --px-ok:#5fe08a; --px-bad:#ff7a70; --px-on-acc:#1d0b24;
+  --px-line:#ff5fa2; --px-shadow:#ff9d4a; --px-btn-line:#1d0b24; --px-btn-shadow:#ff9d4a;
+  --px-scan:rgba(0,0,0,.18);
+  --px-pet-body:#ff7eb0; --px-pet-cheek:#ffb066; --px-pet-line:#1d0b24;
+}

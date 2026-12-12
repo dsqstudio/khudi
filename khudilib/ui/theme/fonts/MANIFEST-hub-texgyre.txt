@@ -1,0 +1,12 @@
+MANIFEST — hub subsets of TeX Gyre (GUST Font License, see GUST-FONT-LICENSE.txt; LPPL 1.3c or later)
+
+Source: CTAN https://mirrors.ctan.org/fonts/tex-gyre.zip (official GUST TeX Gyre distribution), fetched 22 Oct 2026.
+  tex-gyre/opentype/texgyrepagella-regular.otf  (v2.501) -> hub-pagella-regular.woff2  family "Hub Pagella"
+  tex-gyre/opentype/texgyrepagella-italic.otf   (v2.501) -> hub-pagella-italic.woff2   family "Hub Pagella"
+  tex-gyre/opentype/texgyrepagella-bold.otf     (v2.501) -> hub-pagella-bold.woff2     family "Hub Pagella"
+  tex-gyre/opentype/texgyrecursor-regular.otf   (v2.004) -> hub-cursor-regular.woff2   family "Hub Cursor"
+
+Changes: subset to Latin (Basic Latin, Latin-1, general punctuation, a few symbols) with fontTools pyftsubset,
+all OpenType layout features kept (smcp, c2sc, onum, lnum, tnum, liga, …), converted to WOFF2.
+Per the license's request clause, the derived fonts and files were renamed (Hub Pagella / Hub Cursor, hub-*.woff2).
+Copyright of the original fonts: GUST e-foundry (B. Jackowski, J. M. Nowacki), based on URW++ fonts.

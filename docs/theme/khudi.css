@@ -1,0 +1,160 @@
+/* Nocturnal dune, moonlight, and brushed-brass theme matching assets/khudi-hero.png */
+
+:root {
+  --khudi-serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  --khudi-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --khudi-mono: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+  --content-max-width: 760px;
+}
+
+body {
+  font-family: var(--khudi-sans);
+  font-size: 16.5px;
+  line-height: 1.72;
+  text-rendering: optimizeLegibility;
+}
+
+.content main {
+  padding-top: 1.25rem;
+  padding-bottom: 4rem;
+}
+
+.content h1,
+.content h2,
+.content h3,
+.menu-title {
+  font-family: var(--khudi-serif);
+  letter-spacing: -0.015em;
+  font-weight: 600;
+}
+
+.content h1 {
+  font-size: 2.15rem;
+  margin-top: 0.4rem;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid var(--table-border-color);
+}
+
+.content h2 {
+  font-size: 1.48rem;
+  margin-top: 2.2rem;
+}
+
+.content a {
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+.content img {
+  border-radius: 12px;
+  border: 1px solid rgba(200, 155, 84, 0.28);
+  box-shadow: 0 22px 50px rgba(4, 7, 14, 0.52);
+}
+
+code, pre {
+  font-family: var(--khudi-mono);
+}
+
+pre > code {
+  border-radius: 8px;
+  line-height: 1.55;
+}
+
+/* Nocturnal desert-and-sea palette (coal / navy) */
+.coal,
+.navy {
+  --bg: #0c121c;
+  --fg: #ebe5d8;
+  --sidebar-bg: #080d15;
+  --sidebar-fg: #c9c1b0;
+  --sidebar-non-existant: #636e82;
+  --sidebar-active: #dfb16c;
+  --sidebar-spacer: rgba(200, 155, 84, 0.22);
+  --scrollbar: rgba(200, 155, 84, 0.26);
+  --icons: #98a3b6;
+  --icons-hover: #ebe5d8;
+  --links: #dfb16c;
+  --inline-code-color: #eab38f;
+  --theme-popup-bg: #121a28;
+  --theme-popup-border: #26334a;
+  --theme-hover: #1a2538;
+  --quote-bg: rgba(22, 33, 52, 0.72);
+  --quote-border: #c2593f;
+  --table-border-color: rgba(200, 155, 84, 0.22);
+  --table-header-bg: #131c2c;
+  --table-alternate-bg: rgba(255, 255, 255, 0.024);
+  --searchbar-border-color: #26334a;
+  --searchbar-bg: #121a28;
+  --searchbar-fg: #ebe5d8;
+  --searchresults-header-fg: #dfb16c;
+  --searchresults-border-color: #26334a;
+  --searchresults-li-bg: #131c2c;
+  --search-mark-bg: rgba(200, 155, 84, 0.32);
+}
+
+.coal body,
+.navy body {
+  background-image: radial-gradient(ellipse 90% 420px at 65% -60px, rgba(200, 155, 84, 0.08), transparent 72%);
+}
+
+.coal .content h1,
+.coal .content h2,
+.navy .content h1,
+.navy .content h2 {
+  color: #f3ede0;
+}
+
+.coal pre > code,
+.navy pre > code {
+  background: #101827;
+  border: 1px solid rgba(200, 155, 84, 0.16);
+}
+
+/* Warm archival ivory palette (light / rust) */
+.light,
+.rust {
+  --bg: #f7f3eb;
+  --fg: #1c1b18;
+  --sidebar-bg: #efe8da;
+  --sidebar-fg: #34312b;
+  --sidebar-active: #9e422b;
+  --sidebar-spacer: rgba(28, 27, 24, 0.14);
+  --links: #9e422b;
+  --inline-code-color: #7d3421;
+  --quote-bg: #ede5d6;
+  --quote-border: #c89b54;
+  --table-border-color: rgba(28, 27, 24, 0.14);
+  --table-header-bg: #ebe2d2;
+  --table-alternate-bg: rgba(28, 27, 24, 0.025);
+}
+
+.chapter li a.active {
+  font-weight: 600;
+  border-left: 2px solid var(--sidebar-active);
+  padding-left: 8px;
+  margin-left: -10px;
+}
+
+.content blockquote {
+  border-left-width: 4px;
+  border-radius: 0 8px 8px 0;
+  padding: 0.75rem 1.1rem;
+  font-style: normal;
+}
+
+.content table {
+  width: 100%;
+  border-collapse: collapse;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--table-border-color);
+}
+
+.content th,
+.content td {
+  padding: 0.6rem 0.85rem;
+}
+
+.mobile-nav-chapters {
+  border-radius: 8px;
+}

@@ -1,0 +1,92 @@
+"""Safe git-based update checker & applier for Khudi Layer 1 (never touches user brain/)."""
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+
+from .config import REPO_ROOT
+
+
+def _git(args: list[str], cwd: Path, *, timeout: int = 5) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["git", "-C", str(cwd), *args],
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+    )
+
+
+def _upstream_ref(repo: Path) -> str | None:
+    r = _git(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"], repo)
+    if r.returncode == 0 and r.stdout.strip():
+        return r.stdout.strip()
+    for cand in ("origin/main", "origin/master"):
+        c = _git(["rev-parse", "--verify", "--quiet", cand], repo)
+        if c.returncode == 0:
+            return cand
+    return None
+
+
+def check_update(repo_root: Path | None = None, *, fetch: bool = True, timeout: int = 5) -> dict:
+    """Check whether upstream has newer Layer 1 commits. Safe offline; never modifies files."""
+    repo = (repo_root or REPO_ROOT).resolve()
+    try:
+        inside = _git(["rev-parse", "--is-inside-work-tree"], repo, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired):
+        return {"status": "not-git", "behind": 0, "commits": [], "detail": "git unavailable"}
+    if inside.returncode != 0 or inside.stdout.strip() != "true":
+        return {"status": "not-git", "behind": 0, "commits": [], "detail": "not a git checkout"}
+
+    has_origin = _git(["remote", "get-url", "origin"], repo, timeout=timeout)
+    if has_origin.returncode != 0:
+        return {"status": "not-git", "behind": 0, "commits": [], "detail": "no origin remote configured"}
+
+    if fetch:
+        try:
+            fr = _git(["fetch", "--quiet", "origin"], repo, timeout=timeout)
+            if fr.returncode != 0:
+                return {
+                    "status": "offline",
+                    "behind": 0,
+                    "commits": [],
+                    "detail": (fr.stderr or fr.stdout or "could not reach origin").strip().splitlines()[0],
+                }
+        except subprocess.TimeoutExpired:
+            return {"status": "offline", "behind": 0, "commits": [], "detail": "origin check timed out (offline)"}
+
+    upstream = _upstream_ref(repo)
+    if not upstream:
+        return {"status": "not-git", "behind": 0, "commits": [], "detail": "no upstream branch found"}
+
+    log = _git(["rev-list", "--oneline", f"HEAD..{upstream}"], repo, timeout=timeout)
+    if log.returncode != 0:
+        return {"status": "offline", "behind": 0, "commits": [], "detail": "could not compare with upstream"}
+    commits = [l.strip() for l in log.stdout.splitlines() if l.strip()]
+    if commits:
+        return {
+            "status": "update-available",
+            "behind": len(commits),
+            "commits": commits[:10],
+            "upstream": upstream,
+            "detail": f"{len(commits)} new commit(s) available on {upstream}",
+        }
+    return {"status": "up-to-date", "behind": 0, "commits": [], "upstream": upstream, "detail": "up to date"}
+
+
+def apply_update(repo_root: Path | None = None, *, timeout: int = 15) -> tuple[int, str]:
+    """Fast-forward Layer 1 repo files cleanly. Refuses on dirty worktree; never touches brain/."""
+    repo = (repo_root or REPO_ROOT).resolve()
+    dirty = _git(["status", "--porcelain"], repo, timeout=timeout)
+    if dirty.returncode != 0:
+        return 1, "error: could not check git working tree"
+    if dirty.stdout.strip():
+        return 1, "refused: local changes exist in khudi repo; commit or stash them before updating"
+
+    upstream = _upstream_ref(repo)
+    if not upstream:
+        return 1, "error: no upstream branch configured"
+    remote, _, branch = upstream.partition("/")
+    pull = _git(["pull", "--ff-only", remote, branch or "main"], repo, timeout=timeout)
+    if pull.returncode != 0:
+        return 1, f"error: git pull --ff-only failed: {(pull.stderr or pull.stdout).strip()}"
+    return 0, (pull.stdout.strip() or f"updated cleanly from {upstream}")

@@ -1,0 +1,331 @@
+#!/usr/bin/env python3
+"""khudi — local, portable, Markdown-first RSI memory CLI (stdlib Python 3 only, MPL-2.0)."""
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import sys
+from pathlib import Path
+
+from khudilib import __version__
+from khudilib.append import AppendError, append_entry
+from khudilib.config import REPO_ROOT, resolve_paths, save_profile_config
+from khudilib.doctor import run_doctor
+from khudilib.harnesses import sync_skills_to_harnesses
+from khudilib.importer import import_history
+from khudilib.mcp import serve_stdio
+from khudilib.server import serve_ui
+from khudilib.store import SQLiteFTSStore, format_context, sync_from_brain
+from khudilib.updater import apply_update, check_update
+from khudilib.wisdoms import accept_line, lint as run_lint
+
+
+def _copy_stubs(brain_dir: Path) -> list[str]:
+    stubs_dir = REPO_ROOT / "stubs"
+    created: list[str] = []
+    brain_dir.mkdir(parents=True, exist_ok=True)
+    (brain_dir / "skills").mkdir(exist_ok=True)
+    (brain_dir / "tools").mkdir(exist_ok=True)
+    for src in sorted(stubs_dir.glob("*.md")):
+        dst = brain_dir / src.name
+        if not dst.exists():
+            shutil.copy2(src, dst)
+            created.append(src.name)
+    return created
+
+
+def cmd_init(args: argparse.Namespace) -> int:
+    profile = args.profile or "default"
+    _, brain_dir, db_path, prof_cfg = resolve_paths(profile, args.dir)
+    if args.dir:
+        brain_dir = Path(args.dir).expanduser().resolve()
+        db_path = brain_dir.parent / "khudi.sqlite"
+
+    created = _copy_stubs(brain_dir)
+    cfg_file = save_profile_config(profile, brain_dir, db_path, set_active=True)
+
+    packs = prof_cfg.get("skill_packs", ["agent", "packs"])
+    harness_report = sync_skills_to_harnesses(packs, force_all=args.all_harnesses)
+
+    skill_dirs = [REPO_ROOT / p for p in packs if (REPO_ROOT / p).is_dir()]
+    store = SQLiteFTSStore(db_path)
+    try:
+        idx_stats = sync_from_brain(store, brain_dir, skill_dirs=skill_dirs)
+    finally:
+        store.close()
+
+    print(f"Khudi initialized (profile: {profile})")
+    print(f"  config: {cfg_file}")
+    print(f"  brain:  {brain_dir} ({len(created)} stub file(s) created)" if created else f"  brain:  {brain_dir} (existing files preserved)")
+    print(f"  index:  {db_path} ({idx_stats['objects_indexed']} object(s) indexed)")
+    synced_any = False
+    for info in harness_report.values():
+        if info["detected"]:
+            synced_any = True
+            print(f"  skill sync -> {info['label']}: {info['synced']} skills ({info.get('mode', 'symlink')}) at {info['path']}")
+    if not synced_any:
+        print("  skill sync: no harness folders detected yet; pass --all-harnesses or run `khudi sync` later")
+    return 0
+
+
+def cmd_sync(args: argparse.Namespace) -> int:
+    profile, brain_dir, db_path, prof_cfg = resolve_paths(args.profile, args.dir)
+    packs = prof_cfg.get("skill_packs", ["agent", "packs"])
+    report = sync_skills_to_harnesses(packs, force_all=args.all_harnesses)
+    synced = 0
+    for info in report.values():
+        if info["detected"]:
+            synced += 1
+            print(f"synced {info['synced']} skills -> {info['label']} ({info['path']})")
+    if synced == 0:
+        print("no harness directories detected (use --all-harnesses to create them)")
+    if brain_dir.is_dir():
+        skill_dirs = [REPO_ROOT / p for p in packs if (REPO_ROOT / p).is_dir()]
+        store = SQLiteFTSStore(db_path)
+        try:
+            st = sync_from_brain(store, brain_dir, skill_dirs=skill_dirs)
+        finally:
+            store.close()
+        print(f"refreshed index for profile '{profile}' ({st['files_updated']} file(s) updated)")
+    return 0
+
+
+def cmd_append(args: argparse.Namespace) -> int:
+    _, brain_dir, _, _ = resolve_paths(args.profile, args.dir)
+    text = Path(args.file).read_text(encoding="utf-8") if args.file else sys.stdin.read()
+    try:
+        eid, warns, sups = append_entry(
+            brain_dir,
+            text,
+            dry_run=args.dry_run,
+            inbox=args.inbox,
+            require_read_label=not args.allow_unlabelled_read,
+        )
+    except AppendError as e:
+        print(f"refused: {e}", file=sys.stderr)
+        return 2
+
+    for w in warns:
+        print(f"WARN khudi: {w}", file=sys.stderr)
+    if args.dry_run:
+        print(f"dry run: would append {eid} to {brain_dir / ('inbox-' + args.inbox + '.md' if args.inbox else 'log.md')}")
+        return 0
+    dest = brain_dir / (f"inbox-{args.inbox}.md" if args.inbox else "log.md")
+    print(f"appended {eid} to {dest}")
+    for t in sups:
+        print(f"note: now set '{t}' status: superseded (the only edit allowed on an old entry)")
+    return 0
+
+
+def cmd_lint(args: argparse.Namespace) -> int:
+    _, brain_dir, _, prof_cfg = resolve_paths(args.profile, args.dir)
+    state_path = Path(args.state).expanduser() if args.state else None
+    if args.accept_line is not None:
+        r = accept_line(args.accept_line, args.reason or "", args.by or "", brain_dir, state_path=state_path)
+        print(f"accepted log.md:{r['line']} by {r['by']} at {r['at']}: {r['reason']}")
+        return 0
+    try:
+        warns, _ = run_lint(
+            brain_dir,
+            rebase=args.rebase,
+            state_path=state_path,
+            read_only=args.no_state,
+            leak_check=args.leak_check,
+            pronoun_name=prof_cfg.get("pronoun_name"),
+            preferred_pronouns=prof_cfg.get("pronouns", "they/them"),
+        )
+    except FileNotFoundError as e:
+        warns = [f"missing file: {e.filename}"]
+    for w in warns:
+        print(f"WARN khudi: {w}")
+    return 1 if warns else 0
+
+
+def cmd_hydrate(args: argparse.Namespace) -> int:
+    _, brain_dir, db_path, prof_cfg = resolve_paths(args.profile, args.dir)
+    if not brain_dir.is_dir():
+        print(f"error: brain directory does not exist: {brain_dir}", file=sys.stderr)
+        return 1
+    packs = prof_cfg.get("skill_packs", ["agent", "packs"])
+    skill_dirs = [REPO_ROOT / p for p in packs if (REPO_ROOT / p).is_dir()]
+    query = " ".join(args.query).strip()
+    store = SQLiteFTSStore(db_path)
+    try:
+        sync_from_brain(store, brain_dir, skill_dirs=skill_dirs)
+        hits = store.search(query, task=args.task, limit=args.limit)
+    finally:
+        store.close()
+
+    if args.json:
+        payload = [
+            {
+                "id": h.obj.id,
+                "kind": h.obj.kind,
+                "title": h.obj.title,
+                "status": h.obj.status,
+                "tasks": h.obj.tasks,
+                "tags": h.obj.tags,
+                "citations": h.obj.citations,
+                "score": round(h.score, 4),
+                "body": h.obj.body,
+            }
+            for h in hits
+        ]
+        print(json.dumps(payload, indent=2))
+    else:
+        print(format_context(hits, query=query), end="")
+    return 0
+
+
+def cmd_mcp(args: argparse.Namespace) -> int:
+    return serve_stdio(profile=args.profile, dir_override=args.dir)
+
+
+def cmd_import(args: argparse.Namespace) -> int:
+    _, brain_dir, _, _ = resolve_paths(args.profile, args.dir)
+    out = Path(args.out).expanduser() if args.out else (brain_dir / "import-staging.md")
+    stats = import_history(Path(args.path), out)
+    print(f"imported into {out}")
+    print(
+        f"  conversations: {stats['conversations']} · markdown files: {stats['markdown_files']} "
+        f"· candidate cues: {stats['candidate_cues']}"
+    )
+    print("Next: ask your agent to run a Seed Dreaming pass (`agent/dreaming/SKILL.md`) over that file.")
+    return 0
+
+
+def cmd_ui(args: argparse.Namespace) -> int:
+    _, brain_dir, _, prof_cfg = resolve_paths(args.profile, args.dir)
+    if not brain_dir.is_dir():
+        print(f"error: brain directory does not exist: {brain_dir} (run `khudi init` first)", file=sys.stderr)
+        return 1
+    return serve_ui(brain_dir, prof_cfg, host=args.host, port=args.port)
+
+
+def cmd_doctor(args: argparse.Namespace) -> int:
+    rc, lines = run_doctor(profile=args.profile, dir_override=args.dir)
+    for l in lines:
+        print(l)
+    return rc
+
+
+def cmd_update(args: argparse.Namespace) -> int:
+    if args.apply:
+        rc, msg = apply_update()
+        print(msg)
+        if rc != 0:
+            return rc
+        profile, brain_dir, db_path, prof_cfg = resolve_paths(args.profile, args.dir)
+        packs = prof_cfg.get("skill_packs", ["agent", "packs"])
+        report = sync_skills_to_harnesses(packs)
+        for info in report.values():
+            if info["detected"]:
+                print(f"synced {info['synced']} skills -> {info['label']} ({info['path']})")
+        if brain_dir.is_dir():
+            skill_dirs = [REPO_ROOT / p for p in packs if (REPO_ROOT / p).is_dir()]
+            store = SQLiteFTSStore(db_path)
+            try:
+                sync_from_brain(store, brain_dir, skill_dirs=skill_dirs)
+            finally:
+                store.close()
+        print("brain/ untouched. Restart or reload your AI session to pick up updated skills.")
+        return 0
+
+    info = check_update(fetch=not args.no_fetch)
+    st = info["status"]
+    if st == "update-available":
+        print(f"UPDATE AVAILABLE: {info['detail']}")
+        for c in info["commits"]:
+            print(f"  - {c}")
+        print("Ask the user whether to accept or deny updating. To apply (never touches brain/): ./khudi update --apply")
+        return 2 if args.exit_code else 0
+    print(f"khudi update: {st} ({info['detail']})")
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="khudi", description="Khudi — sovereign, Markdown-first personal memory & skill system")
+    p.add_argument("--version", action="version", version=f"khudi {__version__}")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    def add_common(sp: argparse.ArgumentParser) -> None:
+        sp.add_argument("--profile", help="Profile name (default: active profile in khudi.toml)")
+        sp.add_argument("--dir", help="Explicit brain/wisdoms directory override")
+
+    sp_init = sub.add_parser("init", help="Initialize a profile brain/ from stubs and project skills to harnesses")
+    add_common(sp_init)
+    sp_init.add_argument("--all-harnesses", action="store_true", help="Create skill links for all supported harnesses")
+    sp_init.set_defaults(func=cmd_init)
+
+    sp_sync = sub.add_parser("sync", help="Refresh skill links in detected harnesses without touching brain/")
+    add_common(sp_sync)
+    sp_sync.add_argument("--all-harnesses", action="store_true", help="Create skill links for all supported harnesses")
+    sp_sync.set_defaults(func=cmd_sync)
+
+    sp_app = sub.add_parser("append", help="Atomically append one Two-Voice entry to log.md under flock")
+    add_common(sp_app)
+    sp_app.add_argument("--file", help="Markdown file containing the entry (default: stdin)")
+    sp_app.add_argument("--dry-run", action="store_true", help="Validate without writing")
+    sp_app.add_argument("--inbox", help="Append to inbox-<host>.md instead of log.md")
+    sp_app.add_argument("--allow-unlabelled-read", action="store_true", help="Skip strict **Read:** interpretation check")
+    sp_app.set_defaults(func=cmd_append)
+
+    sp_lint = sub.add_parser("lint", help="Validate wisdoms entries, citations, caps, baseline, and optional leak scan")
+    add_common(sp_lint)
+    sp_lint.add_argument("--leak-check", action="store_true", help="Scan for accidental emails, phone numbers, PANs, or secrets")
+    sp_lint.add_argument("--rebase", action="store_true", help="Reset baseline against current brain files")
+    sp_lint.add_argument("--no-state", action="store_true", help="Do not write or update host baseline state")
+    sp_lint.add_argument("--state", help="Override baseline state JSON path")
+    sp_lint.add_argument("--accept-line", type=int, help="Accept one reviewed edit on log.md line N")
+    sp_lint.add_argument("--reason", help="Reason for --accept-line")
+    sp_lint.add_argument("--by", help="Reviewer name for --accept-line")
+    sp_lint.set_defaults(func=cmd_lint)
+
+    sp_hyd = sub.add_parser("hydrate", help="Retrieve compact (~1.5 KB) active context via SQLite FTS5")
+    add_common(sp_hyd)
+    sp_hyd.add_argument("query", nargs="+", help="Search query or question")
+    sp_hyd.add_argument("--task", help="Task type boost (e.g. drafting-comms)")
+    sp_hyd.add_argument("--limit", type=int, default=8, help="Max results (default: 8)")
+    sp_hyd.add_argument("--json", action="store_true", help="Output structured JSON")
+    sp_hyd.set_defaults(func=cmd_hydrate)
+
+    sp_mcp = sub.add_parser("mcp", help="Run stdio JSON-RPC MCP server (khudi_hydrate, khudi_append, khudi_lint)")
+    add_common(sp_mcp)
+    sp_mcp.set_defaults(func=cmd_mcp)
+
+    sp_imp = sub.add_parser("import", help="Import ChatGPT JSON, Claude JSON, or Markdown folder to staging")
+    add_common(sp_imp)
+    sp_imp.add_argument("path", help="Path to conversations.json or Markdown folder")
+    sp_imp.add_argument("--out", help="Output staging file (default: <brain>/import-staging.md)")
+    sp_imp.set_defaults(func=cmd_import)
+
+    sp_ui = sub.add_parser("ui", help="Serve the local Two-Voice Wisdoms Hub UI (read-only)")
+    add_common(sp_ui)
+    sp_ui.add_argument("--host", default="127.0.0.1", help="Bind address (default: 127.0.0.1)")
+    sp_ui.add_argument("--port", type=int, default=8420, help="Port (default: 8420)")
+    sp_ui.set_defaults(func=cmd_ui)
+
+    sp_doc = sub.add_parser("doctor", help="Check Python, SQLite FTS5, harnesses, brain/ health, lint, and backups")
+    add_common(sp_doc)
+    sp_doc.set_defaults(func=cmd_doctor)
+
+    sp_upd = sub.add_parser("update", help="Check for Khudi Layer 1 updates (ask user before --apply; never touches brain/)")
+    add_common(sp_upd)
+    sp_upd.add_argument("--check", action="store_true", help="Check only and report incoming commits (default)")
+    sp_upd.add_argument("--apply", action="store_true", help="Fast-forward repo files and re-sync skills (never touches brain/)")
+    sp_upd.add_argument("--no-fetch", action="store_true", help="Compare against cached origin refs without network fetch")
+    sp_upd.add_argument("--exit-code", action="store_true", help="Exit 2 when updates are available")
+    sp_upd.set_defaults(func=cmd_update)
+
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    return int(args.func(args))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

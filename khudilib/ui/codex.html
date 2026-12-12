@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>khudi · codex</title>
+<link rel="icon" href="/theme/favicon.svg" type="image/svg+xml">
+<script src="/theme/hub-shell.js"></script>
+<link rel="stylesheet" href="/theme/hub-shell.css">
+<link rel="stylesheet" href="/theme/hub-layout.css">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<main id="main">
+  <h1 class="px-title"><span class="px-heart" aria-hidden="true"></span> codex</h1>
+  <p class="lede px-mute">Read-only view of your local relationship, organisation, and room graph (<code>codex.sqlite</code>). Emails and suppressed hashes are never exposed here.</p>
+  <nav class="hl-nav" aria-label="Hub Views">
+    <a href="/">Wisdoms</a>
+    <a href="/codex/" aria-current="page"><strong>Codex</strong></a>
+  </nav>
+  <div id="codex-app"><p class="px-mute">Loading…</p></div>
+</main>
+<script>
+"use strict";
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+fetch("/api/codex.json", {cache: "no-cache"})
+  .then(r => r.json())
+  .then(d => {
+    const el = document.getElementById("codex-app");
+    if (!d.present) {
+      el.innerHTML = `<section class="hl-sec"><h2>Not initialised yet</h2><p class="hl-answer">No <code>codex.sqlite</code> found in this profile's brain folder.</p><p>Initialise it anytime with:</p><pre><code>sqlite3 ~/.khudi/profiles/default/brain/codex.sqlite &lt; packs/codex/schema.sql</code></pre></section>`;
+      return;
+    }
+    const c = d.counts || {};
+    const peopleRows = (d.people || []).map(p => `<tr><td data-label="Name"><strong>${esc(p.name)}</strong></td><td data-label="Headline">${esc(p.headline || "—")}</td><td data-label="Location">${esc(p.location || "—")}</td><td data-label="Warmth">${esc(p.warmth)}/3</td><td data-label="Status">${esc(p.verify_status)}</td></tr>`).join("");
+    const orgRows = (d.orgs || []).map(o => `<tr><td data-label="Organisation"><strong>${esc(o.name)}</strong></td><td data-label="Sector">${esc(o.sector || "—")}</td><td data-label="Website">${o.website ? `<a href="${esc(o.website)}">${esc(o.website)}</a>` : "—"}</td></tr>`).join("");
+    const roomRows = (d.rooms || []).map(r => `<tr><td data-label="Room"><strong>${esc(r.name)}</strong></td><td data-label="When">${esc(r.starts_at || "—")}</td><td data-label="Location">${esc(r.location || "—")}</td><td data-label="Kind">${esc(r.room_kind || "—")}</td></tr>`).join("");
+    const touchRows = (d.touches || []).map(t => `<tr><td data-label="Date">${esc(t.touched_at)}</td><td data-label="Person">${esc(t.person_name)}</td><td data-label="Channel">${esc(t.channel)}</td><td data-label="Summary">${esc(t.summary)}</td></tr>`).join("");
+    el.innerHTML = `
+      <div class="hl-grid">
+        <section class="hl-sec hl-wide">
+          <h2>People (${c.people || 0})</h2>
+          <p class="hl-answer">${c.people || 0} people · ${c.orgs || 0} organisations · ${c.rooms || 0} rooms · ${c.edges || 0} edges · ${c.touches || 0} logged touches.</p>
+          ${peopleRows ? `<table class="hl-table"><thead><tr><th>Name</th><th>Headline</th><th>Location</th><th>Warmth</th><th>Status</th></tr></thead><tbody>${peopleRows}</tbody></table>` : `<p class="px-mute">No people added yet.</p>`}
+        </section>
+        <section class="hl-sec">
+          <h2>Organisations (${c.orgs || 0})</h2>
+          ${orgRows ? `<table class="hl-table"><thead><tr><th>Organisation</th><th>Sector</th><th>Website</th></tr></thead><tbody>${orgRows}</tbody></table>` : `<p class="px-mute">No organisations added yet.</p>`}
+        </section>
+        <section class="hl-sec">
+          <h2>Rooms &amp; Events (${c.rooms || 0})</h2>
+          ${roomRows ? `<table class="hl-table"><thead><tr><th>Room</th><th>When</th><th>Location</th><th>Kind</th></tr></thead><tbody>${roomRows}</tbody></table>` : `<p class="px-mute">No rooms logged yet.</p>`}
+        </section>
+        <section class="hl-sec hl-wide">
+          <h2>Recent Touches (${c.touches || 0})</h2>
+          ${touchRows ? `<table class="hl-table"><thead><tr><th>Date</th><th>Person</th><th>Channel</th><th>Summary</th></tr></thead><tbody>${touchRows}</tbody></table>` : `<p class="px-mute">No touches logged yet.</p>`}
+        </section>
+      </div>`;
+  })
+  .catch(err => {
+    document.getElementById("codex-app").innerHTML = `<p class="err">Could not load Codex data: ${esc(err.message)}</p>`;
+  });
+</script>
+</body>
+</html>
