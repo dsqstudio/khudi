@@ -9,6 +9,7 @@ from typing import Any
 from . import __version__
 from .append import AppendError, append_entry
 from .config import REPO_ROOT, resolve_paths
+from .nudges import collect_nudges
 from .store import SQLiteFTSStore, format_context, sync_from_brain
 from .wisdoms import lint as run_lint
 
@@ -77,7 +78,11 @@ def handle_tool_call(
         try:
             sync_from_brain(store, brain_dir, skill_dirs=skill_dirs)
             hits = store.search(query, task=task, limit=limit)
-            return format_context(hits, query=query), False
+            out = format_context(hits, query=query)
+            nudges = collect_nudges(brain_dir)
+            if nudges:
+                out = out.rstrip() + "\n\n" + "\n".join(nudges) + "\n"
+            return out, False
         finally:
             store.close()
 

@@ -12,7 +12,7 @@ Khudi separates what is **reusable craft** from what is **yours alone** across t
 
 When you run `./khudi init`, two things happen automatically:
 
-1. **Skills project to your AI tools:** `khudi sync` links the skills in `agent/` and `packs/` into every detected harness (`~/.claude/skills`, `~/.gemini/antigravity/skills`, `~/.cursor/skills`, `~/.codex/skills`, `~/.rakazo/skills`).
+1. **Skills, always-on rules, and hooks project to your AI tools:** `khudi sync` links the skills in `agent/` and `packs/` plus concise always-on rules (`khudi.mdc` / `khudi.md`) into every detected harness (Claude Code, Cursor, Antigravity, Codex, T3 Code, Hermes, OpenClaw, and Rakazo), and wires a `UserPromptSubmit` hook (`khudi hook`) in Claude Code so active rules and pull-based Dreaming/Update nudges load automatically even without cron.
 2. **Your brain is seeded with editable defaults:** six opinionated starter wisdoms (`starter-wisdoms`), plus batteries-included packs for **Calm Attention**, **Codex** (local SQLite relationships &amp; social capital), **Smart Shopper**, **Groceries &amp; Meals**, and **Own Your Tech**.
 
 Everything is yours to shape: edit any rule, adjust `skill_packs` in `khudi.toml` or remove synced skill links you do not need, supersede defaults with `khudi append`, or add your own house skills in `brain/skills/`.

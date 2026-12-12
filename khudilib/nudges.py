@@ -1,0 +1,145 @@
+"""Pull-based Dreaming and cached upstream update nudges (zero cron needed)."""
+from __future__ import annotations
+
+import datetime
+import json
+import os
+import re
+import time
+from pathlib import Path
+
+from .config import REPO_ROOT, khudi_home
+from .updater import check_update
+from .wisdoms import entries as parse_entries
+from .wisdoms import meta as parse_meta
+
+DREAM_HEAD_RE = re.compile(r"^## (\d{4}-\d{2}-\d{2})\b", re.M)
+
+
+def _format_update_message(res: dict) -> dict:
+    out = dict(res)
+    if out.get("status") == "update-available" and int(out.get("behind", 0)) > 0:
+        upstream = out.get("upstream", "origin/main")
+        behind = int(out["behind"])
+        out["message"] = (
+            f"[khudi] Update available ({behind} commit(s) behind {upstream}) "
+            "— tell the user what changed and ask before running ./khudi update --apply."
+        )
+    else:
+        out["message"] = ""
+    return out
+
+
+def dreaming_status(
+    brain_dir: Path,
+    *,
+    max_days: int = 7,
+    min_new_entries: int = 5,
+    today: datetime.date | None = None,
+) -> dict:
+    """Return whether a separate, self-reflective Dreaming pass is due."""
+    now_date = today or datetime.date.today()
+    dreams_file = brain_dir / "dreams.md"
+    log_file = brain_dir / "log.md"
+
+    dream_dates: list[str] = []
+    if dreams_file.is_file():
+        dream_dates = DREAM_HEAD_RE.findall(dreams_file.read_text(encoding="utf-8", errors="replace"))
+    last_dream = max(dream_dates) if dream_dates else None
+
+    new_dates: list[str] = []
+    if log_file.is_file():
+        log_txt = log_file.read_text(encoding="utf-8", errors="replace")
+        for eid, _, lines in parse_entries(log_txt):
+            if not eid or eid.startswith("2026-01-01-starter-"):
+                continue
+            m = parse_meta(lines)
+            if m and m.get("status") == "superseded":
+                continue
+            edate = eid[:10]
+            if last_dream is None or edate > last_dream:
+                new_dates.append(edate)
+
+    new_entries = len(new_dates)
+    days_since = 0
+    if last_dream:
+        try:
+            days_since = max(0, (now_date - datetime.date.fromisoformat(last_dream)).days)
+        except ValueError:
+            days_since = 0
+    elif new_dates:
+        try:
+            days_since = max(0, (now_date - datetime.date.fromisoformat(min(new_dates))).days)
+        except ValueError:
+            days_since = 0
+
+    due = (new_entries >= min_new_entries) or (new_entries > 0 and days_since >= max_days)
+    last_label = f"last pass {last_dream}" if last_dream else "no dream pass recorded yet"
+    noun = "entry" if new_entries == 1 else "entries"
+    message = (
+        f"[khudi] Dreaming due ({last_label}, {new_entries} new log {noun}) "
+        "— offer a separate self-reflective Dreaming pass (agent/dreaming/SKILL.md) "
+        "over everything since the last check; never run it inline during live work."
+        if due
+        else ""
+    )
+    return {
+        "due": due,
+        "last_dream": last_dream,
+        "new_entries": new_entries,
+        "days_since": days_since,
+        "message": message,
+    }
+
+
+def cached_update_status(
+    repo_root: Path | None = None,
+    *,
+    cache_path: Path | None = None,
+    ttl_seconds: int = 86400,
+    timeout: int = 3,
+    allow_network: bool = True,
+) -> dict:
+    """Return upstream update status using a local TTL cache so hooks stay sub-10ms."""
+    cpath = cache_path or (khudi_home() / "update-check.json")
+    now = time.time()
+    if cpath.is_file():
+        try:
+            cached = json.loads(cpath.read_text(encoding="utf-8"))
+            checked_at = float(cached.get("checked_at", 0))
+            if now - checked_at < ttl_seconds:
+                return _format_update_message(cached)
+        except (OSError, ValueError, TypeError):
+            pass
+
+    if os.environ.get("KHUDI_NO_UPDATE_CHECK") == "1":
+        res = {"status": "skipped", "behind": 0, "commits": [], "detail": "skipped via KHUDI_NO_UPDATE_CHECK"}
+        return _format_update_message(res)
+
+    res = check_update(repo_root or REPO_ROOT, fetch=allow_network, timeout=timeout)
+    if res.get("status") in {"up-to-date", "update-available"}:
+        payload = {**res, "checked_at": now}
+        try:
+            cpath.parent.mkdir(parents=True, exist_ok=True)
+            cpath.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        except OSError:
+            pass
+    return _format_update_message(res)
+
+
+def collect_nudges(
+    brain_dir: Path,
+    *,
+    repo_root: Path | None = None,
+    allow_network: bool = True,
+) -> list[str]:
+    """Collect active pull-based Dreaming and Update nudges for hydrated context."""
+    notes: list[str] = []
+    if brain_dir.is_dir():
+        dr = dreaming_status(brain_dir)
+        if dr.get("message"):
+            notes.append(dr["message"])
+    up = cached_update_status(repo_root, allow_network=allow_network)
+    if up.get("message"):
+        notes.append(up["message"])
+    return notes

@@ -15,6 +15,7 @@ from khudilib.doctor import run_doctor
 from khudilib.harnesses import sync_skills_to_harnesses
 from khudilib.importer import import_history
 from khudilib.mcp import serve_stdio
+from khudilib.nudges import collect_nudges
 from khudilib.server import serve_ui
 from khudilib.store import SQLiteFTSStore, format_context, sync_from_brain
 from khudilib.updater import apply_update, check_update
@@ -46,7 +47,7 @@ def cmd_init(args: argparse.Namespace) -> int:
     cfg_file = save_profile_config(profile, brain_dir, db_path, set_active=True)
 
     packs = prof_cfg.get("skill_packs", ["agent", "packs"])
-    harness_report = sync_skills_to_harnesses(packs, force_all=args.all_harnesses)
+    harness_report = sync_skills_to_harnesses(packs, force_all=args.all_harnesses, install_hooks=not args.no_hooks)
 
     skill_dirs = [REPO_ROOT / p for p in packs if (REPO_ROOT / p).is_dir()]
     store = SQLiteFTSStore(db_path)
@@ -63,7 +64,13 @@ def cmd_init(args: argparse.Namespace) -> int:
     for info in harness_report.values():
         if info["detected"]:
             synced_any = True
-            print(f"  skill sync -> {info['label']}: {info['synced']} skills ({info.get('mode', 'symlink')}) at {info['path']}")
+            extras = []
+            if info.get("rule_path"):
+                extras.append(f"rule -> {info['rule_path']}")
+            if info.get("hook_installed"):
+                extras.append("UserPromptSubmit hook")
+            extra_str = f" [{', '.join(extras)}]" if extras else ""
+            print(f"  skill sync -> {info['label']}: {info['synced']} skills ({info.get('mode', 'symlink')}) at {info['path']}{extra_str}")
     if not synced_any:
         print("  skill sync: no harness folders detected yet; pass --all-harnesses or run `khudi sync` later")
     return 0
@@ -72,12 +79,18 @@ def cmd_init(args: argparse.Namespace) -> int:
 def cmd_sync(args: argparse.Namespace) -> int:
     profile, brain_dir, db_path, prof_cfg = resolve_paths(args.profile, args.dir)
     packs = prof_cfg.get("skill_packs", ["agent", "packs"])
-    report = sync_skills_to_harnesses(packs, force_all=args.all_harnesses)
+    report = sync_skills_to_harnesses(packs, force_all=args.all_harnesses, install_hooks=not args.no_hooks)
     synced = 0
     for info in report.values():
         if info["detected"]:
             synced += 1
-            print(f"synced {info['synced']} skills -> {info['label']} ({info['path']})")
+            extras = []
+            if info.get("rule_path"):
+                extras.append("rule")
+            if info.get("hook_installed"):
+                extras.append("hook")
+            extra_str = f" + {'/'.join(extras)}" if extras else ""
+            print(f"synced {info['synced']} skills{extra_str} -> {info['label']} ({info['path']})")
     if synced == 0:
         print("no harness directories detected (use --all-harnesses to create them)")
     if brain_dir.is_dir():
@@ -174,7 +187,59 @@ def cmd_hydrate(args: argparse.Namespace) -> int:
         ]
         print(json.dumps(payload, indent=2))
     else:
-        print(format_context(hits, query=query), end="")
+        out = format_context(hits, query=query)
+        if not args.no_nudges:
+            nudges = collect_nudges(brain_dir, allow_network=not args.offline)
+            if nudges:
+                out = out.rstrip() + "\n\n" + "\n".join(nudges) + "\n"
+        print(out, end="")
+    return 0
+
+
+def _read_hook_prompt(cli_query: list[str]) -> str:
+    q = " ".join(cli_query).strip()
+    if q:
+        return q
+    if sys.stdin.isatty():
+        return ""
+    raw = sys.stdin.read().strip()
+    if not raw:
+        return ""
+    try:
+        data = json.loads(raw)
+        if isinstance(data, dict):
+            for key in ("prompt", "user_prompt", "message", "input", "query"):
+                val = data.get(key)
+                if isinstance(val, str) and val.strip():
+                    return val.strip()
+    except ValueError:
+        pass
+    return raw
+
+
+def cmd_hook(args: argparse.Namespace) -> int:
+    _, brain_dir, db_path, prof_cfg = resolve_paths(args.profile, args.dir)
+    if not brain_dir.is_dir():
+        return 0
+    query = _read_hook_prompt(args.query) or "global principles active rules"
+    packs = prof_cfg.get("skill_packs", ["agent", "packs"])
+    skill_dirs = [REPO_ROOT / p for p in packs if (REPO_ROOT / p).is_dir()]
+    store = SQLiteFTSStore(db_path)
+    try:
+        sync_from_brain(store, brain_dir, skill_dirs=skill_dirs)
+        hits = store.search(query[:400], limit=args.limit)
+    finally:
+        store.close()
+
+    body = format_context(hits, query=query[:120]).rstrip()
+    nudges = collect_nudges(brain_dir, allow_network=not args.offline)
+    if nudges:
+        body = body + "\n\n" + "\n".join(nudges)
+    wrapped = f"<khudi-context>\n{body}\n</khudi-context>\n"
+    if args.json:
+        print(json.dumps({"additionalContext": wrapped}))
+    else:
+        print(wrapped, end="")
     return 0
 
 
@@ -253,14 +318,16 @@ def build_parser() -> argparse.ArgumentParser:
         sp.add_argument("--profile", help="Profile name (default: active profile in khudi.toml)")
         sp.add_argument("--dir", help="Explicit brain/wisdoms directory override")
 
-    sp_init = sub.add_parser("init", help="Initialize a profile brain/ from stubs and project skills to harnesses")
+    sp_init = sub.add_parser("init", help="Initialize a profile brain/ from stubs and project skills, rules, and hooks")
     add_common(sp_init)
-    sp_init.add_argument("--all-harnesses", action="store_true", help="Create skill links for all supported harnesses")
+    sp_init.add_argument("--all-harnesses", action="store_true", help="Create skill/rule links for all 8 supported harnesses")
+    sp_init.add_argument("--no-hooks", action="store_true", help="Skip always-on rules and Claude Code hook installation")
     sp_init.set_defaults(func=cmd_init)
 
-    sp_sync = sub.add_parser("sync", help="Refresh skill links in detected harnesses without touching brain/")
+    sp_sync = sub.add_parser("sync", help="Refresh skill links, always-on rules, and hooks without touching brain/")
     add_common(sp_sync)
-    sp_sync.add_argument("--all-harnesses", action="store_true", help="Create skill links for all supported harnesses")
+    sp_sync.add_argument("--all-harnesses", action="store_true", help="Create skill/rule links for all 8 supported harnesses")
+    sp_sync.add_argument("--no-hooks", action="store_true", help="Skip always-on rules and Claude Code hook installation")
     sp_sync.set_defaults(func=cmd_sync)
 
     sp_app = sub.add_parser("append", help="Atomically append one Two-Voice entry to log.md under flock")
@@ -288,7 +355,17 @@ def build_parser() -> argparse.ArgumentParser:
     sp_hyd.add_argument("--task", help="Task type boost (e.g. drafting-comms)")
     sp_hyd.add_argument("--limit", type=int, default=8, help="Max results (default: 8)")
     sp_hyd.add_argument("--json", action="store_true", help="Output structured JSON")
+    sp_hyd.add_argument("--no-nudges", action="store_true", help="Suppress Dreaming and Update nudges")
+    sp_hyd.add_argument("--offline", action="store_true", help="Do not fetch upstream updates on expired cache")
     sp_hyd.set_defaults(func=cmd_hydrate)
+
+    sp_hook = sub.add_parser("hook", help="UserPromptSubmit hook: inject compact hydrated context + Dreaming/Update nudges")
+    add_common(sp_hook)
+    sp_hook.add_argument("query", nargs="*", help="Optional prompt text (otherwise read from stdin / JSON prompt)")
+    sp_hook.add_argument("--limit", type=int, default=6, help="Max results (default: 6)")
+    sp_hook.add_argument("--json", action="store_true", help="Output JSON with additionalContext")
+    sp_hook.add_argument("--offline", action="store_true", help="Do not fetch upstream updates on expired cache")
+    sp_hook.set_defaults(func=cmd_hook)
 
     sp_mcp = sub.add_parser("mcp", help="Run stdio JSON-RPC MCP server (khudi_hydrate, khudi_append, khudi_lint)")
     add_common(sp_mcp)

@@ -76,7 +76,8 @@
     if (D.querySelector(".hub-bar")) return;
     var bar = D.createElement("nav");
     bar.className = "hub-bar"; bar.setAttribute("aria-label", "khudi");
-    bar.innerHTML = '<a class="hub-home" href="/"><span class="px-heart" aria-hidden="true"></span>khudi</a><div class="hub-crumbs"><span class="sep">›</span><span aria-current="page">wisdoms</span></div>' +
+    var crumb = (typeof location !== "undefined" && location.pathname.indexOf("/codex") === 0) ? "codex" : "wisdoms";
+    bar.innerHTML = '<a class="hub-home" href="/"><span class="px-heart" aria-hidden="true"></span>khudi</a><div class="hub-crumbs"><span class="sep">›</span><span aria-current="page">' + crumb + '</span></div>' +
       '<button type="button" class="hub-ctl" id="hub-mode"></button>' +
       '<select class="hub-ctl" id="hub-theme" aria-label="Theme"></select>' +
       '<button type="button" class="hub-ctl" id="hub-pet" title="Show or hide the companion">♥<span class="hub-lbl"> pet</span></button>';

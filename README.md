@@ -48,7 +48,7 @@ Check health, review upstream improvements, or open your local Web Hub (Wisdoms 
 ./khudi ui          # open http://127.0.0.1:8420 (Wisdoms) and /codex/ (Codex)
 ```
 
-> **Requirements &amp; restrictions:** Khudi needs an **agentic environment with local file and terminal access** (Claude Code, Claude Desktop with MCP, ChatGPT Desktop / Codex, Antigravity, Cursor, Rakazo, or T3 Code) and Python 3.9+. It does not run inside a plain browser-only chat window that cannot touch local files.
+> **Requirements &amp; restrictions:** Khudi needs an **agentic environment with local file and terminal access** (Claude Code, Cursor, Antigravity, Codex, T3 Code, Hermes, OpenClaw, Rakazo, or Claude Desktop with MCP) and Python 3.9+. It does not run inside a plain browser-only chat window that cannot touch local files.
 
 ---
 
@@ -68,9 +68,9 @@ Khudi is more than a prompt pack: **it does not try to be you, it makes you more
 
 1. **Captures your *why* across chats:** teaches your agent to log real decisions, corrections, and tastes via `khudi append`, keeping your verbatim words separate from the agent's labelled read ([Two-Voice Wisdoms](docs/02-two-voice-wisdoms.md)).
 2. **A Codex for relationships and social capital:** ships a local SQLite schema and skill for tracking source-cited people, organisations, markets, opportunities, event rooms, warm-intro paths, and gaps, paired with a read-only Web UI at `/codex/` ([Codex](packs/codex/SKILL.md)).
-3. **Structured Dreaming passes:** guides your agent through NREM consolidation (distilling raw logs into cited rules and task playbooks) and REM synthesis (proposing connections across unrelated areas of your life) ([Dreaming](docs/03-dreaming.md)).
+3. **Separate, self-reflective Dreaming passes:** runs outside live task flow over everything accumulated since the last check. NREM distils raw logs and corrections into cited rules and playbooks, while REM proposes connections across unrelated areas of your life, all driven without cron via pull-based due nudges inside `khudi hydrate` ([Dreaming](docs/03-dreaming.md)).
 4. **Learns from where it goes wrong:** during Dreaming passes and after corrections, instructs your agent to audit repeat misses, workarounds, and structural shifts and turn them into cited rules ([Verify First](agent/verify-first/SKILL.md) · [Meta-Analysis](agent/dreaming/SKILL.md)).
-5. **On-demand hydration before your agent acts:** indexes your wisdoms, playbooks, skills, and custom scripts in SQLite FTS5, and instructs your agent to retrieve the top ~1.5 KB of active, cited context via `khudi hydrate` while skipping superseded entries ([Smart Recall](agent/smart-recall/SKILL.md)).
+5. **Automatic hydration and update hints before your agent acts:** indexes your wisdoms, playbooks, skills, and custom scripts in SQLite FTS5, wires a deterministic `UserPromptSubmit` hook (`khudi hook`) in Claude Code plus always-on rules across Cursor, Antigravity, Codex, T3 Code, Hermes, OpenClaw, and Rakazo, and emits pull-based Dreaming and cached upstream update nudges without needing cron ([Smart Recall](agent/smart-recall/SKILL.md)).
 6. **Keeps tasks and systems grounded:** includes skills for tracking `open-loops.md`, grounding briefings in your ±4 day horizon when calendar tools are connected, and turning repetitive chores into small local scripts in `brain/tools/` ([Calm Attention](packs/calm-attention/SKILL.md) · [Make the Tool](docs/04-make-the-tool.md)).
 7. **Light enough to stay out of the way:** works alongside software engineering, everyday life admin, or research without locking you into a single app ([`khudi mcp`](khudilib/mcp.py)).
 8. **Psychology-aware communication:** teaches your agent to combine **STE100 clarity with DEAR/AAA narrative and empathy**, drafting in a calm, human voice while leaving final send approval to you ([Clear Writing](agent/clear-writing/SKILL.md)).
@@ -113,7 +113,7 @@ flowchart LR
 
 ## What's Included (And Fully Editable)
 
-Running `./khudi init` links skills into your installed AI tools (`~/.claude/skills`, `~/.gemini/antigravity/skills`, `~/.cursor/skills`, `~/.codex/skills`, `~/.rakazo/skills`) and seeds your private `~/.khudi/profiles/<name>/brain/` with six starter defaults and everyday packs. Everything is yours to edit, turn off, or supersede anytime.
+Running `./khudi init` projects skills and concise always-on rules into your installed AI harnesses (Claude Code, Cursor, Antigravity, Codex, T3 Code, Hermes, OpenClaw, and Rakazo), wires a `UserPromptSubmit` hook in Claude Code, and seeds your private `~/.khudi/profiles/<name>/brain/` with six starter defaults and everyday packs. Everything is yours to edit, turn off, or supersede anytime.
 
 ```mermaid
 flowchart TB
@@ -156,12 +156,13 @@ flowchart TB
 
 | Command | Purpose |
 | :--- | :--- |
-| `./khudi init [--profile name] [--dir path]` | Seeds `brain/` from [`stubs/`](stubs/), writes `khudi.toml`, indexes into SQLite FTS5, and syncs skills into detected harnesses. |
-| `./khudi sync [--all-harnesses]` | Refreshes skill links in Rakazo, Antigravity, Claude Code, Codex, and Cursor without touching `brain/`. |
+| `./khudi init [--profile name] [--dir path]` | Seeds `brain/` from [`stubs/`](stubs/), writes `khudi.toml`, indexes into SQLite FTS5, and syncs skills, always-on rules, and hooks into detected harnesses. |
+| `./khudi sync [--all-harnesses] [--no-hooks]` | Refreshes skill links, always-on rules, and hooks across all 8 supported harnesses without touching `brain/`. |
 | `./khudi update [--check \| --apply]` | Checks if Layer 1 has newer alignment improvements and lets the user accept/deny updating without touching `brain/`. |
 | `./khudi append [--file entry.md] [--dry-run]` | Validates Two-Voice structure and atomically appends one entry to `log.md`. |
 | `./khudi lint [--leak-check] [--rebase]` | Verifies entry schema, unique IDs, `supersedes:` links, L0/L1 caps, citations, SHA-256 append-only baseline, and leaks. |
-| `./khudi hydrate "<query>" [--task slug] [--limit 8]` | Queries SQLite FTS5, skips superseded entries, and returns ~1.5 KB of ranked, cited context. |
+| `./khudi hydrate "<query>" [--task slug] [--limit 8]` | Queries SQLite FTS5, skips superseded entries, and returns ~1.5 KB of ranked, cited context plus Dreaming and cached update nudges. |
+| `./khudi hook [--limit 6] [--offline]` | `UserPromptSubmit` hook entrypoint: reads prompt stdin/JSON and prints `<khudi-context>` with hydrated wisdoms and nudges. |
 | `./khudi mcp` | Runs a stdio JSON-RPC 2.0 MCP server exposing `khudi_hydrate`, `khudi_append`, and `khudi_lint`. |
 | `./khudi import <path>` | Imports ChatGPT JSON, Claude JSON, or Markdown folders into scrubbed `import-staging.md`. |
 | `./khudi ui [--port 8420]` | Launches the read-only, phone-first Two-Voice Hub (`/`) and Codex (`/codex/`) Web UI. |

@@ -11,7 +11,7 @@ When a user clones or points you at this repository and says something like *"Se
 
 ## 2. Tell the User Clearly What Starts Included (3 Plain Lines)
 Right after `init`, tell the user in plain, warm English:
-- **Where it lives:** skills are synced to their detected AI tools (Rakazo, Antigravity, Claude Code, Codex, Cursor), and their personal brain + tools live privately in `~/.khudi/profiles/<name>/brain/` (never shared if they publish skills).
+- **Where it lives:** skills, always-on rules, and hooks are synced to their detected AI tools (Claude Code, Cursor, Antigravity, Codex, T3 Code, Hermes, OpenClaw, and Rakazo), and their personal brain + tools live privately in `~/.khudi/profiles/<name>/brain/` (never shared if they publish skills).
 - **What batteries come included:** six opinionated starter nudges (*answer first, verify before speaking, draft until confirm, build tools on repeat chores, Super KISS, guard attention*), plus ready packs (**Calm Attention**, **Codex** for relationships and social capital, **Smart Shopper**, **Groceries & Meals**, and **Own Your Tech**).
 - **Everything is theirs to edit:** any starter rule, pack, or phrasing can be edited, turned off, or overruled anytime — nothing here is dogma.
 

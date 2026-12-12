@@ -2,7 +2,7 @@
 
 Read this before planning anything, and before any outward-facing work. It holds up to 15 global principles distilled from `log.md`.
 
-**Precedent, not law.** Every principle carries `From:` (citing `log.md` IDs), `Limits:`, and `Counterexample:`. When you lean on one, cite it; when a better option breaks one, explain why. Hard rules (`type: rule`) stay in their enforcing memo and are never broken without the user.
+**Precedent, not law.** Every principle carries `From:` (citing `log.md` IDs), `Limits:`, and `Counterexample:`. When you lean on one, cite it; when a better option breaks one, explain why. Hard rules (`meta: rule`) stay in their enforcing memo and are never broken without the user.
 
 **The cap of 15 is a context-budget limit, never a reason to delete.** Overflow moves down to `playbooks.md` (L1), and `log.md` keeps everything forever.
 

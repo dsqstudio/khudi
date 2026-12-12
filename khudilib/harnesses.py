@@ -1,6 +1,7 @@
-"""Harness detection and skill projection for Rakazo, Antigravity, Claude Code, Codex, and Cursor."""
+"""Harness detection, skill projection, always-on rules, and hook wiring across 8 AI harnesses."""
 from __future__ import annotations
 
+import json
 import os
 import shutil
 from dataclasses import dataclass
@@ -15,26 +16,50 @@ class HarnessSpec:
     label: str
     detect_paths: tuple[str, ...]
     skills_dir: str
+    rule_path: str
+    cursor_frontmatter: bool = False
 
 
 HARNESSES: tuple[HarnessSpec, ...] = (
-    HarnessSpec("rakazo", "Rakazo", ("~/.rakazo", "~/.config/rakazo"), "~/.rakazo/skills"),
-    HarnessSpec("antigravity", "Antigravity", ("~/.gemini/antigravity",), "~/.gemini/antigravity/skills"),
-    HarnessSpec("claude", "Claude Code", ("~/.claude",), "~/.claude/skills"),
-    HarnessSpec("codex", "Codex", ("~/.codex", "~/.agents"), "~/.codex/skills"),
-    HarnessSpec("cursor", "Cursor", ("~/.cursor",), "~/.cursor/skills"),
+    HarnessSpec("claude", "Claude Code", ("~/.claude",), "~/.claude/skills", "~/.claude/rules/khudi.md"),
+    HarnessSpec("cursor", "Cursor", ("~/.cursor",), "~/.cursor/skills", "~/.cursor/rules/khudi.mdc", True),
+    HarnessSpec(
+        "antigravity",
+        "Antigravity",
+        ("~/.gemini/antigravity", "~/.gemini/config"),
+        "~/.gemini/antigravity/skills",
+        "~/.gemini/config/rules/khudi.md",
+    ),
+    HarnessSpec("codex", "Codex", ("~/.codex", "~/.agents"), "~/.codex/skills", "~/.codex/rules/khudi.md"),
+    HarnessSpec("t3", "T3 Code", ("~/.t3", "~/.t3code", "~/.config/t3code"), "{root}/skills", "{root}/rules/khudi.md"),
+    HarnessSpec("hermes", "Hermes", ("~/.hermes", "~/.config/hermes"), "{root}/skills", "{root}/rules/khudi.md"),
+    HarnessSpec("openclaw", "OpenClaw", ("~/.openclaw", "~/.config/openclaw"), "{root}/skills", "{root}/rules/khudi.md"),
+    HarnessSpec("rakazo", "Rakazo", ("~/.rakazo", "~/.config/rakazo"), "{root}/skills", "{root}/rules/khudi.md"),
 )
+
+
+def _resolve_root(spec: HarnessSpec) -> Path:
+    for cand in spec.detect_paths:
+        p = Path(cand).expanduser()
+        if p.exists():
+            return p
+    return Path(spec.detect_paths[0]).expanduser()
+
+
+def resolve_harness_paths(spec: HarnessSpec) -> tuple[bool, Path, Path]:
+    """Return (detected, skills_dir, rule_file) for a harness spec."""
+    detected = any(Path(p).expanduser().exists() for p in spec.detect_paths)
+    root = str(_resolve_root(spec))
+    skills_dir = Path(spec.skills_dir.replace("{root}", root)).expanduser()
+    rule_file = Path(spec.rule_path.replace("{root}", root)).expanduser()
+    return detected, skills_dir, rule_file
 
 
 def detect_harnesses() -> list[tuple[HarnessSpec, bool, Path]]:
     """Return [(spec, detected, resolved_skills_dir)] for known harnesses."""
     out: list[tuple[HarnessSpec, bool, Path]] = []
     for spec in HARNESSES:
-        found = any(Path(p).expanduser().exists() for p in spec.detect_paths)
-        # Prefer ~/.config/rakazo/skills if ~/.config/rakazo exists and ~/.rakazo doesn't
-        sdir = Path(spec.skills_dir).expanduser()
-        if spec.id == "rakazo" and not Path("~/.rakazo").expanduser().exists() and Path("~/.config/rakazo").expanduser().exists():
-            sdir = Path("~/.config/rakazo/skills").expanduser()
+        found, sdir, _ = resolve_harness_paths(spec)
         out.append((spec, found, sdir))
     return out
 
@@ -53,18 +78,86 @@ def collect_skill_folders(packs: list[str] | None = None) -> list[tuple[str, Pat
     return skills
 
 
+def render_always_on_rule(khudi_bin: Path, *, cursor_frontmatter: bool = False) -> str:
+    """Render concise always-on alignment rule referencing the local khudi binary."""
+    header = (
+        "---\n"
+        "description: Khudi always-on alignment — hydrate active rules/wisdoms before acting and surface Dreaming/Update nudges.\n"
+        "alwaysApply: true\n"
+        "---\n\n"
+        if cursor_frontmatter
+        else ""
+    )
+    return (
+        header
+        + "# Khudi Alignment Rule\n\n"
+        + f"1. **Hydrate before acting:** before planning, drafting, or recommending, run `{khudi_bin} hydrate \"<topic>\" --limit 8` (or call MCP `khudi_hydrate`) if a hook has not already injected `<khudi-context>`.\n"
+        + "2. **Respect active rules:** never break an active `meta: rule` entry without explicit user instruction in the current turn, and cite `YYYY-MM-DD-slug` IDs you lean on.\n"
+        + "3. **Dreaming is separate and self-reflective:** if `[khudi] Dreaming due` appears, never run Dreaming inline during live work; offer a dedicated reflection pass (`agent/dreaming/SKILL.md`) over everything since the last check.\n"
+        + f"4. **Update hints:** if `[khudi] Update available` appears, tell the user what changed and ask before running `{khudi_bin} update --apply`.\n"
+    )
+
+
+def install_claude_hook(settings_path: Path, khudi_bin: Path) -> bool:
+    """Idempotently wire UserPromptSubmit -> `<khudi> hook` in Claude Code settings.json."""
+    data: dict = {}
+    if settings_path.exists():
+        try:
+            loaded = json.loads(settings_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return False
+        if not isinstance(loaded, dict):
+            return False
+        data = loaded
+
+    hooks = data.setdefault("hooks", {})
+    if not isinstance(hooks, dict):
+        return False
+    ups = hooks.setdefault("UserPromptSubmit", [])
+    if not isinstance(ups, list):
+        return False
+
+    cmd_str = f"{khudi_bin} hook"
+    for entry in ups:
+        if not isinstance(entry, dict):
+            continue
+        if "khudi hook" in str(entry.get("command", "")):
+            return True
+        nested = entry.get("hooks")
+        if isinstance(nested, list):
+            for sub in nested:
+                if isinstance(sub, dict) and "khudi hook" in str(sub.get("command", "")):
+                    return True
+
+    ups.append({"matcher": "", "hooks": [{"type": "command", "command": cmd_str}]})
+    settings_path.parent.mkdir(parents=True, exist_ok=True)
+    settings_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    return True
+
+
 def sync_skills_to_harnesses(
     packs: list[str] | None = None,
     *,
     force_all: bool = False,
+    install_hooks: bool = True,
 ) -> dict[str, dict]:
-    """Project skills via symlinks (with copy fallback) into detected harnesses without touching brain/."""
+    """Project skills, always-on rules, and hooks into detected harnesses without touching brain/."""
     skills = collect_skill_folders(packs)
+    khudi_bin = (REPO_ROOT / "khudi").resolve()
     report: dict[str, dict] = {}
-    for spec, detected, skills_dir in detect_harnesses():
+    for spec in HARNESSES:
+        detected, skills_dir, rule_file = resolve_harness_paths(spec)
         if not detected and not force_all:
-            report[spec.id] = {"label": spec.label, "detected": False, "synced": 0, "path": str(skills_dir)}
+            report[spec.id] = {
+                "label": spec.label,
+                "detected": False,
+                "synced": 0,
+                "path": str(skills_dir),
+                "rule_path": str(rule_file),
+                "hook_installed": False,
+            }
             continue
+
         skills_dir.mkdir(parents=True, exist_ok=True)
         count = 0
         mode = "symlink"
@@ -83,11 +176,26 @@ def sync_skills_to_harnesses(
                 shutil.copytree(src_dir, dst)
                 mode = "copy"
             count += 1
+
+        rule_written = False
+        hook_ok = False
+        if install_hooks:
+            rule_file.parent.mkdir(parents=True, exist_ok=True)
+            rule_file.write_text(
+                render_always_on_rule(khudi_bin, cursor_frontmatter=spec.cursor_frontmatter),
+                encoding="utf-8",
+            )
+            rule_written = True
+            if spec.id == "claude":
+                hook_ok = install_claude_hook(_resolve_root(spec) / "settings.json", khudi_bin)
+
         report[spec.id] = {
             "label": spec.label,
             "detected": True,
             "synced": count,
             "mode": mode,
             "path": str(skills_dir),
+            "rule_path": str(rule_file) if rule_written else "",
+            "hook_installed": hook_ok,
         }
     return report

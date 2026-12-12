@@ -1,0 +1,176 @@
+"""Unit tests for pull-based Dreaming nudges, cached update hints, `./khudi hook`, and 8-harness wiring."""
+from __future__ import annotations
+
+import datetime
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT))
+
+from khudilib.harnesses import HARNESSES, sync_skills_to_harnesses  # noqa: E402
+from khudilib.nudges import cached_update_status, dreaming_status  # noqa: E402
+
+
+class TestNudgesAndHooks(unittest.TestCase):
+    def test_dreaming_status_thresholds(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="khudi-drm-") as tmp:
+            brain = Path(tmp) / "brain"
+            brain.mkdir()
+            (brain / "dreams.md").write_text("# Dreams\n\n## 2026-12-01 · Seed\n- initial\n", encoding="utf-8")
+            (brain / "log.md").write_text(
+                "# Log\n\n### 2026-01-01-starter-one · Starter\n"
+                "meta: rule · task: global · lanes: all · tags: starter · people: — · status: active\n"
+                "by: khudi · source: starter · supersedes: —\n\n"
+                "quote: house text\n**Call:** starter.\n**Read:** *House text.*\n",
+                encoding="utf-8",
+            )
+
+            st0 = dreaming_status(brain, today=datetime.date(2026, 12, 10))
+            self.assertFalse(st0["due"])
+            self.assertEqual(st0["new_entries"], 0)
+
+            # One new entry 9 days after last dream (>= 7 days) triggers due nudge
+            with (brain / "log.md").open("a", encoding="utf-8") as fh:
+                fh.write(
+                    "\n### 2026-12-02-short-brief · Keep updates crisp\n"
+                    "meta: decision · task: global · lanes: all · tags: prose · people: — · status: active\n"
+                    'by: tester · source: chat · supersedes: —\n\n> "Keep updates crisp" — User\n'
+                    "**Call:** Answer first.\n**Read:** *Tester's read, interpretation.*\n"
+                )
+            st1 = dreaming_status(brain, today=datetime.date(2026, 12, 10))
+            self.assertTrue(st1["due"])
+            self.assertIn("[khudi] Dreaming due", st1["message"])
+            self.assertIn("separate self-reflective", st1["message"])
+
+            # Fresh dream pass today clears due state
+            with (brain / "dreams.md").open("a", encoding="utf-8") as fh:
+                fh.write("\n## 2026-12-10 · Weekly pass\n- tidy\n")
+            st2 = dreaming_status(brain, today=datetime.date(2026, 12, 10))
+            self.assertFalse(st2["due"])
+            self.assertEqual(st2["new_entries"], 0)
+
+    def test_cached_update_status_ttl_and_remote_detection(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="khudi-updc-") as tmp:
+            t = Path(tmp)
+            bare = t / "remote.git"
+            seed = t / "seed"
+            clone = t / "clone"
+            cache = t / "update-check.json"
+
+            subprocess.run(["git", "init", "--bare", "-b", "main", str(bare)], check=True, capture_output=True)
+            subprocess.run(["git", "clone", str(bare), str(seed)], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(seed), "config", "user.email", "test@example.com"], check=True)
+            subprocess.run(["git", "-C", str(seed), "config", "user.name", "Tester"], check=True)
+            (seed / "f.txt").write_text("v1\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(seed), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(seed), "commit", "-m", "init"], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(seed), "push", "-u", "origin", "main"], check=True, capture_output=True)
+            subprocess.run(["git", "clone", str(bare), str(clone)], check=True, capture_output=True)
+
+            # Warm cache as up-to-date
+            u0 = cached_update_status(clone, cache_path=cache, ttl_seconds=86400)
+            self.assertEqual(u0["status"], "up-to-date")
+            self.assertEqual(u0["message"], "")
+
+            # Push upstream commit, but cache within TTL stays cached until ttl=0
+            (seed / "f.txt").write_text("v2\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(seed), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(seed), "commit", "-m", "v2"], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(seed), "push"], check=True, capture_output=True)
+
+            u1 = cached_update_status(clone, cache_path=cache, ttl_seconds=86400)
+            self.assertEqual(u1["status"], "up-to-date")
+
+            u2 = cached_update_status(clone, cache_path=cache, ttl_seconds=0)
+            self.assertEqual(u2["status"], "update-available")
+            self.assertIn("[khudi] Update available", u2["message"])
+
+    def test_all_eight_harnesses_rules_and_claude_hook(self) -> None:
+        self.assertEqual(
+            [h.id for h in HARNESSES],
+            ["claude", "cursor", "antigravity", "codex", "t3", "hermes", "openclaw", "rakazo"],
+        )
+        with tempfile.TemporaryDirectory(prefix="khudi-allh-") as tmp:
+            home = Path(tmp)
+            old_home = os.environ.get("HOME")
+            try:
+                os.environ["HOME"] = str(home)
+                # Pre-create Claude settings.json with unrelated key to confirm preservation + idempotency
+                (home / ".claude").mkdir(parents=True)
+                (home / ".claude/settings.json").write_text(json.dumps({"model": "sonnet"}), encoding="utf-8")
+
+                rep1 = sync_skills_to_harnesses(["agent", "packs"], force_all=True, install_hooks=True)
+                self.assertEqual(set(rep1.keys()), {h.id for h in HARNESSES})
+                self.assertTrue((home / ".cursor/rules/khudi.mdc").is_file())
+                self.assertIn("alwaysApply: true", (home / ".cursor/rules/khudi.mdc").read_text(encoding="utf-8"))
+                self.assertTrue((home / ".gemini/config/rules/khudi.md").is_file())
+                self.assertTrue((home / ".codex/rules/khudi.md").is_file())
+                self.assertTrue((home / ".t3/rules/khudi.md").is_file())
+                self.assertTrue((home / ".hermes/rules/khudi.md").is_file())
+                self.assertTrue((home / ".openclaw/rules/khudi.md").is_file())
+                self.assertTrue((home / ".rakazo/rules/khudi.md").is_file())
+
+                settings = json.loads((home / ".claude/settings.json").read_text(encoding="utf-8"))
+                self.assertEqual(settings["model"], "sonnet")
+                self.assertEqual(len(settings["hooks"]["UserPromptSubmit"]), 1)
+                self.assertIn("hook", settings["hooks"]["UserPromptSubmit"][0]["hooks"][0]["command"])
+
+                # Second sync must remain idempotent (no duplicate UserPromptSubmit hook)
+                sync_skills_to_harnesses(["agent", "packs"], force_all=True, install_hooks=True)
+                settings2 = json.loads((home / ".claude/settings.json").read_text(encoding="utf-8"))
+                self.assertEqual(len(settings2["hooks"]["UserPromptSubmit"]), 1)
+            finally:
+                if old_home is not None:
+                    os.environ["HOME"] = old_home
+
+    def test_khudi_hook_cli(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="khudi-hook-") as tmp:
+            home = Path(tmp)
+            env = {
+                **os.environ,
+                "HOME": str(home),
+                "KHUDI_HOME": str(home / ".khudi"),
+                "XDG_DATA_HOME": str(home / ".local/share"),
+                "KHUDI_NO_UPDATE_CHECK": "1",
+            }
+            # Before init: hook must exit 0 silently so it never blocks a prompt
+            r0 = subprocess.run(
+                [str(REPO_ROOT / "khudi"), "hook", "--offline"],
+                input=json.dumps({"prompt": "help me write an email"}),
+                capture_output=True,
+                text=True,
+                env=env,
+                timeout=20,
+            )
+            self.assertEqual(r0.returncode, 0)
+            self.assertEqual(r0.stdout, "")
+
+            subprocess.run(
+                [str(REPO_ROOT / "khudi"), "init", "--profile", "p1"],
+                capture_output=True,
+                text=True,
+                env=env,
+                check=True,
+                timeout=20,
+            )
+            r1 = subprocess.run(
+                [str(REPO_ROOT / "khudi"), "hook", "--profile", "p1", "--offline"],
+                input=json.dumps({"prompt": "verify sources before speaking"}),
+                capture_output=True,
+                text=True,
+                env=env,
+                timeout=20,
+            )
+            self.assertEqual(r1.returncode, 0, msg=r1.stderr)
+            self.assertIn("<khudi-context>", r1.stdout)
+            self.assertIn("</khudi-context>", r1.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

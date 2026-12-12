@@ -1,7 +1,7 @@
 # 06 · Onboarding (30 Seconds to Start)
 
 ## Option 1 — Paste One Prompt Into Any Agentic Tool
-Already inside an agentic tool with local file and terminal access (Claude Code, Claude Desktop with MCP, ChatGPT Desktop / Codex, Antigravity, Cursor, Rakazo, or T3 Code)? Copy this prompt:
+Already inside an agentic tool with local file and terminal access (Claude Code, Cursor, Antigravity, Codex, T3 Code, Hermes, OpenClaw, Rakazo, or Claude Desktop with MCP)? Copy this prompt:
 
 > **Clone `https://github.com/dsqstudio/khudi`, inspect it carefully and see how it will work for me. If it works for my environment and will help, set it up for me.**
 
@@ -20,6 +20,15 @@ Check your environment or upstream improvements any time with:
 ./khudi doctor
 ./khudi update
 ```
+
+## Automatic Hydration & Cron-Free Nudges (`khudi hook` & `khudi sync`)
+Running `./khudi init` or `./khudi sync` projects always-on alignment rules (`khudi.mdc` / `khudi.md`) across all 8 supported harnesses and wires a `UserPromptSubmit` hook (`./khudi hook`) in Claude Code (`~/.claude/settings.json`).
+
+Whenever `khudi hook`, `khudi hydrate`, or MCP `khudi_hydrate` runs, Khudi also checks:
+- Whether a separate, self-reflective **Dreaming** pass is due (7+ days or 5+ new `log.md` entries since the last pass in `dreams.md`).
+- Whether upstream Layer 1 has newer commits via a daily cached check (`~/.khudi/update-check.json`).
+
+If either is due, it emits a single footer nudge so you do not need cron or background daemons on non-Rakazo setups.
 
 ## Bring Your Past With You (`khudi import`)
 Don't throw away months of context trapped inside old chat histories:

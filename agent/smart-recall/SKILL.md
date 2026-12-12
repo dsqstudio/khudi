@@ -17,7 +17,7 @@ The cap of 15 principles in `WISDOM.md` is a context-budget limit, not a memory 
    ```bash
    khudi hydrate "<your question or topic>" --task <task-slug> --limit 8
    ```
-   - `SQLiteFTSStore` scores matches using FTS5 BM25 relevance + gentle recency + task/tag boost + importance (`rule` and `wisdom` outrank `taste`), while **automatically skipping `status: superseded` entries**.
+   - `SQLiteFTSStore` scores matches using FTS5 BM25 relevance + task/tag boost + importance (`rule` and `wisdom` outrank `taste`; recency decay is off by default so old locked rules never fade and date breaks ties only), while **automatically skipping `status: superseded` entries**.
    - Returns compact (~1.5 KB) context with exact IDs and citations.
 
 ## Fallback & manual trace
@@ -29,5 +29,5 @@ The cap of 15 principles in `WISDOM.md` is a context-budget limit, not a memory 
 ## Citation & departure rule
 - **Cite** the `YYYY-MM-DD-slug` IDs you lean on in reasoning or handoffs.
 - **Say why** when you depart from a `wisdom`, `decision`, or `taste` entry (precedent, not dogma).
-- **Never depart** from an active `type: rule` entry without the user's explicit instruction in the current turn.
+- **Never depart** from an active `meta: rule` entry without the user's explicit instruction in the current turn.
 - **Nexus verify:** a log entry is a pointer; open its `source:` before acting on high-stakes or outward calls.

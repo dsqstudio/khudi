@@ -11,6 +11,8 @@ description: >-
 
 Raw logs capture every moment; Dreaming turns raw episodes into structured, retrievable judgement without losing detail. Run weekly (for example Sunday evening local time), the same day after any correction or rule lock, and after `khudi import` (**Seed Dreaming**).
 
+**Separate, self-reflective pass:** never run Dreaming inline in the middle of live task work. Dreaming is a dedicated reflection pass over everything since the last check (new `log.md` entries, transcripts, corrections, and friction) so live execution stays crisp and uncluttered.
+
 ## Phase 1 — NREM Consolidation (organise, verify, meta-analyse)
 Input: new `log.md` entries since the last pass, plus a full scan for clashes or drift.
 
@@ -72,4 +74,4 @@ When running a weekly Dreaming pass, a post-correction tidy, or Seed Dreaming on
 1. Write one dated `## YYYY-MM-DD …` block in `dreams.md` listing: added entries, `index.md` updates, `playbooks.md` changes, overruled/distinguished cases, unresolved tensions, and REM proposals.
 2. Run `khudi lint` and confirm exit `0` (clean).
 3. Refresh retrieval with `khudi hydrate "sanity check"` so the FTS5 index reflects the updated files.
-4. **Vector upgrade trigger:** stdlib FTS5 is fast and dependency-free for hundreds of entries. Run a monthly 10-task recall spot-check; once `log.md` exceeds ~500 entries **or** ≥2 out of 10 relevant entries are missed by FTS5, enable the optional `sqlite-vec` hook in `khudilib/store.py`.
+4. **Vector upgrade trigger:** stdlib FTS5 is fast and dependency-free for hundreds of entries. Run a monthly 10-task recall spot-check; once `log.md` exceeds ~500 entries **or** ≥2 out of 10 relevant entries are missed by FTS5, implement or enable a vector backend behind the `BrainStore` interface in `khudilib/store.py`.

@@ -9,7 +9,8 @@ import sys
 from pathlib import Path
 
 from .config import REPO_ROOT, config_path, khudi_home, resolve_paths
-from .harnesses import detect_harnesses
+from .harnesses import HARNESSES, resolve_harness_paths
+from .nudges import dreaming_status
 from .store import sqlite_vec_available
 from .updater import check_update
 from .wisdoms import lint as run_lint
@@ -84,14 +85,24 @@ def run_doctor(profile: str | None = None, dir_override: str | None = None) -> t
     lines.append(f"[{'ok' if db_path.exists() else 'info'}] FTS5 index DB: {db_path} ({'warm' if db_path.exists() else 'will build on first hydrate'})")
 
     detected_list = []
-    for spec, detected, sdir in detect_harnesses():
+    for spec in HARNESSES:
+        detected, sdir, rule_file = resolve_harness_paths(spec)
         if detected:
             synced = len(list(sdir.glob("khudi-*"))) if sdir.is_dir() else 0
-            detected_list.append(f"{spec.label} ({synced} skills)")
+            rule_flag = "+rule" if rule_file.is_file() else ""
+            hook_flag = "+hook" if spec.id == "claude" and (rule_file.parent.parent / "settings.json").is_file() else ""
+            detected_list.append(f"{spec.label} ({synced} skills{rule_flag}{hook_flag})")
     if detected_list:
         lines.append(f"[ok] Harnesses: {', '.join(detected_list)}")
     else:
-        lines.append("[info] Harnesses: none auto-detected (~/.claude, ~/.codex, ~/.cursor, ~/.gemini/antigravity, ~/.rakazo)")
+        lines.append("[info] Harnesses: none auto-detected (~/.claude, ~/.cursor, ~/.gemini/antigravity, ~/.codex, ~/.t3, ~/.hermes, ~/.openclaw, ~/.rakazo)")
+
+    if brain_dir.is_dir():
+        dr = dreaming_status(brain_dir)
+        if dr["due"]:
+            lines.append(f"[info] Dreaming: due ({dr['last_dream'] or 'none yet'}, {dr['new_entries']} new log entries)")
+        else:
+            lines.append(f"[ok] Dreaming: {dr['last_dream'] or 'clean'} ({dr['new_entries']} new since last pass)")
 
     bk_state, bk_msg = _backup_status(brain_dir)
     lines.append(f"[{bk_state}] Backup: {bk_msg}")
