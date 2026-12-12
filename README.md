@@ -163,10 +163,10 @@ flowchart TB
 | `./khudi lint [--leak-check] [--rebase]` | Verifies entry schema, unique IDs, `supersedes:` links, L0/L1 caps, citations, SHA-256 append-only baseline, and leaks. |
 | `./khudi hydrate "<query>" [--task slug] [--limit 8]` | Queries SQLite FTS5, skips superseded entries, and returns ~1.5 KB of ranked, cited context plus Dreaming and cached update nudges. |
 | `./khudi hook [--limit 6] [--offline]` | `UserPromptSubmit` hook entrypoint: reads prompt stdin/JSON and prints `<khudi-context>` with hydrated wisdoms and nudges. |
-| `./khudi codex <subcommand>` | Manage `codex.sqlite`: `init`, `person-add`, `org-add`, `room-add`, `edge-add`, `touch`, `stage-set`, `stage-confirm`, `brief`, `intro` (Dijkstra), `gaps`, `dnc-add`, `forget`. |
+| `./khudi codex <subcommand>` | Manage `codex.sqlite`: `init`, `person-add`, `org-add`, `room-add`, `edge-add`, `touch`, `stage-set`, `stage-confirm`, `brief`, `intro` (Dijkstra), `gaps`, `enrich`, `import`, `merge-queue`, `merge`, `dnc-add`, `forget`. |
 | `./khudi mcp` | Runs a stdio JSON-RPC 2.0 MCP server exposing `khudi_hydrate`, `khudi_append`, and `khudi_lint`. |
 | `./khudi import <path>` | Imports ChatGPT JSON, Claude JSON, or Markdown folders into scrubbed `import-staging.md`. |
-| `./khudi ui [--port 8420]` | Launches the read-only, phone-first Two-Voice Hub (`/`), 6-tab Codex (`/codex/`), and Social Loop (`/social/`). |
+| `./khudi ui [--port 8420]` | Launches the read-only, phone-first Hub Launcher (`/`), Wisdoms (`/wisdoms/`), 6-tab Codex (`/codex/`), and Social Loop (`/social/`). |
 | `./khudi doctor` | Checks Python 3, SQLite FTS5, harnesses, `brain/` health, `khudi lint`, backup freshness, and update status. |
 
 </details>

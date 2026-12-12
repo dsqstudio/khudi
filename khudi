@@ -19,10 +19,14 @@ from khudilib.codex import (
     confirm_stage,
     dnc_add,
     dnc_check,
+    enrich_entity,
     find_gaps,
     forget_person,
+    import_people_file,
     init_codex,
+    list_merge_queue,
     log_touch,
+    merge_people,
     person_brief,
     set_stage,
     shortest_paths,
@@ -463,6 +467,38 @@ def cmd_codex(args: argparse.Namespace) -> int:
             res = forget_person(brain_dir, args.person, reason=args.reason)
             print(json.dumps(res))
             return 0
+        if subcmd == "enrich":
+            res = enrich_entity(brain_dir, args.entity, adapter=args.adapter, url=args.url, dry_run=args.dry_run)
+            if args.json:
+                print(json.dumps(res, indent=2))
+            else:
+                print(f"enriched {res['name']} via {res['adapter']} ({len(res['facts'])} fact(s))")
+                for f in res["facts"]:
+                    print(f"  {f['field']}: {f['value']} [{f['source_url']}]")
+            return 0
+        if subcmd == "import":
+            res = import_people_file(brain_dir, Path(args.path))
+            if args.json:
+                print(json.dumps(res, indent=2))
+            else:
+                print(f"imported={res['imported']} rejected={res['rejected']} merge_queued={res['merge_queued']}")
+                if res.get("rejects_file"):
+                    print(f"  rejects: {res['rejects_file']}")
+            return 0
+        if subcmd == "merge-queue":
+            rows = list_merge_queue(brain_dir)
+            if args.json:
+                print(json.dumps(rows, indent=2))
+            elif not rows:
+                print("merge-queue: empty")
+            else:
+                for r in rows:
+                    print(f"#{r['id']} {r['left_name']} ({r['left_id']}) <-> {r['right_name']} ({r['right_id']}) · score {r['score']} · {r['reason']}")
+            return 0
+        if subcmd == "merge":
+            res = merge_people(brain_dir, args.keep, args.drop, source=args.source)
+            print(json.dumps(res))
+            return 0
     except CodexError as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
@@ -665,6 +701,29 @@ def build_parser() -> argparse.ArgumentParser:
     add_cx_common(c_forget)
     c_forget.add_argument("person")
     c_forget.add_argument("--reason", default="request")
+
+    c_enr = cx_sub.add_parser("enrich", help="Enrich an entity via polite webfetch (robots.txt aware) or wayback CDX")
+    add_cx_common(c_enr)
+    c_enr.add_argument("entity")
+    c_enr.add_argument("--adapter", required=True, choices=("webfetch", "wayback"))
+    c_enr.add_argument("--url", default="")
+    c_enr.add_argument("--dry-run", action="store_true")
+    c_enr.add_argument("--json", action="store_true")
+
+    c_imp = cx_sub.add_parser("import", help="Bulk-import CSV or JSONL people with mandatory source_url and .rejects.csv")
+    add_cx_common(c_imp)
+    c_imp.add_argument("path")
+    c_imp.add_argument("--json", action="store_true")
+
+    c_mq = cx_sub.add_parser("merge-queue", help="List open fuzzy duplicate candidates awaiting explicit review")
+    add_cx_common(c_mq)
+    c_mq.add_argument("--json", action="store_true")
+
+    c_mrg = cx_sub.add_parser("merge", help="Explicitly merge DROP person into KEEP person")
+    add_cx_common(c_mrg)
+    c_mrg.add_argument("keep")
+    c_mrg.add_argument("drop")
+    c_mrg.add_argument("--source", required=True)
 
     sp_cx.set_defaults(func=cmd_codex)
 

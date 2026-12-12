@@ -48,6 +48,13 @@ Initialise once per profile (uses `packs/codex/schema.sql`, SQLite WAL mode, and
 ./khudi codex stage-set "Jordan Lee" --stage met --source "user-said"       # lands as candidate
 ./khudi codex stage-confirm 1 --source "user-said"                         # user confirms
 ./khudi codex forget "Person Name" --reason request                        # hard-delete + dnc_hash tombstone
+
+# Polite enrichment, bulk CSV/JSONL import & explicit dedup (never silent)
+./khudi codex enrich "Harbour Lab" --adapter webfetch --dry-run
+./khudi codex enrich "Harbour Lab" --adapter wayback
+./khudi codex import people.csv                                            # writes unsourced/DNC rows to .rejects.csv
+./khudi codex merge-queue
+./khudi codex merge "Keep Name" "Drop Name" --source "user-said"
 ```
 
 ---

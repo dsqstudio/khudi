@@ -16,6 +16,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
+from khudilib.codex import CodexError, add_org, add_person, dnc_add, enrich_entity, import_people_file, list_merge_queue, log_touch, merge_people, person_brief  # noqa: E402
 from khudilib.server import KhudiUIHandler  # noqa: E402
 
 
@@ -175,6 +176,65 @@ class TestCodexAndHub(unittest.TestCase):
 
             r_readd = self._cli(env, "codex", "person-add", "--profile", "p1", "--name", "Sam Example", "--source", "user-said", check=False)
             self.assertEqual(r_readd.returncode, 2)
+
+    def test_codex_import_merge_queue_and_enrich(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="khudi-osint-") as tmp:
+            t = Path(tmp)
+            brain = t / "brain"
+            brain.mkdir()
+            dnc_add(brain, kind="name", value="Blocked Person", reason="opt-out")
+            add_person(brain, name="Taylor Smith", org="Harbour Lab", source="user-said")
+
+            # Bulk CSV with 1 valid fuzzy match ("Taylor Smyth"), 1 unsourced reject, 1 DNC reject
+            csv_path = t / "contacts.csv"
+            csv_path.write_text(
+                "name,org,title,source_url,email\n"
+                "Taylor Smyth,Harbour Lab,Researcher,https://example.org/taylor,\n"
+                "No Source,,,\n"
+                "Blocked Person,Org,Role,https://example.org/b,\n",
+                encoding="utf-8",
+            )
+            res = import_people_file(brain, csv_path)
+            self.assertEqual(res["imported"], 1)
+            self.assertEqual(res["rejected"], 2)
+            self.assertEqual(res["merge_queued"], 1)
+            rej_txt = Path(res["rejects_file"]).read_text(encoding="utf-8")
+            self.assertIn("missing source_url", rej_txt)
+            self.assertIn("dnc_hash suppressed", rej_txt)
+
+            mq = list_merge_queue(brain)
+            self.assertEqual(len(mq), 1)
+            log_touch(brain, person="Taylor Smyth", channel="coffee", summary="Workshop chat", source="user-said")
+
+            mres = merge_people(brain, "Taylor Smith", "Taylor Smyth", source="user-said")
+            self.assertEqual(mres["kept"], "Taylor Smith")
+            self.assertEqual(list_merge_queue(brain), [])
+            brief = person_brief(brain, "Taylor Smith")
+            self.assertEqual(len(brief["touches"]), 1)
+
+            # Polite offline mock enrichment (webfetch, wayback, dry_run, and blocked host)
+            oid = add_org(brain, name="River Lab", website="https://example.org/river", source="user-said")
+            self.assertTrue(oid.startswith("o_"))
+
+            def fake_fetch(url: str) -> tuple[int, str]:
+                if "archive.org/wayback" in url:
+                    return 200, json.dumps(
+                        {"archived_snapshots": {"closest": {"available": True, "url": "https://web.archive.org/web/2026/example", "timestamp": "20260501"}}}
+                    )
+                return 200, "<html><head><title>River Lab Research</title><meta name='description' content='Independent tooling.'></head></html>"
+
+            dry = enrich_entity(brain, "River Lab", adapter="webfetch", dry_run=True, fetcher=fake_fetch)
+            self.assertTrue(dry["dry_run"])
+            self.assertEqual(len(dry["facts"]), 2)
+
+            live = enrich_entity(brain, "River Lab", adapter="webfetch", fetcher=fake_fetch)
+            self.assertEqual(live["facts"][0]["value"], "River Lab Research")
+
+            wb = enrich_entity(brain, "River Lab", adapter="wayback", fetcher=fake_fetch)
+            self.assertEqual(wb["facts"][0]["field"], "wayback.closest")
+
+            with self.assertRaises(CodexError):
+                enrich_entity(brain, "River Lab", adapter="webfetch", url="https://www.linkedin.com/in/example", fetcher=fake_fetch)
 
 
 if __name__ == "__main__":

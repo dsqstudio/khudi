@@ -2,15 +2,22 @@
 from __future__ import annotations
 
 import contextlib
+import csv
 import datetime
+import difflib
 import fcntl
 import hashlib
 import heapq
+import html.parser
 import json
 import re
 import sqlite3
+import urllib.error
+import urllib.parse
+import urllib.request
+import urllib.robotparser
 from pathlib import Path
-from typing import Iterator
+from typing import Callable, Iterator
 
 from .config import REPO_ROOT
 
@@ -18,6 +25,8 @@ SCHEMA_PATH = REPO_ROOT / "packs" / "codex" / "schema.sql"
 CONFIDENCE_MULT = {"confirmed": 1.0, "inferred": 1.3, "candidate": 1.6}
 VALID_STAGES = {"catalogued", "warm", "met", "active", "paused", "outcome"}
 DIRECT_STAGES = {"catalogued", "warm", "paused"}
+BLOCKED_ENRICH_HOSTS = ("linkedin.com", "facebook.com", "instagram.com", "x.com", "twitter.com")
+POLITE_UA = "KhudiCodex/0.3 (+https://github.com/dsqstudio/khudi)"
 
 
 class CodexError(RuntimeError):
@@ -750,6 +759,16 @@ def export_codex_snapshot(brain_dir: Path) -> dict:
                 "WHERE ph.status = 'candidate' AND e.deleted_at IS NULL ORDER BY ph.recorded_at DESC LIMIT 100"
             ).fetchall()
         ]
+        merge_q = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT mq.id, mq.left_id, el.name AS left_name, mq.right_id, er.name AS right_name, "
+                "mq.score, mq.reason, mq.status "
+                "FROM merge_queue mq JOIN entity el ON el.id = mq.left_id JOIN entity er ON er.id = mq.right_id "
+                "WHERE mq.status = 'open' AND el.deleted_at IS NULL AND er.deleted_at IS NULL "
+                "ORDER BY mq.score DESC, mq.id ASC LIMIT 100"
+            ).fetchall()
+        ]
         pipeline = [
             dict(r)
             for r in conn.execute(
@@ -769,6 +788,7 @@ def export_codex_snapshot(brain_dir: Path) -> dict:
             "intros": len(intros),
             "gaps": len(gaps),
             "pending_stages": len(pending_stages),
+            "merge_queue": len(merge_q),
             "dnc_hashes": dnc_count,
         }
         return {
@@ -780,6 +800,7 @@ def export_codex_snapshot(brain_dir: Path) -> dict:
             "touches": touches,
             "pipeline": pipeline,
             "pending_stages": pending_stages,
+            "merge_queue": merge_q,
             "intros": intros,
             "gaps": gaps,
         }
@@ -811,4 +832,318 @@ def export_social_loop(brain_dir: Path) -> dict:
         "options": options[:40],
         "wins": wins[:40],
         "recent_touches": snap["touches"][:30],
+    }
+
+
+class _MetaHTMLParser(html.parser.HTMLParser):
+    """Extract <title> and <meta name/property='description|og:description'> cleanly."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._in_title = False
+        self.title_parts: list[str] = []
+        self.description = ""
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        t = tag.lower()
+        if t == "title":
+            self._in_title = True
+        elif t == "meta" and not self.description:
+            amap = {k.lower(): (v or "") for k, v in attrs}
+            key = (amap.get("name") or amap.get("property") or "").strip().lower()
+            if key in {"description", "og:description"} and amap.get("content", "").strip():
+                self.description = " ".join(amap["content"].split())
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag.lower() == "title":
+            self._in_title = False
+
+    def handle_data(self, data: str) -> None:
+        if self._in_title:
+            self.title_parts.append(data)
+
+    @property
+    def title(self) -> str:
+        return " ".join("".join(self.title_parts).split())
+
+
+def _validate_public_url(raw_url: str) -> str:
+    u = raw_url.strip()
+    parsed = urllib.parse.urlparse(u)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        raise CodexError(f"invalid or non-http(s) URL for enrichment: {raw_url}")
+    host = (parsed.hostname or "").lower()
+    if any(host == b or host.endswith("." + b) for b in BLOCKED_ENRICH_HOSTS):
+        raise CodexError(f"refused: automated enrichment does not query {host}")
+    return u
+
+
+def _default_fetch(url: str, *, timeout: int = 8) -> tuple[int, str]:
+    req = urllib.request.Request(url, headers={"User-Agent": POLITE_UA})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        raw = resp.read(262144).decode("utf-8", errors="replace")
+        return int(resp.status), raw
+
+
+def enrich_entity(
+    brain_dir: Path,
+    query: str,
+    *,
+    adapter: str,
+    url: str = "",
+    dry_run: bool = False,
+    timeout: int = 8,
+    actor: str = "cli",
+    fetcher: Callable[[str], tuple[int, str]] | None = None,
+) -> dict:
+    """Enrich an entity via polite webfetch (robots.txt aware) or Wayback CDX strictly outside write locks."""
+    if adapter not in {"webfetch", "wayback"}:
+        raise CodexError(f"unknown adapter '{adapter}'; expected webfetch or wayback")
+
+    conn = _read_conn(brain_dir)
+    if conn is None:
+        raise CodexError("codex.sqlite not initialised yet")
+    try:
+        eid, ekind, ename = _resolve_entity_in_conn(conn, query)
+        target_url = url.strip()
+        if not target_url:
+            if ekind == "person":
+                row = conn.execute("SELECT profile_url FROM person WHERE id = ?", (eid,)).fetchone()
+                target_url = (row["profile_url"] or "") if row else ""
+            elif ekind == "org":
+                row = conn.execute("SELECT website FROM org WHERE id = ?", (eid,)).fetchone()
+                target_url = (row["website"] or "") if row else ""
+            elif ekind == "event_room":
+                row = conn.execute("SELECT url FROM event_room WHERE id = ?", (eid,)).fetchone()
+                target_url = (row["url"] or "") if row else ""
+    finally:
+        conn.close()
+
+    if not target_url:
+        raise CodexError(f"no URL on record for '{ename}'; pass --url")
+    safe_url = _validate_public_url(target_url)
+
+    facts: list[tuple[str, str, str]] = []
+    if adapter == "webfetch":
+        if fetcher is None:
+            parsed = urllib.parse.urlparse(safe_url)
+            rp = urllib.robotparser.RobotFileParser()
+            rp.set_url(f"{parsed.scheme}://{parsed.netloc}/robots.txt")
+            try:
+                rp.read()
+                if not rp.can_fetch(POLITE_UA, safe_url):
+                    raise CodexError(f"blocked by robots.txt for {safe_url}")
+            except CodexError:
+                raise
+            except Exception:
+                pass  # robots.txt unreachable; proceed conservatively on explicit user-requested public page
+        status, html_text = fetcher(safe_url) if fetcher is not None else _default_fetch(safe_url, timeout=timeout)
+        if status >= 400:
+            raise CodexError(f"webfetch returned HTTP {status} for {safe_url}")
+        parser = _MetaHTMLParser()
+        parser.feed(html_text)
+        if parser.title:
+            facts.append(("web.title", parser.title[:240], safe_url))
+        if parser.description:
+            facts.append(("web.description", parser.description[:400], safe_url))
+    else:
+        api_url = f"https://archive.org/wayback/available?url={urllib.parse.quote(safe_url, safe='')}"
+        status, body = fetcher(api_url) if fetcher is not None else _default_fetch(api_url, timeout=timeout)
+        if status >= 400:
+            raise CodexError(f"wayback returned HTTP {status}")
+        data = json.loads(body)
+        closest = ((data.get("archived_snapshots") or {}).get("closest")) or {}
+        if closest.get("available") and closest.get("url"):
+            ts = str(closest.get("timestamp", ""))
+            facts.append(("wayback.closest", f"{closest['url']} ({ts})", api_url))
+
+    if not dry_run and facts:
+        with _write_conn(brain_dir) as wconn:
+            for field, val, src in facts:
+                _log_fact(wconn, eid, field, val, src, confidence="confirmed", origin="adapter")
+            _log_history(wconn, ekind, eid, f"enrich:{adapter}", None, {"facts": len(facts)}, actor)
+
+    return {
+        "entity_id": eid,
+        "name": ename,
+        "adapter": adapter,
+        "url": safe_url,
+        "dry_run": dry_run,
+        "facts": [{"field": f, "value": v, "source_url": s} for f, v, s in facts],
+    }
+
+
+def list_merge_queue(brain_dir: Path) -> list[dict]:
+    """Return open candidate duplicate pairs in merge_queue."""
+    conn = _read_conn(brain_dir)
+    if conn is None:
+        return []
+    try:
+        rows = conn.execute(
+            "SELECT mq.id, mq.left_id, el.name AS left_name, mq.right_id, er.name AS right_name, "
+            "mq.score, mq.reason, mq.status "
+            "FROM merge_queue mq JOIN entity el ON el.id = mq.left_id JOIN entity er ON er.id = mq.right_id "
+            "WHERE mq.status = 'open' AND el.deleted_at IS NULL AND er.deleted_at IS NULL "
+            "ORDER BY mq.score DESC, mq.id ASC"
+        ).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def merge_people(brain_dir: Path, keep: str, drop: str, *, source: str, actor: str = "cli") -> dict:
+    """Explicitly merge drop -> keep (never silently), preserving provenance and aliases."""
+    src = _require_source(source)
+    with _write_conn(brain_dir) as conn:
+        keep_id, _, keep_name = _resolve_entity_in_conn(conn, keep, kind="person")
+        drop_id, _, drop_name = _resolve_entity_in_conn(conn, drop, kind="person")
+        if keep_id == drop_id:
+            raise CodexError("keep and drop resolve to the same person")
+        if "e_self" in (keep_id, drop_id):
+            raise CodexError("refused: cannot merge e_self")
+
+        conn.execute("UPDATE role SET person_id = ? WHERE person_id = ?", (keep_id, drop_id))
+        conn.execute("UPDATE touch SET person_id = ? WHERE person_id = ?", (keep_id, drop_id))
+        conn.execute("UPDATE fact SET entity_id = ? WHERE entity_id = ?", (keep_id, drop_id))
+        conn.execute("UPDATE signal SET entity_id = ? WHERE entity_id = ?", (keep_id, drop_id))
+
+        edges = conn.execute(
+            "SELECT src_id, dst_id, edge_type, degree, confidence, attrs_json, source_url, retrieved_at "
+            "FROM edge WHERE (src_id = ? OR dst_id = ?) AND deleted_at IS NULL",
+            (drop_id, drop_id),
+        ).fetchall()
+        for e in edges:
+            new_src = keep_id if e["src_id"] == drop_id else e["src_id"]
+            new_dst = keep_id if e["dst_id"] == drop_id else e["dst_id"]
+            if new_src != new_dst:
+                conn.execute(
+                    "INSERT OR IGNORE INTO edge (src_id, dst_id, edge_type, degree, confidence, attrs_json, source_url, retrieved_at) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    (new_src, new_dst, e["edge_type"], e["degree"], e["confidence"], e["attrs_json"], e["source_url"], e["retrieved_at"]),
+                )
+        conn.execute("DELETE FROM edge WHERE src_id = ? OR dst_id = ?", (drop_id, drop_id))
+
+        conn.execute("INSERT OR IGNORE INTO alias (alias_key, entity_id) VALUES (?, ?)", (drop_name.lower(), keep_id))
+        conn.execute("INSERT OR IGNORE INTO alias (alias_key, entity_id) VALUES (?, ?)", (drop_id, keep_id))
+        conn.execute(
+            "UPDATE person SET merged_into = ?, deleted_at = datetime('now'), updated_at = datetime('now') WHERE id = ?",
+            (keep_id, drop_id),
+        )
+        conn.execute(
+            "UPDATE merge_queue SET status = 'merged' WHERE (left_id = ? AND right_id = ?) OR (left_id = ? AND right_id = ?)",
+            (keep_id, drop_id, drop_id, keep_id),
+        )
+        _log_fact(conn, keep_id, "merge", f"merged {drop_name} ({drop_id})", src)
+        _log_history(conn, "person", keep_id, "merge", {"drop_id": drop_id, "drop_name": drop_name}, {"keep_id": keep_id}, actor)
+        return {"kept": keep_name, "keep_id": keep_id, "dropped": drop_name, "drop_id": drop_id}
+
+
+def import_people_file(brain_dir: Path, file_path: Path, *, actor: str = "import") -> dict:
+    """Idempotently bulk-import CSV/JSONL people, writing unsourced or DNC rows to .rejects.csv and queuing fuzzy matches."""
+    src_path = Path(file_path).expanduser().resolve()
+    if not src_path.is_file():
+        raise CodexError(f"import file not found: {file_path}")
+
+    rows: list[dict[str, str]] = []
+    if src_path.suffix.lower() == ".jsonl":
+        for line in src_path.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                obj = json.loads(line)
+                rows.append({str(k): ("" if v is None else str(v)) for k, v in obj.items()})
+    else:
+        with src_path.open("r", encoding="utf-8", newline="") as fh:
+            for r in csv.DictReader(fh):
+                rows.append({str(k): ("" if v is None else str(v)) for k, v in r.items()})
+
+    init_codex(brain_dir)
+    imported = 0
+    merge_queued = 0
+    rejects: list[dict[str, str]] = []
+
+    for row in rows:
+        name = row.get("name", "").strip()
+        src = (row.get("source_url") or row.get("source") or "").strip()
+        email = row.get("email", "").strip()
+        purl = row.get("profile_url", "").strip()
+
+        if not name:
+            rejects.append({**row, "reject_reason": "missing name"})
+            continue
+        if not src:
+            rejects.append({**row, "reject_reason": "missing source_url"})
+            continue
+        if dnc_check(brain_dir, name=name, email=email, profile_url=purl):
+            rejects.append({**row, "reject_reason": "dnc_hash suppressed"})
+            continue
+
+        # Snapshot existing active people before insert to detect fuzzy near-duplicates (>= 0.88)
+        conn = _read_conn(brain_dir)
+        fuzzy_hits: list[tuple[str, float]] = []
+        if conn is not None:
+            try:
+                norm_new = " ".join(name.lower().split())
+                existing_people = conn.execute(
+                    "SELECT id, name FROM person WHERE deleted_at IS NULL"
+                ).fetchall()
+                for ep in existing_people:
+                    norm_ex = " ".join(ep["name"].lower().split())
+                    if norm_ex == norm_new:
+                        fuzzy_hits = []
+                        break
+                    ratio = difflib.SequenceMatcher(None, norm_ex, norm_new).ratio()
+                    if ratio >= 0.88:
+                        fuzzy_hits.append((ep["id"], ratio))
+            finally:
+                conn.close()
+
+        warmth_raw = row.get("warmth", "").strip()
+        warmth = int(warmth_raw) if warmth_raw.isdigit() else 0
+        new_pid = add_person(
+            brain_dir,
+            name=name,
+            source=src,
+            headline=row.get("headline", ""),
+            location=row.get("location", ""),
+            org=row.get("org", ""),
+            title=row.get("title", ""),
+            tier=row.get("tier", ""),
+            warmth=warmth,
+            profile_url=purl,
+            email=email,
+            notes=row.get("notes", ""),
+            actor=actor,
+        )
+        imported += 1
+
+        if fuzzy_hits:
+            with _write_conn(brain_dir) as wconn:
+                for ex_id, score in fuzzy_hits:
+                    if ex_id == new_pid:
+                        continue
+                    already = wconn.execute(
+                        "SELECT 1 FROM merge_queue WHERE status = 'open' AND ((left_id = ? AND right_id = ?) OR (left_id = ? AND right_id = ?))",
+                        (ex_id, new_pid, new_pid, ex_id),
+                    ).fetchone()
+                    if not already:
+                        wconn.execute(
+                            "INSERT INTO merge_queue (left_id, right_id, score, reason, status) VALUES (?, ?, ?, 'fuzzy name match', 'open')",
+                            (ex_id, new_pid, round(score, 3)),
+                        )
+                        merge_queued += 1
+
+    rejects_file: str | None = None
+    if rejects:
+        rej_path = src_path.with_suffix(".rejects.csv")
+        fieldnames = list(dict.fromkeys([k for r in rejects for k in r.keys()]))
+        with rej_path.open("w", encoding="utf-8", newline="") as fh:
+            writer = csv.DictWriter(fh, fieldnames=fieldnames)
+            writer.writeheader()
+            writer.writerows(rejects)
+        rejects_file = str(rej_path)
+
+    return {
+        "imported": imported,
+        "rejected": len(rejects),
+        "rejects_file": rejects_file,
+        "merge_queued": merge_queued,
     }
