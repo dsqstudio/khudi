@@ -14,53 +14,113 @@
 <body>
 <main id="main">
   <h1 class="px-title"><span class="px-heart" aria-hidden="true"></span> codex</h1>
-  <p class="lede px-mute">Read-only view of your local relationship, organisation, and room graph (<code>codex.sqlite</code>). Emails and suppressed hashes are never exposed here.</p>
+  <p class="lede px-mute">Read-only 6-view explorer over your local relationship, organisation, intro-path, and room graph (<code>codex.sqlite</code>). Emails and suppressed hashes never appear here.</p>
   <nav class="hl-nav" aria-label="Hub Views">
     <a href="/">Wisdoms</a>
     <a href="/codex/" aria-current="page"><strong>Codex</strong></a>
+    <a href="/social/">Social Loop</a>
+    ·
+    <a href="#/people" data-tab="people">People</a>
+    <a href="#/intro" data-tab="intro">Intro</a>
+    <a href="#/warmth" data-tab="warmth">Warmth</a>
+    <a href="#/pipeline" data-tab="pipeline">Pipeline</a>
+    <a href="#/rooms" data-tab="rooms">Rooms</a>
+    <a href="#/checks" data-tab="checks">Checks</a>
   </nav>
+  <p class="toolbar" style="margin:.6rem 0 1rem"><input id="codex-q" type="search" placeholder="Filter people, orgs, rooms, or paths…" style="max-width:340px;width:100%" /></p>
   <div id="codex-app"><p class="px-mute">Loading…</p></div>
 </main>
 <script>
 "use strict";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-fetch("/api/codex.json", {cache: "no-cache"})
-  .then(r => r.json())
-  .then(d => {
-    const el = document.getElementById("codex-app");
-    if (!d.present) {
-      el.innerHTML = `<section class="hl-sec"><h2>Not initialised yet</h2><p class="hl-answer">No <code>codex.sqlite</code> found in this profile's brain folder.</p><p>Initialise it anytime with:</p><pre><code>sqlite3 ~/.khudi/profiles/default/brain/codex.sqlite &lt; packs/codex/schema.sql</code></pre></section>`;
-      return;
-    }
-    const c = d.counts || {};
-    const peopleRows = (d.people || []).map(p => `<tr><td data-label="Name"><strong>${esc(p.name)}</strong></td><td data-label="Headline">${esc(p.headline || "—")}</td><td data-label="Location">${esc(p.location || "—")}</td><td data-label="Warmth">${esc(p.warmth)}/3</td><td data-label="Status">${esc(p.verify_status)}</td></tr>`).join("");
-    const orgRows = (d.orgs || []).map(o => `<tr><td data-label="Organisation"><strong>${esc(o.name)}</strong></td><td data-label="Sector">${esc(o.sector || "—")}</td><td data-label="Website">${o.website ? `<a href="${esc(o.website)}">${esc(o.website)}</a>` : "—"}</td></tr>`).join("");
-    const roomRows = (d.rooms || []).map(r => `<tr><td data-label="Room"><strong>${esc(r.name)}</strong></td><td data-label="When">${esc(r.starts_at || "—")}</td><td data-label="Location">${esc(r.location || "—")}</td><td data-label="Kind">${esc(r.room_kind || "—")}</td></tr>`).join("");
-    const touchRows = (d.touches || []).map(t => `<tr><td data-label="Date">${esc(t.touched_at)}</td><td data-label="Person">${esc(t.person_name)}</td><td data-label="Channel">${esc(t.channel)}</td><td data-label="Summary">${esc(t.summary)}</td></tr>`).join("");
-    el.innerHTML = `
-      <div class="hl-grid">
-        <section class="hl-sec hl-wide">
-          <h2>People (${c.people || 0})</h2>
-          <p class="hl-answer">${c.people || 0} people · ${c.orgs || 0} organisations · ${c.rooms || 0} rooms · ${c.edges || 0} edges · ${c.touches || 0} logged touches.</p>
-          ${peopleRows ? `<table class="hl-table"><thead><tr><th>Name</th><th>Headline</th><th>Location</th><th>Warmth</th><th>Status</th></tr></thead><tbody>${peopleRows}</tbody></table>` : `<p class="px-mute">No people added yet.</p>`}
-        </section>
-        <section class="hl-sec">
-          <h2>Organisations (${c.orgs || 0})</h2>
-          ${orgRows ? `<table class="hl-table"><thead><tr><th>Organisation</th><th>Sector</th><th>Website</th></tr></thead><tbody>${orgRows}</tbody></table>` : `<p class="px-mute">No organisations added yet.</p>`}
-        </section>
-        <section class="hl-sec">
-          <h2>Rooms &amp; Events (${c.rooms || 0})</h2>
-          ${roomRows ? `<table class="hl-table"><thead><tr><th>Room</th><th>When</th><th>Location</th><th>Kind</th></tr></thead><tbody>${roomRows}</tbody></table>` : `<p class="px-mute">No rooms logged yet.</p>`}
-        </section>
-        <section class="hl-sec hl-wide">
-          <h2>Recent Touches (${c.touches || 0})</h2>
-          ${touchRows ? `<table class="hl-table"><thead><tr><th>Date</th><th>Person</th><th>Channel</th><th>Summary</th></tr></thead><tbody>${touchRows}</tbody></table>` : `<p class="px-mute">No touches logged yet.</p>`}
-        </section>
-      </div>`;
-  })
-  .catch(err => {
-    document.getElementById("codex-app").innerHTML = `<p class="err">Could not load Codex data: ${esc(err.message)}</p>`;
+let SNAP = null;
+const TABS = ["people", "intro", "warmth", "pipeline", "rooms", "checks"];
+
+function curTab() {
+  const h = (location.hash || "#/people").replace(/^#\/?/, "").toLowerCase();
+  return TABS.includes(h) ? h : "people";
+}
+
+function render() {
+  const el = document.getElementById("codex-app");
+  if (!SNAP) return;
+  if (!SNAP.present) {
+    el.innerHTML = `<section class="hl-sec"><h2>Not initialised yet</h2><p class="hl-answer">No <code>codex.sqlite</code> found in this profile's brain folder.</p><p>Initialise it anytime with:</p><pre><code>./khudi codex init</code></pre></section>`;
+    return;
+  }
+  const tab = curTab();
+  document.querySelectorAll("nav [data-tab]").forEach(a => {
+    a.innerHTML = a.dataset.tab === tab ? `<strong>${a.textContent.replace(/^\s+|\s+$/g, "")}</strong>` : a.textContent.replace(/^\s+|\s+$/g, "");
   });
+  const q = (document.getElementById("codex-q").value || "").trim().toLowerCase();
+  const match = (...vals) => !q || vals.some(v => String(v || "").toLowerCase().includes(q));
+  const c = SNAP.counts || {};
+  const summary = `<p class="hl-answer" style="margin-bottom:1rem">${c.people || 0} people · ${c.orgs || 0} orgs · ${c.rooms || 0} rooms · ${c.intros || 0} bridged intros · ${c.gaps || 0} gaps · ${c.pending_stages || 0} pending stages</p>`;
+
+  if (tab === "people") {
+    const rows = (SNAP.people || []).filter(p => match(p.name, p.headline, p.location, p.stage)).map(p =>
+      `<tr><td data-label="Name"><strong>${esc(p.name)}</strong></td><td data-label="Headline">${esc(p.headline || "—")}</td><td data-label="Location">${esc(p.location || "—")}</td><td data-label="Warmth">${esc(p.warmth)}/3</td><td data-label="Stage">${esc(p.stage)}</td><td data-label="Status">${esc(p.verify_status)}</td></tr>`
+    ).join("");
+    const orgRows = (SNAP.orgs || []).filter(o => match(o.name, o.sector, o.website)).map(o =>
+      `<tr><td data-label="Organisation"><strong>${esc(o.name)}</strong></td><td data-label="Sector">${esc(o.sector || "—")}</td><td data-label="Website">${o.website ? `<a href="${esc(o.website)}">${esc(o.website)}</a>` : "—"}</td></tr>`
+    ).join("");
+    el.innerHTML = summary + `<section class="hl-sec"><h2>People</h2>${rows ? `<table class="hl-table"><thead><tr><th>Name</th><th>Headline</th><th>Location</th><th>Warmth</th><th>Stage</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table>` : `<p class="px-mute">No matching people.</p>`}</section><section class="hl-sec"><h2>Organisations (${c.orgs || 0})</h2>${orgRows ? `<table class="hl-table"><thead><tr><th>Organisation</th><th>Sector</th><th>Website</th></tr></thead><tbody>${orgRows}</tbody></table>` : `<p class="px-mute">No organisations added yet.</p>`}</section>`;
+    return;
+  }
+
+  if (tab === "intro") {
+    const blocks = (SNAP.intros || []).filter(i => match(i.name, i.headline, JSON.stringify(i.paths))).map(i => {
+      const lines = (i.paths || []).map((p, idx) => {
+        const hops = (p.hops || []).map(h => `${esc(h.from_name)} <span class="px-mute">[${esc(h.edge_type)}]</span> → ${esc(h.to_name)}`).join(" → ");
+        return `<li><strong>Path ${idx + 1}</strong> (cost ${esc(p.cost)}): ${hops}</li>`;
+      }).join("");
+      return `<tr><td data-label="Target"><strong>${esc(i.name)}</strong><div class="px-mute">${esc(i.headline)}</div></td><td data-label="Routes"><ul>${lines}</ul></td></tr>`;
+    }).join("");
+    el.innerHTML = summary + `<section class="hl-sec"><h2>Warm-Intro Paths (Dijkstra from Self)</h2>${blocks ? `<table class="hl-table"><thead><tr><th>Target</th><th>Shortest Verified Routes</th></tr></thead><tbody>${blocks}</tbody></table>` : `<p class="px-mute">No intro paths recorded yet. Add edges with <code>./khudi codex edge-add</code>.</p>`}</section>`;
+    return;
+  }
+
+  if (tab === "warmth") {
+    const warmRows = (SNAP.people || []).filter(p => match(p.name, p.headline)).map(p =>
+      `<tr><td data-label="Name"><strong>${esc(p.name)}</strong></td><td data-label="Warmth">${esc(p.warmth)}/3</td><td data-label="Approachability">${esc(p.approachability || "—")}</td><td data-label="Stage">${esc(p.stage)}</td></tr>`
+    ).join("");
+    const touchRows = (SNAP.touches || []).filter(t => match(t.person_name, t.channel, t.summary)).map(t =>
+      `<tr><td data-label="Date">${esc(t.touched_at)}</td><td data-label="Person">${esc(t.person_name)}</td><td data-label="Channel">${esc(t.channel)}</td><td data-label="Summary">${esc(t.summary)}</td></tr>`
+    ).join("");
+    el.innerHTML = summary + `<section class="hl-sec"><h2>Relationship Warmth</h2>${warmRows ? `<table class="hl-table"><thead><tr><th>Name</th><th>Warmth</th><th>Approachability</th><th>Stage</th></tr></thead><tbody>${warmRows}</tbody></table>` : `<p class="px-mute">No contacts yet.</p>`}</section><section class="hl-sec"><h2>Recent Touches</h2>${touchRows ? `<table class="hl-table"><thead><tr><th>Date</th><th>Person</th><th>Channel</th><th>Summary</th></tr></thead><tbody>${touchRows}</tbody></table>` : `<p class="px-mute">No touches logged yet.</p>`}</section>`;
+    return;
+  }
+
+  if (tab === "pipeline") {
+    const pipRows = (SNAP.pipeline || []).filter(r => match(r.name, r.stage, r.next_step)).map(r =>
+      `<tr><td data-label="Person"><strong>${esc(r.name)}</strong></td><td data-label="Stage">${esc(r.stage)}</td><td data-label="Next step">${esc(r.next_step || "—")}</td><td data-label="Due">${esc(r.due_date || "—")}</td></tr>`
+    ).join("");
+    const candRows = (SNAP.pending_stages || []).filter(r => match(r.name, r.stage, r.source_ref)).map(r =>
+      `<tr><td data-label="ID"><code>${esc(r.id)}</code></td><td data-label="Person"><strong>${esc(r.name)}</strong></td><td data-label="Proposed stage">${esc(r.stage)}</td><td data-label="Source">${esc(r.source_ref)}</td></tr>`
+    ).join("");
+    el.innerHTML = summary + `<section class="hl-sec"><h2>Confirmed Pipeline</h2>${pipRows ? `<table class="hl-table"><thead><tr><th>Person</th><th>Stage</th><th>Next step</th><th>Due</th></tr></thead><tbody>${pipRows}</tbody></table>` : `<p class="px-mute">No pipeline entries yet.</p>`}</section><section class="hl-sec"><h2>Pending Stage Confirmations</h2>${candRows ? `<p class="px-mute">Confirm with <code>./khudi codex stage-confirm &lt;id&gt; --source user-said</code></p><table class="hl-table"><thead><tr><th>ID</th><th>Person</th><th>Proposed</th><th>Source</th></tr></thead><tbody>${candRows}</tbody></table>` : `<p class="px-mute">No pending candidate stages.</p>`}</section>`;
+    return;
+  }
+
+  if (tab === "rooms") {
+    const roomRows = (SNAP.rooms || []).filter(r => match(r.name, r.location, r.room_kind)).map(r =>
+      `<tr><td data-label="Room"><strong>${esc(r.name)}</strong></td><td data-label="When">${esc(r.starts_at || "—")}</td><td data-label="Location">${esc(r.location || "—")}</td><td data-label="Kind">${esc(r.room_kind || "—")}</td><td data-label="Link">${r.url ? `<a href="${esc(r.url)}">link</a>` : "—"}</td></tr>`
+    ).join("");
+    el.innerHTML = summary + `<section class="hl-sec"><h2>Rooms &amp; Events (${c.rooms || 0})</h2>${roomRows ? `<table class="hl-table"><thead><tr><th>Room</th><th>When</th><th>Location</th><th>Kind</th><th>Link</th></tr></thead><tbody>${roomRows}</tbody></table>` : `<p class="px-mute">No rooms logged yet. Add with <code>./khudi codex room-add</code>.</p>`}</section>`;
+    return;
+  }
+
+  const gapRows = (SNAP.gaps || []).filter(g => match(g.name, g.headline)).map(g =>
+    `<tr><td data-label="Person"><strong>${esc(g.name)}</strong></td><td data-label="Headline">${esc(g.headline || "—")}</td><td data-label="Warmth">${esc(g.warmth)}/3</td><td data-label="Status">No warm path from Self yet</td></tr>`
+  ).join("");
+  el.innerHTML = summary + `<section class="hl-sec"><h2>Intro Gaps (${c.gaps || 0})</h2><p class="px-mute">People in your Codex with no warm path within 4 hops yet. Run <code>./khudi codex gaps</code> anytime.</p>${gapRows ? `<table class="hl-table"><thead><tr><th>Person</th><th>Headline</th><th>Warmth</th><th>Gap</th></tr></thead><tbody>${gapRows}</tbody></table>` : `<p class="px-mute">Zero gaps — every tracked contact has a warm route.</p>`}</section><section class="hl-sec"><h2>Privacy &amp; Suppression Checks</h2><p>${c.dnc_hashes || 0} fail-closed SHA-256 do-not-contact hashes stored in <code>dnc_hash</code>. Emails and hashes are stripped from UI exports.</p></section>`;
+}
+
+window.addEventListener("hashchange", render);
+document.getElementById("codex-q").addEventListener("input", render);
+fetch("/api/codex.json", {cache: "no-cache"}).then(r => r.json()).then(d => { SNAP = d; render(); }).catch(err => {
+  document.getElementById("codex-app").innerHTML = `<p class="px-mute">Could not load Codex: ${esc(err.message)}</p>`;
+});
 </script>
 </body>
 </html>

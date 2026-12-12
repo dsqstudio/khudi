@@ -10,6 +10,23 @@ from pathlib import Path
 
 from khudilib import __version__
 from khudilib.append import AppendError, append_entry
+from khudilib.codex import (
+    CodexError,
+    add_edge,
+    add_org,
+    add_person,
+    add_room,
+    confirm_stage,
+    dnc_add,
+    dnc_check,
+    find_gaps,
+    forget_person,
+    init_codex,
+    log_touch,
+    person_brief,
+    set_stage,
+    shortest_paths,
+)
 from khudilib.config import REPO_ROOT, resolve_paths, save_profile_config
 from khudilib.doctor import run_doctor
 from khudilib.harnesses import sync_skills_to_harnesses
@@ -309,6 +326,149 @@ def cmd_update(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_codex(args: argparse.Namespace) -> int:
+    _, brain_dir, _, _ = resolve_paths(getattr(args, "profile", None), getattr(args, "dir", None))
+    subcmd = args.cx_cmd
+    try:
+        if subcmd == "init":
+            db = init_codex(brain_dir)
+            print(f"initialised codex at {db}")
+            return 0
+        if subcmd == "person-add":
+            pid = add_person(
+                brain_dir,
+                name=args.name,
+                source=args.source,
+                headline=args.headline,
+                location=args.location,
+                org=args.org,
+                title=args.title,
+                tier=args.tier,
+                warmth=args.warmth,
+                approachability=args.approachability,
+                verify_status=args.verify_status,
+                profile_url=args.profile_url,
+                email=args.email,
+                notes=args.notes,
+            )
+            print(pid)
+            return 0
+        if subcmd == "org-add":
+            oid = add_org(brain_dir, name=args.name, source=args.source, sector=args.sector, website=args.website, notes=args.notes)
+            print(oid)
+            return 0
+        if subcmd == "room-add":
+            rid = add_room(
+                brain_dir,
+                name=args.name,
+                source=args.source,
+                starts_at=args.starts_at,
+                location=args.location,
+                room_kind=args.kind,
+                url=args.url,
+                notes=args.notes,
+            )
+            print(rid)
+            return 0
+        if subcmd == "edge-add":
+            sid, did = add_edge(
+                brain_dir,
+                src=args.src,
+                dst=args.dst,
+                edge_type=args.type,
+                source=args.source,
+                degree=args.degree,
+                confidence=args.confidence,
+            )
+            print(f"{sid} --[{args.type}]--> {did}")
+            return 0
+        if subcmd == "touch":
+            tid = log_touch(
+                brain_dir,
+                person=args.person,
+                channel=args.channel,
+                summary=args.summary,
+                source=args.source,
+                touched_at=args.at,
+                next_step=args.next_step,
+            )
+            print(f"touch:{tid}")
+            return 0
+        if subcmd == "stage-set":
+            res = set_stage(
+                brain_dir,
+                person=args.person,
+                stage=args.stage,
+                source=args.source,
+                next_step=args.next_step,
+                due_date=args.due,
+                confirm=args.confirm,
+            )
+            print(json.dumps(res))
+            return 0
+        if subcmd == "stage-confirm":
+            res = confirm_stage(brain_dir, args.hist_id, source=args.source)
+            print(json.dumps(res))
+            return 0
+        if subcmd == "brief":
+            data = person_brief(brain_dir, args.person)
+            if args.json:
+                print(json.dumps(data, indent=2))
+            else:
+                p = data["person"]
+                print(f"{p['name']} ({p['id']}) · warmth {p['warmth']}/3 · {p['verify_status']}")
+                if p.get("headline"):
+                    print(f"  {p['headline']}")
+                if data["roles"]:
+                    print("Roles: " + "; ".join(f"{r['title']} @ {r['org_name']} [{r['source_url']}]" for r in data["roles"]))
+                if data["intro_paths"]:
+                    for i, path in enumerate(data["intro_paths"], 1):
+                        hops = " -> ".join(f"{h['from_name']} -[{h['edge_type']}]-> {h['to_name']}" for h in path["hops"])
+                        print(f"Intro {i} (cost {path['cost']}): {hops}")
+                else:
+                    print("Intro: no warm path from Self yet")
+                for t in data["touches"][:5]:
+                    print(f"Touch {t['touched_at']} ({t['channel']}): {t['summary']} [{t['source_ref']}]")
+            return 0
+        if subcmd == "intro":
+            paths = shortest_paths(brain_dir, args.target, start=args.start, max_depth=args.max_depth)
+            if args.json:
+                print(json.dumps(paths, indent=2))
+            elif not paths:
+                print(f"no warm path found to {args.target}")
+            else:
+                for i, path in enumerate(paths, 1):
+                    chain = " -> ".join(
+                        f"{h['from_name']} -[{h['edge_type']} | {h['source_url']}]-> {h['to_name']}" for h in path["hops"]
+                    )
+                    print(f"Path {i} (cost {path['cost']}): {chain}")
+            return 0
+        if subcmd == "gaps":
+            gaps = find_gaps(brain_dir, max_depth=args.max_depth)
+            if args.json:
+                print(json.dumps(gaps, indent=2))
+            else:
+                for g in gaps:
+                    print(f"{g['name']} ({g['id']}) · {g['missing']}")
+            return 0
+        if subcmd == "dnc-add":
+            h = dnc_add(brain_dir, kind=args.kind, value=args.value, reason=args.reason)
+            print(f"dnc:{h[:12]}")
+            return 0
+        if subcmd == "dnc-check":
+            blocked = dnc_check(brain_dir, name=args.name, email=args.email, profile_url=args.profile_url)
+            print("BLOCKED" if blocked else "ok")
+            return 1 if blocked else 0
+        if subcmd == "forget":
+            res = forget_person(brain_dir, args.person, reason=args.reason)
+            print(json.dumps(res))
+            return 0
+    except CodexError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    return 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="khudi", description="Khudi — sovereign, Markdown-first personal memory & skill system")
     p.add_argument("--version", action="version", version=f"khudi {__version__}")
@@ -394,6 +554,119 @@ def build_parser() -> argparse.ArgumentParser:
     sp_upd.add_argument("--no-fetch", action="store_true", help="Compare against cached origin refs without network fetch")
     sp_upd.add_argument("--exit-code", action="store_true", help="Exit 2 when updates are available")
     sp_upd.set_defaults(func=cmd_update)
+
+    def add_cx_common(sp: argparse.ArgumentParser) -> None:
+        sp.add_argument("--profile", default=argparse.SUPPRESS, help="Profile name")
+        sp.add_argument("--dir", default=argparse.SUPPRESS, help="Explicit brain directory override")
+
+    sp_cx = sub.add_parser("codex", help="Local SQLite relationship, room, warm-intro path, and DNC CLI")
+    add_common(sp_cx)
+    cx_sub = sp_cx.add_subparsers(dest="cx_cmd", required=True)
+
+    c_init = cx_sub.add_parser("init", help="Initialise brain/codex.sqlite from schema")
+    add_cx_common(c_init)
+
+    c_padd = cx_sub.add_parser("person-add", help="Add or update a source-cited person")
+    add_cx_common(c_padd)
+    c_padd.add_argument("--name", required=True)
+    c_padd.add_argument("--source", required=True)
+    c_padd.add_argument("--headline", default="")
+    c_padd.add_argument("--location", default="")
+    c_padd.add_argument("--org", default="")
+    c_padd.add_argument("--title", default="")
+    c_padd.add_argument("--tier", default="")
+    c_padd.add_argument("--warmth", type=int, default=0)
+    c_padd.add_argument("--approachability", choices=("high", "med", "low"), default=None)
+    c_padd.add_argument("--verify-status", choices=("VERIFIED", "UNVERIFIED", "STALE"), default="UNVERIFIED")
+    c_padd.add_argument("--profile-url", default="")
+    c_padd.add_argument("--email", default="")
+    c_padd.add_argument("--notes", default="")
+
+    c_oadd = cx_sub.add_parser("org-add", help="Add or update a source-cited organisation")
+    add_cx_common(c_oadd)
+    c_oadd.add_argument("--name", required=True)
+    c_oadd.add_argument("--source", required=True)
+    c_oadd.add_argument("--sector", default="")
+    c_oadd.add_argument("--website", default="")
+    c_oadd.add_argument("--notes", default="")
+
+    c_radd = cx_sub.add_parser("room-add", help="Add or update an event room or gathering")
+    add_cx_common(c_radd)
+    c_radd.add_argument("--name", required=True)
+    c_radd.add_argument("--source", required=True)
+    c_radd.add_argument("--starts-at", default="")
+    c_radd.add_argument("--location", default="")
+    c_radd.add_argument("--kind", choices=("professional", "culture", "social", "academic"), default="professional")
+    c_radd.add_argument("--url", default="")
+    c_radd.add_argument("--notes", default="")
+
+    c_eadd = cx_sub.add_parser("edge-add", help="Add a weighted relationship edge between entities")
+    add_cx_common(c_eadd)
+    c_eadd.add_argument("--src", required=True, help="Source entity id, name, or 'self'")
+    c_eadd.add_argument("--dst", required=True, help="Target entity id or name")
+    c_eadd.add_argument("--type", required=True, help="Edge type (knows, intro_path, colleague, role_at, attended, ...)")
+    c_eadd.add_argument("--source", required=True)
+    c_eadd.add_argument("--degree", type=int, default=1)
+    c_eadd.add_argument("--confidence", choices=("confirmed", "inferred", "candidate"), default="confirmed")
+
+    c_touch = cx_sub.add_parser("touch", help="Log an interaction with a person")
+    add_cx_common(c_touch)
+    c_touch.add_argument("person")
+    c_touch.add_argument("--channel", required=True)
+    c_touch.add_argument("--summary", required=True)
+    c_touch.add_argument("--source", required=True)
+    c_touch.add_argument("--at", default=None)
+    c_touch.add_argument("--next-step", default="")
+
+    c_sset = cx_sub.add_parser("stage-set", help="Propose or set a pipeline stage (met/active/outcome land as candidate)")
+    add_cx_common(c_sset)
+    c_sset.add_argument("person")
+    c_sset.add_argument("--stage", required=True, choices=("catalogued", "warm", "met", "active", "paused", "outcome"))
+    c_sset.add_argument("--source", required=True)
+    c_sset.add_argument("--next-step", default="")
+    c_sset.add_argument("--due", default="")
+    c_sset.add_argument("--confirm", action="store_true")
+
+    c_sconf = cx_sub.add_parser("stage-confirm", help="Confirm a pending candidate stage row by id")
+    add_cx_common(c_sconf)
+    c_sconf.add_argument("hist_id", type=int)
+    c_sconf.add_argument("--source", required=True)
+
+    c_brief = cx_sub.add_parser("brief", help="Print a cited one-page brief + top warm-intro paths")
+    add_cx_common(c_brief)
+    c_brief.add_argument("person")
+    c_brief.add_argument("--json", action="store_true")
+
+    c_intro = cx_sub.add_parser("intro", help="Find shortest weighted warm-intro paths from Self")
+    add_cx_common(c_intro)
+    c_intro.add_argument("target")
+    c_intro.add_argument("--start", default="e_self")
+    c_intro.add_argument("--max-depth", type=int, default=4)
+    c_intro.add_argument("--json", action="store_true")
+
+    c_gaps = cx_sub.add_parser("gaps", help="List contacts with no warm-intro path from Self")
+    add_cx_common(c_gaps)
+    c_gaps.add_argument("--max-depth", type=int, default=4)
+    c_gaps.add_argument("--json", action="store_true")
+
+    c_dadd = cx_sub.add_parser("dnc-add", help="Add a hashed do-not-contact identifier")
+    add_cx_common(c_dadd)
+    c_dadd.add_argument("--kind", required=True, choices=("name", "email", "profile_url"))
+    c_dadd.add_argument("--value", required=True)
+    c_dadd.add_argument("--reason", default="request")
+
+    c_dchk = cx_sub.add_parser("dnc-check", help="Check whether a name/email/url is suppressed (exit 1 if blocked)")
+    add_cx_common(c_dchk)
+    c_dchk.add_argument("--name", default="")
+    c_dchk.add_argument("--email", default="")
+    c_dchk.add_argument("--profile-url", default="")
+
+    c_forget = cx_sub.add_parser("forget", help="Hard-delete a person and record a fail-closed DNC hash")
+    add_cx_common(c_forget)
+    c_forget.add_argument("person")
+    c_forget.add_argument("--reason", default="request")
+
+    sp_cx.set_defaults(func=cmd_codex)
 
     return p
 

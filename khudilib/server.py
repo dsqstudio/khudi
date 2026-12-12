@@ -4,12 +4,12 @@ from __future__ import annotations
 import functools
 import json
 import mimetypes
-import sqlite3
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote
 
+from .codex import export_codex_snapshot, export_social_loop
 from .wisdoms import lint as run_lint
 
 UI_ROOT = Path(__file__).resolve().parent / "ui"
@@ -17,56 +17,6 @@ WHITELIST_MD = frozenset({"WISDOM.md", "playbooks.md", "log.md", "index.md", "dr
 
 mimetypes.add_type("font/woff2", ".woff2")
 mimetypes.add_type("image/svg+xml", ".svg")
-
-
-def _export_codex_json(brain_dir: Path) -> dict:
-    """Read brain/codex.sqlite in read-only mode; never expose emails or dnc_hash."""
-    db = brain_dir / "codex.sqlite"
-    if not db.is_file():
-        return {"present": False, "counts": {}, "people": [], "orgs": [], "rooms": [], "touches": []}
-    conn = sqlite3.connect(f"file:{db.resolve()}?mode=ro", uri=True)
-    conn.row_factory = sqlite3.Row
-    try:
-        people = [
-            dict(r)
-            for r in conn.execute(
-                "SELECT id, name, headline, location, warmth, verify_status FROM person "
-                "WHERE deleted_at IS NULL ORDER BY warmth DESC, name ASC LIMIT 200"
-            ).fetchall()
-        ]
-        orgs = [
-            dict(r)
-            for r in conn.execute(
-                "SELECT id, name, sector, website FROM org "
-                "WHERE deleted_at IS NULL ORDER BY name ASC LIMIT 200"
-            ).fetchall()
-        ]
-        rooms = [
-            dict(r)
-            for r in conn.execute(
-                "SELECT id, name, starts_at, location, room_kind FROM event_room "
-                "ORDER BY COALESCE(starts_at, '') DESC, name ASC LIMIT 100"
-            ).fetchall()
-        ]
-        touches = [
-            dict(r)
-            for r in conn.execute(
-                "SELECT t.touched_at, p.name AS person_name, t.channel, t.summary "
-                "FROM touch t JOIN person p ON p.id = t.person_id "
-                "WHERE p.deleted_at IS NULL ORDER BY t.touched_at DESC, t.id DESC LIMIT 100"
-            ).fetchall()
-        ]
-        edge_count = conn.execute("SELECT COUNT(*) FROM edge WHERE deleted_at IS NULL").fetchone()[0]
-        counts = {
-            "people": conn.execute("SELECT COUNT(*) FROM person WHERE deleted_at IS NULL").fetchone()[0],
-            "orgs": conn.execute("SELECT COUNT(*) FROM org WHERE deleted_at IS NULL").fetchone()[0],
-            "rooms": conn.execute("SELECT COUNT(*) FROM event_room").fetchone()[0],
-            "edges": edge_count,
-            "touches": conn.execute("SELECT COUNT(*) FROM touch").fetchone()[0],
-        }
-        return {"present": True, "counts": counts, "people": people, "orgs": orgs, "rooms": rooms, "touches": touches}
-    finally:
-        conn.close()
 
 
 class KhudiUIHandler(BaseHTTPRequestHandler):
@@ -99,8 +49,17 @@ class KhudiUIHandler(BaseHTTPRequestHandler):
             self._send_bytes((UI_ROOT / "codex.html").read_bytes(), "text/html; charset=utf-8")
             return
 
+        if path in ("/social", "/social/", "/social/index.html"):
+            self._send_bytes((UI_ROOT / "social.html").read_bytes(), "text/html; charset=utf-8")
+            return
+
         if path == "/api/codex.json":
-            payload = json.dumps(_export_codex_json(self.brain_dir), sort_keys=True).encode("utf-8")
+            payload = json.dumps(export_codex_snapshot(self.brain_dir), sort_keys=True).encode("utf-8")
+            self._send_bytes(payload, "application/json; charset=utf-8")
+            return
+
+        if path == "/api/social.json":
+            payload = json.dumps(export_social_loop(self.brain_dir), sort_keys=True).encode("utf-8")
             self._send_bytes(payload, "application/json; charset=utf-8")
             return
 
@@ -148,7 +107,7 @@ def serve_ui(brain_dir: Path, prof_cfg: dict, *, host: str = "127.0.0.1", port: 
     """Start the local Two-Voice Hub & Codex UI HTTP server until Ctrl-C."""
     handler = functools.partial(KhudiUIHandler, brain_dir=brain_dir, prof_cfg=prof_cfg)
     httpd = ThreadingHTTPServer((host, port), handler)
-    print(f"khudi ui listening on http://{host}:{port}/ (codex: http://{host}:{port}/codex/ · brain: {brain_dir})")
+    print(f"khudi ui listening on http://{host}:{port}/ (codex: http://{host}:{port}/codex/ · social: http://{host}:{port}/social/ · brain: {brain_dir})")
     print("Read-only view. Press Ctrl-C to stop.")
     try:
         httpd.serve_forever()

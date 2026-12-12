@@ -13,3 +13,4 @@
 
 - [05 · Packs & Profiles (Layer Separation)](05-packs-and-profiles.md)
 - [06 · Onboarding (30 Seconds to Start)](06-onboarding.md)
+- [07 · Authoring, Sharing & Syncing Packs](07-authoring-packs.md)

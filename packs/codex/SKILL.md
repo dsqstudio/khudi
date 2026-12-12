@@ -1,40 +1,66 @@
 ---
 name: codex
 description: >-
-  Use when tracking relationships, social capital, organisations, markets,
-  opportunities, event rooms, warm-intro paths, or pre-room briefs: full
-  local SQLite intel graph (codex.sqlite), strict source-on-every-write
-  provenance, gap-finding, never-merge-silently discipline, and fail-closed
-  do-not-contact protection.
+  Use when tracking relationships, the Social Capital Loop, organisations,
+  markets, opportunities, event rooms, warm-intro paths, or pre-room briefs:
+  local SQLite intel graph (khudi codex CLI), strict source-on-every-write
+  provenance, Dijkstra intro paths, gap-finding, candidate-vs-confirmed stages,
+  and fail-closed hashed DNC protection.
 ---
-# Codex (Relationships, Social Capital, Rooms & Paths)
+# Codex (Relationships, Social Capital Loop, Rooms & Warm Paths)
 
-Relationships are not a sales funnel. Codex is your private, local-first relationship and social-capital graph (`codex.sqlite` + `people.md`) that lets you remember who people are, where worlds intersect, and how warm paths open — without handing your network to a cloud CRM.
+Relationships are not a sales funnel. Codex is your private, local-first graph (`codex.sqlite`) that remembers who people are, where communities intersect, and how warm paths open — without handing your social graph to a cloud SaaS.
 
-## 1. The Graph (`packs/codex/schema.sql`)
-Initialise your profile's local database once:
-```bash
-sqlite3 ~/.khudi/profiles/<name>/brain/codex.sqlite < packs/codex/schema.sql
+## 1. The Social Capital Loop (Platform-Agnostic)
+Codex organises social momentum around one continuous loop — whether you are building an open-source project, researching, curating a local scene, fundraising, or growing a studio:
+
+```text
+Warmth → Proof → Bridge → Option → Win → (feeds back into Warmth)
 ```
 
-Six entity kinds mirror into one unified `entity` graph via SQLite triggers:
-- **People (`person`)** — friends, collaborators, speakers, founders, with `warmth` (0–3), `verify_status` (`VERIFIED | UNVERIFIED | STALE`), and dated `role` history.
-- **Organisations (`org`)** — companies, studios, universities, or institutions with `parent_org_id` division/team hierarchy.
-- **Markets (`market`)**, **Opportunities (`opportunity`)**, **Event Rooms (`event_room`)**, and **Target Lists (`target_list`)** — connected by weighted typed edges (`knows`, `intro_path`, `colleague`, `role_at`, `hosted_by`, `attended`, `spoke_at`, `engaged`, `in_market`, `targets`, `part_of`).
+- **Endogenous (your craft & presence):** showing up in real rooms, shipping honest work, and sharing genuine proof.
+- **Exogenous (what your agent watches eyes-only):** incoming warmth, warm bridges between mutual friends/colleagues, open options (panels, meetups, workshops, collaborations), and confirmed outcomes.
+- **Logging rule:** distinguish **visibility** (someone saw your work), **potential bridges** (a Dijkstra route via a mutual contact), and **real introductions/touches**. **Capture gaps are unknown, not zero.**
 
-## 2. Hard Rules & Privacy Discipline
-- **A source on every write:** every `fact`, `role`, `edge`, `signal`, and `touch` requires a real `source_url` or firsthand `source_ref` (`user-said`). Never guess roles, attendance, or warm connections from stale memory.
-- **Public professional data or firsthand notes only:** never scrape behind logins, never store gossip, home details, or secrets.
-- **Confirmed vs candidate moves:** direct human interactions (`met`, `session_booked`, `active`) land in `pipeline_history` as `candidate` until confirmed by the user — never invent progress.
-- **Never merge silently:** fuzzy or duplicate people/org matches sit in `merge_queue` until reviewed and merged explicitly (`merged_into` soft-delete with `history` audit trail).
-- **Do-not-contact (`forget` + `dnc_hash`) is fail-closed:** on any opt-out or removal request, hard-delete all plaintext rows (`person`, `fact`, `edge`, `role`, `touch`, `signal`) and record only a salted SHA-256 key in `dnc_hash` so future imports never re-add them.
+---
 
-## 3. Warm-Intro Pathfinding, Gaps & 60-Second Room Briefs
-- **Warm paths (`knows`, `intro_path`, `colleague`, `attended`):** find shortest weighted paths (up to 4 hops from `e_self`, excluding bookkeeping `member_of` edges) to see who can introduce you warmly and why.
-- **Gap discovery (`gaps`):** spot target people or opportunities with no warm path from `e_self`, and rank upcoming `event_room` gatherings where overlapping colleagues or warm contacts will be present.
-- **Pre-room brief (60-second phone scan):** verify host and **confirmed** attendees from live event links, highlight 3–5 people you know or genuinely want to meet (recent work, shared thread, one natural question), and cite `[source · date]` on every line.
+## 2. Real CLI (`khudi codex`) — Never Hand-Write Raw SQL Writes
+Initialise once per profile (uses `packs/codex/schema.sql`, SQLite WAL mode, and exclusive `flock` locking):
 
-## 4. DMs & Follow-Ups Stay Human
-- **The agent preps; you press send on DMs.** Ask your agent for the profile link, context, and optional wording, then write and send direct messages in your own voice.
-- **Log real touches:** after a good dinner, coffee, or room, record a `touch` row and park any promised intro in `open-loops.md` (`SEND` / `DIARY`).
-- **Visualise safely:** serve read-only tables or charts via Datasette (`--immutable`) or a static view following `agent/hub-dataviz/SKILL.md` (stripping emails and DNC hashes before export).
+```bash
+./khudi codex init
+
+# Add organisations, people, and event rooms (every write requires --source)
+./khudi codex org-add --name "Harbour Lab" --sector "Research" --source "https://example.org/lab"
+./khudi codex person-add --name "Sam Taylor" --org "Harbour Lab" --title "Director" --warmth 2 --source "user-said"
+./khudi codex room-add --name "Autumn Systems Meetup" --starts-at "2026-05-14" --location "Civic Hall" --kind professional --source "https://example.org/meetup"
+
+# Wire relationship edges & log real touches
+./khudi codex edge-add --src self --dst "Sam Taylor" --type knows --source "user-said"
+./khudi codex touch "Sam Taylor" --channel coffee --summary "Discussed local-first tools" --source "user-said"
+
+# Warm-intro pathfinding (Dijkstra, max depth 4), cited briefs & gap finder
+./khudi codex intro "Jordan Lee"
+./khudi codex brief "Jordan Lee"
+./khudi codex gaps
+
+# Candidate-vs-confirmed pipeline & fail-closed suppression (forget + hashed DNC)
+./khudi codex stage-set "Jordan Lee" --stage met --source "user-said"       # lands as candidate
+./khudi codex stage-confirm 1 --source "user-said"                         # user confirms
+./khudi codex forget "Person Name" --reason request                        # hard-delete + dnc_hash tombstone
+```
+
+---
+
+## 3. Hard Rules & Privacy Discipline
+- **A source on every write:** every `org`, `person`, `room`, `edge`, `touch`, and `stage` command enforces non-empty `--source` (`https://...` URL or firsthand `user-said`). Never invent roles or shared rooms from vague memory.
+- **Public work context or firsthand notes only:** never scrape behind private logins and never store private gossip, health, or home details.
+- **Confirmed vs candidate moves:** `met`, `active`, and `outcome` stages land in `pipeline_history` as `candidate` until explicitly confirmed (`stage-confirm` or `--confirm`), so agents never silently rewrite reality.
+- **Do-not-contact (`forget` + `dnc_hash`) is fail-closed:** `forget` executes `PRAGMA secure_delete = ON` across all tables and leaves only salted SHA-256 hashes in `dnc_hash` plus a PII-free tombstone in `history`. Any later `person-add` matching `dnc_hash` is refused automatically.
+
+---
+
+## 4. 60-Second Pre-Room Briefs & Local Hub UI
+- **Pre-room brief:** verify the host and **confirmed** attendees from live event sources, highlight 3–5 people you know or genuinely want to meet (shared thread + one natural conversation opener), and cite `[source · date]` on every line.
+- **DMs stay human:** your agent gives you the profile link, brief, and optional wording; you write and send direct messages yourself.
+- **Visualise safely:** run `./khudi ui` to browse the 6-tab **Codex UI** (`http://127.0.0.1:8420/codex/` — People, Intro, Warmth, Pipeline, Rooms, Checks) and the **Social Capital Loop** view (`http://127.0.0.1:8420/social/`). Exports run strictly read-only (`?mode=ro`) and never expose emails or `dnc_hash`.

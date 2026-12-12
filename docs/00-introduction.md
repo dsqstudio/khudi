@@ -34,3 +34,4 @@ git clone https://github.com/dsqstudio/khudi.git && cd khudi
 - [04 · Make the Tool](04-make-the-tool.md) — when to use SaaS vs. local scripts, spreadsheets, and Unix tools.
 - [05 · Packs & Profiles](05-packs-and-profiles.md) — where packs install, batteries included (`codex`, `calm-attention`, etc.), and editing rules.
 - [06 · Onboarding](06-onboarding.md) — importing history, MCP setup, and encrypted `rclone` backups.
+- [07 · Authoring & Sharing Packs](07-authoring-packs.md) — Layer 1/2/3 packaging, Syncthing multi-device sync, and leak checks.

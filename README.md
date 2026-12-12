@@ -45,7 +45,7 @@ Check health, review upstream improvements, or open your local Web Hub (Wisdoms 
 ```bash
 ./khudi doctor      # verify Python, SQLite FTS5, synced tools, lint, backups, and updates
 ./khudi update      # check if Khudi has updates for newer models (ask before applying)
-./khudi ui          # open http://127.0.0.1:8420 (Wisdoms) and /codex/ (Codex)
+./khudi ui          # open http://127.0.0.1:8420 (Wisdoms), /codex/, and /social/
 ```
 
 > **Requirements &amp; restrictions:** Khudi needs an **agentic environment with local file and terminal access** (Claude Code, Cursor, Antigravity, Codex, T3 Code, Hermes, OpenClaw, Rakazo, or Claude Desktop with MCP) and Python 3.9+. It does not run inside a plain browser-only chat window that cannot touch local files.
@@ -67,14 +67,14 @@ Khudi is more than a prompt pack: **it does not try to be you, it makes you more
 ## How Khudi Gets Alignment
 
 1. **Captures your *why* across chats:** teaches your agent to log real decisions, corrections, and tastes via `khudi append`, keeping your verbatim words separate from the agent's labelled read ([Two-Voice Wisdoms](docs/02-two-voice-wisdoms.md)).
-2. **A Codex for relationships and social capital:** ships a local SQLite schema and skill for tracking source-cited people, organisations, markets, opportunities, event rooms, warm-intro paths, and gaps, paired with a read-only Web UI at `/codex/` ([Codex](packs/codex/SKILL.md)).
+2. **A Codex and Social Capital Loop:** ships a full local CLI (`khudi codex`) and SQLite graph of people, organisations, rooms, Dijkstra warm-intro paths, gap discovery, candidate-vs-confirmed stages, and fail-closed hashed DNC, paired with a 6-tab **Codex** explorer (`/codex/`) and **Social Loop** dashboard (`/social/`) ([Codex](packs/codex/SKILL.md)).
 3. **Separate, self-reflective Dreaming passes:** runs outside live task flow over everything accumulated since the last check. NREM distils raw logs and corrections into cited rules and playbooks, while REM proposes connections across unrelated areas of your life, all driven without cron via pull-based due nudges inside `khudi hydrate` ([Dreaming](docs/03-dreaming.md)).
 4. **Learns from where it goes wrong:** during Dreaming passes and after corrections, instructs your agent to audit repeat misses, workarounds, and structural shifts and turn them into cited rules ([Verify First](agent/verify-first/SKILL.md) · [Meta-Analysis](agent/dreaming/SKILL.md)).
 5. **Automatic hydration and update hints before your agent acts:** indexes your wisdoms, playbooks, skills, and custom scripts in SQLite FTS5, wires a deterministic `UserPromptSubmit` hook (`khudi hook`) in Claude Code plus always-on rules across Cursor, Antigravity, Codex, T3 Code, Hermes, OpenClaw, and Rakazo, and emits pull-based Dreaming and cached upstream update nudges without needing cron ([Smart Recall](agent/smart-recall/SKILL.md)).
 6. **Keeps tasks and systems grounded:** includes skills for tracking `open-loops.md`, grounding briefings in your ±4 day horizon when calendar tools are connected, and turning repetitive chores into small local scripts in `brain/tools/` ([Calm Attention](packs/calm-attention/SKILL.md) · [Make the Tool](docs/04-make-the-tool.md)).
 7. **Light enough to stay out of the way:** works alongside software engineering, everyday life admin, or research without locking you into a single app ([`khudi mcp`](khudilib/mcp.py)).
 8. **Psychology-aware communication:** teaches your agent to combine **STE100 clarity with DEAR/AAA narrative and empathy**, drafting in a calm, human voice while leaving final send approval to you ([Clear Writing](agent/clear-writing/SKILL.md)).
-9. **A local Web UI to inspect the whole system:** ships a zero-build, phone-first local hub (`khudi ui`) with both the **Two-Voice Wisdoms** viewer (`/`) and the **Codex** explorer (`/codex/`) ([Hub UI](khudilib/ui/index.html)).
+9. **A local Web UI to inspect the whole system:** ships a zero-build, phone-first local hub (`khudi ui`) with the **Two-Voice Wisdoms** viewer (`/`), the 6-tab **Codex** explorer (`/codex/`), and the **Social Capital Loop** view (`/social/`) ([Hub UI](khudilib/ui/index.html)).
 10. **Fully yours, easy to back up and move:** stores everything as plain Markdown and local SQLite in `~/.khudi/`, ready to back up with `rclone` or `tar` with zero vendor lock-in. Includes `./khudi update` so your agent can notify you and ask before pulling Layer 1 improvements as AI models evolve, works across local agentic tools today, and pairs naturally with [Rakazo](https://github.com/elie222/rakazo), [T3 Code](https://github.com/pingdotgg/t3code), and ACP ([Own Your Tech](packs/own-your-tech/SKILL.md)).
 
 ---
@@ -119,9 +119,9 @@ Running `./khudi init` projects skills and concise always-on rules into your ins
 flowchart TB
     subgraph Table["On the Table (packs/ · Editable Life &amp; Craft Packs)"]
         P0["onboarding · starter-wisdoms"]
-        P1["calm-attention (±4d horizon, inbox triage, eyes-only feeds)"]
-        P2["codex (people, orgs, markets, rooms, warm paths, gaps)"]
-        P3["smart-shopper · groceries-and-meals · own-your-tech"]
+        P1["calm-attention (±4d horizon, Master of the Pack, eyes-only feeds)"]
+        P2["codex (people, rooms, Dijkstra warm paths, Social Loop)"]
+        P3["pack-authoring · smart-shopper · groceries · own-your-tech"]
     end
 
     subgraph Brain["Your Private Brain (~/.khudi/profiles/<name>/brain/)"]
@@ -146,10 +146,10 @@ flowchart TB
 | [`dreaming`](agent/dreaming/SKILL.md): executable NREM steering meta-analysis, REM proposals, Seed Dreaming | [`starter-wisdoms`](packs/starter-wisdoms/SKILL.md): 6 opinionated starter nudges seeded on init |
 | [`smart-recall`](agent/smart-recall/SKILL.md): automatic `khudi hydrate` before planning or answering | [`calm-attention`](packs/calm-attention/SKILL.md): ±4 day horizon, inbox triage, eyes-only feeds |
 | [`verify-first`](agent/verify-first/SKILL.md): open primary sources, date facts, verify people claims | [`codex`](packs/codex/SKILL.md): SQLite people, orgs, rooms, warm paths &amp; gaps ([`schema.sql`](packs/codex/schema.sql)) |
-| [`clear-writing`](agent/clear-writing/SKILL.md): STE100 clarity meets DEAR/AAA narrative and empathy | [`smart-shopper`](packs/smart-shopper/SKILL.md): buy fewer, better things with a 48h pause |
+| [`clear-writing`](agent/clear-writing/SKILL.md): STE100 + DEAR/AAA prose, [`process.md`](agent/clear-writing/process.md) CoT &amp; stop gate | [`smart-shopper`](packs/smart-shopper/SKILL.md): buy fewer, better things with a 48h pause |
 | [`make-the-tool`](agent/make-the-tool/SKILL.md): align-first requirements + tiny stdlib/Unix tools | [`groceries-and-meals`](packs/groceries-and-meals/SKILL.md): aisle lists and high-protein vegan batch staples |
 | [`bench-collaboration`](agent/bench-collaboration/SKILL.md): multi-specialist routing and cross-critique | [`own-your-tech`](packs/own-your-tech/SKILL.md): `rclone` backups, profiles, Rakazo/T3 Code/ACP |
-| [`hub-dataviz`](agent/hub-dataviz/SKILL.md): answer-first static views, privacy at the exporter | |
+| [`hub-dataviz`](agent/hub-dataviz/SKILL.md): answer-first static views, privacy at the exporter | [`pack-authoring`](packs/pack-authoring/SKILL.md): Layer 1/2/3 packaging, Syncthing sync, leak checks |
 
 <details>
 <summary><strong>Full CLI &amp; MCP Command Reference</strong> (click to expand)</summary>
@@ -163,9 +163,10 @@ flowchart TB
 | `./khudi lint [--leak-check] [--rebase]` | Verifies entry schema, unique IDs, `supersedes:` links, L0/L1 caps, citations, SHA-256 append-only baseline, and leaks. |
 | `./khudi hydrate "<query>" [--task slug] [--limit 8]` | Queries SQLite FTS5, skips superseded entries, and returns ~1.5 KB of ranked, cited context plus Dreaming and cached update nudges. |
 | `./khudi hook [--limit 6] [--offline]` | `UserPromptSubmit` hook entrypoint: reads prompt stdin/JSON and prints `<khudi-context>` with hydrated wisdoms and nudges. |
+| `./khudi codex <subcommand>` | Manage `codex.sqlite`: `init`, `person-add`, `org-add`, `room-add`, `edge-add`, `touch`, `stage-set`, `stage-confirm`, `brief`, `intro` (Dijkstra), `gaps`, `dnc-add`, `forget`. |
 | `./khudi mcp` | Runs a stdio JSON-RPC 2.0 MCP server exposing `khudi_hydrate`, `khudi_append`, and `khudi_lint`. |
 | `./khudi import <path>` | Imports ChatGPT JSON, Claude JSON, or Markdown folders into scrubbed `import-staging.md`. |
-| `./khudi ui [--port 8420]` | Launches the read-only, phone-first Two-Voice Hub (`/`) and Codex (`/codex/`) Web UI. |
+| `./khudi ui [--port 8420]` | Launches the read-only, phone-first Two-Voice Hub (`/`), 6-tab Codex (`/codex/`), and Social Loop (`/social/`). |
 | `./khudi doctor` | Checks Python 3, SQLite FTS5, harnesses, `brain/` health, `khudi lint`, backup freshness, and update status. |
 
 </details>
