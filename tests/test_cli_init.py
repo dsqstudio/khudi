@@ -168,7 +168,25 @@ class TestCLIInitImportAndUI(unittest.TestCase):
             thread = threading.Thread(target=srv.serve_forever, daemon=True)
             thread.start()
             try:
+                # Root `/` is now the genuine Hub launcher; `/wisdoms/` hosts Two-Voice Wisdoms
                 with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=5) as resp:
+                    self.assertEqual(resp.status, 200)
+                    hub_html = resp.read().decode("utf-8")
+                    self.assertIn("khudi hub", hub_html.lower())
+                    self.assertIn("/wisdoms/", hub_html)
+                    self.assertIn("/codex/", hub_html)
+                    self.assertIn("/social/", hub_html)
+
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/hub.json", timeout=5) as resp:
+                    hub_data = json.loads(resp.read().decode("utf-8"))
+                    slugs = [a["slug"] for a in hub_data["apps"]]
+                    self.assertEqual(slugs, ["wisdoms", "codex", "social", "health"])
+
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/theme/themes.json", timeout=5) as resp:
+                    themes = json.loads(resp.read().decode("utf-8"))
+                    self.assertEqual(themes[0]["name"], "nocturnal")
+
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/wisdoms/", timeout=5) as resp:
                     self.assertEqual(resp.status, 200)
                     html = resp.read().decode("utf-8")
                     self.assertIn("Your words", html)

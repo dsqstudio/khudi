@@ -12,6 +12,7 @@ build-dir = "book-out"
 default-theme = "coal"
 preferred-dark-theme = "coal"
 additional-css = ["docs/theme/khudi.css"]
+additional-js = ["docs/theme/khudi-light.js"]
 git-repository-url = "https://github.com/dsqstudio/khudi"
 edit-url-template = "https://github.com/dsqstudio/khudi/edit/main/{path}"
 site-url = "/khudi/"

@@ -4,25 +4,65 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>khudi · wisdoms</title>
+<title>khudi · hub</title>
 <link rel="icon" href="/theme/favicon.svg" type="image/svg+xml">
 <script src="/theme/hub-shell.js"></script>
+<script src="/theme/khudi-light.js"></script>
 <link rel="stylesheet" href="/theme/hub-shell.css">
 <link rel="stylesheet" href="/theme/hub-layout.css">
 <link rel="stylesheet" href="/app.css">
+<style>
+.kh-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:1rem;margin-top:1.1rem}
+.kh-card{background:var(--px-card);border:var(--px-bw) var(--px-rule) var(--px-line);border-radius:var(--px-radius);padding:1.05rem 1.15rem;display:flex;flex-direction:column;gap:.65rem}
+.kh-top{display:flex;align-items:center;gap:.55rem}
+.kh-top h2{margin:0;font-size:1.15rem;font-family:var(--px-font-head);font-weight:var(--px-head-w)}
+.kh-badge{margin-left:auto;font-family:var(--px-font-mono);font-size:.74rem;padding:.12rem .45rem;border:1px solid var(--px-line);border-radius:999px;color:var(--px-mute)}
+.kh-dot{width:.62rem;height:.62rem;border-radius:var(--px-dot-r);background:var(--px-ok);flex:none;box-shadow:0 0 8px var(--px-ok)}
+.kh-dot.warn{background:var(--px-pink);box-shadow:0 0 8px var(--px-pink)}
+.kh-dot.down{background:var(--px-bad);box-shadow:none}
+.kh-desc{margin:0;color:var(--px-ink);font-size:.94rem;line-height:1.55}
+.kh-meta{font-family:var(--px-font-mono);font-size:.76rem;color:var(--px-mute);margin-top:auto}
+.kh-links{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.2rem}
+.kh-btn{display:inline-block;padding:.34rem .72rem;border-radius:calc(var(--px-radius)/2);border:1px solid var(--px-btn-line);background:var(--px-pink);color:var(--px-on-acc);text-decoration:none;font-size:.82rem;font-weight:600}
+.kh-btn.alt{background:transparent;color:var(--px-pink-t)}
+.kh-foot{margin-top:2rem;font-family:var(--px-font-mono);font-size:.76rem;color:var(--px-mute)}
+</style>
 </head>
 <body>
 <main id="main">
-  <h1 class="px-title"><span class="px-heart" aria-hidden="true"></span> wisdoms</h1>
-  <p class="lede px-mute">Your decisions, corrections and taste, with each agent's labelled read. Read-only, live from your local brain folder; the Markdown files are the source of truth.</p>
-  <nav class="hl-nav" aria-label="Sections">
-    <a href="/" aria-current="page"><strong>Wisdoms</strong></a><a href="/codex/">Codex</a><a href="/social/">Social Loop</a> ·
-    <a href="#log">Log</a><a href="#corrections">Corrections</a><a href="#health">Dreams &amp; lint</a><a href="#principles">Principles</a><a href="#playbooks">Playbooks</a><a href="#index">Index</a>
+  <h1 class="px-title"><span class="px-heart" aria-hidden="true"></span> خودی · khudi hub</h1>
+  <p class="lede px-mute">Read-only local hub for your Two-Voice brain, relationship Codex, Social Capital Loop, and reflection health. Plain Markdown and SQLite you own. <span id="when"></span></p>
+  <nav class="hl-nav" aria-label="Hub Views">
+    <a href="/" aria-current="page"><strong>Hub</strong></a>
+    <a href="/wisdoms/">Wisdoms</a>
+    <a href="/codex/">Codex</a>
+    <a href="/social/">Social Loop</a>
   </nav>
-  <p class="legend"><span class="v-user">Your words</span> <span class="v-house">House text</span> <span class="v-agent">Agent's read</span></p>
-  <p class="lede px-mute" style="font-size:.82em;margin-top:0">Two voices only: your voice (verbatim quotes + locked house text) vs. the agent's labelled read.</p>
-  <div id="app"><p class="px-mute">Loading…</p></div>
+  <div id="apps" class="kh-grid"><p class="px-mute">Loading hub…</p></div>
+  <p class="kh-foot">Read-only local view (`khudi ui`) · theme selector in top bar (`Nocturnal`, `Pixel`, `Mint`, `Paper`) · Markdown files in <code>brain/</code> remain the source of truth.</p>
 </main>
-<script src="/app.js"></script>
+<script>
+"use strict";
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+(async () => {
+  const el = document.getElementById("apps");
+  let doc;
+  try { doc = await (await fetch("/api/hub.json", {cache: "no-cache"})).json(); }
+  catch (e) { el.innerHTML = `<p class="px-mute">Could not load /api/hub.json: ${esc(e.message)}</p>`; return; }
+  document.getElementById("when").textContent = "Updated " + new Date().toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}) + ".";
+  el.innerHTML = (doc.apps || []).map(a => `
+    <section class="kh-card">
+      <div class="kh-top">
+        <span class="kh-dot ${esc(a.health || "up")}"></span>
+        <h2>${esc(a.name)}</h2>
+        <span class="kh-badge">${esc(a.badge || "local")}</span>
+      </div>
+      <p class="kh-desc">${esc(a.description)}</p>
+      <div class="kh-meta">${esc(a.summary || "")}</div>
+      ${a.links && a.links.length ? `<div class="kh-links">${a.links.map((l, idx) => `<a class="kh-btn${idx ? " alt" : ""}" href="${esc(l.path)}">${esc(l.label)}</a>`).join("")}</div>` : ""}
+    </section>
+  `).join("") || `<p class="px-mute">No modules registered.</p>`;
+})();
+</script>
 </body>
 </html>

@@ -10,6 +10,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 from .codex import export_codex_snapshot, export_social_loop
+from .nudges import dreaming_status
 from .wisdoms import lint as run_lint
 
 UI_ROOT = Path(__file__).resolve().parent / "ui"
@@ -17,6 +18,78 @@ WHITELIST_MD = frozenset({"WISDOM.md", "playbooks.md", "log.md", "index.md", "dr
 
 mimetypes.add_type("font/woff2", ".woff2")
 mimetypes.add_type("image/svg+xml", ".svg")
+
+
+def _export_hub_json(brain_dir: Path, prof_cfg: dict) -> dict:
+    """Build live read-only app cards for the `/` Hub launcher."""
+    try:
+        warns, ids = run_lint(
+            brain_dir,
+            read_only=True,
+            pronoun_name=prof_cfg.get("pronoun_name"),
+            preferred_pronouns=prof_cfg.get("pronouns", "they/them"),
+        )
+    except FileNotFoundError:
+        warns, ids = ["core brain files missing"], set()
+    dream = dreaming_status(brain_dir) if brain_dir.is_dir() else {"due": False, "last_dream": None, "new_entries": 0}
+    cx = export_codex_snapshot(brain_dir)
+    soc = export_social_loop(brain_dir)
+
+    apps = [
+        {
+            "slug": "wisdoms",
+            "name": "Wisdoms",
+            "badge": "Two-Voice",
+            "health": "warn" if warns else "up",
+            "description": "Your verbatim decisions, corrections, and tastes alongside each agent's labelled read, playbooks, and dreaming passes.",
+            "summary": f"{len(ids)} log entries · {len(warns)} lint warning(s)",
+            "links": [{"label": "Open Wisdoms", "path": "/wisdoms/"}],
+        },
+        {
+            "slug": "codex",
+            "name": "Codex",
+            "badge": "6-tab Graph",
+            "health": "up" if cx.get("present") else "warn",
+            "description": "Local SQLite relationship, organisation, Dijkstra warm-intro path, pipeline confirmation, and event-room explorer.",
+            "summary": (
+                f"{cx['counts'].get('people', 0)} people · {cx['counts'].get('orgs', 0)} orgs · "
+                f"{cx['counts'].get('rooms', 0)} rooms · {cx['counts'].get('intros', 0)} intros"
+                if cx.get("present")
+                else "Not initialised yet (run ./khudi codex init)"
+            ),
+            "links": [
+                {"label": "People", "path": "/codex/#/people"},
+                {"label": "Intros", "path": "/codex/#/intro"},
+                {"label": "Rooms", "path": "/codex/#/rooms"},
+            ],
+        },
+        {
+            "slug": "social",
+            "name": "Social Loop",
+            "badge": "Warmth → Win",
+            "health": "up" if soc.get("present") else "warn",
+            "description": "Platform-agnostic Social Capital Loop tracking endogenous presence vs exogenous warmth, bridges, rooms, and outcomes.",
+            "summary": (
+                f"{soc['stages'].get('warmth', 0)} warming · {soc['stages'].get('bridge', 0)} bridges · "
+                f"{soc['stages'].get('option', 0)} rooms · {soc['stages'].get('win', 0)} wins"
+                if soc.get("present")
+                else "Waiting for Codex database (run ./khudi codex init)"
+            ),
+            "links": [{"label": "Open Social Loop", "path": "/social/"}],
+        },
+        {
+            "slug": "health",
+            "name": "Dreaming & Hygiene",
+            "badge": "Reflection",
+            "health": "warn" if (dream["due"] or warns) else "up",
+            "description": "Separate self-reflective Dreaming cadence, lint health, and local brain integrity status.",
+            "summary": (
+                f"Dreaming {'due' if dream['due'] else 'clean'} (last: {dream['last_dream'] or 'none yet'}, {dream['new_entries']} new)"
+            ),
+            "links": [{"label": "Dreams & Lint", "path": "/wisdoms/#health"}],
+        },
+    ]
+    return {"apps": apps}
 
 
 class KhudiUIHandler(BaseHTTPRequestHandler):
@@ -45,12 +118,21 @@ class KhudiUIHandler(BaseHTTPRequestHandler):
             self._send_bytes((UI_ROOT / "index.html").read_bytes(), "text/html; charset=utf-8")
             return
 
+        if path in ("/wisdoms", "/wisdoms/", "/wisdoms/index.html"):
+            self._send_bytes((UI_ROOT / "wisdoms.html").read_bytes(), "text/html; charset=utf-8")
+            return
+
         if path in ("/codex", "/codex/", "/codex/index.html"):
             self._send_bytes((UI_ROOT / "codex.html").read_bytes(), "text/html; charset=utf-8")
             return
 
         if path in ("/social", "/social/", "/social/index.html"):
             self._send_bytes((UI_ROOT / "social.html").read_bytes(), "text/html; charset=utf-8")
+            return
+
+        if path == "/api/hub.json":
+            payload = json.dumps(_export_hub_json(self.brain_dir, self.prof_cfg), sort_keys=True).encode("utf-8")
+            self._send_bytes(payload, "application/json; charset=utf-8")
             return
 
         if path == "/api/codex.json":

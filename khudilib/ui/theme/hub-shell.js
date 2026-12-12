@@ -4,14 +4,14 @@
   var D = document, H = D.documentElement, YEAR = 31536000;
   var me = D.currentScript && D.currentScript.src;
   var BASE = me ? me.replace(/[^/]*$/, "") : "/theme/";
-  var DEFAULT = "pixel", MODES = ["light", "dark", "system"];
+  var DEFAULT = "nocturnal", MODES = ["light", "dark", "system"];
   var MODE_ICON = {light: "☀", dark: "☾", system: "◐"};
   function ck(n) { var m = D.cookie.match(new RegExp("(?:^|; )" + n + "=([^;]*)")); return m ? decodeURIComponent(m[1]) : null; }
   function setck(n, v) { D.cookie = n + "=" + encodeURIComponent(v) + "; Path=/; Max-Age=" + YEAR + "; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : ""); }
   var mq = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null;
   var st = {
     theme: /^[a-z0-9-]{1,32}$/.test(ck("khudi_theme") || "") ? ck("khudi_theme") : DEFAULT,
-    mode: MODES.indexOf(ck("khudi_mode")) >= 0 ? ck("khudi_mode") : "system",
+    mode: MODES.indexOf(ck("khudi_mode")) >= 0 ? ck("khudi_mode") : "dark",
     pet: ck("khudi_pet") !== "off"
   };
   function resolved() { return st.mode === "system" ? (mq && mq.matches ? "dark" : "light") : st.mode; }
@@ -28,7 +28,7 @@
     mq.addEventListener ? mq.addEventListener("change", live) : mq.addListener(live);
   }
 
-  var themes = [{name: DEFAULT, label: "Pixel", pet: "capy"}], ui = {};
+  var themes = [{name: DEFAULT, label: "Nocturnal", pet: "none"}], ui = {};
   var PETS = {
     capy: ["....oo....oo....", "...obbo..obbo...", "..obbbbooobbbo..", ".obwbbbbbbbbbbo.", "obbbbbbbbbbbbbbo", "obbbebbbbbbebbbo",
            "obbbebbbbbbebbbo", "obccbbbnnbbbccbo", "obbbbbbbbbbbbbbo", ".obbbbbbbbbbbbo.", "..oooooooooooo..", "...oo......oo..."],
@@ -77,7 +77,7 @@
     var bar = D.createElement("nav");
     bar.className = "hub-bar"; bar.setAttribute("aria-label", "khudi");
     var p = (typeof location !== "undefined" ? location.pathname : "");
-    var crumb = (p.indexOf("/codex") === 0) ? "codex" : ((p.indexOf("/social") === 0) ? "social" : "wisdoms");
+    var crumb = (p.indexOf("/wisdoms") === 0) ? "wisdoms" : ((p.indexOf("/codex") === 0) ? "codex" : ((p.indexOf("/social") === 0) ? "social" : "hub"));
     bar.innerHTML = '<a class="hub-home" href="/"><span class="px-heart" aria-hidden="true"></span>khudi</a><div class="hub-crumbs"><span class="sep">›</span><span aria-current="page">' + crumb + '</span></div>' +
       '<button type="button" class="hub-ctl" id="hub-mode"></button>' +
       '<select class="hub-ctl" id="hub-theme" aria-label="Theme"></select>' +
