@@ -1,6 +1,8 @@
 # 04 · Make the Tool (Super KISS Craft)
 
-Integrate with SaaS services whenever you genuinely need an external platform. For everyday personal systems (budgets, relationship graphs, checklists, local reports) where a spreadsheet, SQLite database, or battle-hardened Unix tool (`sqlite3`, `rclone`, `rg`, `jq`) works cleanly, Khudi guides your agent to build small deterministic tools instead of burning AI tokens winging the same chore twice.
+Building a small, inspectable tool is an **optional pathway for AI alignment**. Rather than asking an AI to improvise the same workflow from scratch every turn, co-creating a tiny deterministic script lets you see, trust, and own *how* the work happens.
+
+That does not mean every task should turn into software. One-off questions, creative thinking, delicate writing, and fluid judgement calls are much better handled directly without building a tool. Integrate with SaaS services whenever you genuinely need an external platform, and reach for a spreadsheet, battle-hardened Unix utility (`sqlite3`, `rclone`, `rg`, `jq`), or small local script only when repeatability genuinely improves accuracy, calm, or sovereignty.
 
 ## Built in Pure Python 3 Standard Library
 Khudi's own implementation proves that serious personal tooling needs zero dependency bloat. The entire CLI, linter, atomic append helper, SQLite FTS5 hydrator, prompt hook, MCP server, relationship Codex, and 3-view Web Hub run on **Python 3 standard library alone**:

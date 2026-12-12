@@ -1,7 +1,37 @@
+# Python & build artefacts
 __pycache__/
 *.py[cod]
-*.sqlite
-*.db
 .pytest_cache/
 .DS_Store
 book-out/
+
+# Local databases, WAL files, and locks
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.db-wal
+*.db-shm
+*.lock
+
+# Personal Layer 2 data & staging (never commit into Layer 1)
+brain/
+private/
+local/
+.khudi/
+import-staging.md
+inbox-*.md
+*.rejects.csv
+*.sync-conflict-*
+conversations.json
+last-backup
+update-check.json
+leak-denylist.txt
+
+# Secrets & credentials
+.env
+.env.*
+*.env
+*.pem
+*.key
+cookies.txt

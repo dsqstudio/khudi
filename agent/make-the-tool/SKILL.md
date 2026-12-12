@@ -9,7 +9,9 @@ description: >-
 ---
 # Make the Tool (Align First, Super KISS & Layer Discipline)
 
-Everything is about alignment. Normal humans do not need bloated SaaS for every small workflow — nor do they want an over-eager agent building the wrong tool before understanding how they actually work.
+Everything is about alignment. Building a small, inspectable script is an **option and pathway for AI alignment**: instead of asking the model to improvise the same steps from scratch every session, you and the agent co-create a deterministic tool you can read, verify, and own.
+
+At the same time, **not everything needs a tool**. One-off lookups, open-ended creative work, delicate communication, and subtle judgement calls belong in live thought rather than machinery — only reach for a script when a pattern repeats or determinism genuinely protects accuracy, cost, or privacy.
 
 ## 0. Align Before Building (Meta-Analyse + Gather Requirements)
 When entering tool-building mode, **do not jump straight into writing code**:
@@ -26,9 +28,10 @@ When entering tool-building mode, **do not jump straight into writing code**:
 
 Always run `khudi lint --leak-check` (and repo leak tests) before sharing or publishing any skill pack.
 
-## 2. When to Build vs Tighten
-- **Tighten first:** before adding a new script, cron job, or file, ask whether merging, pruning, or automating friction away solves the root.
-- **Build for real pains:** if the user repeats a multi-step check, import, filter, or report 2–3 times, write a tiny stdlib Python 3 script in `brain/tools/`.
+## 2. When to Build vs Do Direct vs Tighten
+- **Do it directly when it shouldn't be a tool:** one-off tasks, nuanced human judgement, writing, and early exploration stay manual until you actually see a stable workflow repeat 2–3 times.
+- **Tighten first:** before adding a new script, cron job, or file, ask whether merging, pruning, or removing friction solves the root.
+- **Build for real alignment gains:** when a workflow repeats — especially involving structured filters, calculations, imports, reports, or checks where repeatable behaviour matters — building a tiny stdlib Python 3 script in `brain/tools/` aligns the task cleanly so neither you nor the AI drifts.
 - **Minimum that works (Super KISS):**
   - Prefer Python 3 standard library (`sqlite3`, `json`, `csv`, `http.server`, `pathlib`) with zero pip dependencies unless genuinely earned.
   - Views stay views: deterministic read-only exporters (`file:…?mode=ro`, `--check`, atomic tmp+replace, quiet on no-op).
