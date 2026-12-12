@@ -1,8 +1,8 @@
 # 02 · Two-Voice Wisdoms (L0 / L1 / L2)
 
-Human memory is messy when an AI flattens your words into its own paraphrase. Over time, small paraphrases drift into confident hallucinations about what you "always prefer".
+Human memory gets distorted when an AI flattens your words into its own paraphrase. Over a few weeks, small paraphrases drift into confident guesses about what you "always prefer".
 
-Khudi solves this by separating **your voice** from **the agent's read** across three tiers of Markdown files.
+Khudi prevents that drift by separating **your voice** from **the agent's read** across three tiers of plain Markdown files.
 
 ## The Three Tiers
 
@@ -10,9 +10,9 @@ Khudi solves this by separating **your voice** from **the agent's read** across 
 |---|---|---|---|---|
 | **L0** | `WISDOM.md` | ≤15 principles | Always, before planning | Cross-cutting principles with `From:`, `Limits:`, and `Counterexample:` |
 | **L1** | `playbooks.md` | ≤20 lines per task | Before acting in that task | Task-specific guidance (`drafting-comms`, `building-tools`, `money-purchases`, etc.) |
-| **L2** | `log.md` | Unbounded | Retrieved on demand via `khudi hydrate` | Append-only canonical record of every decision, taste, correction, and rule |
+| **L2** | `log.md` | Unbounded | Retrieved on demand via `khudi hydrate` | Append-only canonical record of every decision, taste, correction, and hard rule (`meta: rule`) |
 
-Alongside them sit `index.md` (tag, task, and cross-lane cluster map) and `dreams.md` (consolidation and synthesis history). Every single line in `WISDOM.md`, `playbooks.md`, and `index.md` **must cite at least one real ID** from `log.md`. If a claim has no ID, it does not exist.
+Alongside them sit `index.md` (tag, task, and cross-lane cluster map) and `dreams.md` (consolidation and synthesis history). Every line in `WISDOM.md`, `playbooks.md`, and `index.md` **must cite at least one real ID** from `log.md`. If a claim has no ID, it does not belong there.
 
 ## Anatomy of a Two-Voice Entry
 
@@ -32,12 +32,12 @@ by: builder-agent · source: chat turn 19 · supersedes: —
 **Read:** *Builder-agent's read, interpretation, not the user's words.* Tension to watch: user has high appetite for fresh first-principles designs, yet rejects unnecessary complexity the moment a simpler 80/20 exists.
 ```
 
-Notice the boundary:
-- **Quote, Call, Why, Roads not taken, Watch for, Wisdom** belong to **you** — taken faithfully from what you actually said or chose.
-- **Read** is explicitly labelled as **the agent's interpretation**, never disguised as your words and never a personal judgement.
+Notice the hard boundary:
+- **Quote, Call, Why, Roads not taken, Watch for, Wisdom** belong to **you**, recorded faithfully from what you said or decided.
+- **Read** is explicitly labelled as **the agent's interpretation**, never disguised as your words and never treated as ground truth over your quotes or active `meta: rule` entries.
 
 ## Append-Only Integrity & Supersession
 
-- **Single write path:** `khudi append` validates every required field and appends atomically with file locking so concurrent agents never corrupt `log.md`.
+- **Single write path:** `khudi append` validates every required field and appends atomically with exclusive file locking (`flock`) so concurrent sessions never corrupt `log.md`.
 - **Never delete or rewrite old calls:** when your thinking evolves, append a new entry with `supersedes: <old-id>`, and flip *only* the old entry's `status: active` line to `status: superseded`.
-- **Automated guardrails (`khudi lint`):** verifies entry format, unique IDs, `supersedes:` integrity, citation validity, L0 (≤15) and L1 (≤20/section) caps, dollar-amount stripping in `log.md`, sync-conflict files, and a host-local SHA-256 baseline ensuring earlier lines stay immutable.
+- **Automated guardrails (`khudi lint`):** verifies entry format, unique IDs, `supersedes:` integrity, citation validity, L0 (`≤15`) and L1 (`≤20` per section) caps, dollar-amount stripping in `log.md`, sync-conflict copies, and a host-local SHA-256 baseline ensuring earlier lines stay immutable.

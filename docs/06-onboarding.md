@@ -1,20 +1,20 @@
 # 06 · Onboarding (30 Seconds to Start)
 
-## Option 1 — Paste One Prompt Into Any Agentic Tool
+## Option 1: Paste One Prompt Into Any Agentic Tool
 Already inside an agentic tool with local file and terminal access (Claude Code, Cursor, Antigravity, Codex, T3 Code, Hermes, OpenClaw, Rakazo, or Claude Desktop with MCP)? Copy this prompt:
 
 > **Clone `https://github.com/dsqstudio/khudi`, inspect it carefully and see how it will work for me. If it works for my environment and will help, set it up for me.**
 
-Your agent inspects the repo, verifies it fits your environment, runs `./khudi init`, checks `./khudi doctor`, and walks through the 3 onboarding questions in `packs/onboarding/SKILL.md`. Plain browser-only chat windows without local file/terminal access cannot run Khudi directly.
+Your agent inspects the repository, checks Python 3.9+ and your installed tools, runs `./khudi init`, verifies `./khudi doctor`, and walks through three short onboarding questions (`packs/onboarding/SKILL.md`). Plain browser-only chat windows without local file or terminal access cannot run Khudi directly.
 
-## Option 2 — Two Lines in Your Terminal
+## Option 2: Two Lines in Your Terminal
 
 ```bash
 git clone https://github.com/dsqstudio/khudi.git && cd khudi
 ./khudi init
 ```
 
-Check your environment or upstream improvements any time with:
+Check your environment or pull upstream updates anytime:
 
 ```bash
 ./khudi doctor
@@ -28,20 +28,20 @@ Whenever `khudi hook`, `khudi hydrate`, or MCP `khudi_hydrate` runs, Khudi also 
 - Whether a separate, self-reflective **Dreaming** pass is due (7+ days or 5+ new `log.md` entries since the last pass in `dreams.md`).
 - Whether upstream Layer 1 has newer commits via a daily cached check (`~/.khudi/update-check.json`).
 
-If either is due, it emits a single footer nudge so you do not need cron or background daemons on non-Rakazo setups.
+If either is due, it appends one quiet footer nudge so you do not need cron or background daemons on non-Rakazo setups.
 
 ## Bring Your Past With You (`khudi import`)
-Don't throw away months of context trapped inside old chat histories:
+Do not lose months of context trapped inside old chat exports:
 
 ```bash
 # ChatGPT or Claude export (conversations.json), or any Markdown notes folder
 ./khudi import ~/Downloads/conversations.json
 ```
 
-This creates `import-staging.md` inside your `brain/` folder with secrets and contact details scrubbed. Ask your agent to run a **Seed Dreaming** pass (`agent/dreaming/SKILL.md`) over it.
+This writes `import-staging.md` inside your `brain/` folder with secrets and contact details scrubbed. Ask your agent to run a **Seed Dreaming** pass (`agent/dreaming/SKILL.md`) over it.
 
 ## Connect MCP (`khudi mcp`)
-Point any MCP-capable client (Rakazo, Claude Code, Cursor, Codex, Antigravity) at:
+Point any MCP-capable client (Claude Desktop, Claude Code, Cursor, Codex, Antigravity, Rakazo) at:
 
 ```json
 {
@@ -54,18 +54,22 @@ Point any MCP-capable client (Rakazo, Claude Code, Cursor, Codex, Antigravity) a
 }
 ```
 
-This gives your agent three live tools: `khudi_hydrate`, `khudi_append`, and `khudi_lint`.
+This exposes three live tools: `khudi_hydrate`, `khudi_append`, and `khudi_lint`.
 
-## View Your Brain (`khudi ui`)
+## View Your Hub (`khudi ui`)
 
 ```bash
+./khudi codex init   # optional: create codex.sqlite for relationships & rooms
 ./khudi ui
 ```
 
-Open `http://127.0.0.1:8420` on desktop or phone to browse your log, corrections, principles, playbooks, and dreaming passes in the **Two-Voice Hub UI**, or visit `/codex/` to explore your **Codex** relationships, organisations, rooms, warm paths, and gaps (Pixel, Mint, and Paper themes).
+Open `http://127.0.0.1:8420` on desktop or phone to explore:
+- **`/` (Two-Voice Wisdoms):** your verbatim calls vs. agent reads, playbooks, dreams, and lint health.
+- **`/codex/` (6-tab Codex):** People, Intro (Dijkstra routes), Warmth, Pipeline, Rooms, and Checks (gaps + DNC status).
+- **`/social/` (Social Loop):** your platform-agnostic `Warmth → Proof → Bridge → Option → Win` overview.
 
 ## Back It Up (`rclone`)
-Cloud sync mirrors mistakes as fast as edits — **sync is not backup**. Back up `~/.khudi/` weekly using `tar` or an encrypted `rclone` remote:
+Cloud sync replicates deletes and mistakes as fast as edits: **sync is not backup**. Snapshot `~/.khudi/` weekly using `tar` or an encrypted `rclone` remote:
 
 ```bash
 rclone copy ~/.khudi crypt-remote:khudi-backup/$(date +%F) && touch ~/.khudi/last-backup
