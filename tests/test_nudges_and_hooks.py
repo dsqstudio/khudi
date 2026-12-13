@@ -14,7 +14,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
 from khudilib.harnesses import HARNESSES, sync_skills_to_harnesses  # noqa: E402
-from khudilib.nudges import cached_update_status, dreaming_status  # noqa: E402
+from khudilib.nudges import backup_status, cached_update_status, dreaming_status  # noqa: E402
 
 
 class TestNudgesAndHooks(unittest.TestCase):
@@ -107,6 +107,10 @@ class TestNudgesAndHooks(unittest.TestCase):
 
                 rep1 = sync_skills_to_harnesses(["agent", "packs"], force_all=True, install_hooks=True)
                 self.assertEqual(set(rep1.keys()), {h.id for h in HARNESSES})
+                self.assertTrue((home / ".claude/skills/khudi-consensus-research/SKILL.md").is_file())
+                claude_rule = (home / ".claude/rules/khudi.md").read_text(encoding="utf-8")
+                self.assertIn("Backup reminder", claude_rule)
+                self.assertIn("Sovereign ownership", claude_rule)
                 self.assertTrue((home / ".cursor/rules/khudi.mdc").is_file())
                 self.assertIn("alwaysApply: true", (home / ".cursor/rules/khudi.mdc").read_text(encoding="utf-8"))
                 self.assertTrue((home / ".gemini/config/rules/khudi.md").is_file())
@@ -170,6 +174,59 @@ class TestNudgesAndHooks(unittest.TestCase):
             self.assertEqual(r1.returncode, 0, msg=r1.stderr)
             self.assertIn("<khudi-context>", r1.stdout)
             self.assertIn("</khudi-context>", r1.stdout)
+
+    def test_backup_status_weekly_nudge(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="khudi-bk-") as tmp:
+            t = Path(tmp)
+            khome = t / "khudi_home"
+            khome.mkdir()
+            brain = khome / "profiles" / "default" / "brain"
+            brain.mkdir(parents=True)
+            (khome / "khudi.toml").write_text('active_profile = "default"\n', encoding="utf-8")
+            (brain / "log.md").write_text(
+                "# Log\n\n### 2026-01-01-starter-one · Starter\n"
+                "meta: rule · task: global · lanes: all · tags: starter · people: — · status: active\n"
+                "by: khudi · source: starter · supersedes: —\n\n"
+                "quote: house text\n**Call:** starter.\n**Read:** *House text.*\n",
+                encoding="utf-8",
+            )
+            stamp = khome / "last-backup"
+            old_kh = os.environ.get("KHUDI_HOME")
+            try:
+                os.environ["KHUDI_HOME"] = str(khome)
+                # Brand-new Day-0 stub brain with fresh khudi.toml stays silent
+                b0 = backup_status(brain, stamp_path=stamp)
+                self.assertFalse(b0["due"])
+                self.assertEqual(b0["message"], "")
+
+                # Adding one real personal entry with no backup stamp triggers reminder
+                with (brain / "log.md").open("a", encoding="utf-8") as fh:
+                    fh.write(
+                        "\n### 2026-12-10-real-note · Keep backups weekly\n"
+                        "meta: decision · task: global · lanes: all · tags: backups · people: — · status: active\n"
+                        'by: tester · source: chat · supersedes: —\n\n> "Back it up weekly" — User\n'
+                        "**Call:** Snapshot ~/.khudi weekly.\n**Read:** *Tester's read, interpretation.*\n"
+                    )
+                b1 = backup_status(brain, stamp_path=stamp)
+                self.assertTrue(b1["due"])
+                self.assertIn("[khudi] Backup reminder", b1["message"])
+
+                # Fresh stamp clears the nudge
+                stamp.write_text("ok\n", encoding="utf-8")
+                now = stamp.stat().st_mtime
+                b2 = backup_status(brain, stamp_path=stamp, now_ts=now + 60)
+                self.assertFalse(b2["due"])
+                self.assertEqual(b2["message"], "")
+
+                # 8 days later triggers weekly reminder again
+                b3 = backup_status(brain, stamp_path=stamp, now_ts=now + (8 * 86400))
+                self.assertTrue(b3["due"])
+                self.assertIn("last backup 8d ago", b3["message"])
+            finally:
+                if old_kh is None:
+                    os.environ.pop("KHUDI_HOME", None)
+                else:
+                    os.environ["KHUDI_HOME"] = old_kh
 
 
 if __name__ == "__main__":

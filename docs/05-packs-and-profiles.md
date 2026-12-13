@@ -13,13 +13,14 @@ Khudi separates what is **reusable system craft** from what is **yours alone** a
 Running `./khudi init` or `./khudi sync` sets up two things automatically:
 
 1. **Skills, always-on rules, and hooks project to your AI tools:** Khudi syncs `agent/` and `packs/` skills plus concise always-on rules (`khudi.mdc` with `alwaysApply: true` for Cursor, `khudi.md` elsewhere) across all 8 supported harnesses (**Claude Code, Cursor, Antigravity, Codex, T3 Code, Hermes, OpenClaw, and Rakazo**), and wires a `UserPromptSubmit` hook (`khudi hook`) in Claude Code.
-2. **Your brain is seeded with editable defaults:** six opinionated starter wisdoms (`starter-wisdoms`), plus batteries-included packs:
+2. **Your brain is seeded with editable defaults:** eight opinionated starter wisdoms (`starter-wisdoms`), plus batteries-included packs:
    - **Calm Attention & Master of the Pack (`packs/calm-attention/`):** human-first labelled-bullet packs (no markdown tables in chat), strict kill list, deltas-only Morning Pulse, *eyes-only* social feeds, quiet inbox triage, and ±4 day horizon grounding.
+   - **Consensus Research (`packs/consensus-research/`):** peer-reviewed consensus checks via Consensus (`consensus.app`) and primary scholarly indexes (meta-analyses and RCTs over blogs) paired with `verify-first`.
    - **Clear Writing (`agent/clear-writing/`):** full `SKILL.md` + `process.md` combining STE100 clarity with DEAR/AAA prose, infer-and-skip, get-info stop gate, and blind-reader hygiene.
    - **Codex & Social Capital Loop (`packs/codex/`):** local `khudi codex` CLI, Dijkstra intro paths, candidate-vs-confirmed stages, hashed DNC, and the 6-tab `/codex/` + `/social/` Web UI.
    - **Smart Shopper, Groceries & Meals, Own Your Tech, and Pack Authoring:** mindful buying pauses, high-protein vegan batch staples, encrypted `rclone` backups, and Spacemacs-style custom pack sharing.
 
-Everything is yours to shape: edit any rule, adjust `skill_packs` in `~/.khudi/khudi.toml`, remove synced skill links you do not need, or add your own private house skills under `brain/skills/`.
+Everything is yours to shape: Khudi celebrates whenever you bend or overwrite its defaults to reach your own self-alignment. Edit any rule, supersede starter wisdoms with your real preferences, adjust `skill_packs` in `~/.khudi/khudi.toml`, or write your own private house skills under `brain/skills/`.
 
 ## Profiles Without Bleed
 Different hats deserve clean isolation. Khudi stores profiles in `~/.khudi/khudi.toml`:

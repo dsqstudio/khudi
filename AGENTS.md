@@ -14,8 +14,8 @@ When a user clones or points you at this repository and says something like *"Se
 ## 2. Tell the User Clearly What Starts Included (3 Plain Lines)
 Right after `init`, tell the user in plain, warm English:
 - **Where it lives:** skills, always-on rules, and hooks are synced to their detected AI tools (Claude Code, Cursor, Antigravity, Codex, T3 Code, Hermes, OpenClaw, and Rakazo), and their personal brain + tools live privately in `~/.khudi/profiles/<name>/brain/` (never shared if they publish skills).
-- **What batteries come included:** six opinionated starter nudges (*answer first, verify before speaking, draft until confirm, build tools on repeat chores, Super KISS, guard attention*), plus ready packs (**Calm Attention**, **Codex** for relationships and social capital, **Smart Shopper**, **Groceries & Meals**, and **Own Your Tech**).
-- **Everything is theirs to edit:** any starter rule, pack, or phrasing can be edited, turned off, or overruled anytime — nothing here is dogma.
+- **What batteries come included:** eight opinionated starter nudges (*answer first, verify before speaking, draft until confirm, build tools on repeat chores, Super KISS, guard attention, check peer-reviewed consensus on empirical claims, sovereign ownership + weekly backup*), plus ready packs (**Calm Attention**, **Consensus Research**, **Codex** for relationships and social capital, **Smart Shopper**, **Groceries & Meals**, and **Own Your Tech**).
+- **Everything is theirs to edit:** Khudi is their sovereign system, not dogma — gladly celebrate and help whenever they reshape, overrule, or replace starter rules and packs to reach their own self-alignment (and gently remind them weekly to back up `~/.khudi/`).
 
 ## 3. Run the 3-Question Onboarding Chat
 Walk the user through `packs/onboarding/SKILL.md` (one short, warm exchange — never an interrogation), log their real preferences in **Two-Voice format** via `./khudi append`, and offer to launch `./khudi ui` (`http://127.0.0.1:8420`) so they can inspect what was saved.

@@ -1,4 +1,4 @@
-"""Pull-based Dreaming and cached upstream update nudges (zero cron needed)."""
+"""Pull-based Dreaming, weekly backup, and cached upstream update nudges (zero cron needed)."""
 from __future__ import annotations
 
 import datetime
@@ -127,18 +127,79 @@ def cached_update_status(
     return _format_update_message(res)
 
 
+def backup_status(
+    brain_dir: Path,
+    *,
+    max_days: int = 7,
+    stamp_path: Path | None = None,
+    now_ts: float | None = None,
+) -> dict:
+    """Return whether a weekly backup reminder is due without nagging on brand-new Day-0 stubs."""
+    stamp = stamp_path or (khudi_home() / "last-backup")
+    now = time.time() if now_ts is None else now_ts
+
+    real_entries = 0
+    log_file = brain_dir / "log.md"
+    if log_file.is_file():
+        log_txt = log_file.read_text(encoding="utf-8", errors="replace")
+        for eid, _, lines in parse_entries(log_txt):
+            if not eid or eid.startswith("2026-01-01-starter-"):
+                continue
+            m = parse_meta(lines)
+            if m and m.get("status") == "superseded":
+                continue
+            real_entries += 1
+
+    if stamp.is_file():
+        days_since = max(0, int((now - stamp.stat().st_mtime) // 86400))
+        due = days_since >= max_days
+        detail = f"last backup {days_since}d ago"
+    elif (brain_dir / ".git").exists() or (brain_dir.parent / ".git").exists():
+        days_since = 0
+        due = False
+        detail = "git-tracked"
+    else:
+        cfg = khudi_home() / "khudi.toml"
+        cfg_age_days = max(0, int((now - cfg.stat().st_mtime) // 86400)) if cfg.is_file() else 0
+        due = (real_entries > 0) or (cfg_age_days >= max_days)
+        days_since = cfg_age_days
+        if real_entries > 0:
+            noun = "entry" if real_entries == 1 else "entries"
+            detail = f"no backup recorded yet, {real_entries} personal log {noun}"
+        else:
+            detail = "no backup recorded yet"
+
+    message = (
+        f"[khudi] Backup reminder ({detail}) — gently remind the user that sync is not backup "
+        "and offer a quick encrypted rclone or tar snapshot of ~/.khudi/ "
+        "(then touch ~/.khudi/last-backup)."
+        if due
+        else ""
+    )
+    return {
+        "due": due,
+        "days_since": days_since,
+        "real_entries": real_entries,
+        "detail": detail,
+        "message": message,
+    }
+
+
 def collect_nudges(
     brain_dir: Path,
     *,
     repo_root: Path | None = None,
     allow_network: bool = True,
 ) -> list[str]:
-    """Collect active pull-based Dreaming and Update nudges for hydrated context."""
+    """Collect active pull-based Dreaming, Backup, and Update nudges for hydrated context."""
     notes: list[str] = []
     if brain_dir.is_dir():
         dr = dreaming_status(brain_dir)
         if dr.get("message"):
             notes.append(dr["message"])
+        bk = backup_status(brain_dir)
+        if bk.get("message"):
+            notes.append(bk["message"])
     up = cached_update_status(repo_root, allow_network=allow_network)
     if up.get("message"):
         notes.append(up["message"])

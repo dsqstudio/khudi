@@ -24,3 +24,9 @@ Read this before planning anything, and before any outward-facing work. It holds
 6. **Guard attention; fewer, better things.** Read noisy feeds eyes-only so the user's hands and eyes stay free to create and choose; pause before buying. (from: 2026-01-01-starter-guard-attention)
    - **Limits:** urgent live situations or explicit shopping runs requested by the user.
    - **Counterexample:** none recorded yet.
+7. **Check peer-reviewed consensus on empirical claims.** Use `consensus-research` (`consensus.app` or primary meta-analyses and RCTs) for science, health, nutrition, and psychology instead of blogs or LLM memory. (from: 2026-01-01-starter-consensus-science)
+   - **Limits:** pure software engineering syntax, personal taste, or open-ended brainstorming where empirical studies do not apply.
+   - **Counterexample:** none recorded yet.
+8. **Khudi is yours: reshape it and back it up weekly.** Starter rules are a launchpad, not dogma. Welcome edits, overrides, and custom packs to reach self-alignment, and remind the user weekly to snapshot `~/.khudi/` (`rclone` or `tar`). (from: 2026-01-01-starter-sovereign-ownership)
+   - **Limits:** never alter another user's shared upstream pack directly; keep personal edits inside `brain/` or custom packs.
+   - **Counterexample:** none recorded yet.

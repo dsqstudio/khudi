@@ -26,9 +26,10 @@ Running `./khudi init` or `./khudi sync` projects always-on alignment rules (`kh
 
 Whenever `khudi hook`, `khudi hydrate`, or MCP `khudi_hydrate` runs, Khudi detects your active workspace (`scope:`), expands short follow-ups (`"yes"`, `"fix that"`) using recent session turns, rotates non-rule wisdoms so multi-turn chats get variety while keeping local hard rules pinned, and also checks:
 - Whether a separate, self-reflective **Dreaming** pass is due (7+ days or 5+ new `log.md` entries since the last pass in `dreams.md`).
+- Whether a weekly **backup reminder** is due (7+ days since `~/.khudi/last-backup`, or personal entries added with no backup stamp yet).
 - Whether upstream Layer 1 has newer commits via a daily cached check (`~/.khudi/update-check.json`).
 
-If either is due, it appends one quiet footer nudge so you do not need cron or background daemons on non-Rakazo setups.
+If any of those are due, it appends one quiet footer nudge so you do not need cron or background daemons on non-Rakazo setups.
 
 ## Liberate Your Past on Day 0 (`khudi import`)
 You do not have to wait a week to feel aligned. Check which local AI transcripts already exist on your machine (metadata only, ask permission first):

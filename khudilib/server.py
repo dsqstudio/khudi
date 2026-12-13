@@ -10,7 +10,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 from .codex import export_codex_snapshot, export_social_loop
-from .nudges import dreaming_status
+from .nudges import backup_status, dreaming_status
 from .wisdoms import lint as run_lint
 
 UI_ROOT = Path(__file__).resolve().parent / "ui"
@@ -32,6 +32,7 @@ def _export_hub_json(brain_dir: Path, prof_cfg: dict) -> dict:
     except FileNotFoundError:
         warns, ids = ["core brain files missing"], set()
     dream = dreaming_status(brain_dir) if brain_dir.is_dir() else {"due": False, "last_dream": None, "new_entries": 0}
+    bk = backup_status(brain_dir) if brain_dir.is_dir() else {"due": False, "detail": "n/a"}
     cx = export_codex_snapshot(brain_dir)
     soc = export_social_loop(brain_dir)
 
@@ -81,10 +82,10 @@ def _export_hub_json(brain_dir: Path, prof_cfg: dict) -> dict:
             "slug": "health",
             "name": "Dreaming & Hygiene",
             "badge": "Reflection",
-            "health": "warn" if (dream["due"] or warns) else "up",
-            "description": "Separate self-reflective Dreaming cadence, lint health, and local brain integrity status.",
+            "health": "warn" if (dream["due"] or bk["due"] or warns) else "up",
+            "description": "Separate self-reflective Dreaming cadence, weekly backup posture, lint health, and local brain integrity.",
             "summary": (
-                f"Dreaming {'due' if dream['due'] else 'clean'} (last: {dream['last_dream'] or 'none yet'}, {dream['new_entries']} new)"
+                f"Dreaming {'due' if dream['due'] else 'clean'} ({dream['new_entries']} new) · Backup: {bk['detail']}"
             ),
             "links": [{"label": "Dreams & Lint", "path": "/wisdoms/#health"}],
         },

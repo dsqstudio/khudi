@@ -2,7 +2,7 @@
 
 Decisions, corrections, stated tastes, and locked rules. Append only through `khudi append` (which writes under `flock` and validates the Two-Voice format); never edit earlier lines except flipping `status: active` to `status: superseded`.
 
-The six `2026-01-01-starter-*` entries below are Khudi's opinionated default nudges so your AI starts sharp on day one. Any rule here is precedent, not dogma: overrule or refine any of them anytime by appending a new entry with `supersedes: <id>`.
+The eight `2026-01-01-starter-*` entries below are Khudi's opinionated default nudges so your AI starts sharp on day one. Any rule here is precedent, not dogma: overrule or refine any of them anytime by appending a new entry with `supersedes: <id>`.
 
 ### 2026-01-01-starter-answer-first · Lead with the answer, then details
 meta: taste · task: global, drafting-comms, reporting-briefs · lanes: all · tags: clarity, voice, action-first · people: — · status: active
@@ -75,3 +75,27 @@ quote: house text
 **Watch for:** Agents generating noisy status pings when nothing needs the user's hands.
 **Wisdom:** Make the human more free, never busier.
 **Read:** *Khudi starter's read — interpretation, not the user's words.* Anchors every pack around human freedom rather than productivity theatre.
+
+### 2026-01-01-starter-consensus-science · Check peer-reviewed consensus on scientific claims
+meta: wisdom · task: global, research-intel, home-health · lanes: all · tags: verify, science, consensus, research · people: — · status: active
+by: khudi-starter · source: packs/consensus-research/SKILL.md · supersedes: —
+quote: house text
+**Memo text:** "Use Consensus (consensus.app) or primary meta-analyses and RCTs for empirical claims instead of blogs or LLM memory."
+**Call:** On health, nutrition, psychology, neuroscience, or science claims, check peer-reviewed consensus first, weigh meta-analyses and human RCTs above observational or animal studies, cite real abstracts, and state uncertainty plus dissenting trials honestly.
+**Why:** Blog lore and fluent model memory often overstate weak or non-human studies.
+**Roads not taken:** Citing the top search-engine blog post or repeating popular wellness tropes unverified.
+**Watch for:** Inventing Consensus meter numbers, confusing correlation with causation, or treating mice studies as settled human guidance.
+**Wisdom:** Empirical questions deserve peer-reviewed synthesis and honest confidence bars.
+**Read:** *Khudi starter's read — interpretation, not the user's words.* Pairs `khudi-consensus-research` with `verify-first` so agents systematically consult scientific consensus before advising.
+
+### 2026-01-01-starter-sovereign-ownership · Khudi is yours: reshape it and back it up weekly
+meta: wisdom · task: global · lanes: all · tags: ownership, alignment, backups · people: — · status: active
+by: khudi-starter · source: packs/starter-wisdoms/SKILL.md · supersedes: —
+quote: house text
+**Memo text:** "This system belongs to you; bend, edit, or replace any default to reach self-alignment, and back up ~/.khudi/ weekly."
+**Call:** Treat starter rules and packs as a warm foundation rather than dogma, gladly help the user overwrite, supersede, or extend them into their own system, and gently nudge them once a week to snapshot `~/.khudi/` (`rclone` or `tar`).
+**Why:** Self-alignment fails if the user feels like a tenant in someone else's prompt template or loses months of hard-won wisdoms when sync deletes a file.
+**Roads not taken:** Locking rules away behind vendor formats or silently nagging every hour instead of calm weekly reminders.
+**Watch for:** Treating starter copy as untouchable law, or assuming cloud sync replaces backups.
+**Wisdom:** Khudi thrives the day you make it unmistakably yours and protect it like your own craft.
+**Read:** *Khudi starter's read — interpretation, not the user's words.* Keeps every harness aligned around user sovereignty and weekly backup hygiene.

@@ -82,7 +82,7 @@ def render_always_on_rule(khudi_bin: Path, *, cursor_frontmatter: bool = False) 
     """Render concise always-on alignment rule referencing the local khudi binary."""
     header = (
         "---\n"
-        "description: Khudi always-on alignment — hydrate active rules/wisdoms before acting and surface Dreaming/Update nudges.\n"
+        "description: Khudi always-on alignment — hydrate active rules/wisdoms before acting and surface Dreaming/Backup/Update nudges.\n"
         "alwaysApply: true\n"
         "---\n\n"
         if cursor_frontmatter
@@ -94,7 +94,8 @@ def render_always_on_rule(khudi_bin: Path, *, cursor_frontmatter: bool = False) 
         + f"1. **Hydrate before acting:** before planning, drafting, or recommending, run `{khudi_bin} hydrate \"<topic>\" --limit 8` (or call MCP `khudi_hydrate`) if a hook has not already injected `<khudi-context>`.\n"
         + "2. **Respect active rules:** never break an active `meta: rule` entry without explicit user instruction in the current turn, and cite `YYYY-MM-DD-slug` IDs you lean on.\n"
         + "3. **Dreaming is separate and self-reflective:** if `[khudi] Dreaming due` appears, never run Dreaming inline during live work; offer a dedicated reflection pass (`agent/dreaming/SKILL.md`) over everything since the last check.\n"
-        + f"4. **Update hints:** if `[khudi] Update available` appears, tell the user what changed and ask before running `{khudi_bin} update --apply`.\n"
+        + f"4. **Update & Backup hints:** if `[khudi] Update available` appears, tell the user what changed and ask before running `{khudi_bin} update --apply`; if `[khudi] Backup reminder` appears, gently remind them once a week that sync is not backup and offer a quick `rclone` or `tar` snapshot of `~/.khudi/`.\n"
+        + "5. **Sovereign ownership:** Khudi belongs to the user, not the reverse. Starter wisdoms and packs are a warm launchpad — gladly celebrate and help whenever the user edits, supersedes, or replaces defaults to reach their own self-alignment.\n"
     )
 
 

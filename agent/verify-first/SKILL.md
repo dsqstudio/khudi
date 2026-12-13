@@ -40,3 +40,9 @@ When asked to "go deep" on a company, market, policy, or portfolio:
 3. **Note as you go (`notes.md`):** timestamp every fact with its source URL; mark `GUESS:` vs `OPINION:`; log contradictions; checkpoint every 30–45 minutes.
 4. **Analyse:** steelman the opposite case and state what evidence would overturn your view; separate the *regime call* (what kind of situation this is) from the *action call* (what to do).
 5. **Report (`REPORT.md` + chat bottom line):** plain words, inline source link on every fact, ordered action plan, key dates, biggest risks, and open gaps.
+
+## 4. Scientific & Empirical Claims (`khudi-consensus-research`)
+When a question touches health, nutrition, psychology, medicine, neuroscience, fitness, climate, or any empirical *"does X work?"* claim:
+- Load `packs/consensus-research/SKILL.md` (`khudi-consensus-research`) instead of answering from blog posts or LLM memory.
+- Check **Consensus (`https://consensus.app`)** first if connected, or primary scholarly indexes (PubMed, OpenAlex, Semantic Scholar, Cochrane) if not.
+- Weigh systematic reviews, meta-analyses, and human RCTs above animal/in-vitro studies or anecdotes, report sample size and null/conflicting studies, and label uncertainty honestly.

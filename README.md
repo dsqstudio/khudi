@@ -70,7 +70,7 @@ Khudi is more than a prompt pack: **it does not try to be you, it makes you more
 2. **A Codex and Social Capital Loop:** ships a full local CLI (`khudi codex`) and SQLite graph of people, organisations, rooms, Dijkstra warm-intro paths, gap discovery, candidate-vs-confirmed stages, and fail-closed hashed DNC, paired with a 6-tab **Codex** explorer (`/codex/`) and **Social Loop** dashboard (`/social/`) ([Codex](packs/codex/SKILL.md)).
 3. **Separate, self-reflective Dreaming passes:** runs outside live task flow over everything accumulated since the last check. NREM distils raw logs and corrections into cited rules and playbooks, while REM proposes connections across unrelated areas of your life, all driven without cron via pull-based due nudges inside `khudi hydrate` ([Dreaming](docs/03-dreaming.md)).
 4. **Learns from where it goes wrong:** during Dreaming passes and after corrections, instructs your agent to audit repeat misses, workarounds, and structural shifts and turn them into cited rules ([Verify First](agent/verify-first/SKILL.md) · [Meta-Analysis](agent/dreaming/SKILL.md)).
-5. **Automatic, workspace-aware hydration across multi-turn chats:** indexes your wisdoms (`scope:`), playbooks, skills, and custom scripts in SQLite FTS5, wires a deterministic `UserPromptSubmit` hook (`khudi hook`) in Claude Code plus always-on rules across Cursor, Antigravity, Codex, T3 Code, Hermes, OpenClaw, and Rakazo, blends sparse follow-up prompts cleanly, rotates non-rule wisdoms for variety while pinning local hard rules, badges cross-workspace entries to stop poisoning, and emits pull-based Dreaming and cached update nudges without cron ([Smart Recall](agent/smart-recall/SKILL.md)).
+5. **Automatic, workspace-aware hydration across multi-turn chats:** indexes your wisdoms (`scope:`), playbooks, skills, and custom scripts in SQLite FTS5, wires a deterministic `UserPromptSubmit` hook (`khudi hook`) in Claude Code plus always-on rules across Cursor, Antigravity, Codex, T3 Code, Hermes, OpenClaw, and Rakazo, blends sparse follow-up prompts cleanly, rotates non-rule wisdoms for variety while pinning local hard rules, badges cross-workspace entries to stop poisoning, and emits pull-based Dreaming, weekly backup, and cached update nudges without cron ([Smart Recall](agent/smart-recall/SKILL.md)).
 6. **Keeps tasks and systems grounded:** includes skills for tracking `open-loops.md`, grounding briefings in your ±4 day horizon when calendar tools are connected, and turning repetitive chores into small local scripts in `brain/tools/` ([Calm Attention](packs/calm-attention/SKILL.md) · [Make the Tool](docs/04-make-the-tool.md)).
 7. **Light enough to stay out of the way:** works alongside software engineering, everyday life admin, or research without locking you into a single app ([`khudi mcp`](khudilib/mcp.py)).
 8. **Psychology-aware communication:** teaches your agent to combine **STE100 clarity with DEAR/AAA narrative and empathy**, drafting in a calm, human voice while leaving final send approval to you ([Clear Writing](agent/clear-writing/SKILL.md)).
@@ -113,13 +113,13 @@ flowchart LR
 
 ## What's Included (And Fully Editable)
 
-Running `./khudi init` projects skills and concise always-on rules into your installed AI harnesses (Claude Code, Cursor, Antigravity, Codex, T3 Code, Hermes, OpenClaw, and Rakazo), wires a `UserPromptSubmit` hook in Claude Code, and seeds your private `~/.khudi/profiles/<name>/brain/` with six starter defaults and everyday packs. Everything is yours to edit, turn off, or supersede anytime.
+Running `./khudi init` projects skills and concise always-on rules into your installed AI harnesses (Claude Code, Cursor, Antigravity, Codex, T3 Code, Hermes, OpenClaw, and Rakazo), wires a `UserPromptSubmit` hook in Claude Code, and seeds your private `~/.khudi/profiles/<name>/brain/` with eight starter defaults and everyday packs. Khudi celebrates whenever you bend, edit, or replace any default to reach your own self-alignment.
 
 ```mermaid
 flowchart TB
     subgraph Table["On the Table (packs/ · Editable Life &amp; Craft Packs)"]
         P0["onboarding · starter-wisdoms"]
-        P1["calm-attention (±4d horizon, Master of the Pack, eyes-only feeds)"]
+        P1["calm-attention · consensus-research"]
         P2["codex (people, rooms, Dijkstra warm paths, Social Loop)"]
         P3["pack-authoring · smart-shopper · groceries · own-your-tech"]
     end
@@ -143,13 +143,14 @@ flowchart TB
 | Under the Hood ([`agent/`](agent/)) | On the Table ([`packs/`](packs/)) |
 | :--- | :--- |
 | [`two-voice-wisdoms`](agent/two-voice-wisdoms/SKILL.md): L0/L1/L2 case law, `Limits:`, `Counterexample:`, `khudi append` | [`onboarding`](packs/onboarding/SKILL.md): 30-second setup, 3-question start, and history import |
-| [`dreaming`](agent/dreaming/SKILL.md): executable NREM steering meta-analysis, REM proposals, Seed Dreaming | [`starter-wisdoms`](packs/starter-wisdoms/SKILL.md): 6 opinionated starter nudges seeded on init |
+| [`dreaming`](agent/dreaming/SKILL.md): executable NREM steering meta-analysis, REM proposals, Seed Dreaming | [`starter-wisdoms`](packs/starter-wisdoms/SKILL.md): 8 opinionated starter nudges seeded on init (fully editable) |
 | [`smart-recall`](agent/smart-recall/SKILL.md): automatic `khudi hydrate` before planning or answering | [`calm-attention`](packs/calm-attention/SKILL.md): ±4 day horizon, inbox triage, eyes-only feeds |
-| [`verify-first`](agent/verify-first/SKILL.md): open primary sources, date facts, verify people claims | [`codex`](packs/codex/SKILL.md): SQLite people, orgs, rooms, warm paths &amp; gaps ([`schema.sql`](packs/codex/schema.sql)) |
-| [`clear-writing`](agent/clear-writing/SKILL.md): STE100 + DEAR/AAA prose, [`process.md`](agent/clear-writing/process.md) CoT &amp; stop gate | [`smart-shopper`](packs/smart-shopper/SKILL.md): buy fewer, better things with a 48h pause |
-| [`make-the-tool`](agent/make-the-tool/SKILL.md): align-first requirements + tiny stdlib/Unix tools | [`groceries-and-meals`](packs/groceries-and-meals/SKILL.md): aisle lists and high-protein vegan batch staples |
-| [`bench-collaboration`](agent/bench-collaboration/SKILL.md): multi-specialist routing and cross-critique | [`own-your-tech`](packs/own-your-tech/SKILL.md): `rclone` backups, profiles, Rakazo/T3 Code/ACP |
-| [`hub-dataviz`](agent/hub-dataviz/SKILL.md): answer-first static views, privacy at the exporter | [`pack-authoring`](packs/pack-authoring/SKILL.md): Layer 1/2/3 packaging, Syncthing sync, leak checks |
+| [`verify-first`](agent/verify-first/SKILL.md): open primary sources, date facts, verify people claims | [`consensus-research`](packs/consensus-research/SKILL.md): peer-reviewed Consensus (`consensus.app`) + scholarly synthesis |
+| [`clear-writing`](agent/clear-writing/SKILL.md): STE100 + DEAR/AAA prose, [`process.md`](agent/clear-writing/process.md) CoT &amp; stop gate | [`codex`](packs/codex/SKILL.md): SQLite people, orgs, rooms, warm paths &amp; gaps ([`schema.sql`](packs/codex/schema.sql)) |
+| [`make-the-tool`](agent/make-the-tool/SKILL.md): align-first requirements + tiny stdlib/Unix tools | [`smart-shopper`](packs/smart-shopper/SKILL.md): buy fewer, better things with a 48h pause |
+| [`bench-collaboration`](agent/bench-collaboration/SKILL.md): multi-specialist routing and cross-critique | [`groceries-and-meals`](packs/groceries-and-meals/SKILL.md): aisle lists and high-protein vegan batch staples |
+| [`hub-dataviz`](agent/hub-dataviz/SKILL.md): answer-first static views, privacy at the exporter | [`own-your-tech`](packs/own-your-tech/SKILL.md): `rclone` backups, profiles, Rakazo/T3 Code/ACP |
+|  | [`pack-authoring`](packs/pack-authoring/SKILL.md): Layer 1/2/3 packaging, Syncthing sync, leak checks |
 
 <details>
 <summary><strong>Full CLI &amp; MCP Command Reference</strong> (click to expand)</summary>
@@ -161,7 +162,7 @@ flowchart TB
 | `./khudi update [--check \| --apply]` | Checks if Layer 1 has newer alignment improvements and lets the user accept/deny updating without touching `brain/`. |
 | `./khudi append [--file entry.md] [--dry-run]` | Validates Two-Voice structure and atomically appends one entry to `log.md`. |
 | `./khudi lint [--leak-check] [--rebase]` | Verifies entry schema, unique IDs, `supersedes:` links, L0/L1 caps, citations, SHA-256 append-only baseline, and leaks. |
-| `./khudi hydrate "<query>" [--task slug] [--scope s]` | Queries SQLite FTS5 with workspace `scope:` awareness and multi-turn `--session` variety rotation (hard rules pinned), plus Dreaming/Update nudges. |
+| `./khudi hydrate "<query>" [--task slug] [--scope s]` | Queries SQLite FTS5 with workspace `scope:` awareness and multi-turn `--session` variety rotation (hard rules pinned), plus Dreaming, Backup, and Update nudges. |
 | `./khudi hook [--limit 6] [--offline]` | `UserPromptSubmit` hook entrypoint: reads prompt/session/cwd JSON, expands short follow-ups, injects `<khudi-context>`, and rotates non-rule hits across turns. |
 | `./khudi codex <subcommand>` | Manage `codex.sqlite`: `init`, `person-add`, `org-add`, `room-add`, `edge-add`, `touch`, `stage-set`, `stage-confirm`, `brief`, `intro` (Dijkstra), `gaps`, `enrich`, `import`, `merge-queue`, `merge`, `dnc-add`, `forget`. |
 | `./khudi mcp` | Runs a stdio JSON-RPC 2.0 MCP server exposing `khudi_hydrate`, `khudi_append`, and `khudi_lint`. |
