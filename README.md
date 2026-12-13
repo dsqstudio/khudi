@@ -11,6 +11,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MPL--2.0-C2593F?style=flat-square" alt="MPL-2.0 License"></a>
+  <a href="https://pypi.org/project/khudi/"><img src="https://img.shields.io/pypi/v/khudi?color=2b4162&style=flat-square" alt="PyPI version"></a>
   <img src="https://img.shields.io/badge/python-3.9%2B%20stdlib%20only-1b2638?style=flat-square" alt="Python 3 stdlib only">
   <img src="https://img.shields.io/badge/dependencies-zero-C89B54?style=flat-square" alt="Zero external dependencies">
   <a href="https://dsqstudio.github.io/khudi/"><img src="https://img.shields.io/badge/docs-khudi%20book-2b4162?style=flat-square" alt="Khudi Docs"></a>
@@ -55,7 +56,7 @@ Check health, review upstream improvements, or open your local Web Hub (Wisdoms 
 ./khudi ui          # open http://127.0.0.1:8420 (Wisdoms), /codex/, and /social/
 ```
 
-> **Requirements &amp; restrictions:** Khudi needs an **agentic environment with local file and terminal access** (Claude Code, Cursor, Antigravity, Codex, T3 Code, Hermes, OpenClaw, Rakazo, or Claude Desktop with MCP) and Python 3.9+. It does not run inside a plain browser-only chat window that cannot touch local files.
+> **Requirements &amp; restrictions:** Khudi needs an **agentic environment with local file and terminal access** (Claude Code, Cursor, Antigravity, Codex, T3 Code, Hermes, OpenClaw, Rakazo, Claude Desktop with MCP, or a persistent-VM assistant with Python 3.9+ and bash). Inside a cloud VM where `$HOME` resets across container rebuilds, set `export KHUDI_HOME=/workspace/.khudi`. Plain browser-only chat windows without local files or terminal access cannot run Khudi directly.
 
 ---
 
@@ -158,6 +159,15 @@ flowchart TB
 | [`bench-collaboration`](agent/bench-collaboration/SKILL.md): multi-specialist routing and cross-critique | [`groceries-and-meals`](packs/groceries-and-meals/SKILL.md): aisle lists and high-protein vegan batch staples |
 | [`hub-dataviz`](agent/hub-dataviz/SKILL.md): answer-first static views, privacy at the exporter | [`own-your-tech`](packs/own-your-tech/SKILL.md): `rclone` backups, profiles, Rakazo/T3 Code/ACP |
 |  | [`pack-authoring`](packs/pack-authoring/SKILL.md): Layer 1/2/3 packaging, Syncthing sync, leak checks |
+
+## Privacy, Storage &amp; Network Scope
+
+* **Local storage only:** Your brain, SQLite FTS5 index, and Codex graph live exclusively under `~/.khudi/` (`KHUDI_HOME`). Zero analytics, zero telemetry, and zero credential harvesting (`~/.ssh`, `.env`, or tokens are never read).
+* **Explicit outbound calls only:**
+  * `uvx khudi mcp` resolves the zero-dependency `khudi` wheel from `pypi.org` on initial setup (run via `pip install khudi` or a local `git clone` for offline machines).
+  * `./khudi update` checks `origin` via `git` (disable anytime with `KHUDI_NO_UPDATE_CHECK=1` or `--offline`).
+  * `./khudi codex enrich` fetches public pages or Wayback CDX JSON only when you explicitly invoke it, respecting `robots.txt`.
+  * `consensus-research` uses whichever web or Consensus tools you already connected in your harness.
 
 <details>
 <summary><strong>Full CLI &amp; MCP Command Reference</strong> (click to expand)</summary>

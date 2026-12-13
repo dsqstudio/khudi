@@ -21,6 +21,14 @@ Check your environment or pull upstream updates anytime:
 ./khudi update
 ```
 
+## Persistent-VM &amp; Cloud Agents
+If you run a personal assistant inside a persistent Linux VM (such as Grok Bot or a containerised desktop agent) without `root`, `./khudi init` or `uvx khudi init` works strictly in user space. If container rebuilds reset `$HOME`, persist your brain on durable workspace storage and keep weekly off-VM backups:
+
+```bash
+export KHUDI_HOME=/workspace/.khudi
+uvx khudi init --focus both
+```
+
 ## Four Ways to Nudge Khudi Right After Onboarding
 Once Khudi is active across your AI tools, tell your agent naturally:
 1. **Memory & Dreaming:** *"Remember this preference as a Khudi rule"* or *"Run a Dreaming pass over this week."*
