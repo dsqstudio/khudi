@@ -71,3 +71,12 @@ Initialise once per profile (uses `packs/codex/schema.sql`, SQLite WAL mode, and
 - **Pre-room brief:** verify the host and **confirmed** attendees from live event sources, highlight 3–5 people you know or genuinely want to meet (shared thread + one natural conversation opener), and cite `[source · date]` on every line.
 - **DMs stay human:** your agent gives you the profile link, brief, and optional wording; you write and send direct messages yourself.
 - **Visualise safely:** run `./khudi ui` to browse the 6-tab **Codex UI** (`http://127.0.0.1:8420/codex/` — People, Intro, Warmth, Pipeline, Rooms, Checks) and the **Social Capital Loop** view (`http://127.0.0.1:8420/social/`). Exports run strictly read-only (`?mode=ro`) and never expose emails or `dnc_hash`.
+
+---
+
+## 5. How Users & Agents Should Trigger Codex (Without Being Weird)
+Do not turn casual conversation into heavy CRM data entry, and do not silently dump names into SQLite behind the user's back. Trigger Codex naturally when real social context shows up:
+- **After meetings or events:** *"I just had coffee with …"* or *"Add everyone I met at …"* -> log `person-add` / `room-add` / `touch` with `source: "user-said"` (initialise `codex.sqlite` cleanly first if missing).
+- **Before conferences, dinners, or launches:** *"Prepping for Thursday's event"* -> compile a 60-second pre-room brief with verified links and warm paths (`./khudi codex intro` / `brief`).
+- **Warm intros & follow-ups:** *"How do I reach …?"* or *"Who haven't I checked in with?"* -> run `./khudi codex intro` and `./khudi codex gaps`, never fabricating connections.
+- **User nudge cues to teach early:** remind users they can say *"Log that in my Codex"*, *"Find warm paths to …"*, *"Stage this person for follow-up"*, or *"Forget [Name] forever"* (`forget` + `dnc_hash`) anytime.

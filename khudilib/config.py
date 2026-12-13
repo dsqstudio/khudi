@@ -13,6 +13,22 @@ except ModuleNotFoundError:  # pragma: no cover
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
+FOCUS_DISABLED_SKILLS: dict[str, tuple[str, ...]] = {
+    "both": (),
+    "work": ("groceries-and-meals", "smart-shopper"),
+    "personal": ("bench-collaboration",),
+}
+
+
+def data_root() -> Path:
+    """Return REPO_ROOT inside a source checkout, or khudilib/_bundle inside an installed wheel."""
+    if (REPO_ROOT / "stubs").is_dir():
+        return REPO_ROOT
+    bundled = Path(__file__).resolve().parent / "_bundle"
+    if (bundled / "stubs").is_dir():
+        return bundled
+    return REPO_ROOT
+
 
 def khudi_home() -> Path:
     """Return the root ~/.khudi directory (override via KHUDI_HOME)."""
@@ -73,6 +89,8 @@ def save_profile_config(
     db_path: Path | None = None,
     *,
     skill_packs: list[str] | None = None,
+    focus: str | None = None,
+    disabled_skills: list[str] | None = None,
     set_active: bool = True,
 ) -> Path:
     """Create or update ~/.khudi/khudi.toml cleanly without external deps."""
@@ -85,6 +103,10 @@ def save_profile_config(
     prof["brain_dir"] = str(brain_dir)
     prof["db_path"] = str(db_path or (brain_dir.parent / "khudi.sqlite"))
     prof["skill_packs"] = skill_packs if skill_packs is not None else prof.get("skill_packs", ["agent", "packs"])
+    if focus is not None:
+        prof["focus"] = focus
+    if disabled_skills is not None:
+        prof["disabled_skills"] = list(disabled_skills)
 
     lines = [
         "# Khudi configuration — local sovereign memory settings",
@@ -99,6 +121,11 @@ def save_profile_config(
         lines.append(f'db_path = "{pdata["db_path"]}"')
         packs_lit = ", ".join(f'"{x}"' for x in pdata.get("skill_packs", ["agent", "packs"]))
         lines.append(f"skill_packs = [{packs_lit}]")
+        if pdata.get("focus"):
+            lines.append(f'focus = "{pdata["focus"]}"')
+        if pdata.get("disabled_skills") is not None:
+            dis_lit = ", ".join(f'"{x}"' for x in pdata.get("disabled_skills", []))
+            lines.append(f"disabled_skills = [{dis_lit}]")
         if pdata.get("pronoun_name"):
             lines.append(f'pronoun_name = "{pdata["pronoun_name"]}"')
         if pdata.get("pronouns"):

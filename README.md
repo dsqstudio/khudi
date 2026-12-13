@@ -1,3 +1,4 @@
+<!-- mcp-name: io.github.dsqstudio/khudi -->
 <p align="center">
   <img src="assets/khudi-hero.png" alt="khudi. Agnostic recursive self alignment harness." width="840" />
 </p>
@@ -33,11 +34,17 @@ Paste this into any agentic tool on your machine:
 
 > **Clone `https://github.com/dsqstudio/khudi`, inspect it carefully and see how it will work for me. If it works for my environment and will help, set it up for me.**
 
-Or run two lines in your terminal:
+Or install in one line via [`uvx`](https://docs.astral.sh/uv/) / plugin marketplaces:
 
 ```bash
+# Option A · Clone & initialize (choose work, personal, or both focus)
 git clone https://github.com/dsqstudio/khudi.git && cd khudi
-./khudi init
+./khudi init --focus both    # or --focus work / --focus personal
+
+# Option B · Claude Code Marketplace, Agent Skills (skills.sh), or standalone MCP
+claude plugin marketplace add dsqstudio/khudi
+npx skills add dsqstudio/khudi
+uvx khudi init --focus both
 ```
 
 Check health, review upstream improvements, or open your local Web Hub (Wisdoms + Codex) anytime:

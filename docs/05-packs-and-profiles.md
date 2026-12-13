@@ -22,12 +22,21 @@ Running `./khudi init` or `./khudi sync` sets up two things automatically:
 
 Everything is yours to shape: Khudi celebrates whenever you bend or overwrite its defaults to reach your own self-alignment. Edit any rule, supersede starter wisdoms with your real preferences, adjust `skill_packs` in `~/.khudi/khudi.toml`, or write your own private house skills under `brain/skills/`.
 
-## Profiles Without Bleed
-Different hats deserve clean isolation. Khudi stores profiles in `~/.khudi/khudi.toml`:
+## Profiles & Focus Modes Without Bleed
+Different hats deserve clean isolation. You can either focus a single profile with `--focus` or run separate profiles in `~/.khudi/khudi.toml`:
 
 ```bash
-./khudi init --profile personal
-./khudi init --profile studio
+# Focus one profile (turns off unrelated household or multi-agent dev packs)
+./khudi init --focus work
+./khudi sync --focus personal
+
+# Or isolate work and personal brains completely
+./khudi init --profile personal --focus personal
+./khudi init --profile studio --focus work
 ```
+
+- `work`: disables `groceries-and-meals` and `smart-shopper`, foregrounding memory, coding, writing, Consensus research, pack generation, and professional Codex relationships.
+- `personal`: keeps `bench-collaboration` quiet while spotlighting personal memory, calm attention, household life, Codex, and research.
+- `both`: enables every layer.
 
 Each profile keeps its own separate `brain/` directory, `khudi.sqlite` index, and `codex.sqlite` graph. Target any profile explicitly via `--profile <name>` or `KHUDI_PROFILE=<name>`.

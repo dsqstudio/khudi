@@ -1,0 +1,37 @@
+name: Publish PyPI Package
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run unit tests & lint
+        run: |
+          python3 -m unittest discover -s tests -v
+          ./khudi lint --dir stubs --no-state --leak-check
+
+      - name: Sync wheel data & build distributions
+        run: |
+          python3 -m pip install --upgrade build
+          python3 scripts/sync_plugin_bundle.py --wheel-data
+          python3 -m build
+
+      - name: Publish to PyPI via Trusted Publisher
+        uses: pypa/gh-action-pypi-publish@release/v1

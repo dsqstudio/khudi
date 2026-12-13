@@ -19,9 +19,9 @@ import urllib.robotparser
 from pathlib import Path
 from typing import Callable, Iterator
 
-from .config import REPO_ROOT
+from .config import data_root
 
-SCHEMA_PATH = REPO_ROOT / "packs" / "codex" / "schema.sql"
+SCHEMA_PATH = data_root() / "packs" / "codex" / "schema.sql"
 CONFIDENCE_MULT = {"confirmed": 1.0, "inferred": 1.3, "candidate": 1.6}
 VALID_STAGES = {"catalogued", "warm", "met", "active", "paused", "outcome"}
 DIRECT_STAGES = {"catalogued", "warm", "paused"}

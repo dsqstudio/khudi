@@ -12,11 +12,7 @@ English often stitches words together with hyphens (*self-realisation*, *digital
 
 Most "AI assistant" products quietly ask you to hand over your voice. They promise to auto-post on social networks, auto-reply to friends, and turn your life into smooth corporate copy while feeds keep claiming your hands and eyes.
 
-Khudi draws a clear boundary instead, guided by three practical mantras:
-
-> **Clutter reduces efficiency.**
-> **Stay in touch with people.**
-> **The best way to save money is not buying unless you genuinely need it.**
+Khudi draws a clear boundary instead. Good tools protect human attention, keep real relationships warm, and compound your own judgement rather than replacing it.
 
 In practice, that means four commitments:
 

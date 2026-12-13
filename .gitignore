@@ -4,6 +4,10 @@ __pycache__/
 .pytest_cache/
 .DS_Store
 book-out/
+dist/
+build/
+*.egg-info/
+khudilib/_bundle/
 
 # Local databases, WAL files, and locks
 *.sqlite

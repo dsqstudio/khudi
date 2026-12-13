@@ -1,0 +1,22 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
+  "name": "io.github.dsqstudio/khudi",
+  "title": "Khudi",
+  "description": "Agnostic recursive self-alignment harness: local Markdown memory, SQLite FTS5 hydration, Social Codex graph, and Two-Voice linting.",
+  "version": "0.5.0",
+  "websiteUrl": "https://dsqstudio.github.io/khudi/",
+  "repository": {
+    "url": "https://github.com/dsqstudio/khudi",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "khudi",
+      "version": "0.5.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

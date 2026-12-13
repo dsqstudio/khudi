@@ -8,7 +8,7 @@ from typing import Any
 
 from . import __version__
 from .append import AppendError, append_entry
-from .config import REPO_ROOT, resolve_paths
+from .config import data_root, resolve_paths
 from .nudges import collect_nudges
 from .session import build_turn_query, load_session, record_turn
 from .store import SQLiteFTSStore, detect_workspace_scope, format_context, sync_from_brain
@@ -21,6 +21,13 @@ TOOLS = [
             "Retrieve compact (~1.5 KB) active wisdoms, playbooks, log entries, skills, and tools "
             "relevant to a query or task from the local Khudi brain (automatically skipping superseded entries)."
         ),
+        "annotations": {
+            "title": "Hydrate Khudi Context",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -39,6 +46,13 @@ TOOLS = [
             "Atomically append one Two-Voice entry to log.md under flock. "
             "Requires '### YYYY-MM-DD-slug · headline', meta:, by: ... · source: ..., quote line, and **Call:**."
         ),
+        "annotations": {
+            "title": "Append Two-Voice Entry",
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": False,
+            "openWorldHint": False,
+        },
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -51,6 +65,13 @@ TOOLS = [
     {
         "name": "khudi_lint",
         "description": "Validate the active Khudi brain directory (entry format, citations, L0/L1 caps, baseline integrity, optional leak check).",
+        "annotations": {
+            "title": "Lint Khudi Brain",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -80,7 +101,8 @@ def handle_tool_call(
         sess_key = str(arguments.get("session_id") or "")
         sess = load_session(sess_key) if sess_key else {"recent_ids": [], "seen_ids": [], "recent_queries": []}
         effective_q = build_turn_query(query, sess) if sess_key else query
-        skill_dirs = [REPO_ROOT / p for p in prof_cfg.get("skill_packs", ["agent", "packs"]) if (REPO_ROOT / p).is_dir()]
+        disabled = {d.removeprefix("khudi-") for d in (prof_cfg.get("disabled_skills") or ())}
+        skill_dirs = [data_root() / p for p in prof_cfg.get("skill_packs", ["agent", "packs"]) if (data_root() / p).is_dir()]
         store = SQLiteFTSStore(db_path)
         try:
             sync_from_brain(store, brain_dir, skill_dirs=skill_dirs)
@@ -89,8 +111,8 @@ def handle_tool_call(
                 task=task,
                 limit=limit,
                 scope=scope,
-                seen_ids=set(sess.get("seen_ids") or []),
-                recent_ids=set(sess.get("recent_ids") or []),
+                seen_ids=set(sess.get("seen_ids") or []) | {f"skill:khudi-{d}" for d in disabled},
+                recent_ids=set(sess.get("recent_ids") or []) | {f"skill:khudi-{d}" for d in disabled},
             )
             if sess_key:
                 record_turn(sess_key, query, [h.obj.id for h in hits])

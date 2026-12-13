@@ -7,7 +7,7 @@ import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
-from .config import REPO_ROOT
+from .config import REPO_ROOT, data_root
 
 
 @dataclass(frozen=True)
@@ -64,21 +64,29 @@ def detect_harnesses() -> list[tuple[HarnessSpec, bool, Path]]:
     return out
 
 
-def collect_skill_folders(packs: list[str] | None = None) -> list[tuple[str, Path]]:
-    """Return [(projected_skill_name, source_dir)] from agent/ and packs/."""
+def collect_skill_folders(
+    packs: list[str] | None = None,
+    *,
+    disabled_skills: set[str] | list[str] | tuple[str, ...] | None = None,
+) -> list[tuple[str, Path]]:
+    """Return [(projected_skill_name, source_dir)] from agent/ and packs/, skipping disabled skills."""
     selected = packs or ["agent", "packs"]
+    disabled = {d.removeprefix("khudi-") for d in (disabled_skills or ())}
+    root_base = data_root()
     skills: list[tuple[str, Path]] = []
     for pack in selected:
-        root = REPO_ROOT / pack
+        root = root_base / pack
         if not root.is_dir():
             continue
         for skill_md in sorted(root.glob("*/SKILL.md")):
             sdir = skill_md.parent
+            if sdir.name in disabled:
+                continue
             skills.append((f"khudi-{sdir.name}", sdir))
     return skills
 
 
-def render_always_on_rule(khudi_bin: Path, *, cursor_frontmatter: bool = False) -> str:
+def render_always_on_rule(khudi_bin: Path | str, *, cursor_frontmatter: bool = False) -> str:
     """Render concise always-on alignment rule referencing the local khudi binary."""
     header = (
         "---\n"
@@ -96,10 +104,11 @@ def render_always_on_rule(khudi_bin: Path, *, cursor_frontmatter: bool = False) 
         + "3. **Dreaming is separate and self-reflective:** if `[khudi] Dreaming due` appears, never run Dreaming inline during live work; offer a dedicated reflection pass (`agent/dreaming/SKILL.md`) over everything since the last check.\n"
         + f"4. **Update & Backup hints:** if `[khudi] Update available` appears, tell the user what changed and ask before running `{khudi_bin} update --apply`; if `[khudi] Backup reminder` appears, gently remind them once a week that sync is not backup and offer a quick `rclone` or `tar` snapshot of `~/.khudi/`.\n"
         + "5. **Sovereign ownership:** Khudi belongs to the user, not the reverse. Starter wisdoms and packs are a warm launchpad — gladly celebrate and help whenever the user edits, supersedes, or replaces defaults to reach their own self-alignment.\n"
+        + "6. **Use the four superpowers proactively:** reach for **Social Codex** (`khudi codex person-add|room-add|touch|intro|brief|gaps` with mandatory `--source`, candidate-vs-confirmed stages, and fail-closed DNC) whenever real relationships, organisations, events, or warm intros come up; offer **Pack & Tool Generation** (`pack-authoring` / `make-the-tool`) when a task repeats; use **Consensus Research** (`khudi-consensus-research`) on empirical or scientific claims; and respect the user's active profile focus (`work`, `personal`, or `both`).\n"
     )
 
 
-def install_claude_hook(settings_path: Path, khudi_bin: Path) -> bool:
+def install_claude_hook(settings_path: Path, khudi_bin: Path | str) -> bool:
     """Idempotently wire UserPromptSubmit -> `<khudi> hook` in Claude Code settings.json."""
     data: dict = {}
     if settings_path.exists():
@@ -136,15 +145,28 @@ def install_claude_hook(settings_path: Path, khudi_bin: Path) -> bool:
     return True
 
 
+def _resolve_command_prefix(prefer_copy: bool) -> str:
+    repo_bin = (REPO_ROOT / "khudi").resolve()
+    if repo_bin.is_file():
+        return str(repo_bin)
+    which_bin = shutil.which("khudi") or ""
+    if which_bin and "archive-v0" not in which_bin and not which_bin.startswith("/tmp/"):
+        return which_bin
+    return "uvx khudi" if prefer_copy else "khudi"
+
+
 def sync_skills_to_harnesses(
     packs: list[str] | None = None,
     *,
     force_all: bool = False,
     install_hooks: bool = True,
+    disabled_skills: set[str] | list[str] | tuple[str, ...] | None = None,
 ) -> dict[str, dict]:
     """Project skills, always-on rules, and hooks into detected harnesses without touching brain/."""
-    skills = collect_skill_folders(packs)
-    khudi_bin = (REPO_ROOT / "khudi").resolve()
+    disabled = {d.removeprefix("khudi-") for d in (disabled_skills or ())}
+    skills = collect_skill_folders(packs, disabled_skills=disabled)
+    prefer_copy = data_root() != REPO_ROOT
+    khudi_bin = _resolve_command_prefix(prefer_copy)
     report: dict[str, dict] = {}
     for spec in HARNESSES:
         detected, skills_dir, rule_file = resolve_harness_paths(spec)
@@ -160,22 +182,32 @@ def sync_skills_to_harnesses(
             continue
 
         skills_dir.mkdir(parents=True, exist_ok=True)
+        for dis_name in sorted(disabled):
+            stale = skills_dir / f"khudi-{dis_name}"
+            if stale.is_symlink():
+                stale.unlink()
+            elif stale.exists():
+                shutil.rmtree(stale)
         count = 0
         mode = "symlink"
         for proj_name, src_dir in skills:
             dst = skills_dir / proj_name
             if dst.is_symlink():
-                if dst.resolve() == src_dir.resolve():
+                if not prefer_copy and dst.resolve() == src_dir.resolve():
                     count += 1
                     continue
                 dst.unlink()
             elif dst.exists():
                 shutil.rmtree(dst)
-            try:
-                os.symlink(src_dir, dst, target_is_directory=True)
-            except OSError:
+            if prefer_copy:
                 shutil.copytree(src_dir, dst)
                 mode = "copy"
+            else:
+                try:
+                    os.symlink(src_dir, dst, target_is_directory=True)
+                except OSError:
+                    shutil.copytree(src_dir, dst)
+                    mode = "copy"
             count += 1
 
         rule_written = False

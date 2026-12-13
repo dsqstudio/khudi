@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""Generate and verify plugin/ marketplace bundle and optional temporary wheel data."""
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT))
+
+from khudilib import __version__  # noqa: E402
+from khudilib.harnesses import collect_skill_folders, render_always_on_rule  # noqa: E402
+
+
+def sync_plugin_dir() -> Path:
+    pdir = REPO_ROOT / "plugin"
+    skills_dst = pdir / "skills"
+    assets_dst = pdir / "assets"
+    rules_dst = pdir / "rules"
+
+    if skills_dst.exists():
+        shutil.rmtree(skills_dst)
+    skills_dst.mkdir(parents=True, exist_ok=True)
+    assets_dst.mkdir(parents=True, exist_ok=True)
+    rules_dst.mkdir(parents=True, exist_ok=True)
+
+    for _, src_dir in collect_skill_folders(["agent", "packs"]):
+        shutil.copytree(src_dir, skills_dst / src_dir.name)
+
+    shutil.copy2(REPO_ROOT / "assets" / "logo.svg", assets_dst / "logo.svg")
+
+    manifest = {
+        "name": "khudi",
+        "displayName": "Khudi — Agnostic Recursive Self-Alignment Harness",
+        "version": __version__,
+        "description": (
+            "Local Markdown-first memory (L0/L1/L2), SQLite FTS5 hydration, "
+            "Dreaming self-reflection, Social Codex graph, Consensus research, "
+            "and weekly backup nudges across AI harnesses."
+        ),
+        "logo": "assets/logo.svg",
+        "author": {"name": "DSQ Studio", "url": "https://github.com/dsqstudio"},
+        "homepage": "https://dsqstudio.github.io/khudi/",
+        "repository": "https://github.com/dsqstudio/khudi",
+        "suggestedPrompts": [
+            "Set up Khudi for my work, personal life, or both and walk me through onboarding",
+            "Check my Khudi wisdoms and run a peer-reviewed Consensus research check on this claim",
+            "Initialise my Social Codex and build a 60-second pre-room brief for my next meetup",
+        ],
+    }
+    (pdir / "plugin.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+
+    mcp_cfg = {
+        "mcpServers": {
+            "khudi": {
+                "command": "uvx",
+                "args": ["khudi", "mcp"],
+            }
+        }
+    }
+    (pdir / "mcp_config.json").write_text(json.dumps(mcp_cfg, indent=2) + "\n", encoding="utf-8")
+
+    rules_dst_file = rules_dst / "AGENTS.md"
+    rules_dst_file.write_text(
+        render_always_on_rule(Path("khudi"), cursor_frontmatter=False),
+        encoding="utf-8",
+    )
+
+    plugin_readme = (
+        "# Khudi Plugin Bundle\n\n"
+        "Agnostic recursive self-alignment harness by DSQ Studio (MPL-2.0).\n\n"
+        "- **MCP Server:** runs locally via `uvx khudi mcp` (`khudi_hydrate`, `khudi_append`, `khudi_lint`).\n"
+        "- **Storage:** plain Markdown and local SQLite in `~/.khudi/`.\n"
+        "- **Docs:** https://dsqstudio.github.io/khudi/\n"
+    )
+    (pdir / "README.md").write_text(plugin_readme, encoding="utf-8")
+    return pdir
+
+
+def sync_wheel_data(*, clean: bool = False) -> Path:
+    bundle = REPO_ROOT / "khudilib" / "_bundle"
+    if bundle.exists():
+        shutil.rmtree(bundle)
+    if clean:
+        return bundle
+    bundle.mkdir(parents=True, exist_ok=True)
+    for folder in ("agent", "packs", "stubs"):
+        shutil.copytree(REPO_ROOT / folder, bundle / folder)
+    return bundle
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="Sync Khudi marketplace plugin/ bundle and optional PyPI wheel data")
+    ap.add_argument("--wheel-data", action="store_true", help="Also copy agent/, packs/, and stubs/ into khudilib/_bundle/")
+    ap.add_argument("--clean-wheel-data", action="store_true", help="Remove temporary khudilib/_bundle/")
+    args = ap.parse_args(argv)
+
+    pdir = sync_plugin_dir()
+    print(f"synced plugin bundle -> {pdir}")
+    if args.clean_wheel_data:
+        b = sync_wheel_data(clean=True)
+        print(f"cleaned temporary wheel bundle -> {b}")
+    elif args.wheel_data:
+        b = sync_wheel_data(clean=False)
+        print(f"synced temporary wheel bundle -> {b}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

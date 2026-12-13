@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "khudi": {
+      "command": "uvx",
+      "args": [
+        "khudi",
+        "mcp"
+      ]
+    }
+  }
+}

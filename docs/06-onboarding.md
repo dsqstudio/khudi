@@ -5,13 +5,13 @@ Already inside an agentic tool with local file and terminal access (Claude Code,
 
 > **Clone `https://github.com/dsqstudio/khudi`, inspect it carefully and see how it will work for me. If it works for my environment and will help, set it up for me.**
 
-Your agent inspects the repository, checks Python 3.9+ and your installed tools, runs `./khudi init`, verifies `./khudi doctor`, and walks through three short onboarding questions (`packs/onboarding/SKILL.md`). Plain browser-only chat windows without local file or terminal access cannot run Khudi directly.
+Your agent inspects the repository, checks Python 3.9+ and your installed tools, asks whether you want Khudi focused for **work**, **personal life**, or **both**, runs `./khudi init --focus ...`, verifies `./khudi doctor`, walks through onboarding (`packs/onboarding/SKILL.md`), and teaches you how to nudge **Memory**, **Social Codex**, **Pack/Tool Generation**, and **Consensus Research**. Plain browser-only chat windows without local file or terminal access cannot run Khudi directly.
 
-## Option 2: Two Lines in Your Terminal
+## Option 2: Two Lines in Your Terminal (or `uvx`)
 
 ```bash
 git clone https://github.com/dsqstudio/khudi.git && cd khudi
-./khudi init
+./khudi init --focus both    # or --focus work / --focus personal
 ```
 
 Check your environment or pull upstream updates anytime:
@@ -20,6 +20,13 @@ Check your environment or pull upstream updates anytime:
 ./khudi doctor
 ./khudi update
 ```
+
+## Four Ways to Nudge Khudi Right After Onboarding
+Once Khudi is active across your AI tools, tell your agent naturally:
+1. **Memory & Dreaming:** *"Remember this preference as a Khudi rule"* or *"Run a Dreaming pass over this week."*
+2. **Social Codex (`khudi codex`):** *"Initialise my Codex and log that I met Maya at Civic Meetup"*, *"Who is my warmest intro path to Jordan?"*, or *"Give me a pre-room brief."*
+3. **Pack & Tool Generation:** *"We repeat this every week: check requirements first and turn it into a small tested script in `brain/tools/` (or a reusable Khudi pack)."*
+4. **Consensus & Primary Research:** *"Check Consensus and peer-reviewed meta-analyses before recommending X."*
 
 ## Automatic Hydration & Cron-Free Nudges (`khudi hook` & `khudi sync`)
 Running `./khudi init` or `./khudi sync` projects always-on alignment rules (`khudi.mdc` / `khudi.md`) across all 8 supported harnesses and wires a `UserPromptSubmit` hook (`./khudi hook`) in Claude Code (`~/.claude/settings.json`).
