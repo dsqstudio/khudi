@@ -10,6 +10,7 @@ from pathlib import Path
 
 from .config import REPO_ROOT, config_path, khudi_home, resolve_paths
 from .harnesses import HARNESSES, collect_skill_folders, resolve_harness_paths
+from .layers import layer_skill_dirs, list_installed_layers
 from .nudges import dreaming_status
 from .store import sqlite_vec_available
 from .updater import check_update
@@ -62,14 +63,32 @@ def run_doctor(profile: str | None = None, dir_override: str | None = None) -> t
     disabled = list(prof_cfg.get("disabled_skills") or ())
     user_skills_dir = brain_dir / "skills"
     custom_skills = sorted(p.parent.name for p in user_skills_dir.glob("*/SKILL.md")) if user_skills_dir.is_dir() else []
-    active_skills = collect_skill_folders(packs, disabled_skills=disabled, extra_skill_dirs=[user_skills_dir])
+    ls_dirs = layer_skill_dirs()
+    active_skills = collect_skill_folders(
+        packs,
+        disabled_skills=disabled,
+        layer_skill_dirs=ls_dirs,
+        extra_skill_dirs=[user_skills_dir],
+    )
+    installed_layers = list_installed_layers()
     extras: list[str] = []
+    if installed_layers:
+        extras.append(f"{len(installed_layers)} layer(s)")
     if custom_skills:
         extras.append(f"{len(custom_skills)} in brain/skills/")
     if disabled:
         extras.append(f"disabled: {', '.join(disabled)}")
     extra_note = f" ({'; '.join(extras)})" if extras else ""
     lines.append(f"[ok] Skills: {len(active_skills)} active{extra_note}")
+    for layer in installed_layers:
+        missing_bins = layer.get("deps", {}).get("missing") or []
+        if not layer.get("exists"):
+            lines.append(f"[WARN] Layer '{layer['slug']}': directory missing ({layer.get('path')})")
+        elif missing_bins:
+            for m in missing_bins:
+                lines.append(f"[WARN] Layer '{layer['slug']}' missing bin '{m['bin']}' (install: {m['hint']})")
+        else:
+            lines.append(f"[ok] Layer '{layer['slug']}': {len(layer['skills'])} skill(s) ({layer.get('kind', 'git')})")
     if not brain_dir.is_dir():
         failed = True
 

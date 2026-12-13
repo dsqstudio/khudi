@@ -524,8 +524,9 @@ def sync_from_brain(
     brain_dir: Path,
     *,
     skill_dirs: list[Path] | None = None,
+    tool_dirs: list[Path] | None = None,
 ) -> dict[str, int]:
-    """Incrementally index WISDOM.md, playbooks.md, log.md, skills/, and brain/tools/ into SQLiteFTSStore."""
+    """Incrementally index WISDOM.md, playbooks.md, log.md, skills/, and tools/ into SQLiteFTSStore."""
     files: list[tuple[Path, str, Path]] = []
     for fname, fkind in (("WISDOM.md", "wisdom"), ("playbooks.md", "playbook"), ("log.md", "log")):
         p = brain_dir / fname
@@ -545,15 +546,19 @@ def sync_from_brain(
             seen_skill_names.add(sp.parent.name)
             files.append((sp, "skill", sroot))
 
-    tools_dir = brain_dir / "tools"
-    if tools_dir.is_dir():
-        for tp in sorted(tools_dir.rglob("*")):
+    all_tool_roots: list[Path] = []
+    if (brain_dir / "tools").is_dir():
+        all_tool_roots.append(brain_dir / "tools")
+    if tool_dirs:
+        all_tool_roots.extend(d for d in tool_dirs if d.is_dir())
+    for troot in all_tool_roots:
+        for tp in sorted(troot.rglob("*")):
             if not tp.is_file():
                 continue
             if "__pycache__" in tp.parts or tp.suffix in (".pyc", ".sqlite", ".db", ".lock"):
                 continue
             if tp.suffix in (".py", ".sh", ".md", ".sql", ".js") or os.access(tp, os.X_OK):
-                files.append((tp, "tool", tools_dir))
+                files.append((tp, "tool", troot))
 
     existing_meta = {
         row["source"]: (row["sha256"], row["mtime_ns"])

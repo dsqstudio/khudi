@@ -203,7 +203,7 @@ class TestHydrateAndMCP(unittest.TestCase):
                 prof_cfg={},
             )
             names = [t["name"] for t in list_resp["result"]["tools"]]
-            self.assertEqual(names, ["khudi_hydrate", "khudi_append", "khudi_lint"])
+            self.assertEqual(names, ["khudi_init", "khudi_hydrate", "khudi_append", "khudi_supersede", "khudi_lint", "khudi_status"])
 
             hyd_resp = mcp.handle_request(
                 {

@@ -98,7 +98,7 @@ def sync_plugin_dir() -> Path:
         "# Khudi Plugin Bundle\n\n"
         "Agnostic recursive self-alignment harness by dsq.studio (MPL-2.0).\n\n"
         "- **Install on Claude Code 2.1.275+:** `/plugin install khudi --marketplace dsqstudio/khudi`\n"
-        "- **MCP Server:** runs locally via `uvx khudi mcp` (`khudi_hydrate`, `khudi_append`, `khudi_lint`).\n"
+        "- **MCP Server:** runs locally via `uvx khudi mcp` (`khudi_init`, `khudi_hydrate`, `khudi_append`, `khudi_supersede`, `khudi_lint`, `khudi_status`).\n"
         "- **Storage:** plain Markdown and local SQLite in `~/.khudi/`.\n"
         "- **Docs:** https://dsqstudio.github.io/khudi/\n"
     )

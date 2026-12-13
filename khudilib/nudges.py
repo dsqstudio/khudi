@@ -46,8 +46,9 @@ def onboarding_status(brain_dir: Path) -> dict:
             "message": (
                 "[khudi] First-time setup: no local Khudi brain exists yet — warmly offer the 60-second onboarding "
                 "(khudi-onboarding / packs/onboarding/SKILL.md): run khudi init, ask permission to scan local histories "
-                "for Day-0 Seed Dreaming, ask if they want custom personal skills in brain/skills/, and show how to "
-                "nudge Memory, Social Codex, Pack Building, and Consensus Research."
+                "for Day-0 Seed Dreaming, offer to add any custom personal skills in brain/skills/, invite them to explore "
+                "their local Web Hub (khudi ui at http://127.0.0.1:8420/), and show how to nudge Memory, Social Codex, "
+                "Layers & Tool Building, and Consensus Research."
             ),
         }
 
@@ -74,9 +75,10 @@ def onboarding_status(brain_dir: Path) -> dict:
             "due": True,
             "stage": "starter-only",
             "message": (
-                "[khudi] Day-0 onboarding ready (only starter defaults exist) — offer to ask work/personal/both focus, "
-                "check local histories with permission (khudi import --discover), and capture their first 3 preferences "
-                "via khudi-onboarding (packs/onboarding/SKILL.md)."
+                "[khudi] Day-0 onboarding ready (only starter defaults exist) — offer to check local histories with "
+                "permission (khudi import --discover) for Day-0 Seed Dreaming, ask if they want personal skills in "
+                "brain/skills/, capture their first 3 preferences via khudi-onboarding, and offer to open their local "
+                "Web Hub (khudi ui at http://127.0.0.1:8420/)."
             ),
         }
     return {"due": False, "stage": "complete", "message": ""}

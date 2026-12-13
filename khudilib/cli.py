@@ -34,13 +34,24 @@ from .config import FOCUS_DISABLED_SKILLS, data_root, resolve_paths, save_profil
 from .doctor import run_doctor
 from .harnesses import sync_skills_to_harnesses
 from .importer import discover_local_histories, import_discovered_histories, import_history
+from .layers import (
+    LayerError,
+    add_layer,
+    install_layer_deps,
+    layer_skill_dirs,
+    layer_tool_dirs,
+    list_installed_layers,
+    remove_layer,
+    resolve_layer,
+    update_layers,
+)
 from .mcp import serve_stdio
 from .nudges import collect_nudges
 from .server import serve_ui
 from .session import build_turn_query, load_session, record_turn
 from .store import SQLiteFTSStore, detect_workspace_scope, format_context, sync_from_brain
 from .updater import apply_update, check_update
-from .wisdoms import accept_line, lint as run_lint
+from .wisdoms import accept_line, check_leaks_tree, lint as run_lint
 
 
 def _copy_stubs(brain_dir: Path) -> list[str]:
@@ -68,6 +79,43 @@ def _skill_dirs(packs: list[str]) -> list[Path]:
     return out
 
 
+def _sync_layers_and_store(
+    brain_dir: Path,
+    db_path: Path,
+    packs: list[str],
+    disabled: list[str] | set[str],
+    *,
+    force_all: bool = False,
+    install_hooks: bool = True,
+    remove_skills: list[str] | set[str] | None = None,
+) -> tuple[dict[str, dict], dict[str, int] | None]:
+    """Shared sync helper: project Layer 1 + community layers + brain/skills/, then refresh FTS5."""
+    ls_dirs = layer_skill_dirs()
+    lt_dirs = layer_tool_dirs()
+    report = sync_skills_to_harnesses(
+        packs,
+        force_all=force_all,
+        install_hooks=install_hooks,
+        disabled_skills=disabled,
+        layer_skill_dirs=ls_dirs,
+        extra_skill_dirs=[brain_dir / "skills"],
+        remove_skills=remove_skills,
+    )
+    idx_stats = None
+    if brain_dir.is_dir():
+        store = SQLiteFTSStore(db_path)
+        try:
+            idx_stats = sync_from_brain(
+                store,
+                brain_dir,
+                skill_dirs=_skill_dirs(packs) + ls_dirs,
+                tool_dirs=lt_dirs,
+            )
+        finally:
+            store.close()
+    return report, idx_stats
+
+
 def cmd_init(args: argparse.Namespace) -> int:
     profile = args.profile or "default"
     _, brain_dir, db_path, prof_cfg = resolve_paths(profile, args.dir)
@@ -92,19 +140,15 @@ def cmd_init(args: argparse.Namespace) -> int:
     )
 
     packs = prof_cfg.get("skill_packs", ["agent", "packs"])
-    harness_report = sync_skills_to_harnesses(
+    harness_report, idx_stats = _sync_layers_and_store(
+        brain_dir,
+        db_path,
         packs,
+        disabled,
         force_all=args.all_harnesses,
         install_hooks=not args.no_hooks,
-        disabled_skills=disabled,
-        extra_skill_dirs=[brain_dir / "skills"],
     )
-
-    store = SQLiteFTSStore(db_path)
-    try:
-        idx_stats = sync_from_brain(store, brain_dir, skill_dirs=_skill_dirs(packs))
-    finally:
-        store.close()
+    assert idx_stats is not None
 
     disabled_note = f", disabled skills: {', '.join(disabled)}" if disabled else ""
     print(f"Khudi initialized (profile: {profile}{disabled_note})")
@@ -137,12 +181,13 @@ def cmd_sync(args: argparse.Namespace) -> int:
     else:
         disabled = list(prof_cfg.get("disabled_skills") or ())
 
-    report = sync_skills_to_harnesses(
+    report, st = _sync_layers_and_store(
+        brain_dir,
+        db_path,
         packs,
+        disabled,
         force_all=args.all_harnesses,
         install_hooks=not args.no_hooks,
-        disabled_skills=disabled,
-        extra_skill_dirs=[brain_dir / "skills"],
     )
     synced = 0
     for info in report.values():
@@ -157,12 +202,7 @@ def cmd_sync(args: argparse.Namespace) -> int:
             print(f"synced {info['synced']} skills{extra_str} -> {info['label']} ({info['path']})")
     if synced == 0:
         print("no harness directories detected (use --all-harnesses to create them)")
-    if brain_dir.is_dir():
-        store = SQLiteFTSStore(db_path)
-        try:
-            st = sync_from_brain(store, brain_dir, skill_dirs=_skill_dirs(packs))
-        finally:
-            store.close()
+    if st is not None:
         print(f"refreshed index for profile '{profile}' ({st['files_updated']} file(s) updated)")
     return 0
 
@@ -196,6 +236,11 @@ def cmd_append(args: argparse.Namespace) -> int:
 
 def cmd_lint(args: argparse.Namespace) -> int:
     _, brain_dir, _, prof_cfg = resolve_paths(args.profile, args.dir)
+    if args.leaks_only:
+        warns = check_leaks_tree(brain_dir)
+        for w in warns:
+            print(f"WARN khudi: {w}")
+        return 1 if warns else 0
     state_path = Path(args.state).expanduser() if args.state else None
     if args.accept_line is not None:
         r = accept_line(args.accept_line, args.reason or "", args.by or "", brain_dir, state_path=state_path)
@@ -235,7 +280,12 @@ def cmd_hydrate(args: argparse.Namespace) -> int:
 
     store = SQLiteFTSStore(db_path)
     try:
-        sync_from_brain(store, brain_dir, skill_dirs=_skill_dirs(packs))
+        sync_from_brain(
+            store,
+            brain_dir,
+            skill_dirs=_skill_dirs(packs) + layer_skill_dirs(),
+            tool_dirs=layer_tool_dirs(),
+        )
         hits = store.search(
             query,
             task=args.task,
@@ -319,7 +369,12 @@ def cmd_hook(args: argparse.Namespace) -> int:
     disabled = {f"skill:khudi-{d.removeprefix('khudi-')}" for d in (prof_cfg.get("disabled_skills") or ())}
     store = SQLiteFTSStore(db_path)
     try:
-        sync_from_brain(store, brain_dir, skill_dirs=_skill_dirs(packs))
+        sync_from_brain(
+            store,
+            brain_dir,
+            skill_dirs=_skill_dirs(packs) + layer_skill_dirs(),
+            tool_dirs=layer_tool_dirs(),
+        )
         hits = store.search(
             query[:400],
             limit=args.limit,
@@ -412,20 +467,12 @@ def cmd_update(args: argparse.Namespace) -> int:
         profile, brain_dir, db_path, prof_cfg = resolve_paths(args.profile, args.dir)
         packs = prof_cfg.get("skill_packs", ["agent", "packs"])
         disabled = list(prof_cfg.get("disabled_skills") or ())
-        report = sync_skills_to_harnesses(
-            packs,
-            disabled_skills=disabled,
-            extra_skill_dirs=[brain_dir / "skills"],
-        )
+        for lres in update_layers():
+            print(f"layer '{lres['slug']}': {lres['status']}")
+        report, _ = _sync_layers_and_store(brain_dir, db_path, packs, disabled)
         for info in report.values():
             if info["detected"]:
                 print(f"synced {info['synced']} skills -> {info['label']} ({info['path']})")
-        if brain_dir.is_dir():
-            store = SQLiteFTSStore(db_path)
-            try:
-                sync_from_brain(store, brain_dir, skill_dirs=_skill_dirs(packs))
-            finally:
-                store.close()
         print("brain/ untouched. Restart or reload your AI session to pick up updated skills.")
         return 0
 
@@ -439,6 +486,92 @@ def cmd_update(args: argparse.Namespace) -> int:
         return 2 if args.exit_code else 0
     print(f"khudi update: {st} ({info['detail']})")
     return 0
+
+
+def cmd_layer(args: argparse.Namespace) -> int:
+    _, brain_dir, db_path, prof_cfg = resolve_paths(getattr(args, "profile", None), getattr(args, "dir", None))
+    packs = prof_cfg.get("skill_packs", ["agent", "packs"])
+    disabled = list(prof_cfg.get("disabled_skills") or ())
+    subcmd = args.layer_cmd
+    try:
+        if subcmd == "add":
+            res = add_layer(args.spec, brain_dir if brain_dir.is_dir() else None)
+            _sync_layers_and_store(brain_dir, db_path, packs, disabled)
+            print(f"Layer '{res['slug']}' added ({res['kind']}: {res['path']})")
+            print(f"  skills ({len(res['skills'])}): {', '.join(res['skills']) or 'none'}")
+            if res["stubs_created"]:
+                print(f"  stubs seeded: {', '.join(res['stubs_created'])}")
+            if res["has_ui"]:
+                print(f"  Hub UI card ready: run `khudi ui` -> /layers/{res['slug']}/")
+            for m in res["deps"]["missing"]:
+                print(f"  [missing bin] '{m['bin']}' -> run: {m['hint']}")
+            if res["deps"]["missing"]:
+                print(f"  Approve install anytime via: khudi layer install-deps {res['spec']}")
+            return 0
+
+        if subcmd == "list":
+            layers = list_installed_layers()
+            if getattr(args, "json", False):
+                out = []
+                for l in layers:
+                    clean = dict(l)
+                    clean["ui_dir"] = str(l["ui_dir"]) if l.get("ui_dir") else None
+                    clean["tools_dir"] = str(l["tools_dir"]) if l.get("tools_dir") else None
+                    out.append(clean)
+                print(json.dumps(out, indent=2))
+                return 0
+            if not layers:
+                print("No community or local layers installed. Try: khudi layer add dsqstudio/khudi-layer-example")
+                return 0
+            for l in layers:
+                ui_note = f" · ui: /layers/{l['slug']}/" if l.get("ui_dir") else ""
+                miss = l.get("deps", {}).get("missing") or []
+                dep_note = f" · missing bins: {', '.join(m['bin'] for m in miss)}" if miss else ""
+                print(f"- {l['slug']} ({l['spec']}, {len(l['skills'])} skills{ui_note}{dep_note})")
+            return 0
+
+        if subcmd == "update":
+            results = update_layers(getattr(args, "spec", None))
+            _sync_layers_and_store(brain_dir, db_path, packs, disabled)
+            if not results:
+                print("No layers installed.")
+                return 0
+            for r in results:
+                print(f"- {r['slug']}: {r['status']}")
+            return 0
+
+        if subcmd == "remove":
+            removed, removed_skills = remove_layer(args.spec)
+            _sync_layers_and_store(brain_dir, db_path, packs, disabled, remove_skills=removed_skills)
+            print(f"Layer '{removed['slug']}' removed cleanly (brain/ untouched).")
+            return 0
+
+        if subcmd == "install-deps":
+            layer = resolve_layer(args.spec)
+            if layer is None:
+                raise LayerError(f"layer not installed: {args.spec}")
+            missing = (layer.get("deps") or {}).get("missing") or []
+            if not missing:
+                print(f"Layer '{layer['slug']}': all declared dependencies are already available on PATH.")
+                return 0
+            print(f"Missing dependencies for layer '{layer['slug']}':")
+            for m in missing:
+                print(f"  - {m['bin']}: {m['hint']}")
+            if not args.yes:
+                if not sys.stdin.isatty():
+                    print("Pass --yes to confirm executing the commands above.")
+                    return 2
+                ans = input("Run these install commands now? [y/N] ").strip().lower()
+                if ans not in ("y", "yes"):
+                    print("Cancelled (nothing installed).")
+                    return 0
+            for item in install_layer_deps(args.spec):
+                print(f"  {item['bin']}: {item['status']} ({item['detail']})")
+            return 0
+    except LayerError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    return 1
 
 
 def cmd_codex(args: argparse.Namespace) -> int:
@@ -650,6 +783,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp_lint = sub.add_parser("lint", help="Validate wisdoms entries, citations, caps, baseline, and optional leak scan")
     add_common(sp_lint)
     sp_lint.add_argument("--leak-check", action="store_true", help="Scan for accidental emails, phone numbers, PANs, or secrets")
+    sp_lint.add_argument("--leaks-only", action="store_true", help="Scan any layer or folder tree for secrets/contacts without requiring log.md")
     sp_lint.add_argument("--rebase", action="store_true", help="Reset baseline against current brain files")
     sp_lint.add_argument("--no-state", action="store_true", help="Do not write or update host baseline state")
     sp_lint.add_argument("--state", help="Override baseline state JSON path")
@@ -681,7 +815,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp_hook.add_argument("--offline", action="store_true", help="Do not fetch upstream updates on expired cache")
     sp_hook.set_defaults(func=cmd_hook)
 
-    sp_mcp = sub.add_parser("mcp", help="Run stdio JSON-RPC MCP server (khudi_hydrate, khudi_append, khudi_lint)")
+    sp_mcp = sub.add_parser("mcp", help="Run stdio JSON-RPC MCP server (6 tools: init, hydrate, append, supersede, lint, status)")
     add_common(sp_mcp)
     sp_mcp.set_defaults(func=cmd_mcp)
 
@@ -848,6 +982,37 @@ def build_parser() -> argparse.ArgumentParser:
     c_mrg.add_argument("--source", required=True)
 
     sp_cx.set_defaults(func=cmd_codex)
+
+    def add_layer_common(sp: argparse.ArgumentParser) -> None:
+        sp.add_argument("--profile", default=argparse.SUPPRESS, help="Profile name")
+        sp.add_argument("--dir", default=argparse.SUPPRESS, help="Explicit brain directory override")
+
+    sp_lay = sub.add_parser("layer", help="Spacemacs-inspired, Nix-empowered community layer manager")
+    add_common(sp_lay)
+    lay_sub = sp_lay.add_subparsers(dest="layer_cmd", required=True)
+
+    l_add = lay_sub.add_parser("add", help="Install a layer (owner/repo, git URL, or local directory)")
+    add_layer_common(l_add)
+    l_add.add_argument("spec", help="Layer identifier: owner/repo, git URL, or local folder path")
+
+    l_list = lay_sub.add_parser("list", help="List installed layers, skills, Hub UI cards, and missing binary hints")
+    add_layer_common(l_list)
+    l_list.add_argument("--json", action="store_true", help="Output structured JSON")
+
+    l_upd = lay_sub.add_parser("update", help="Update one or all git-backed layers without touching brain/")
+    add_layer_common(l_upd)
+    l_upd.add_argument("spec", nargs="?", default=None, help="Optional layer identifier (default: all)")
+
+    l_rem = lay_sub.add_parser("remove", help="Symmetrically remove an installed layer without touching brain/")
+    add_layer_common(l_rem)
+    l_rem.add_argument("spec", help="Same owner/repo, URL, or slug used when adding")
+
+    l_deps = lay_sub.add_parser("install-deps", help="Show or confirm Nix/brew/apt installs for missing layer binaries")
+    add_layer_common(l_deps)
+    l_deps.add_argument("spec", help="Layer identifier")
+    l_deps.add_argument("--yes", "-y", action="store_true", help="Confirm executing the suggested package manager command")
+
+    sp_lay.set_defaults(func=cmd_layer)
 
     return p
 

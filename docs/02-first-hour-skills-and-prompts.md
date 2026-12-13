@@ -66,6 +66,6 @@ The tables below cover every built-in skill in Khudi, what it does, its manual s
 | `pack-authoring` | `/khudi-pack-authoring` | Packages reusable Layer 1 skill packs and blank stubs cleanly with leak checks and Syncthing support. | *"Package my research workflow into a shareable Layer 1 Khudi pack and run a strict leak check on it."* |
 | `own-your-tech` | `/khudi-own-your-tech` | Helps configure isolated profiles, weekly encrypted `rclone` backups, and portable local-first tools. | *"Help me separate a work Khudi profile from my personal brain and set up a weekly encrypted `rclone` backup."* |
 
-To add your own domain skills (cooking, fitness, budgeting, study routines, or bespoke team processes), ask your AI to write them into `~/.khudi/profiles/<name>/brain/skills/<skill-name>/SKILL.md` and run `khudi sync`.
+To add your own domain skills (cooking, fitness, budgeting, study routines, or bespoke team processes), ask your AI to write them into `~/.khudi/profiles/<name>/brain/skills/<skill-name>/SKILL.md` and run `khudi sync`, or install an example community layer right away with `khudi layer add dsqstudio/khudi-layer-example` (or say *"Add the Khudi layer `dsqstudio/khudi-layer-example` and open its Hub UI card"*).
 
 Spend ten minutes trying two or three of those prompts in real work. As soon as you start correcting your AI or locking preferences, you will want to know how Khudi stores your memory without letting the model rewrite your meaning. [Chapter 03 · Your First Week: Two-Voice Memory](03-two-voice-memory.md) walks through that exact moment.

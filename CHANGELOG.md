@@ -1,0 +1,21 @@
+# Changelog
+
+All notable releases of Khudi (`dsq.studio`) are documented here so `khudi update` can show clearly what improved for newer models and workflows.
+
+## v0.6.0
+
+* **Spacemacs-inspired, Nix-empowered Layer Manager (`khudi layer`):** install, update, and remove complete community or local layers symmetrically with `khudi layer add <owner/repo>`, `khudi layer update`, `khudi layer remove <owner/repo>`, `khudi layer list`, and `khudi layer install-deps`. Each layer can ship skills, starter `stubs/`, local scripts in `tools/`, `pack.toml` binary declarations (preferring reproducible Nix package manager installs with `brew`/`apt` fallbacks, never silent), and Hub UI cards.
+* **Custom layers inside the Hub UI (`/layers/<slug>/`):** layers providing `ui/index.html` and `[ui]` metadata automatically appear as live cards on `/` alongside Wisdoms, Codex, and Social Loop.
+* **Public Template Repository:** [`dsqstudio/khudi-layer-example`](https://github.com/dsqstudio/khudi-layer-example) demonstrates `pack.toml`, skills, starter stubs, Nix declarations, a Spacemacs-templated README, and a Hub UI view ready to fork.
+* **6-Tool TDQS-Upgraded MCP Server + Glama Container Readiness:** expanded `khudi mcp` from 3 to 6 cleanly separated lifecycle tools (`khudi_init`, `khudi_hydrate`, `khudi_append`, `khudi_supersede`, `khudi_lint`, `khudi_status`) with rich parameter semantics and full annotations, plus `Dockerfile` with persistent `/data` storage for hosted MCP connectors.
+* **Onboarding Hub UI Nudge:** automatic Turn-1 nudges now invite newcomers directly into `khudi ui` (`http://127.0.0.1:8420/`) alongside Day-0 transcript import and custom `brain/skills/`.
+* **Fully backwards compatible:** existing `~/.khudi/` brains, `log.md`, `khudi.toml` settings, and CLI flags continue to work unchanged.
+
+## v0.5.x
+
+* `v0.5.2`: Automatic Turn-1 onboarding nudges, Claude Code marketplace direct install (`claude plugin validate .`), PyPI update-check fallback, Dragon-Cat emblem, and full chronological human-first mdBook rewrite (`brain/skills/` Layer 2 overrides added on `main`).
+* `v0.5.0`–`v0.5.1`: Zero-dependency PyPI package (`uv tool install khudi` / `uvx khudi mcp`), Official MCP Registry (`io.github.dsqstudio/khudi`), and Glama listing.
+
+## v0.4.x
+
+* `v0.4.0`–`v0.4.1`: Consensus Research skill, `verify-first` cross-linking, weekly `backup_status()` nudges, Nocturnal Web Hub (`/` Hub Launcher, `/wisdoms/`, 6-tab `/codex/`, `/social/`), workspace `scope:` awareness, multi-turn variety rotation, and `khudi import --discover` transcript liberation.

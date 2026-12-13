@@ -12,7 +12,7 @@
       "name": "khudi",
       "source": "./",
       "description": "Agnostic recursive self-alignment harness: Two-Voice Markdown memory, SQLite FTS5 hydration, Social Codex, Consensus research, and Pack/Tool building.",
-      "version": "0.5.2",
+      "version": "0.6.0",
       "category": "productivity",
       "homepage": "https://dsqstudio.github.io/khudi/",
       "keywords": [

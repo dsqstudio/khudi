@@ -356,29 +356,67 @@ def acked_loose_lines(log: str, d: Path) -> tuple[set[int], list[str]]:
     return ok, w
 
 
+def _scan_lines_for_leaks(label: str, text: str, custom_terms: list[str] | None = None) -> list[str]:
+    warns: list[str] = []
+    fence = False
+    for i, raw in enumerate(text.splitlines(), 1):
+        if raw.startswith("```"):
+            fence = not fence
+            continue
+        if fence:
+            continue
+        cleaned = CODE_SPAN.sub("", raw)
+        if SECRET_RE.search(cleaned):
+            warns.append(f"{label}:{i}: possible secret or API token")
+        if PAN_RE.search(cleaned):
+            warns.append(f"{label}:{i}: possible card/account digit sequence")
+        if EMAIL_RE.search(cleaned):
+            warns.append(f"{label}:{i}: email address found (strip personal contact details)")
+        if PHONE_RE.search(cleaned):
+            warns.append(f"{label}:{i}: phone-like number found (strip personal phone numbers)")
+        low = cleaned.lower()
+        for term in custom_terms or ():
+            if term and term in low:
+                warns.append(f"{label}:{i}: custom denylist term matched")
+    return warns
+
+
+def _load_custom_denylist() -> list[str]:
+    kh = os.environ.get("KHUDI_HOME")
+    base = Path(kh).expanduser() if kh else Path.home() / ".khudi"
+    dl = base / "leak-denylist.txt"
+    if not dl.is_file():
+        return []
+    return [line.strip().lower() for line in dl.read_text(encoding="utf-8", errors="replace").splitlines() if line.strip() and not line.strip().startswith("#")]
+
+
 def check_leaks(d: Path) -> list[str]:
     """Scan core markdown files for accidental emails, phones, PANs, or secrets."""
     warns: list[str] = []
+    custom = _load_custom_denylist()
     for fname in ("WISDOM.md", "playbooks.md", "log.md", "index.md", "dreams.md"):
         p = d / fname
         if not p.exists():
             continue
-        fence = False
-        for i, raw in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
-            if raw.startswith("```"):
-                fence = not fence
-                continue
-            if fence:
-                continue
-            cleaned = CODE_SPAN.sub("", raw)
-            if SECRET_RE.search(cleaned):
-                warns.append(f"{fname}:{i}: possible secret or API token")
-            if PAN_RE.search(cleaned):
-                warns.append(f"{fname}:{i}: possible card/account digit sequence")
-            if EMAIL_RE.search(cleaned):
-                warns.append(f"{fname}:{i}: email address found (strip personal contact details)")
-            if PHONE_RE.search(cleaned):
-                warns.append(f"{fname}:{i}: phone-like number found (strip personal phone numbers)")
+        warns.extend(_scan_lines_for_leaks(fname, p.read_text(encoding="utf-8", errors="replace"), custom))
+    return warns
+
+
+def check_leaks_tree(d: Path) -> list[str]:
+    """Scan all text files in a layer or folder tree for accidental emails, phones, PANs, or secrets."""
+    if not d.is_dir():
+        return [f"directory not found: {d}"]
+    warns: list[str] = []
+    custom = _load_custom_denylist()
+    exts = {".md", ".toml", ".py", ".sh", ".html", ".sql", ".txt"}
+    skip_dirs = {".git", "__pycache__", "book-out", "node_modules"}
+    for p in sorted(d.rglob("*")):
+        if not p.is_file() or any(part in skip_dirs for part in p.parts):
+            continue
+        if p.suffix.lower() not in exts:
+            continue
+        rel = str(p.relative_to(d))
+        warns.extend(_scan_lines_for_leaks(rel, p.read_text(encoding="utf-8", errors="replace"), custom))
     return warns
 
 

@@ -19,14 +19,21 @@ from khudilib.mcp import TOOLS  # noqa: E402
 
 class TestMarketplaceAndFocus(unittest.TestCase):
     def test_mcp_tool_annotations_present(self) -> None:
-        self.assertEqual([t["name"] for t in TOOLS], ["khudi_hydrate", "khudi_append", "khudi_lint"])
+        self.assertEqual(
+            [t["name"] for t in TOOLS],
+            ["khudi_init", "khudi_hydrate", "khudi_append", "khudi_supersede", "khudi_lint", "khudi_status"],
+        )
         for t in TOOLS:
             ann = t.get("annotations") or {}
             for key in ("title", "readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"):
                 self.assertIn(key, ann, msg=f"{t['name']} missing annotation {key}")
-        self.assertTrue(TOOLS[0]["annotations"]["readOnlyHint"])
-        self.assertFalse(TOOLS[1]["annotations"]["readOnlyHint"])
-        self.assertTrue(TOOLS[2]["annotations"]["readOnlyHint"])
+        by_name = {t["name"]: t["annotations"] for t in TOOLS}
+        self.assertFalse(by_name["khudi_init"]["readOnlyHint"])
+        self.assertTrue(by_name["khudi_hydrate"]["readOnlyHint"])
+        self.assertFalse(by_name["khudi_append"]["readOnlyHint"])
+        self.assertFalse(by_name["khudi_supersede"]["readOnlyHint"])
+        self.assertTrue(by_name["khudi_lint"]["readOnlyHint"])
+        self.assertTrue(by_name["khudi_status"]["readOnlyHint"])
 
     def test_marketplace_manifests_valid_and_synced(self) -> None:
         manifest_paths = [

@@ -1,0 +1,283 @@
+"""Unit tests for v0.6.0 Spacemacs + Nix layer system, Layer Hub UI routes, and 6-tool TDQS MCP."""
+from __future__ import annotations
+
+import functools
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT))
+
+from khudilib.mcp import handle_request  # noqa: E402
+from khudilib.server import KhudiUIHandler  # noqa: E402
+
+
+def _make_sample_layer(root: Path, *, missing_bin: str | None = None) -> Path:
+    ldir = root / "sample-layer"
+    (ldir / "skills" / "household-chef").mkdir(parents=True)
+    (ldir / "stubs").mkdir()
+    (ldir / "ui").mkdir()
+    bins_line = f'bins = ["{missing_bin}"]' if missing_bin else "bins = []"
+    nix_line = f'nix_pkgs = ["{missing_bin}"]' if missing_bin else "nix_pkgs = []"
+    (ldir / "pack.toml").write_text(
+        f"""[layer]
+name = "sample-layer"
+version = "0.1.0"
+description = "Test layer."
+
+[requires]
+{bins_line}
+{nix_line}
+
+[ui]
+title = "Sample Layer"
+badge = "Test Layer"
+description = "Sample card."
+""",
+        encoding="utf-8",
+    )
+    (ldir / "skills" / "household-chef" / "SKILL.md").write_text(
+        "---\nname: household-chef\ndescription: Batch meal test.\n---\n# Household Chef\nOriginal layer skill.\n",
+        encoding="utf-8",
+    )
+    (ldir / "stubs" / "layer-note.md").write_text("# Layer Note\n", encoding="utf-8")
+    (ldir / "ui" / "index.html").write_text("<html><body><h1>Sample Layer UI</h1></body></html>\n", encoding="utf-8")
+    return ldir
+
+
+class TestLayersAndMCPv06(unittest.TestCase):
+    def test_layer_add_override_doctor_ui_and_symmetric_remove(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="khudi-v06-") as tmp:
+            t = Path(tmp)
+            home = t / "home"
+            home.mkdir()
+            (home / ".claude").mkdir()
+            ldir = _make_sample_layer(t, missing_bin="khudi-nonexistent-test-bin-xyz")
+            env = {
+                **os.environ,
+                "HOME": str(home),
+                "KHUDI_HOME": str(home / ".khudi"),
+                "XDG_DATA_HOME": str(home / ".local/share"),
+                "KHUDI_NO_UPDATE_CHECK": "1",
+            }
+
+            subprocess.run([str(REPO_ROOT / "khudi"), "init"], env=env, check=True, capture_output=True, timeout=20)
+            r_add = subprocess.run(
+                [str(REPO_ROOT / "khudi"), "layer", "add", str(ldir)],
+                env=env,
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=20,
+            )
+            self.assertIn("household-chef", r_add.stdout)
+            self.assertIn("missing bin", r_add.stdout)
+            self.assertIn("/layers/sample-layer/", r_add.stdout)
+
+            brain = home / ".khudi/profiles/default/brain"
+            self.assertTrue((brain / "layer-note.md").is_file())
+            self.assertTrue((home / ".claude/skills/khudi-household-chef/SKILL.md").is_file())
+
+            # Brain/skills overrides layer skill cleanly
+            ov = brain / "skills" / "household-chef"
+            ov.mkdir(parents=True)
+            (ov / "SKILL.md").write_text("---\nname: household-chef\n---\nUser override wins.\n", encoding="utf-8")
+            subprocess.run([str(REPO_ROOT / "khudi"), "sync"], env=env, check=True, capture_output=True, timeout=20)
+            self.assertIn("User override wins", (home / ".claude/skills/khudi-household-chef/SKILL.md").read_text(encoding="utf-8"))
+
+            r_doc = subprocess.run(
+                [str(REPO_ROOT / "khudi"), "doctor"],
+                env=env,
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=20,
+            )
+            self.assertIn("Skills: 16 active", r_doc.stdout)
+            self.assertIn("missing bin 'khudi-nonexistent-test-bin-xyz'", r_doc.stdout)
+
+            # Verify live Hub UI exposes /api/hub.json card + /layers/sample-layer/ + blocks path traversal
+            prev_kh = os.environ.get("KHUDI_HOME")
+            os.environ["KHUDI_HOME"] = str(home / ".khudi")
+            try:
+                handler = functools.partial(KhudiUIHandler, brain_dir=brain, prof_cfg={})
+                srv = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+                port = srv.server_address[1]
+                th = threading.Thread(target=srv.serve_forever, daemon=True)
+                th.start()
+                try:
+                    with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/hub.json", timeout=5) as resp:
+                        apps = json.loads(resp.read().decode("utf-8"))["apps"]
+                        self.assertIn("layer-sample-layer", [a["slug"] for a in apps])
+                    with urllib.request.urlopen(f"http://127.0.0.1:{port}/layers/sample-layer/", timeout=5) as resp:
+                        self.assertEqual(resp.status, 200)
+                        self.assertIn("Sample Layer UI", resp.read().decode("utf-8"))
+                    with self.assertRaises(urllib.error.HTTPError) as err:
+                        urllib.request.urlopen(f"http://127.0.0.1:{port}/layers/sample-layer/../../pack.toml", timeout=5)
+                    self.assertEqual(err.exception.code, 404)
+                finally:
+                    srv.shutdown()
+                    srv.server_close()
+                    th.join(timeout=2)
+            finally:
+                if prev_kh is None:
+                    os.environ.pop("KHUDI_HOME", None)
+                else:
+                    os.environ["KHUDI_HOME"] = prev_kh
+
+            # Symmetric removal using exact spec (without touching brain/ or user override)
+            (ov / "SKILL.md").unlink()
+            ov.rmdir()
+            r_rem = subprocess.run(
+                [str(REPO_ROOT / "khudi"), "layer", "remove", str(ldir)],
+                env=env,
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=20,
+            )
+            self.assertIn("removed cleanly", r_rem.stdout)
+            self.assertFalse((home / ".claude/skills/khudi-household-chef").exists())
+            self.assertTrue((brain / "layer-note.md").is_file())
+
+    def test_mcp_six_tools_init_append_supersede_lint_status(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="khudi-mcp6-") as tmp:
+            t = Path(tmp)
+            prev_kh = os.environ.get("KHUDI_HOME")
+            prev_state = os.environ.get("KHUDI_STATE")
+            os.environ["KHUDI_HOME"] = str(t / ".khudi")
+            os.environ["KHUDI_STATE"] = str(t / "baseline.json")
+            try:
+                brain = t / ".khudi/profiles/default/brain"
+                db = t / ".khudi/profiles/default/khudi.sqlite"
+
+                st0 = handle_request(
+                    {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "khudi_status", "arguments": {}}},
+                    brain_dir=brain,
+                    db_path=db,
+                    prof_cfg={},
+                )
+                self.assertIn("initialised: False", st0["result"]["content"][0]["text"])
+
+                r_init = handle_request(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": 2,
+                        "method": "tools/call",
+                        "params": {"name": "khudi_init", "arguments": {"sync_harnesses": False}},
+                    },
+                    brain_dir=brain,
+                    db_path=db,
+                    prof_cfg={},
+                )
+                self.assertFalse(r_init["result"]["isError"])
+                self.assertIn("Initialised Khudi", r_init["result"]["content"][0]["text"])
+
+                entry1 = (
+                    "### 2026-10-01-short-bullets · Keep weekly digests concise\n"
+                    "meta: rule · task: comms · lanes: all · tags: clarity · people: — · status: active\n"
+                    "by: builder · source: chat turn 1 · supersedes: —\n"
+                    '> "Keep digests under five bullets" — User\n'
+                    "**Call:** Cap weekly summaries at five bullets.\n"
+                    "**Read:** *Builder's read, interpretation, not the user's words.* Concise bullets win."
+                )
+                r_app = handle_request(
+                    {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "khudi_append", "arguments": {"entry": entry1}}},
+                    brain_dir=brain,
+                    db_path=db,
+                    prof_cfg={},
+                )
+                self.assertFalse(r_app["result"]["isError"], msg=r_app)
+
+                entry2 = (
+                    "### 2026-10-02-short-bullets-v2 · Three bullets max for digests\n"
+                    "meta: rule · task: comms · lanes: all · tags: clarity · people: — · status: active\n"
+                    "by: builder · source: chat turn 5 · supersedes: 2026-10-01-short-bullets\n"
+                    '> "Actually three bullets max" — User\n'
+                    "**Call:** Tightened weekly summaries to three bullets.\n"
+                    "**Read:** *Builder's read, interpretation, not the user's words.* Tighter cap requested."
+                )
+                r_sup = handle_request(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": 4,
+                        "method": "tools/call",
+                        "params": {
+                            "name": "khudi_supersede",
+                            "arguments": {"target_id": "2026-10-01-short-bullets", "replacement_entry": entry2},
+                        },
+                    },
+                    brain_dir=brain,
+                    db_path=db,
+                    prof_cfg={},
+                )
+                self.assertFalse(r_sup["result"]["isError"], msg=r_sup)
+                self.assertIn("superseded: 2026-10-01-short-bullets", r_sup["result"]["content"][0]["text"])
+                self.assertIn("appended replacement: 2026-10-02-short-bullets-v2", r_sup["result"]["content"][0]["text"])
+
+                # File new active ID in index.md (as Dreaming/index step does), then verify lint passes cleanly
+                idx_file = brain / "index.md"
+                idx_file.write_text(
+                    idx_file.read_text(encoding="utf-8") + "\n- **clarity**: 2026-10-02-short-bullets-v2\n",
+                    encoding="utf-8",
+                )
+
+                r_lint = handle_request(
+                    {"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "khudi_lint", "arguments": {}}},
+                    brain_dir=brain,
+                    db_path=db,
+                    prof_cfg={},
+                )
+                self.assertFalse(r_lint["result"]["isError"], msg=r_lint)
+                self.assertIn("clean", r_lint["result"]["content"][0]["text"])
+
+                # Also verify `khudi lint --dir <layer> --leaks-only` works on layer trees without log.md
+                ldir = _make_sample_layer(t)
+                r_clean = subprocess.run(
+                    [str(REPO_ROOT / "khudi"), "lint", "--dir", str(ldir), "--leaks-only"],
+                    capture_output=True,
+                    text=True,
+                    timeout=20,
+                )
+                self.assertEqual(r_clean.returncode, 0, msg=r_clean.stdout + r_clean.stderr)
+                (ldir / "stubs" / "leak.md").write_text("Contact private.person@example.org for key\n", encoding="utf-8")
+                r_dirty = subprocess.run(
+                    [str(REPO_ROOT / "khudi"), "lint", "--dir", str(ldir), "--leaks-only"],
+                    capture_output=True,
+                    text=True,
+                    timeout=20,
+                )
+                self.assertEqual(r_dirty.returncode, 1)
+                self.assertIn("email address found", r_dirty.stdout)
+
+                r_hyd = handle_request(
+                    {"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": "khudi_hydrate", "arguments": {"query": "weekly digests bullets"}}},
+                    brain_dir=brain,
+                    db_path=db,
+                    prof_cfg={},
+                )
+                txt = r_hyd["result"]["content"][0]["text"]
+                self.assertIn("2026-10-02-short-bullets-v2", txt)
+                self.assertNotIn("2026-10-01-short-bullets ·", txt)
+            finally:
+                if prev_kh is None:
+                    os.environ.pop("KHUDI_HOME", None)
+                else:
+                    os.environ["KHUDI_HOME"] = prev_kh
+                if prev_state is None:
+                    os.environ.pop("KHUDI_STATE", None)
+                else:
+                    os.environ["KHUDI_STATE"] = prev_state
+
+
+if __name__ == "__main__":
+    unittest.main()

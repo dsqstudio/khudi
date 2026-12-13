@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "khudi"
-version = "0.5.2"
+version = "0.6.0"
 description = "Agnostic recursive self-alignment harness: Markdown-first memory, SQLite FTS5 hydration, Codex graph, MCP server, and skills."
 readme = "README.md"
 license = "MPL-2.0"

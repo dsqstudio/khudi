@@ -68,9 +68,10 @@ def collect_skill_folders(
     packs: list[str] | None = None,
     *,
     disabled_skills: set[str] | list[str] | tuple[str, ...] | None = None,
+    layer_skill_dirs: list[Path | str] | tuple[Path | str, ...] | None = None,
     extra_skill_dirs: list[Path | str] | tuple[Path | str, ...] | None = None,
 ) -> list[tuple[str, Path]]:
-    """Return [(projected_skill_name, source_dir)], letting brain/skills/ override Layer 1."""
+    """Return [(projected_skill_name, source_dir)] with Layer 1 < community layers < brain/skills/."""
     selected = packs or ["agent", "packs"]
     disabled = {d.removeprefix("khudi-") for d in (disabled_skills or ())}
     root_base = data_root()
@@ -83,7 +84,15 @@ def collect_skill_folders(
         for skill_md in sorted(root.glob("*/SKILL.md")):
             resolved[skill_md.parent.name] = skill_md.parent.resolve()
 
-    # Layer 2 user overrides / custom skills in brain/skills/ win by name over Layer 1.
+    # Community layers override Layer 1 if matching, while still yielding to brain/skills/.
+    for ldir in layer_skill_dirs or ():
+        lroot = Path(ldir).expanduser()
+        if not lroot.is_dir():
+            continue
+        for skill_md in sorted(lroot.glob("*/SKILL.md")):
+            resolved[skill_md.parent.name] = skill_md.parent.resolve()
+
+    # Layer 2 user overrides / custom skills in brain/skills/ always win by name.
     for extra in extra_skill_dirs or ():
         eroot = Path(extra).expanduser()
         if not eroot.is_dir():
@@ -173,11 +182,20 @@ def sync_skills_to_harnesses(
     force_all: bool = False,
     install_hooks: bool = True,
     disabled_skills: set[str] | list[str] | tuple[str, ...] | None = None,
+    layer_skill_dirs: list[Path | str] | tuple[Path | str, ...] | None = None,
     extra_skill_dirs: list[Path | str] | tuple[Path | str, ...] | None = None,
+    remove_skills: set[str] | list[str] | tuple[str, ...] | None = None,
 ) -> dict[str, dict]:
     """Project skills, always-on rules, and hooks into detected harnesses without touching brain/."""
     disabled = {d.removeprefix("khudi-") for d in (disabled_skills or ())}
-    skills = collect_skill_folders(packs, disabled_skills=disabled, extra_skill_dirs=extra_skill_dirs)
+    skills = collect_skill_folders(
+        packs,
+        disabled_skills=disabled,
+        layer_skill_dirs=layer_skill_dirs,
+        extra_skill_dirs=extra_skill_dirs,
+    )
+    active_names = {proj for proj, _ in skills}
+    stale_names = {f"khudi-{d}" for d in disabled} | {f"khudi-{r.removeprefix('khudi-')}" for r in (remove_skills or ())}
     prefer_copy = data_root() != REPO_ROOT
     khudi_bin = _resolve_command_prefix(prefer_copy)
     report: dict[str, dict] = {}
@@ -195,8 +213,8 @@ def sync_skills_to_harnesses(
             continue
 
         skills_dir.mkdir(parents=True, exist_ok=True)
-        for dis_name in sorted(disabled):
-            stale = skills_dir / f"khudi-{dis_name}"
+        for stale_name in sorted(stale_names - active_names):
+            stale = skills_dir / stale_name
             if stale.is_symlink():
                 stale.unlink()
             elif stale.exists():

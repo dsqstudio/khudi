@@ -10,6 +10,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 from .codex import export_codex_snapshot, export_social_loop
+from .layers import list_installed_layers
 from .nudges import backup_status, dreaming_status
 from .wisdoms import lint as run_lint
 
@@ -90,6 +91,27 @@ def _export_hub_json(brain_dir: Path, prof_cfg: dict) -> dict:
             "links": [{"label": "Dreams & Lint", "path": "/wisdoms/#health"}],
         },
     ]
+    for layer in list_installed_layers():
+        ui_dir = layer.get("ui_dir")
+        if not ui_dir:
+            continue
+        ui_meta = layer.get("ui") or {}
+        missing_bins = (layer.get("deps") or {}).get("missing") or []
+        summary_bits = [f"{len(layer.get('skills') or ())} skill(s)"]
+        if missing_bins:
+            summary_bits.append(f"missing bin: {', '.join(m['bin'] for m in missing_bins)}")
+        title = ui_meta.get("title") or layer["slug"]
+        apps.append(
+            {
+                "slug": f"layer-{layer['slug']}",
+                "name": title,
+                "badge": ui_meta.get("badge") or "Layer",
+                "health": "warn" if missing_bins else "up",
+                "description": ui_meta.get("description") or layer.get("description") or f"{title} layer view.",
+                "summary": " · ".join(summary_bits),
+                "links": [{"label": f"Open {title}", "path": f"/layers/{layer['slug']}/"}],
+            }
+        )
     return {"apps": apps}
 
 
@@ -167,6 +189,34 @@ class KhudiUIHandler(BaseHTTPRequestHandler):
                 self._send_bytes(b"", "text/markdown; charset=utf-8")
                 return
             self._send_bytes(target.read_bytes(), "text/markdown; charset=utf-8")
+            return
+
+        if path.startswith("/layers/"):
+            rest = path[len("/layers/"):]
+            parts = rest.split("/", 1)
+            slug = parts[0]
+            subpath = parts[1] if len(parts) > 1 else ""
+            layer = next((l for l in list_installed_layers() if l.get("slug") == slug and l.get("ui_dir")), None)
+            if layer is None:
+                self._send_bytes(b"Not found\n", "text/plain; charset=utf-8", HTTPStatus.NOT_FOUND)
+                return
+            ui_root = Path(layer["ui_dir"]).resolve()
+            rel = subpath.lstrip("/") or "index.html"
+            if path.endswith("/"):
+                rel = subpath.lstrip("/") + "index.html" if subpath.lstrip("/") else "index.html"
+            candidate = (ui_root / rel).resolve()
+            try:
+                candidate.relative_to(ui_root)
+            except ValueError:
+                self._send_bytes(b"Not found\n", "text/plain; charset=utf-8", HTTPStatus.NOT_FOUND)
+                return
+            if not candidate.is_file():
+                self._send_bytes(b"Not found\n", "text/plain; charset=utf-8", HTTPStatus.NOT_FOUND)
+                return
+            ctype, _ = mimetypes.guess_type(str(candidate))
+            if ctype and ctype.startswith("text/"):
+                ctype += "; charset=utf-8"
+            self._send_bytes(candidate.read_bytes(), ctype or "application/octet-stream")
             return
 
         # Confine static asset reads strictly to UI_ROOT

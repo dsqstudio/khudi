@@ -120,7 +120,7 @@ If you use Claude Desktop or another client that prefers connecting via stdio MC
 }
 ```
 
-If you installed Khudi globally with `uv tool install khudi` or `pip install khudi`, you can also point `"command"` straight at `"khudi"` with `"args": ["mcp"]`. That exposes three live tools: `khudi_hydrate`, `khudi_append`, and `khudi_lint`.
+If you installed Khudi globally with `uv tool install khudi` or `pip install khudi`, you can also point `"command"` straight at `"khudi"` with `"args": ["mcp"]`. That exposes six lifecycle tools: `khudi_init`, `khudi_hydrate`, `khudi_append`, `khudi_supersede`, `khudi_lint`, and `khudi_status`.
 
 ## Open Your Local Web Hub (`khudi ui`)
 
@@ -130,11 +130,12 @@ To see everything visually in your browser (on your laptop or over your private 
 khudi ui
 ```
 
-Or simply ask your AI: *"Open my Khudi Web Hub."* Point your browser at `http://127.0.0.1:8420` to explore four linked spaces:
+Or simply ask your AI: *"Open my Khudi Web Hub."* Point your browser at `http://127.0.0.1:8420` to explore four built-in spaces (plus live cards for any community layers you add that ship `ui/index.html`):
 
-* **`/` (Hub Launcher):** a quiet four-card overview showing live health across Wisdoms, Codex, Social Loop, and system diagnostics.
+* **`/` (Hub Launcher):** a quiet overview showing live health across Wisdoms, Codex, Social Loop, system diagnostics, and installed layers.
 * **`/wisdoms/` (Two-Voice Wisdoms):** your verbatim decisions side by side with the agent's labelled reads, playbooks, dreams, and lint status.
 * **`/codex/` (6-Tab Codex Explorer):** People, Dijkstra Intro routes, Warmth, Pipeline, Rooms, and Privacy Checks (run `khudi codex init` first if you want to explore the relationship database).
 * **`/social/` (Social Capital Loop):** your platform-agnostic `Warmth -> Proof -> Bridge -> Option -> Win` summary.
+* **`/layers/<slug>/` (Layer Views):** optional read-only views added by community layers (try `khudi layer add dsqstudio/khudi-layer-example`).
 
 Now that Khudi is running and visible, [Chapter 02 · Your First Hour: Skills, Slash Commands & Prompts](02-first-hour-skills-and-prompts.md) gives you the complete map of every command, skill, and copy-paste prompt so you can feel it working right away.
