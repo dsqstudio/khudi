@@ -45,9 +45,9 @@ def onboarding_status(brain_dir: Path) -> dict:
             "stage": "uninitialised",
             "message": (
                 "[khudi] First-time setup: no local Khudi brain exists yet — warmly offer the 60-second onboarding "
-                "(khudi-onboarding / packs/onboarding/SKILL.md): ask work/personal/both focus, run khudi init --focus <mode>, "
-                "ask permission to scan local histories for Day-0 Seed Dreaming, and show how to nudge Memory, Social Codex, "
-                "Pack Building, and Consensus Research."
+                "(khudi-onboarding / packs/onboarding/SKILL.md): run khudi init, ask permission to scan local histories "
+                "for Day-0 Seed Dreaming, ask if they want custom personal skills in brain/skills/, and show how to "
+                "nudge Memory, Social Codex, Pack Building, and Consensus Research."
             ),
         }
 

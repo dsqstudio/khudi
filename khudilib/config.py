@@ -15,8 +15,8 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 FOCUS_DISABLED_SKILLS: dict[str, tuple[str, ...]] = {
     "both": (),
-    "work": ("groceries-and-meals", "smart-shopper"),
-    "personal": ("bench-collaboration",),
+    "work": (),
+    "personal": (),
 }
 
 

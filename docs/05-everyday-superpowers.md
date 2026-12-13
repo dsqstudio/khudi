@@ -45,12 +45,11 @@ Inside `agent/clear-writing/`:
 * **Negotiation / Strategic Ask mode** drops internal headings and writes in your natural first-person voice, calmly holding both sides (Describe, Express, Assert one clear path, Reinforce mutual benefit) and framing constraints with Acknowledge, Align, and Assure (AAA).
 * **Hard outbound safety:** your AI never hits send behind your back, never sends DMs in your name, strips internal memory jargon (`blind-reader` hygiene), and waits until you read and approve the exact final draft.
 
-## 4. Calm Attention & Everyday Life (`packs/calm-attention`, `smart-shopper`, `groceries-and-meals`)
+## 4. Calm Attention & Protecting Your Day (`packs/calm-attention`)
 
 Your attention is finite, so Khudi treats every chat message and briefing like precious real estate:
 
 * **Readable on a phone (`calm-attention`):** chat briefings skip wide Markdown tables in favour of crisp labelled bullets, lead with what changed today (`deltas only`), ground schedules in a ±4 day horizon, and treat social feeds or connected inboxes strictly **eyes-only** unless you ask to draft a reply.
-* **Fewer, better purchases (`smart-shopper`):** checks repairability, total cost of ownership, and real-world compromises instead of affiliate hype, then parks non-urgent wants on `open-loops.md` for a 48-hour cooling pause (`--focus work` pauses this pack).
-* **Practical kitchen runs (`groceries-and-meals`):** builds pantry-first, aisle-grouped shopping lists and leans into fast, affordable high-protein vegan batch staples (`--focus work` also pauses this pack).
+* **Personal routines live in your own Layer 2:** rather than forcing one person's diet, fitness, or purchasing rules onto everyone in Layer 1, teach Khudi your own household preferences in `WISDOM.md` or ask it to generate dedicated personal skills inside `brain/skills/`.
 
 Once you feel how these built-in packs save time and noise, the natural next step is reshaping Khudi around your exact projects and workflows. That is the subject of [Chapter 06 · Making It Yours: Profiles, Tools & Custom Packs](06-making-it-yours.md).

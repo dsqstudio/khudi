@@ -76,7 +76,7 @@ class TestCLIInitImportAndUI(unittest.TestCase):
             self.assertEqual(r_sync.returncode, 0, msg=r_sync.stdout + r_sync.stderr)
             self.assertEqual((brain / "people.md").read_text(encoding="utf-8"), "# Custom note\n")
 
-            # Doctor should succeed and report focus + active skill count
+            # Doctor should succeed and report 15 active skills
             r_doc = subprocess.run(
                 [str(REPO_ROOT / "khudi"), "doctor", "--profile", "studio"],
                 capture_output=True,
@@ -87,26 +87,37 @@ class TestCLIInitImportAndUI(unittest.TestCase):
             self.assertEqual(r_doc.returncode, 0, msg=r_doc.stdout + r_doc.stderr)
             self.assertIn("SQLite FTS5", r_doc.stdout)
             self.assertIn("Claude Code", r_doc.stdout)
-            self.assertIn("Focus: both (17 skills active)", r_doc.stdout)
+            self.assertIn("Skills: 15 active", r_doc.stdout)
 
-            # Focus work should disable household packs and reflect cleanly in doctor
-            r_work = subprocess.run(
-                [str(REPO_ROOT / "khudi"), "init", "--profile", "studio", "--focus", "work"],
+            # Layer 2 overrides and custom skills in brain/skills/ win over Layer 1 cleanly
+            override_dir = brain / "skills" / "clear-writing"
+            override_dir.mkdir(parents=True)
+            (override_dir / "SKILL.md").write_text("---\nname: clear-writing\n---\nUser custom override body.\n", encoding="utf-8")
+            custom_dir = brain / "skills" / "my-cooking"
+            custom_dir.mkdir(parents=True)
+            (custom_dir / "SKILL.md").write_text("---\nname: my-cooking\n---\nPersonal pantry skill.\n", encoding="utf-8")
+
+            r_sync2 = subprocess.run(
+                [str(REPO_ROOT / "khudi"), "sync", "--profile", "studio"],
                 capture_output=True,
                 text=True,
                 env=env,
                 timeout=20,
             )
-            self.assertEqual(r_work.returncode, 0, msg=r_work.stdout + r_work.stderr)
-            r_doc_work = subprocess.run(
+            self.assertEqual(r_sync2.returncode, 0, msg=r_sync2.stdout + r_sync2.stderr)
+            self.assertIn("User custom override body", (home / ".claude/skills/khudi-clear-writing/SKILL.md").read_text(encoding="utf-8"))
+            self.assertTrue((home / ".claude/skills/khudi-my-cooking/SKILL.md").exists())
+            self.assertNotIn("User custom override body", (REPO_ROOT / "agent/clear-writing/SKILL.md").read_text(encoding="utf-8"))
+
+            r_doc2 = subprocess.run(
                 [str(REPO_ROOT / "khudi"), "doctor", "--profile", "studio"],
                 capture_output=True,
                 text=True,
                 env=env,
                 timeout=20,
             )
-            self.assertEqual(r_doc_work.returncode, 0, msg=r_doc_work.stdout + r_doc_work.stderr)
-            self.assertIn("Focus: work (15 skills active; disabled: groceries-and-meals, smart-shopper)", r_doc_work.stdout)
+            self.assertEqual(r_doc2.returncode, 0, msg=r_doc2.stdout + r_doc2.stderr)
+            self.assertIn("Skills: 16 active (2 in brain/skills/)", r_doc2.stdout)
 
     def test_import_chatgpt_claude_and_markdown(self) -> None:
         with tempfile.TemporaryDirectory(prefix="khudi-imp-") as tmp:

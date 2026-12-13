@@ -1,4 +1,4 @@
-# 01 · Day 0: Install, Focus & Import Your Past
+# 01 · Day 0: Install, Setup & Import Your Past
 
 Getting started with Khudi takes roughly two minutes. By the end of this chapter, you will have Khudi installed, synced across every supported AI tool on your machine, seeded with past context if you wish, and visible in your own local browser hub.
 
@@ -22,20 +22,20 @@ If you are already sitting inside Claude Code, Cursor, Antigravity, Codex, or a 
 
 > **Clone `https://github.com/dsqstudio/khudi`, inspect it carefully and see how it will work for me. If it works for my environment and will help, set it up for me.**
 
-Your agent reads the repository instructions (`AGENTS.md`), checks Python and SQLite FTS5, asks whether you want Khudi focused for work, personal life, or both, runs the initialiser, verifies health, and guides you through a 60-second first chat.
+Your agent reads the repository instructions (`AGENTS.md`), checks Python and SQLite FTS5, runs the initialiser, verifies health, asks if you want any personal domain skills added to `brain/skills/`, and guides you through a 60-second first chat.
 
 ### Route B: Install Globally With `uv tool` or `pip`
 
 If you want `khudi` permanently on your terminal `$PATH` without keeping a cloned folder around:
 
 ```bash
-uv tool install khudi && khudi init --focus both
+uv tool install khudi && khudi init
 ```
 
 If you do not use `uv`, standard `pip` works identically because Khudi has zero third-party dependencies:
 
 ```bash
-pip install khudi && khudi init --focus both
+pip install khudi && khudi init
 ```
 
 ### Route C: Install as a Plugin or Agent Skill
@@ -58,18 +58,18 @@ If you enjoy reading the source or pulling updates via git:
 
 ```bash
 git clone https://github.com/dsqstudio/khudi.git && cd khudi
-./khudi init --focus both
+./khudi init
 ```
 
-## Picking Your Focus Mode (`--focus`)
+## Starting Universal & Adding Personal Skills (`brain/skills/`)
 
-Not everyone wants household meal planning mixed into a work engineering repo, or multi-agent coding rules cluttering personal admin. The `--focus` flag tailors which skills project to your AI tools:
+Out of the box, Khudi ships **15 universal skills** (memory, dreaming, verification, writing, Consensus research, Social Codex, Calm Attention, and tool/pack authoring) plus 8 editable starter defaults in `WISDOM.md`. Every built-in skill and starter rule is simply a clean launchpad meant to adapt to you.
 
-* **`--focus both` (default):** enables all 17 skills across work, research, relationships, and everyday life.
-* **`--focus work`:** enables 15 skills, hiding `groceries-and-meals` and `smart-shopper` while spotlighting memory, coding, writing, Consensus research, pack generation, and Codex relationships.
-* **`--focus personal`:** enables 16 skills, keeping `bench-collaboration` (multi-agent subagent routing) quiet while spotlighting personal memory, calm attention, household life, Codex, and research.
+When you want to bend a built-in skill to match your style, or add purely personal domain skills (such as cooking, fitness, budgeting, or routines unique to your job), put them inside your private Layer 2 directory at `~/.khudi/profiles/<name>/brain/skills/<skill-name>/SKILL.md` and run `khudi sync`:
 
-You can switch modes anytime without touching your saved memories by running `khudi sync --focus <mode>`.
+* Any matching name inside `brain/skills/` overrides the Layer 1 built-in version across all 8 synced AI tools.
+* Upstream updates via `khudi update` never touch `brain/skills/`, so your personalisations never cause merge conflicts or disappear.
+* During first-run onboarding, your AI will also ask directly whether you want to scaffold any personal skills there right away.
 
 ## Verify Everything Works (`khudi doctor`)
 
@@ -79,7 +79,7 @@ Right after installation, run a quick health check:
 khudi doctor
 ```
 
-You should see clean `[ok]` checks for Python, SQLite FTS5, your active focus and enabled skill count, your synced harnesses, and core brain files. Whenever you are unsure which profile or skills are enabled on a machine, `khudi doctor` answers in one glance.
+You should see clean `[ok]` checks for Python, SQLite FTS5, your active skill count (including any custom `brain/skills/` overrides), your synced harnesses, and core brain files. Whenever you are unsure which profile or skills are enabled on a machine, `khudi doctor` answers in one glance.
 
 ## Optional: Liberate Your Past on Day 0 (`khudi import`)
 

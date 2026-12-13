@@ -53,8 +53,8 @@ flowchart TB
 
 | Command | Purpose |
 | :--- | :--- |
-| `khudi init [--profile name] [--focus both\|work\|personal] [--dir path]` | Seeds `brain/` from `stubs/`, writes `khudi.toml`, builds `khudi.sqlite`, and syncs active skills, rules, and hooks to detected harnesses. |
-| `khudi sync [--focus both\|work\|personal] [--all-harnesses] [--no-hooks]` | Refreshes active skill folders, rules, and hooks across all 8 harnesses without touching `brain/`. |
+| `khudi init [--profile name] [--dir path]` | Seeds `brain/` from `stubs/`, writes `khudi.toml`, builds `khudi.sqlite`, and syncs active skills (`brain/skills/` winning over Layer 1), rules, and hooks to detected harnesses. |
+| `khudi sync [--all-harnesses] [--no-hooks]` | Refreshes active skill folders (with `brain/skills/` overrides), rules, and hooks across all 8 harnesses without touching `brain/`. |
 | `khudi update [--check \| --apply]` | Checks upstream Layer 1 changes and prompts for approval before applying updates (never modifies `brain/`). |
 | `khudi append [--file entry.md] [--inbox host] [--dry-run]` | Validates Two-Voice structure and atomically appends one entry to `log.md` (or an offline `--inbox` staging file). |
 | `khudi lint [--leak-check] [--rebase]` | Validates Two-Voice syntax, unique IDs, citations, L0/L1 caps, immutable SHA-256 baseline, and privacy leaks. |
@@ -64,4 +64,4 @@ flowchart TB
 | `khudi mcp` | Launches the stdio JSON-RPC 2.0 MCP server (`khudi_hydrate`, `khudi_append`, `khudi_lint`). |
 | `khudi import [<path> \| --discover \| --auto]` | Discovers local AI transcripts or parses exports/Markdown into scrubbed `import-staging.md` for Day-0 Seed Dreaming. |
 | `khudi ui [--port 8420]` | Launches the read-only local Web Hub (`/`, `/wisdoms/`, `/codex/`, `/social/`). |
-| `khudi doctor` | Reports Python, SQLite FTS5, active focus and skill count, synced harnesses, `brain/` health, lint, backups, and update status. |
+| `khudi doctor` | Reports Python, SQLite FTS5, active/custom skill count, synced harnesses, `brain/` health, lint, backups, and update status. |

@@ -68,8 +68,9 @@ class TestMarketplaceAndFocus(unittest.TestCase):
         self.assertTrue((REPO_ROOT / "plugin" / agy_m["logo"]).is_file())
         self.assertTrue((REPO_ROOT / "plugin" / "rules" / "AGENTS.md").is_file())
 
-        # Every skill in plugin/skills/<name>/SKILL.md matches agent/ + packs/ byte-for-byte
+        # Every skill in plugin/skills/<name>/SKILL.md matches agent/ + packs/ byte-for-byte (15 built-in skills)
         src_skills = {src.name: src for _, src in collect_skill_folders(["agent", "packs"])}
+        self.assertEqual(len(src_skills), 15)
         bundle_skills = sorted((REPO_ROOT / "plugin" / "skills").glob("*/SKILL.md"))
         self.assertEqual({p.parent.name for p in bundle_skills}, set(src_skills.keys()))
         for bmd in bundle_skills:
@@ -78,8 +79,8 @@ class TestMarketplaceAndFocus(unittest.TestCase):
         self.assertEqual(len(parsed[".grok-plugin/plugin.json"]["skills"]), len(src_skills))
         self.assertEqual(parsed[".claude-plugin/plugin.json"]["version"], __version__)
 
-    def test_focus_modes_toggle_layers_and_remove_stale_links(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="khudi-focus-") as tmp:
+    def test_disabled_skills_and_brain_skill_overrides(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="khudi-layer-") as tmp:
             home = Path(tmp)
             env = {
                 **os.environ,
@@ -89,35 +90,43 @@ class TestMarketplaceAndFocus(unittest.TestCase):
                 "KHUDI_NO_UPDATE_CHECK": "1",
             }
             (home / ".claude").mkdir()
-            # Init with work focus: groceries-and-meals + smart-shopper must NOT be synced
             r1 = subprocess.run(
-                [str(REPO_ROOT / "khudi"), "init", "--focus", "work"],
+                [str(REPO_ROOT / "khudi"), "init"],
                 capture_output=True,
                 text=True,
                 env=env,
                 check=True,
                 timeout=20,
             )
-            self.assertIn("focus: work", r1.stdout)
+            self.assertIn("Khudi initialized", r1.stdout)
             skills_dir = home / ".claude" / "skills"
-            self.assertFalse((skills_dir / "khudi-groceries-and-meals").exists())
-            self.assertFalse((skills_dir / "khudi-smart-shopper").exists())
             self.assertTrue((skills_dir / "khudi-codex").exists())
             self.assertTrue((skills_dir / "khudi-consensus-research").exists())
+            self.assertTrue((skills_dir / "khudi-bench-collaboration").exists())
 
-            # Switch to personal focus: groceries returns, bench-collaboration removed
+            # Disabling a skill in khudi.toml removes stale link on sync
+            cfg_path = home / ".khudi" / "khudi.toml"
+            cfg_txt = cfg_path.read_text(encoding="utf-8").replace(
+                "disabled_skills = []",
+                'disabled_skills = ["bench-collaboration"]',
+            )
+            cfg_path.write_text(cfg_txt, encoding="utf-8")
+            custom_skill = home / ".khudi" / "profiles" / "default" / "brain" / "skills" / "fitness-plan"
+            custom_skill.mkdir(parents=True)
+            (custom_skill / "SKILL.md").write_text("---\nname: fitness-plan\n---\nPersonal fitness skill.\n", encoding="utf-8")
+
             subprocess.run(
-                [str(REPO_ROOT / "khudi"), "sync", "--focus", "personal"],
+                [str(REPO_ROOT / "khudi"), "sync"],
                 capture_output=True,
                 text=True,
                 env=env,
                 check=True,
                 timeout=20,
             )
-            self.assertTrue((skills_dir / "khudi-groceries-and-meals").exists())
             self.assertFalse((skills_dir / "khudi-bench-collaboration").exists())
+            self.assertTrue((skills_dir / "khudi-fitness-plan").exists())
 
-            # Switch back to both: all skills present
+            # Legacy --focus flag stays accepted without error
             subprocess.run(
                 [str(REPO_ROOT / "khudi"), "sync", "--focus", "both"],
                 capture_output=True,
@@ -127,7 +136,6 @@ class TestMarketplaceAndFocus(unittest.TestCase):
                 timeout=20,
             )
             self.assertTrue((skills_dir / "khudi-bench-collaboration").exists())
-            self.assertTrue((skills_dir / "khudi-smart-shopper").exists())
 
 
 if __name__ == "__main__":

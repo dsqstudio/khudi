@@ -11,7 +11,7 @@
   "homepage": "https://dsqstudio.github.io/khudi/",
   "repository": "https://github.com/dsqstudio/khudi",
   "suggestedPrompts": [
-    "Set up Khudi for my work, personal life, or both and walk me through onboarding",
+    "Set up Khudi, ask permission to scan past transcripts, and walk me through onboarding",
     "Check my Khudi wisdoms and run a peer-reviewed Consensus research check on this claim",
     "Initialise my Social Codex and build a 60-second pre-room brief for my next meetup"
   ]

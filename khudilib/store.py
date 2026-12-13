@@ -537,8 +537,12 @@ def sync_from_brain(
         all_skill_roots.append(brain_dir / "skills")
     if skill_dirs:
         all_skill_roots.extend(d for d in skill_dirs if d.is_dir())
+    seen_skill_names: set[str] = set()
     for sroot in all_skill_roots:
         for sp in sorted(sroot.rglob("SKILL.md")):
+            if sp.parent.name in seen_skill_names:
+                continue
+            seen_skill_names.add(sp.parent.name)
             files.append((sp, "skill", sroot))
 
     tools_dir = brain_dir / "tools"

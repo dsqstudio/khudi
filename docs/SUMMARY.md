@@ -4,7 +4,7 @@
 
 # Getting Started
 
-- [01 · Day 0: Install, Focus & Import Your Past](01-getting-started.md)
+- [01 · Day 0: Install, Setup & Import Your Past](01-getting-started.md)
 - [02 · Your First Hour: Skills, Slash Commands & Prompts](02-first-hour-skills-and-prompts.md)
 
 # How Alignment Compounds

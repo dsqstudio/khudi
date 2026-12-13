@@ -6,13 +6,23 @@ Khudi is built to grow around you, not to box you inside someone else's template
 
 On `khudi init`, Khudi seeds `~/.khudi/profiles/<name>/brain/` with eight starter wisdoms (`packs/starter-wisdoms/SKILL.md`), such as answering first, verifying sources, drafting before sending, and checking peer-reviewed consensus. Treat those as scaffolding rather than law. Whenever one feels wrong for how you work, tell your AI to supersede it with your own Two-Voice entry, or edit your `playbooks.md` and `WISDOM.md` directly and run `khudi lint`.
 
+## Override Built-In Skills & Add Personal Skills (`brain/skills/`)
+
+Never edit files directly inside Layer 1 (`agent/` or `packs/`), because `git pull` or `khudi update` can conflict with edits there or overwrite copied bundle files. Instead, Khudi borrows Spacemacs's layering rule: **your private Layer 2 directory always wins over Layer 1.**
+
+Whenever you want to customise a built-in skill (for example, adjusting `clear-writing` to match your exact industry voice) or create a brand-new personal skill (such as cooking, fitness, language study, or quarterly budgeting):
+
+1. Write or ask your AI to generate `~/.khudi/profiles/<name>/brain/skills/<skill-name>/SKILL.md`.
+2. Run `khudi sync` so Khudi projects your version across every detected harness (when a name matches Layer 1, your copy in `brain/skills/` replaces the built-in copy cleanly) and indexes it into `khudi.sqlite`.
+3. Update Layer 1 anytime with `khudi update --apply`, knowing `brain/skills/` stays untouched.
+
 ## Isolate Work and Personal Lives With Profiles
 
-Using `--focus work` or `--focus personal` toggles which skill packs load on one shared profile. When you want **total separation** between your day job, a client studio, and private household notes, create separate named profiles:
+When you want **total separation** between your day job, a client studio, and private household notes, create separate named profiles:
 
 ```bash
-khudi init --profile personal --focus personal
-khudi init --profile studio --focus work
+khudi init --profile personal
+khudi init --profile studio
 ```
 
 Each profile owns its own isolated `brain/` directory, `khudi.sqlite` recall index, and `codex.sqlite` graph under `~/.khudi/profiles/<name>/`. Switch profiles anytime by passing `--profile <name>` or setting `KHUDI_PROFILE=<name>` in a project's shell environment.
@@ -39,7 +49,7 @@ If you build a workflow that would help your team, a friend, or clients, Khudi f
 When packaging a pack with `packs/pack-authoring/SKILL.md`, pick between two clean shapes:
 
 * **Option A (Skill Pack + Blank Stubs, default):** share your `SKILL.md` recipes plus empty Markdown templates. Recipients add the folder path to `skill_packs` in `~/.khudi/khudi.toml`, run `khudi sync`, and grow their own Two-Voice log from clean ground.
-* **Option B (Skills + Empty Specialist Shells):** include clean, unpopulated specialist roles alongside Option A for teams that want coordinated multi-agent flows from Day 1.
+* **Option B (Skills + Empty Specialist Shells):** include clean, unpopulated specialist roles alongside Option A for teams that want coordinated specialist subagent flows from Day 1.
 
 Before sharing any pack publicly or with a collaborator, always run the built-in leak guard:
 

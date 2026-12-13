@@ -12,22 +12,20 @@
   "logo": "./assets/khudi-icon.png",
   "skills": [
     "./plugin/skills/bench-collaboration",
+    "./plugin/skills/calm-attention",
     "./plugin/skills/clear-writing",
+    "./plugin/skills/codex",
+    "./plugin/skills/consensus-research",
     "./plugin/skills/dreaming",
     "./plugin/skills/hub-dataviz",
     "./plugin/skills/make-the-tool",
-    "./plugin/skills/smart-recall",
-    "./plugin/skills/two-voice-wisdoms",
-    "./plugin/skills/verify-first",
-    "./plugin/skills/calm-attention",
-    "./plugin/skills/codex",
-    "./plugin/skills/consensus-research",
-    "./plugin/skills/groceries-and-meals",
     "./plugin/skills/onboarding",
     "./plugin/skills/own-your-tech",
     "./plugin/skills/pack-authoring",
-    "./plugin/skills/smart-shopper",
-    "./plugin/skills/starter-wisdoms"
+    "./plugin/skills/smart-recall",
+    "./plugin/skills/starter-wisdoms",
+    "./plugin/skills/two-voice-wisdoms",
+    "./plugin/skills/verify-first"
   ],
   "mcpServers": "./.mcp.json"
 }

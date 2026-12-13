@@ -58,14 +58,18 @@ def run_doctor(profile: str | None = None, dir_override: str | None = None) -> t
     cfg_exists = config_path().exists()
     lines.append(f"[{'ok' if cfg_exists else 'info'}] Config: {config_path()} ({'present' if cfg_exists else 'not created yet; run khudi init'})")
     lines.append(f"[{'ok' if brain_dir.is_dir() else 'FAIL'}] Profile '{prof_name}' brain: {brain_dir}")
-    focus = prof_cfg.get("focus", "both")
     packs = prof_cfg.get("skill_packs", ["agent", "packs"])
     disabled = list(prof_cfg.get("disabled_skills") or ())
-    active_skills = collect_skill_folders(packs, disabled_skills=disabled)
+    user_skills_dir = brain_dir / "skills"
+    custom_skills = sorted(p.parent.name for p in user_skills_dir.glob("*/SKILL.md")) if user_skills_dir.is_dir() else []
+    active_skills = collect_skill_folders(packs, disabled_skills=disabled, extra_skill_dirs=[user_skills_dir])
+    extras: list[str] = []
+    if custom_skills:
+        extras.append(f"{len(custom_skills)} in brain/skills/")
     if disabled:
-        lines.append(f"[ok] Focus: {focus} ({len(active_skills)} skills active; disabled: {', '.join(disabled)})")
-    else:
-        lines.append(f"[ok] Focus: {focus} ({len(active_skills)} skills active)")
+        extras.append(f"disabled: {', '.join(disabled)}")
+    extra_note = f" ({'; '.join(extras)})" if extras else ""
+    lines.append(f"[ok] Skills: {len(active_skills)} active{extra_note}")
     if not brain_dir.is_dir():
         failed = True
 

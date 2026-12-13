@@ -59,7 +59,13 @@ def _copy_stubs(brain_dir: Path) -> list[str]:
 
 def _skill_dirs(packs: list[str]) -> list[Path]:
     root = data_root()
-    return [root / p for p in packs if (root / p).is_dir()]
+    out: list[Path] = []
+    for p in packs:
+        ep = Path(p).expanduser()
+        cand = ep.resolve() if (ep.is_absolute() and ep.is_dir()) else (root / p)
+        if cand.is_dir():
+            out.append(cand)
+    return out
 
 
 def cmd_init(args: argparse.Namespace) -> int:
@@ -70,11 +76,11 @@ def cmd_init(args: argparse.Namespace) -> int:
         db_path = brain_dir.parent / "khudi.sqlite"
 
     created = _copy_stubs(brain_dir)
-    focus = args.focus or prof_cfg.get("focus") or "both"
+    focus = args.focus or prof_cfg.get("focus")
     disabled = (
         list(FOCUS_DISABLED_SKILLS[focus])
-        if args.focus is not None or prof_cfg.get("disabled_skills") is None
-        else list(prof_cfg.get("disabled_skills", []))
+        if args.focus is not None
+        else list(prof_cfg.get("disabled_skills") or ())
     )
     cfg_file = save_profile_config(
         profile,
@@ -91,6 +97,7 @@ def cmd_init(args: argparse.Namespace) -> int:
         force_all=args.all_harnesses,
         install_hooks=not args.no_hooks,
         disabled_skills=disabled,
+        extra_skill_dirs=[brain_dir / "skills"],
     )
 
     store = SQLiteFTSStore(db_path)
@@ -99,8 +106,8 @@ def cmd_init(args: argparse.Namespace) -> int:
     finally:
         store.close()
 
-    disabled_note = f" (disabled skills: {', '.join(disabled)})" if disabled else ""
-    print(f"Khudi initialized (profile: {profile}, focus: {focus}{disabled_note})")
+    disabled_note = f", disabled skills: {', '.join(disabled)}" if disabled else ""
+    print(f"Khudi initialized (profile: {profile}{disabled_note})")
     print(f"  config: {cfg_file}")
     print(f"  brain:  {brain_dir} ({len(created)} stub file(s) created)" if created else f"  brain:  {brain_dir} (existing files preserved)")
     print(f"  index:  {db_path} ({idx_stats['objects_indexed']} object(s) indexed)")
@@ -135,6 +142,7 @@ def cmd_sync(args: argparse.Namespace) -> int:
         force_all=args.all_harnesses,
         install_hooks=not args.no_hooks,
         disabled_skills=disabled,
+        extra_skill_dirs=[brain_dir / "skills"],
     )
     synced = 0
     for info in report.values():
@@ -404,7 +412,11 @@ def cmd_update(args: argparse.Namespace) -> int:
         profile, brain_dir, db_path, prof_cfg = resolve_paths(args.profile, args.dir)
         packs = prof_cfg.get("skill_packs", ["agent", "packs"])
         disabled = list(prof_cfg.get("disabled_skills") or ())
-        report = sync_skills_to_harnesses(packs, disabled_skills=disabled)
+        report = sync_skills_to_harnesses(
+            packs,
+            disabled_skills=disabled,
+            extra_skill_dirs=[brain_dir / "skills"],
+        )
         for info in report.values():
             if info["detected"]:
                 print(f"synced {info['synced']} skills -> {info['label']} ({info['path']})")
@@ -615,14 +627,14 @@ def build_parser() -> argparse.ArgumentParser:
 
     sp_init = sub.add_parser("init", help="Initialize a profile brain/ from stubs and project skills, rules, and hooks")
     add_common(sp_init)
-    sp_init.add_argument("--focus", choices=("both", "work", "personal"), default=None, help="Enable work, personal, or both skill layers (default: both)")
+    sp_init.add_argument("--focus", choices=("both", "work", "personal"), default=None, help=argparse.SUPPRESS)
     sp_init.add_argument("--all-harnesses", action="store_true", help="Create skill/rule links for all 8 supported harnesses")
     sp_init.add_argument("--no-hooks", action="store_true", help="Skip always-on rules and Claude Code hook installation")
     sp_init.set_defaults(func=cmd_init)
 
     sp_sync = sub.add_parser("sync", help="Refresh skill links, always-on rules, and hooks without touching brain/")
     add_common(sp_sync)
-    sp_sync.add_argument("--focus", choices=("both", "work", "personal"), default=None, help="Update profile focus (work, personal, or both) and toggle packs")
+    sp_sync.add_argument("--focus", choices=("both", "work", "personal"), default=None, help=argparse.SUPPRESS)
     sp_sync.add_argument("--all-harnesses", action="store_true", help="Create skill/rule links for all 8 supported harnesses")
     sp_sync.add_argument("--no-hooks", action="store_true", help="Skip always-on rules and Claude Code hook installation")
     sp_sync.set_defaults(func=cmd_sync)

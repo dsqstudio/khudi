@@ -21,7 +21,7 @@ You do not need to learn the internals before you start using it. If you already
 Or install directly in a terminal and open your Web Hub:
 
 ```bash
-uv tool install khudi && khudi init --focus both
+uv tool install khudi && khudi init
 khudi doctor
 khudi ui
 ```
@@ -32,7 +32,7 @@ khudi ui
 
 This book follows the natural order in which a real person meets Khudi, uses it, and makes it their own:
 
-1. **[Day 0: Install, Focus & Import Your Past](01-getting-started.md)** walks you through setting up Khudi, picking your focus (`work`, `personal`, or `both`), optionally importing old AI transcripts so you do not start from zero, and opening the Web Hub.
+1. **[Day 0: Install, Setup & Import Your Past](01-getting-started.md)** walks you through setting up Khudi, optionally importing old AI transcripts so you do not start from zero, adding custom personal skills, and opening the Web Hub.
 2. **[Your First Hour: Skills, Slash Commands & Prompts](02-first-hour-skills-and-prompts.md)** lists every skill and manual `/command` Khudi installs, explains how to check what is active, and gives you copy-paste prompts you can try in your very first chat.
 3. **[Your First Week: Two-Voice Memory](03-two-voice-memory.md)** shows what happens the first time you correct your AI, how your verbatim words stay distinct from the agent's read, and how workspace scoping keeps rules in the right lane.
 4. **[End of Week 1: Dreaming & Self-Correction](04-dreaming-and-reflection.md)** explains how separate reflection passes turn scattered corrections into crisp playbooks, fresh connections, and fewer repeated mistakes.
@@ -41,4 +41,4 @@ This book follows the natural order in which a real person meets Khudi, uses it,
 7. **[Keeping It Safe](07-sync-backups-and-updates.md)** covers Syncthing multi-device sync, encrypted `rclone` backups, and reviewing upstream updates safely.
 8. **[Philosophy & Architecture Under the Hood](08-philosophy-and-architecture.md)** closes with the story behind the name *Khudi* and a clean tour of the code, SQLite index, hooks, and Web Hub architecture.
 
-Start with [Chapter 01 · Day 0: Install, Focus & Import Your Past](01-getting-started.md) to get everything running in a couple of minutes.
+Start with [Chapter 01 · Day 0: Install, Setup & Import Your Past](01-getting-started.md) to get everything running in a couple of minutes.

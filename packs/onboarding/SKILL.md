@@ -2,10 +2,11 @@
 name: onboarding
 description: >-
   Use when a person is setting up Khudi for the first time or connecting a new
-  tool: ask work/personal/both focus to enable the right skill layers, explain
-  every active and disabled layer clearly, run permission-checked transcript
-  discovery for Day-0 Seed Dreaming, and teach how to nudge their agent on
-  Khudi's Memory, Social Codex, Pack/Tool Generation, and Research.
+  tool: run khudi init, explain the 15 universal built-in skills and
+  Spacemacs-style brain/skills/ overrides, run permission-checked transcript
+  discovery for Day-0 Seed Dreaming, offer optional custom personal skills, and
+  teach how to nudge their agent on Memory, Social Codex, Pack Building, and
+  Consensus Research.
 ---
 # Onboarding (Thorough, Warm & Zero Jargon)
 
@@ -15,17 +16,13 @@ Walk through these five calm steps with the user. Never dump raw CLI jargon with
 
 ---
 
-## Step 1 — Ask **Work**, **Personal**, or **Both** (Layer Focus Selection)
-Before or during setup, ask gently:
-> **"Should we set this up primarily for *work*, *personal life*, or *both*?"**
+## Step 1 — Initialise & Explain How Layering Works
+Run `./khudi init` (or `khudi init`), or `khudi init --profile work` / `--profile personal` if they want separate isolated brains.
 
-Translate their choice directly into `--focus`:
-- **`both` (default):** turns on every alignment layer (Memory & Dreaming, Social Codex, Consensus & Deep Research, Writing, Tool & Pack Building, Calm Attention, Smart Shopper, and Groceries & Meals).
-- **`work`:** `./khudi init --focus work` — keeps household packs (`groceries-and-meals`, `smart-shopper`) disabled so work contexts stay crisp around coding, writing, Consensus/primary research, Social Codex relationships, and Pack/Tool building.
-- **`personal`:** `./khudi init --focus personal` — keeps multi-engineer code-bench workflow (`bench-collaboration`) quiet while spotlighting personal memory, relationships/Codex, calm attention, meal/shopping sanity, research, and custom personal tools.
-
-**Always disclose what is now active vs. paused** right after `init`:
-- Tell them clearly which focus mode ran, which skill packs are active vs. paused, that they can flip anytime via `./khudi sync --focus work|personal|both` (or separate profiles `./khudi init --profile work --focus work`), and that every file lives safely in `~/.khudi/profiles/<name>/brain/`.
+Right after setup, explain clearly in plain words:
+- **15 universal skills are now active** across their detected AI tools (**Two-Voice Wisdoms, Dreaming, Smart Recall, Verify First, Clear Writing, Make the Tool, Bench Collaboration, Hub Dataviz, Onboarding, Starter Wisdoms, Calm Attention, Codex, Consensus Research, Own Your Tech, and Pack Authoring**), plus 8 editable starter defaults in `WISDOM.md`.
+- **Spacemacs-style extensibility (`brain/skills/`):** Khudi separates shared Layer 1 craft (`agent/` and `packs/`) from their private Layer 2 brain (`~/.khudi/profiles/<name>/brain/`). Any skill they adapt or add personally goes inside `~/.khudi/profiles/<name>/brain/skills/<name>/SKILL.md` so `khudi sync` projects their version cleanly over Layer 1 and `khudi update` never overwrites it.
+- Ask gently: **"Would you also like me to create any custom personal or domain skills in your private `brain/skills/` after setup (for example: cooking, fitness, budgeting, or routines specific to your work)?"**
 
 ---
 
@@ -43,10 +40,10 @@ If transcripts appear in Antigravity, Claude Code, Codex, Cursor, Rakazo, OpenCl
 ## Step 3 — Three gentle questions (to capture taste & rules)
 In **one short, warm exchange** (never an interrogation), ask:
 1. **How do you like replies to sound?** (Short bullets vs narrative prose? British or US spelling? Direct recommendations vs options?)
-2. **What is draining your week right now?** (Inbox noise, keeping up with people/events, spending/errands, research rabbit holes, or repetitive digital chores?)
+2. **What is draining your week right now?** (Inbox noise, keeping up with people/events, research rabbit holes, repetitive chores, or an area where you want a custom skill?)
 3. **What is strictly off-limits?** (Hard rules: e.g. never send emails without `"send"`, never auto-post on social media, or workspace-specific constraints.)
 
-Record each real answer verbatim alongside your labelled `**Read:**` via `./khudi append`.
+Record each real answer verbatim alongside your labelled `**Read:**` via `./khudi append` (and scaffold any personal skills they asked for in `brain/skills/<name>/SKILL.md`, then run `khudi sync`).
 
 ---
 
@@ -62,14 +59,14 @@ Do **not** leave users guessing what their newly installed system can actually d
      - *"Who is my warmest intro path to [Person]?"*
      - *"Give me a 60-second pre-room brief for tomorrow's meetup."*
      - *"Show relationship gaps I have neglected lately."*
-3. **Pack & Tool Building (`make-the-tool` + `pack-authoring`):**
-   - Nudge with: *"We do this every week — check requirements first and turn it into a small tested Python script in `brain/tools/`"*, or *"Package this workflow as a reusable Khudi pack."*
+3. **Pack & Tool Building (`make-the-tool` + `pack-authoring` + `brain/skills/`):**
+   - Nudge with: *"We do this every week — check requirements first and turn it into a small tested Python script in `brain/tools/`"*, or *"Add/adapt a custom skill in `brain/skills/` for my workflow."*
 4. **Evidence-First & Consensus Research (`verify-first` + `consensus-research`):**
    - Nudge with: *"Check Consensus and peer-reviewed meta-analyses before recommending this supplement/protocol"*, or *"Run a primary-source deep dive on [topic] with dated links."*
 
 ---
 
 ## Step 5 — Verify & Open the Nocturnal Hub
-- Run `./khudi doctor` to confirm harnesses, rules, FTS5, and lint health.
-- Offer to launch `./khudi ui` (`http://127.0.0.1:8420/`) so they can browse their **Wisdoms**, 6-tab **Codex**, **Social Loop**, and **Dreaming & Backup** status visually.
+- Run `./khudi doctor` to confirm harnesses, active skills, rules, FTS5, and lint health.
+- Offer to launch `./khudi ui` (`http://127.0.0.1:8420/`) so they can browse their **Wisdoms** (`/wisdoms/`), 6-tab **Codex** (`/codex/`), **Social Loop** (`/social/`), and **Dreaming & Backup** status visually.
 - Remind them calmly that **everything is theirs to bend, supersede, or delete**, and to back up `~/.khudi/` weekly (`rclone` or `tar`).

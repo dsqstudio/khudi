@@ -68,22 +68,34 @@ def collect_skill_folders(
     packs: list[str] | None = None,
     *,
     disabled_skills: set[str] | list[str] | tuple[str, ...] | None = None,
+    extra_skill_dirs: list[Path | str] | tuple[Path | str, ...] | None = None,
 ) -> list[tuple[str, Path]]:
-    """Return [(projected_skill_name, source_dir)] from agent/ and packs/, skipping disabled skills."""
+    """Return [(projected_skill_name, source_dir)], letting brain/skills/ override Layer 1."""
     selected = packs or ["agent", "packs"]
     disabled = {d.removeprefix("khudi-") for d in (disabled_skills or ())}
     root_base = data_root()
-    skills: list[tuple[str, Path]] = []
+    resolved: dict[str, Path] = {}
     for pack in selected:
-        root = root_base / pack
+        p = Path(pack).expanduser()
+        root = p.resolve() if (p.is_absolute() and p.is_dir()) else (root_base / pack)
         if not root.is_dir():
             continue
         for skill_md in sorted(root.glob("*/SKILL.md")):
-            sdir = skill_md.parent
-            if sdir.name in disabled:
-                continue
-            skills.append((f"khudi-{sdir.name}", sdir))
-    return skills
+            resolved[skill_md.parent.name] = skill_md.parent.resolve()
+
+    # Layer 2 user overrides / custom skills in brain/skills/ win by name over Layer 1.
+    for extra in extra_skill_dirs or ():
+        eroot = Path(extra).expanduser()
+        if not eroot.is_dir():
+            continue
+        for skill_md in sorted(eroot.glob("*/SKILL.md")):
+            resolved[skill_md.parent.name] = skill_md.parent.resolve()
+
+    return [
+        (f"khudi-{name}", sdir)
+        for name, sdir in sorted(resolved.items())
+        if name not in disabled
+    ]
 
 
 def render_always_on_rule(khudi_bin: Path | str, *, cursor_frontmatter: bool = False) -> str:
@@ -103,8 +115,8 @@ def render_always_on_rule(khudi_bin: Path | str, *, cursor_frontmatter: bool = F
         + "2. **Respect active rules:** never break an active `meta: rule` entry without explicit user instruction in the current turn, and cite `YYYY-MM-DD-slug` IDs you lean on.\n"
         + "3. **Dreaming is separate and self-reflective:** if `[khudi] Dreaming due` appears, never run Dreaming inline during live work; offer a dedicated reflection pass (`agent/dreaming/SKILL.md`) over everything since the last check.\n"
         + f"4. **Update & Backup hints:** if `[khudi] Update available` appears, tell the user what changed and ask before updating; if `[khudi] Backup reminder` appears, gently remind them once a week that sync is not backup and offer a quick `rclone` or `tar` snapshot of `~/.khudi/`.\n"
-        + "5. **Sovereign ownership:** Khudi belongs to the user, not the reverse. Starter wisdoms and packs are a warm launchpad — gladly celebrate and help whenever the user edits, supersedes, or replaces defaults to reach their own self-alignment.\n"
-        + "6. **Use the four superpowers proactively:** reach for **Social Codex** (`khudi codex person-add|room-add|touch|intro|brief|gaps` with mandatory `--source`, candidate-vs-confirmed stages, and fail-closed DNC) whenever real relationships, organisations, events, or warm intros come up; offer **Pack & Tool Generation** (`pack-authoring` / `make-the-tool`) when a task repeats; use **Consensus Research** (`khudi-consensus-research`) on empirical or scientific claims; and respect the user's active profile focus (`work`, `personal`, or `both`).\n"
+        + "5. **Sovereign ownership:** Khudi belongs to the user, not the reverse. Starter wisdoms and built-in skills are a launchpad — gladly celebrate and help whenever the user bends defaults, puts custom skills or overrides in `~/.khudi/profiles/<name>/brain/skills/<name>/SKILL.md` (which survive `khudi update`), or supersedes starter rules.\n"
+        + "6. **Use the four superpowers proactively:** reach for **Social Codex** (`khudi codex person-add|room-add|touch|intro|brief|gaps` with mandatory `--source`, candidate-vs-confirmed stages, and fail-closed DNC) whenever real relationships, organisations, events, or warm intros come up; offer **Pack & Tool Generation** (`pack-authoring` / `make-the-tool`) when a task repeats; use **Consensus Research** (`khudi-consensus-research`) on empirical or scientific claims; and log corrections/decisions in Two-Voice format.\n"
     )
 
 
@@ -161,10 +173,11 @@ def sync_skills_to_harnesses(
     force_all: bool = False,
     install_hooks: bool = True,
     disabled_skills: set[str] | list[str] | tuple[str, ...] | None = None,
+    extra_skill_dirs: list[Path | str] | tuple[Path | str, ...] | None = None,
 ) -> dict[str, dict]:
     """Project skills, always-on rules, and hooks into detected harnesses without touching brain/."""
     disabled = {d.removeprefix("khudi-") for d in (disabled_skills or ())}
-    skills = collect_skill_folders(packs, disabled_skills=disabled)
+    skills = collect_skill_folders(packs, disabled_skills=disabled, extra_skill_dirs=extra_skill_dirs)
     prefer_copy = data_root() != REPO_ROOT
     khudi_bin = _resolve_command_prefix(prefer_copy)
     report: dict[str, dict] = {}
