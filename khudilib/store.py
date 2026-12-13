@@ -43,6 +43,7 @@ class BrainObject:
     lanes: list[str] = field(default_factory=list)
     tags: list[str] = field(default_factory=list)
     citations: list[str] = field(default_factory=list)
+    scope: str = "global"
 
 
 @dataclass
@@ -52,6 +53,8 @@ class SearchHit:
     obj: BrainObject
     score: float
     bm25: float = 0.0
+    cross_scope: bool = False
+    previously_shown: bool = False
 
 
 class BrainStore(ABC):
@@ -106,7 +109,8 @@ class SQLiteFTSStore(BrainStore):
                 tasks_json TEXT NOT NULL DEFAULT '[]',
                 lanes_json TEXT NOT NULL DEFAULT '[]',
                 tags_json TEXT NOT NULL DEFAULT '[]',
-                citations_json TEXT NOT NULL DEFAULT '[]'
+                citations_json TEXT NOT NULL DEFAULT '[]',
+                scope TEXT NOT NULL DEFAULT 'global'
             );
             CREATE VIRTUAL TABLE IF NOT EXISTS objects_fts USING fts5(
                 id UNINDEXED,
@@ -123,18 +127,22 @@ class SQLiteFTSStore(BrainStore):
             );
             """
         )
+        cols = {r[1] for r in self.conn.execute("PRAGMA table_info(objects)").fetchall()}
+        if "scope" not in cols:
+            self.conn.execute("ALTER TABLE objects ADD COLUMN scope TEXT NOT NULL DEFAULT 'global'")
         self.conn.commit()
 
     def upsert(self, obj: BrainObject) -> None:
-        tags_tasks = " ".join(dict.fromkeys([*obj.tags, *obj.tasks, *obj.lanes, obj.kind, obj.entry_type]))
+        scope_val = (obj.scope or "global").strip() or "global"
+        tags_tasks = " ".join(dict.fromkeys([*obj.tags, *obj.tasks, *obj.lanes, obj.kind, obj.entry_type, scope_val]))
         cites_text = " ".join(obj.citations)
         with self.conn:
             self.conn.execute(
                 """
                 INSERT INTO objects (
                     id, kind, title, body, source, date, status, entry_type,
-                    tasks_json, lanes_json, tags_json, citations_json
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    tasks_json, lanes_json, tags_json, citations_json, scope
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET
                     kind=excluded.kind,
                     title=excluded.title,
@@ -146,7 +154,8 @@ class SQLiteFTSStore(BrainStore):
                     tasks_json=excluded.tasks_json,
                     lanes_json=excluded.lanes_json,
                     tags_json=excluded.tags_json,
-                    citations_json=excluded.citations_json
+                    citations_json=excluded.citations_json,
+                    scope=excluded.scope
                 """,
                 (
                     obj.id,
@@ -161,6 +170,7 @@ class SQLiteFTSStore(BrainStore):
                     json.dumps(obj.lanes),
                     json.dumps(obj.tags),
                     json.dumps(obj.citations),
+                    scope_val,
                 ),
             )
             self.conn.execute("DELETE FROM objects_fts WHERE id = ?", (obj.id,))
@@ -189,6 +199,7 @@ class SQLiteFTSStore(BrainStore):
             lanes=json.loads(row["lanes_json"]),
             tags=json.loads(row["tags_json"]),
             citations=json.loads(row["citations_json"]),
+            scope=row["scope"] if "scope" in row.keys() else "global",
         )
 
     def list_objects(self, *, kind: str | None = None, status: str | None = None) -> list[BrainObject]:
@@ -234,10 +245,14 @@ class SQLiteFTSStore(BrainStore):
         tokens: list[str],
         task: str | None,
         today: datetime.date,
-    ) -> float:
+        *,
+        scope: str | None = None,
+        seen_ids: set[str] | None = None,
+        recent_ids: set[str] | None = None,
+    ) -> tuple[float, bool, bool]:
         # sqlite3 FTS5 bm25() is negative (more negative = stronger match)
         relevance = max(-raw_bm25, 0.0)
-        tag_task_set = {x.lower() for x in [*obj.tags, *obj.tasks, *obj.lanes]}
+        tag_task_set = {x.lower() for x in [*obj.tags, *obj.tasks, *obj.lanes, obj.scope]}
         token_overlap = sum(0.9 for t in tokens if t in tag_task_set or any(t in x for x in tag_task_set))
         task_boost = 0.0
         if task:
@@ -260,9 +275,42 @@ class SQLiteFTSStore(BrainStore):
         }.get(obj.entry_type, 0.0)
         if "correction" in tag_task_set:
             type_boost += 0.45
-        return relevance + token_overlap + task_boost + kind_boost + type_boost
 
-    def search(self, query: str, *, task: str | None = None, limit: int = 8) -> list[SearchHit]:
+        score = relevance + token_overlap + task_boost + kind_boost + type_boost
+        obj_scope = (obj.scope or "global").strip() or "global"
+        cross_scope = False
+        if scope and scope != "global":
+            if obj_scope == scope:
+                score += 2.2
+            elif obj_scope == "global":
+                score += 0.5
+            else:
+                cross_scope = True
+                # Damp entries anchored to another workspace so local rules never get poisoned
+                score *= 0.55
+
+        # Multi-turn novelty damping: active local hard rules stay pinned; rotate non-rule wisdom/playbooks
+        previously_shown = False
+        is_pinned_rule = obj.entry_type == "rule" and not cross_scope
+        if not is_pinned_rule:
+            if recent_ids and obj.id in recent_ids:
+                previously_shown = True
+                score *= 0.35
+            elif seen_ids and obj.id in seen_ids:
+                previously_shown = True
+                score *= 0.65
+        return score, cross_scope, previously_shown
+
+    def search(
+        self,
+        query: str,
+        *,
+        task: str | None = None,
+        limit: int = 8,
+        scope: str | None = None,
+        seen_ids: set[str] | None = None,
+        recent_ids: set[str] | None = None,
+    ) -> list[SearchHit]:
         tokens = self._tokenize(query)
         today = datetime.date.today()
         candidates: list[tuple[BrainObject, float]] = []
@@ -278,22 +326,22 @@ class SQLiteFTSStore(BrainStore):
                 ORDER BY score ASC
                 LIMIT ?
                 """,
-                (expr, max(limit * 6, 40)),
+                (expr, max(limit * 8, 48)),
             ).fetchall()
             candidates = [(self._row_to_obj(r), float(r["score"])) for r in rows]
 
         # If task is specified, also include direct task playbook / active entries matching task so they aren't missed
         if task:
-            seen_ids = {obj.id for obj, _ in candidates}
+            seen_cand = {obj.id for obj, _ in candidates}
             task_rows = self.conn.execute(
                 "SELECT * FROM objects WHERE status != 'superseded' AND (kind = 'wisdom' OR tasks_json LIKE ?)",
                 (f'%"{task}"%',),
             ).fetchall()
             for r in task_rows:
                 obj = self._row_to_obj(r)
-                if obj.id not in seen_ids:
+                if obj.id not in seen_cand:
                     candidates.append((obj, -0.1))
-                    seen_ids.add(obj.id)
+                    seen_cand.add(obj.id)
 
         # Pure fallback if query had no tokens or FTS returned nothing
         if not candidates:
@@ -303,11 +351,21 @@ class SQLiteFTSStore(BrainStore):
             ).fetchall()
             candidates = [(self._row_to_obj(r), 0.0) for r in rows]
 
-        hits = [
-            SearchHit(obj=obj, score=self._score_hit(obj, bm, tokens, task, today), bm25=bm)
-            for obj, bm in candidates
-            if obj.status != "superseded"
-        ]
+        hits: list[SearchHit] = []
+        for obj, bm in candidates:
+            if obj.status == "superseded":
+                continue
+            sc, cs, prev = self._score_hit(
+                obj,
+                bm,
+                tokens,
+                task,
+                today,
+                scope=scope,
+                seen_ids=seen_ids,
+                recent_ids=recent_ids,
+            )
+            hits.append(SearchHit(obj=obj, score=sc, bm25=bm, cross_scope=cs, previously_shown=prev))
         hits.sort(key=lambda h: (-round(h.score, 6), -self._date_tiebreak(h.obj.date), h.obj.id))
         return hits[:limit]
 
@@ -387,6 +445,7 @@ def _parse_log_file(path: Path) -> list[BrainObject]:
         lanes = split_list(m.get("lanes"))
         tags = split_list(m.get("tags"))
         sups = W.supersedes(lines)
+        scope = (m.get("scope") or m.get("project") or m.get("workspace") or "global").strip() or "global"
         body_lines = [l for l in lines[1:] if not l.startswith(("meta: ", "by: ", "via: "))]
         out.append(
             BrainObject(
@@ -402,6 +461,7 @@ def _parse_log_file(path: Path) -> list[BrainObject]:
                 lanes=lanes,
                 tags=tags,
                 citations=sups,
+                scope=scope,
             )
         )
     return out
@@ -542,11 +602,31 @@ def sync_from_brain(
     return {"files_updated": updated, "files_removed": removed, "objects_indexed": total_objs}
 
 
-def format_context(hits: list[SearchHit], *, query: str = "", budget_bytes: int = 1536) -> str:
-    """Render compact ~1.5 KB context block with exact IDs and citations."""
+def detect_workspace_scope(cwd: str | Path | None = None) -> str:
+    """Detect active workspace scope ('repo/<name>' or 'dir/<name>') without failing."""
+    try:
+        cur = Path(cwd).expanduser().resolve() if cwd else Path.cwd().resolve()
+    except OSError:
+        return "global"
+    for p in (cur, *cur.parents):
+        if (p / ".git").exists():
+            return f"repo/{p.name}"
+    return f"dir/{cur.name}" if cur.name else "global"
+
+
+def format_context(
+    hits: list[SearchHit],
+    *,
+    query: str = "",
+    budget_bytes: int = 1536,
+    scope: str | None = None,
+    omitted_seen: list[str] | None = None,
+) -> str:
+    """Render compact ~1.5 KB context block with exact IDs, scope badges, and citations."""
     if not hits:
         return "No active Khudi entries matched."
-    header = f"Khudi recall ({len(hits)} hits" + (f" for: {query}" if query else "") + "):\n"
+    scope_note = f", scope={scope}" if scope and scope != "global" else ""
+    header = f"Khudi recall ({len(hits)} hits" + (f" for: {query}" if query else "") + f"{scope_note}):\n"
     blocks: list[str] = [header]
     used = len(header.encode("utf-8"))
 
@@ -555,26 +635,36 @@ def format_context(hits: list[SearchHit], *, query: str = "", budget_bytes: int 
         meta_bits = [o.kind]
         if o.entry_type and o.entry_type != o.kind:
             meta_bits.append(o.entry_type)
+        if o.scope and o.scope != "global":
+            meta_bits.append(f"scope={o.scope}")
         if o.tasks:
             meta_bits.append("task=" + ",".join(o.tasks[:3]))
         if o.tags:
             meta_bits.append("tags=" + ",".join(o.tags[:4]))
         cites = f" (cites: {', '.join(o.citations[:4])})" if o.citations else ""
+        cross_badge = (
+            f" [other workspace: {o.scope} — verify applicability before applying]"
+            if hit.cross_scope
+            else ""
+        )
         # Condense body whitespace for token efficiency
         snippet = " ".join(l.strip() for l in o.body.splitlines() if l.strip())
         if len(snippet) > 220:
             snippet = snippet[:217].rstrip() + "..."
-        entry = f"- [{o.id}] {o.title} ({' · '.join(meta_bits)}){cites}\n  {snippet}\n"
+        entry = f"- [{o.id}] {o.title} ({' · '.join(meta_bits)}){cites}{cross_badge}\n  {snippet}\n"
         ebytes = len(entry.encode("utf-8"))
         if used + ebytes > budget_bytes and len(blocks) > 1:
             break
         if used + ebytes > budget_bytes:
             # Ensure at least 1 hit fits inside budget
             avail = max(budget_bytes - used - 64, 80)
-            entry = f"- [{o.id}] {o.title} ({' · '.join(meta_bits)}){cites}\n  {snippet[:avail]}...\n"
+            entry = f"- [{o.id}] {o.title} ({' · '.join(meta_bits)}){cites}{cross_badge}\n  {snippet[:avail]}...\n"
             blocks.append(entry)
             break
         blocks.append(entry)
         used += ebytes
+
+    if omitted_seen and used < budget_bytes - 48:
+        blocks.append(f"[earlier in session: {', '.join(omitted_seen[:5])}]\n")
 
     return "".join(blocks).rstrip() + "\n"

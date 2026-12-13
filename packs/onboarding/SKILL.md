@@ -2,33 +2,42 @@
 name: onboarding
 description: >-
   Use when a person is setting up Khudi for the first time or connecting a new
-  tool: 60-second setup with zero jargon, optional history import from ChatGPT,
-  Claude, or Markdown notes, and 3 quick questions to seed their brain.
+  tool: 60-second setup with zero jargon, permission-checked local transcript
+  discovery across AI harnesses for Day-0 Seed Dreaming, and 3 quick questions.
 ---
-# Onboarding (60 Seconds to Your Own Brain)
+# Onboarding (60 Seconds + Day-0 Seed Dreaming)
 
-Welcome! You don't need to learn any framework to start. Khudi keeps your decisions, preferences, and working notes in plain Markdown files on *your* machine so every AI tool you use knows you from day one.
+Welcome! You do not need to learn any framework to start. Khudi keeps your decisions, preferences, and working notes in plain Markdown files on *your* machine so every AI tool you use knows you from Day 0 instead of making you wait a week to feel aligned.
 
-## Step 1 — Create your brain (or import your past)
-If you haven't run `khudi init` yet:
+## Step 1 — Create your brain & check for existing histories
+If `khudi init` has not run yet:
 ```bash
 ./khudi init
 ```
-Already have months of useful chats in ChatGPT, Claude, or a folder of Markdown notes? Liberate them in one command:
-```bash
-./khudi import ~/Downloads/conversations.json
-```
-Then ask your AI: *"Run a Seed Dreaming pass over `import-staging.md` and save only my real rules, tastes, and decisions into `log.md` via `khudi append`."*
 
-## Step 2 — Three gentle questions (if starting fresh)
-Ask the user these three plain-English questions — **one short exchange, never an interrogation**:
+Immediately check (metadata only, without reading contents yet) what past transcripts already exist across tools on this machine:
+```bash
+./khudi import --discover
+```
+
+## Step 2 — Ask permission to liberate their past (Day-0 Seed Dreaming)
+If `--discover` spots transcripts in Antigravity, Claude Code, Codex, Cursor, Rakazo, OpenClaw, Hermes, T3 Code, or `~/Downloads`:
+- Tell the user calmly which transcript folders were spotted and **explicitly ask permission first** (explaining that everything stays strictly local on their machine and secrets, emails, and card digits are scrubbed automatically).
+- On `"yes"` (or for any specific source they pick), import them and run an immediate **Day-0 Seed Dreaming pass** (`agent/dreaming/SKILL.md`):
+  ```bash
+  ./khudi import --auto            # or --sources antigravity,claude
+  ```
+- Walk `brain/import-staging.md` with the 8-step meta-analysis protocol, capture genuine rules/tastes/decisions with `scope:` and `**Context:**` via `./khudi append`, index everything, and write Day 0 in `dreams.md` so the user feels real alignment straight away.
+
+## Step 3 — Three gentle questions (to fill any gaps)
+In **one short, warm exchange** (never an interrogation), ask:
 1. **How do you like replies to sound?** (Short bullet lists vs warm prose? British or US spelling? Direct calls vs options?)
 2. **What is cluttering your week right now?** (Inbox overload, too many tabs/open tasks, meal planning, spending clarity, or keeping up with people?)
-3. **What is off-limits?** (Any hard rules: e.g. never send emails without "send", never post on social media, never spend over X without asking.)
+3. **What is off-limits?** (Hard rules: e.g. never send emails without `"send"`, never post on social media, or rules tied to a specific workspace vs everywhere.)
 
-Capture each real preference with `khudi append` (using `> "exact words" — User`) and run a quick Dreaming pass so `index.md` and `WISDOM.md` stay tidy.
+Capture each real call in Two-Voice format via `./khudi append` (using `> "exact words" — User`).
 
-## Step 3 — See it live
+## Step 4 — See it live
 - Check health: `./khudi doctor`
-- Open your read-only Two-Voice Hub UI in a browser: `./khudi ui` (visit `http://127.0.0.1:8420`).
-- You're ready! From here, pick any pack on the table: `starter-wisdoms`, `calm-attention`, `codex`, `smart-shopper`, `groceries-and-meals`, or `own-your-tech`.
+- Open the Nocturnal Hub in a browser: `./khudi ui` (`http://127.0.0.1:8420/`).
+- From here, tune or edit any pack anytime: `starter-wisdoms`, `calm-attention`, `codex`, `pack-authoring`, `smart-shopper`, `groceries-and-meals`, or `own-your-tech`.

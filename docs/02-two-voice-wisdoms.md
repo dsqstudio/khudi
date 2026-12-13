@@ -18,10 +18,11 @@ Alongside them sit `index.md` (tag, task, and cross-lane cluster map) and `dream
 
 ```markdown
 ### 2026-09-14-new-math-new-art · Question stale frames before polishing them
-meta: taste · task: global, building-tools, research-intel · lanes: all · tags: craft, taste, curiosity, correction · people: — · status: active
+meta: taste · task: global, building-tools, research-intel · scope: global · lanes: all · tags: craft, taste, curiosity, correction · people: — · status: active
 by: builder-agent · source: chat turn 19 · supersedes: —
 
 > "We need new math, like we need new art, like we need new gods" — User
+**Context:** Originated while building a reusable starter architecture across local projects.
 **Call:** Step back and question cramped assumptions before spending a week polishing a derivative wrapper.
 **Why:** Worked miss: two sessions were spent tuning a complex template when one fresh structure solved the real pain in an hour.
 **Roads not taken:** Adding configuration knobs on top of a rigid starter kit just because that is what existing tools do.
@@ -38,6 +39,7 @@ Notice the hard boundary:
 
 ## Append-Only Integrity & Supersession
 
+- **Workspace scope (`scope:` + `**Context:**`):** entries carry `scope: global` for habits that apply everywhere, or `scope: repo/<name>` with a short `**Context:**` line when a call came from a specific repo so rules never poison other projects while still allowing cross-pollination when relevant.
 - **Single write path:** `khudi append` validates every required field and appends atomically with exclusive file locking (`flock`) so concurrent sessions never corrupt `log.md`.
 - **Never delete or rewrite old calls:** when your thinking evolves, append a new entry with `supersedes: <old-id>`, and flip *only* the old entry's `status: active` line to `status: superseded`.
 - **Automated guardrails (`khudi lint`):** verifies entry format, unique IDs, `supersedes:` integrity, citation validity, L0 (`≤15`) and L1 (`≤20` per section) caps, dollar-amount stripping in `log.md`, sync-conflict copies, and a host-local SHA-256 baseline ensuring earlier lines stay immutable.

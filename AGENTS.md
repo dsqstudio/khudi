@@ -4,10 +4,12 @@ When a user clones or points you at this repository and says something like *"Se
 
 ## 1. Bootstrap in One Pass
 1. Run `./khudi init` inside the repo (or `./khudi init --profile <name>` if the user asks for separate work/personal profiles).
-   - If the user has an existing ChatGPT export, Claude export (`conversations.json`), or folder of notes they want to bring along, run `./khudi import <path>` and walk through **Seed Dreaming** (`agent/dreaming/SKILL.md`).
-2. Run `./khudi doctor` to verify Python 3, SQLite FTS5, skill sync, and lint health.
-3. Periodically (or when `doctor` flags an upstream update), run `./khudi update --check` and give the user a quick heads-up on what changed so they can accept or deny running `./khudi update --apply` (updates Layer 1 skills/tools as models evolve, never touching `brain/`).
-4. Read the active brain files (`~/.khudi/profiles/<profile>/brain/WISDOM.md` and `playbooks.md`), and hydrate with `./khudi hydrate "<user's task>"` before planning or answering.
+2. Run `./khudi import --discover` (metadata only) to spot existing AI chat logs on the machine (Antigravity, Claude Code, Codex, Cursor, Rakazo, OpenClaw, Hermes, T3 Code, or `~/Downloads`).
+   - Report what was spotted and **explicitly ask the user's permission** before importing (reassuring them that everything stays local and secrets/emails are scrubbed automatically).
+   - If they say yes, run `./khudi import --auto` (or `./khudi import <path>` for a specific file) and immediately run a **Day-0 Seed Dreaming pass** (`agent/dreaming/SKILL.md`) so they feel deep alignment right away instead of waiting a week.
+3. Run `./khudi doctor` to verify Python 3, SQLite FTS5, skill/rule sync, hooks, and lint health.
+4. Periodically (or when `doctor` / `hydrate` flags an upstream update), run `./khudi update --check` and give the user a quick heads-up on what changed so they can accept or deny running `./khudi update --apply` (updates Layer 1 skills/tools as models evolve, never touching `brain/`).
+5. Read the active brain files (`~/.khudi/profiles/<profile>/brain/WISDOM.md` and `playbooks.md`), and hydrate with `./khudi hydrate "<user's task>"` before planning or answering.
 
 ## 2. Tell the User Clearly What Starts Included (3 Plain Lines)
 Right after `init`, tell the user in plain, warm English:

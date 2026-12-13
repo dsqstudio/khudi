@@ -1,4 +1,4 @@
-/* AIP-0010 Living Light: still horizon, thin-film lustreware & najeonchilgi lacquer WebGL backdrop. */
+/* Nocturnal Lunar Mirror-Sea WebGL Shader — echoes assets/khudi-hero.png & AIP-0010 (stillness, moonlight, horizon). */
 (function () {
   "use strict";
   function mount() {
@@ -7,14 +7,14 @@
     cv.id = "khudi-light-bg";
     cv.setAttribute("aria-hidden", "true");
     cv.style.cssText =
-      "position:fixed;inset:0 0 auto 0;width:100%;height:380px;pointer-events:none;z-index:0;" +
-      "mask-image:linear-gradient(to bottom,rgba(0,0,0,.78) 0%,rgba(0,0,0,.28) 62%,transparent 100%);" +
-      "-webkit-mask-image:linear-gradient(to bottom,rgba(0,0,0,.78) 0%,rgba(0,0,0,.28) 62%,transparent 100%);" +
+      "position:fixed;inset:0 0 auto 0;width:100%;height:320px;pointer-events:none;z-index:0;" +
+      "mask-image:linear-gradient(to bottom,rgba(0,0,0,.85) 0%,rgba(0,0,0,.35) 68%,transparent 100%);" +
+      "-webkit-mask-image:linear-gradient(to bottom,rgba(0,0,0,.85) 0%,rgba(0,0,0,.35) 68%,transparent 100%);" +
       "transition:opacity .35s ease;";
     function syncOpacity() {
       var h = document.documentElement;
       var light = h.getAttribute("data-mode") === "light" || h.classList.contains("light") || h.classList.contains("rust");
-      cv.style.opacity = light ? "0.18" : "0.62";
+      cv.style.opacity = light ? "0.14" : "0.62";
     }
     syncOpacity();
     document.body.insertBefore(cv, document.body.firstChild);
@@ -26,24 +26,45 @@
     var fsSrc =
       "precision mediump float;" +
       "uniform vec2 u_res;uniform float u_t;uniform vec2 u_ptr;" +
+      "float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}" +
       "vec3 film(float nd){" +
-      "  float opd=420.+160.*(1.-nd)+55.*sin(u_t*.22);" +
+      "  float opd=440.+150.*(1.-nd)+36.*sin(u_t*.18);" +
       "  return .5+.5*cos(6.28318*opd/vec3(650.,535.,455.));" +
       "}" +
       "void main(){" +
       "  vec2 uv=gl_FragCoord.xy/u_res;" +
-      "  float x=(uv.x-.5)*(u_res.x/max(u_res.y,1.));" +
-      "  float y=uv.y;" +
-      "  float horizon=.44+.055*sin(x*1.35+u_t*.18)+.028*cos(x*2.7-u_t*.11)+u_ptr.y*.04;" +
-      "  float dy=y-horizon;" +
-      "  float glow=exp(-abs(dy)*11.);" +
-      "  float nd=clamp(abs(dy)*3.2,0.,1.);" +
-      "  vec3 irid=mix(vec3(.87,.69,.42),film(nd),.52);" +
-      "  vec3 col=vec3(.031,.051,.086);" +
-      "  col+=irid*glow*.46;" +
-      "  float moon=exp(-length(vec2(x-.38-u_ptr.x*.12,y-.74))*5.8);" +
-      "  col+=vec3(.92,.85,.72)*moon*.28;" +
-      "  gl_FragColor=vec4(col,clamp(glow*.85+moon*.5+.15,0.,1.));" +
+      "  float asp=u_res.x/max(u_res.y,1.);" +
+      "  vec2 p=vec2((uv.x-.5)*asp,uv.y);" +
+      "  float horizon=.42+.018*cos(p.x*.8-.25)+.008*sin(p.x*1.9+.6);" +
+      "  vec2 mpos=vec2(.34*asp,.74)+u_ptr*vec2(.04,.02);" +
+      "  vec3 base=vec3(.027,.039,.063);" +
+      "  vec3 col=base;" +
+      "  if(uv.y>=horizon){" +
+      "    float skyGrad=smoothstep(horizon,1.,uv.y);" +
+      "    col=mix(vec3(.048,.070,.112),base,skyGrad);" +
+      "    vec2 sg=floor(uv*vec2(190.,95.));" +
+      "    float sh=hash(sg);" +
+      "    if(sh>.9945){" +
+      "      float tw=.65+.35*sin(u_t*.7+sh*80.);" +
+      "      col+=vec3(.88,.84,.76)*tw*smoothstep(.45,.0,length(fract(uv*vec2(190.,95.))-.5))*.38;" +
+      "    }" +
+      "    float md=length(p-mpos);" +
+      "    float disc=smoothstep(.085,.074,md);" +
+      "    float halo=exp(-md*4.8);" +
+      "    col+=vec3(.92,.85,.70)*halo*.26;" +
+      "    col=mix(col,vec3(.96,.92,.83),disc*.75);" +
+      "  }else{" +
+      "    float depth=horizon-uv.y;" +
+      "    float rip=sin(depth*125.-u_t*.55)*.012*(.3+depth*2.);" +
+      "    float mcol=exp(-abs(p.x-mpos.x+rip)*9.5);" +
+      "    float wave=smoothstep(-.2,.85,sin(depth*160.-u_t*.7+sin(p.x*5.)*.5));" +
+      "    col=mix(vec3(.022,.032,.054),vec3(.042,.064,.105),exp(-depth*4.));" +
+      "    col+=vec3(.84,.69,.44)*mcol*wave*.22;" +
+      "  }" +
+      "  float seam=exp(-abs(uv.y-horizon)*34.);" +
+      "  vec3 rim=mix(vec3(.84,.69,.44),film(smoothstep(0.,.18,abs(p.x-mpos.x))),.38);" +
+      "  col+=rim*seam*.24;" +
+      "  gl_FragColor=vec4(col,.92);" +
       "}";
 
     function sh(type, src) {
@@ -89,9 +110,9 @@
     var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     var t0 = performance.now();
     function frame(now) {
-      px += (tx - px) * 0.04; py += (ty - py) * 0.04;
+      px += (tx - px) * 0.03; py += (ty - py) * 0.03;
       gl.uniform2f(uRes, cv.width, cv.height);
-      gl.uniform1f(uT, ((now - t0) / 1000) % 180.0);
+      gl.uniform1f(uT, ((now - t0) / 1000) % 240.0);
       gl.uniform2f(uPtr, px, py);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       if (!reduce) requestAnimationFrame(frame);

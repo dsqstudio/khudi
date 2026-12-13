@@ -24,21 +24,27 @@ Check your environment or pull upstream updates anytime:
 ## Automatic Hydration & Cron-Free Nudges (`khudi hook` & `khudi sync`)
 Running `./khudi init` or `./khudi sync` projects always-on alignment rules (`khudi.mdc` / `khudi.md`) across all 8 supported harnesses and wires a `UserPromptSubmit` hook (`./khudi hook`) in Claude Code (`~/.claude/settings.json`).
 
-Whenever `khudi hook`, `khudi hydrate`, or MCP `khudi_hydrate` runs, Khudi also checks:
+Whenever `khudi hook`, `khudi hydrate`, or MCP `khudi_hydrate` runs, Khudi detects your active workspace (`scope:`), expands short follow-ups (`"yes"`, `"fix that"`) using recent session turns, rotates non-rule wisdoms so multi-turn chats get variety while keeping local hard rules pinned, and also checks:
 - Whether a separate, self-reflective **Dreaming** pass is due (7+ days or 5+ new `log.md` entries since the last pass in `dreams.md`).
 - Whether upstream Layer 1 has newer commits via a daily cached check (`~/.khudi/update-check.json`).
 
 If either is due, it appends one quiet footer nudge so you do not need cron or background daemons on non-Rakazo setups.
 
-## Bring Your Past With You (`khudi import`)
-Do not lose months of context trapped inside old chat exports:
+## Liberate Your Past on Day 0 (`khudi import`)
+You do not have to wait a week to feel aligned. Check which local AI transcripts already exist on your machine (metadata only, ask permission first):
 
 ```bash
-# ChatGPT or Claude export (conversations.json), or any Markdown notes folder
+# Discover transcripts across Antigravity, Claude Code, Codex, Cursor, etc.
+./khudi import --discover
+
+# Import approved local histories (secrets scrubbed automatically)
+./khudi import --auto
+
+# Or import a specific ChatGPT/Claude export or Markdown folder
 ./khudi import ~/Downloads/conversations.json
 ```
 
-This writes `import-staging.md` inside your `brain/` folder with secrets and contact details scrubbed. Ask your agent to run a **Seed Dreaming** pass (`agent/dreaming/SKILL.md`) over it.
+This writes `import-staging.md` inside your `brain/` folder with secrets and contact details scrubbed. Ask your agent to run an immediate **Day-0 Seed Dreaming** pass (`agent/dreaming/SKILL.md`) over it.
 
 ## Connect MCP (`khudi mcp`)
 Point any MCP-capable client (Claude Desktop, Claude Code, Cursor, Codex, Antigravity, Rakazo) at:

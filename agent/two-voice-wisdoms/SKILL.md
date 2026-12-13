@@ -32,10 +32,11 @@ Capture an entry whenever the user makes an explicit **decision**, **corrects** 
 
 ```markdown
 ### YYYY-MM-DD-slug · Headline            (on an id clash, add -2, -3)
-meta: <decision|taste|rule|wisdom> · task: <global|task-types> · lanes: <lane, all> · tags: <t1, t2> · people: <names|—> · status: active
+meta: <decision|taste|rule|wisdom> · task: <global|task-types> · scope: <global|repo/name> · lanes: <lane, all> · tags: <t1, t2> · people: <names|—> · status: active
 by: <agent> · source: <chat turn / mail id / file:line> · supersedes: <id|—>
 via: inbox-<host> merged <time>          (added on merge from a secondary host only)
 > "Exact user quote, typos kept" — User  (or: quote: house text + **Memo text:** … / quote: none on file)
+**Context:** What repo, project, or situation this arose in so another workspace does not adopt it blindly (omit if truly global).
 **Call:** What was decided, in 1–2 clear lines.
 **Why:** The reason the user gave (omit if none).
 **Roads not taken:** Losing options kept alive so context isn't flattened (omit if none).
@@ -46,6 +47,7 @@ via: inbox-<host> merged <time>          (added on merge from a secondary host o
 
 ### Two-Voice discipline
 - **User's voice:** Quote, Call, Why, Roads not taken, Watch for, and Wisdom come strictly from what the user said or chose. Never invent or tidy up a user quote.
+- **Workspace scope (`scope:` + `**Context:**`):** Set `scope: global` for habits that apply everywhere, or `scope: repo/<name>` (plus a short `**Context:**` line) when a call came from a specific repo or workspace so it never poisons other projects — while still allowing thoughtful cross-pollination when relevant.
 - **Agent's voice:** `**Read:**` is always labelled as interpretation (`*<Agent>'s read — interpretation, not the user's words.*`). Leave out any optional field you have no material for.
 - **Strip before writing:** dollar amounts and balances (unless the amount *is* the decision, marked `meta: … · money: <why>`), card or account digits, API secrets, and any do-not-contact names.
 - **Supersede, never edit:** newer user words win. Append a new entry with `supersedes: <old-id>`, then change *only* the old entry's `status: active` line to `status: superseded`. Never delete or rewrite history (except an explicit deletion request from the user).

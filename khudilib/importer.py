@@ -1,4 +1,4 @@
-"""Liberate history from ChatGPT, Claude exports, or Markdown folders into a Seed Dreaming staging file."""
+"""Liberate history from local AI transcripts (Antigravity, Claude Code, Codex, Cursor, etc.), JSON exports, or Markdown."""
 from __future__ import annotations
 
 import datetime
@@ -7,6 +7,18 @@ import re
 from pathlib import Path
 
 from .wisdoms import EMAIL_RE, PAN_RE, SECRET_RE
+
+HARNESS_TRANSCRIPT_SPECS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+    ("antigravity", "Antigravity", (".gemini/antigravity/brain/*/.system_generated/logs/transcript.jsonl",)),
+    ("claude", "Claude Code", (".claude/projects/*/*.jsonl",)),
+    ("codex", "Codex", (".codex/sessions/**/*.jsonl", ".codex/history.jsonl")),
+    ("cursor", "Cursor", (".cursor/projects/*/agent-transcripts/*.txt", ".cursor/projects/*/agent-transcripts/*.jsonl")),
+    ("rakazo", "Rakazo", (".rakazo/sessions/**/*.jsonl",)),
+    ("openclaw", "OpenClaw", (".openclaw/sessions/**/*.jsonl",)),
+    ("hermes", "Hermes", (".hermes/sessions/**/*.jsonl",)),
+    ("t3", "T3 Code", (".t3/sessions/**/*.jsonl",)),
+    ("downloads", "Downloads Export", ("Downloads/*conversations*.json",)),
+)
 
 
 def _scrub(text: str) -> str:
@@ -30,6 +42,29 @@ def _fmt_ts(ts: float | int | str | None) -> str:
     return m.group(1) if m else s[:10]
 
 
+def _extract_text(content: object) -> str:
+    if isinstance(content, str):
+        return content.strip()
+    if isinstance(content, list):
+        parts: list[str] = []
+        for item in content:
+            if isinstance(item, str):
+                parts.append(item)
+            elif isinstance(item, dict) and item.get("type") in (None, "text", "input_text", "output_text"):
+                val = item.get("text") or item.get("content") or ""
+                if isinstance(val, str):
+                    parts.append(val)
+        return "\n".join(p.strip() for p in parts if p and p.strip()).strip()
+    if isinstance(content, dict):
+        if isinstance(content.get("parts"), list):
+            return _extract_text(content["parts"])
+        if isinstance(content.get("text"), str):
+            return content["text"].strip()
+        if isinstance(content.get("content"), (str, list)):
+            return _extract_text(content["content"])
+    return ""
+
+
 def _parse_chatgpt_conv(conv: dict) -> dict | None:
     """Extract chronological user/assistant turns from ChatGPT mapping tree."""
     mapping = conv.get("mapping")
@@ -38,7 +73,6 @@ def _parse_chatgpt_conv(conv: dict) -> dict | None:
     title = str(conv.get("title") or "Untitled Chat").strip()
     date = _fmt_ts(conv.get("create_time"))
 
-    # Walk from current_node backwards via parent pointers, or fallback to create_time sort
     ordered: list[dict] = []
     cur_id = conv.get("current_node")
     seen: set[str] = set()
@@ -60,14 +94,7 @@ def _parse_chatgpt_conv(conv: dict) -> dict | None:
         role = (msg.get("author") or {}).get("role", "")
         if role not in ("user", "assistant"):
             continue
-        content = msg.get("content") or {}
-        parts = content.get("parts") if isinstance(content, dict) else None
-        if isinstance(parts, list):
-            text = "\n".join(str(p) for p in parts if isinstance(p, str)).strip()
-        elif isinstance(content.get("text"), str):
-            text = content["text"].strip()
-        else:
-            text = ""
+        text = _extract_text(msg.get("content") or {})
         if text:
             turns.append((role, _scrub(text)))
 
@@ -89,18 +116,97 @@ def _parse_claude_conv(conv: dict) -> dict | None:
             continue
         sender = msg.get("sender", "user")
         role = "user" if sender in ("human", "user") else "assistant"
-        text = str(msg.get("text") or "").strip()
-        if not text and isinstance(msg.get("content"), list):
-            text = "\n".join(
-                str(block.get("text", ""))
-                for block in msg["content"]
-                if isinstance(block, dict) and block.get("type") == "text"
-            ).strip()
+        text = str(msg.get("text") or "").strip() or _extract_text(msg.get("content"))
         if text:
             turns.append((role, _scrub(text)))
     if not turns:
         return None
     return {"title": title, "date": date, "source": "Claude", "turns": turns}
+
+
+def _parse_jsonl_transcript(path: Path, source_label: str) -> dict | None:
+    """Extract human/assistant turns from Antigravity, Claude Code, Codex, or Cursor JSONL logs."""
+    turns: list[tuple[str, str]] = []
+    first_date = ""
+    for raw in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        try:
+            obj = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(obj, dict):
+            continue
+        ts = obj.get("timestamp") or obj.get("created_at") or obj.get("ts")
+        if not first_date and ts:
+            first_date = _fmt_ts(ts)
+
+        payload = obj.get("payload") if isinstance(obj.get("payload"), dict) else None
+        rec = payload if payload and ("role" in payload or "content" in payload) else obj
+
+        raw_role = str(rec.get("role") or rec.get("sender") or obj.get("type") or "").lower()
+        msg_obj = rec.get("message") if isinstance(rec.get("message"), dict) else None
+        if msg_obj:
+            raw_role = str(msg_obj.get("role") or raw_role).lower()
+            text = _extract_text(msg_obj.get("content") or msg_obj.get("text") or "")
+        else:
+            text = _extract_text(
+                rec.get("content")
+                or rec.get("text")
+                or rec.get("prompt")
+                or rec.get("user_prompt")
+                or ""
+            )
+        if not text:
+            continue
+        if raw_role in ("user", "human"):
+            role = "user"
+        elif raw_role in ("assistant", "model"):
+            role = "assistant"
+        elif "prompt" in obj:
+            role = "user"
+        else:
+            continue
+        turns.append((role, _scrub(text)))
+
+    if not turns:
+        return None
+    if not first_date:
+        first_date = _fmt_ts(path.stat().st_mtime)
+    title = path.parent.name if path.stem in {"transcript", "history"} else path.stem
+    return {"title": title, "date": first_date, "source": source_label, "turns": turns}
+
+
+def _parse_text_transcript(path: Path, source_label: str) -> dict | None:
+    """Extract turns from plain-text transcripts (e.g. Cursor .txt transcripts)."""
+    txt = path.read_text(encoding="utf-8", errors="replace")
+    turns: list[tuple[str, str]] = []
+    cur_role = "user"
+    buf: list[str] = []
+    for line in txt.splitlines():
+        m = re.match(r"^(user|human|assistant|model)\s*:\s*(.*)$", line.strip(), re.I)
+        if m:
+            if buf:
+                turns.append((cur_role, _scrub("\n".join(buf).strip())))
+                buf = []
+            cur_role = "user" if m.group(1).lower() in ("user", "human") else "assistant"
+            if m.group(2):
+                buf.append(m.group(2))
+        else:
+            buf.append(line)
+    if buf:
+        joined = "\n".join(buf).strip()
+        if joined:
+            turns.append((cur_role, _scrub(joined)))
+    if not turns:
+        return None
+    return {
+        "title": path.stem,
+        "date": _fmt_ts(path.stat().st_mtime),
+        "source": source_label,
+        "turns": turns,
+    }
 
 
 def _extract_decision_cues(turns: list[tuple[str, str]]) -> list[str]:
@@ -120,42 +226,15 @@ def _extract_decision_cues(turns: list[tuple[str, str]]) -> list[str]:
     return list(dict.fromkeys(cues))[:8]
 
 
-def import_history(src_path: Path, out_path: Path) -> dict[str, int]:
-    """Convert ChatGPT JSON, Claude JSON, or a Markdown folder into a Seed Dreaming staging file."""
-    src_path = src_path.expanduser().resolve()
-    if not src_path.exists():
-        raise FileNotFoundError(f"Import source not found: {src_path}")
-
-    records: list[dict] = []
-    md_notes: list[tuple[str, str]] = []
-
-    if src_path.is_dir():
-        for p in sorted(src_path.rglob("*.md")):
-            if p.name.startswith("."):
-                continue
-            txt = _scrub(p.read_text(encoding="utf-8", errors="replace").strip())
-            if txt:
-                md_notes.append((p.relative_to(src_path).as_posix(), txt))
-    elif src_path.suffix.lower() == ".md":
-        txt = _scrub(src_path.read_text(encoding="utf-8", errors="replace").strip())
-        if txt:
-            md_notes.append((src_path.name, txt))
-    elif src_path.suffix.lower() == ".json":
-        data = json.loads(src_path.read_text(encoding="utf-8"))
-        items = data if isinstance(data, list) else data.get("conversations", [data]) if isinstance(data, dict) else []
-        for item in items:
-            if not isinstance(item, dict):
-                continue
-            parsed = _parse_chatgpt_conv(item) if "mapping" in item else _parse_claude_conv(item)
-            if parsed:
-                records.append(parsed)
-    else:
-        raise ValueError(f"Unsupported import format: {src_path.suffix or src_path}")
-
+def _render_staging_markdown(
+    records: list[dict],
+    md_notes: list[tuple[str, str]],
+    origin_desc: str,
+) -> tuple[str, int]:
     lines: list[str] = [
         "# Khudi Import Staging (ready for Seed Dreaming)",
         "",
-        f"Imported on {datetime.date.today().isoformat()} from `{src_path}`.",
+        f"Imported on {datetime.date.today().isoformat()} from {origin_desc}.",
         "Run your agent's **Seed Dreaming** pass (`agent/dreaming/SKILL.md`) over this file to promote "
         "verified decisions, tastes, corrections, and rules into `log.md` via `khudi append`.",
         "Secrets, emails, and card-like numbers were automatically scrubbed during import.",
@@ -188,9 +267,123 @@ def import_history(src_path: Path, out_path: Path) -> dict[str, int]:
         lines.append(excerpt)
         lines.append("")
 
+    return "\n".join(lines), cue_count
+
+
+def _ingest_single_file(p: Path, source_label: str, records: list[dict], md_notes: list[tuple[str, str]], rel: str) -> None:
+    suf = p.suffix.lower()
+    if suf == ".md":
+        txt = _scrub(p.read_text(encoding="utf-8", errors="replace").strip())
+        if txt:
+            md_notes.append((rel, txt))
+    elif suf == ".jsonl":
+        parsed = _parse_jsonl_transcript(p, source_label)
+        if parsed:
+            records.append(parsed)
+    elif suf == ".txt":
+        parsed = _parse_text_transcript(p, source_label)
+        if parsed:
+            records.append(parsed)
+    elif suf == ".json":
+        data = json.loads(p.read_text(encoding="utf-8"))
+        items = data if isinstance(data, list) else data.get("conversations", [data]) if isinstance(data, dict) else []
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            parsed = _parse_chatgpt_conv(item) if "mapping" in item else _parse_claude_conv(item)
+            if parsed:
+                records.append(parsed)
+
+
+def discover_local_histories(home: Path | None = None) -> list[dict]:
+    """Metadata-only discovery of local AI transcript histories across harnesses (never reads content)."""
+    root = (home or Path.home()).expanduser().resolve()
+    found: list[dict] = []
+    for src_id, label, patterns in HARNESS_TRANSCRIPT_SPECS:
+        matched: list[Path] = []
+        seen: set[Path] = set()
+        for pat in patterns:
+            for p in root.glob(pat):
+                if p.is_file() and p not in seen:
+                    seen.add(p)
+                    matched.append(p)
+        if matched:
+            matched.sort(key=lambda x: x.stat().st_mtime, reverse=True)
+            found.append(
+                {
+                    "source": src_id,
+                    "label": label,
+                    "count": len(matched),
+                    "latest_mtime": matched[0].stat().st_mtime,
+                    "files": [str(x) for x in matched],
+                }
+            )
+    found.sort(key=lambda d: d["latest_mtime"], reverse=True)
+    return found
+
+
+def import_history(src_path: Path, out_path: Path) -> dict[str, int]:
+    """Convert ChatGPT JSON, Claude JSON, JSONL transcripts, or Markdown folders into a Seed Dreaming staging file."""
+    src_path = src_path.expanduser().resolve()
+    if not src_path.exists():
+        raise FileNotFoundError(f"Import source not found: {src_path}")
+
+    records: list[dict] = []
+    md_notes: list[tuple[str, str]] = []
+
+    if src_path.is_dir():
+        for p in sorted(src_path.rglob("*")):
+            if not p.is_file() or any(part.startswith(".") for part in p.relative_to(src_path).parts):
+                continue
+            if p.suffix.lower() in {".md", ".jsonl", ".txt"}:
+                _ingest_single_file(p, "Local", records, md_notes, p.relative_to(src_path).as_posix())
+    elif src_path.suffix.lower() in {".md", ".json", ".jsonl", ".txt"}:
+        _ingest_single_file(src_path, "Local", records, md_notes, src_path.name)
+    else:
+        raise ValueError(f"Unsupported import format: {src_path.suffix or src_path}")
+
+    body, cue_count = _render_staging_markdown(records, md_notes, f"`{src_path}`")
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text("\n".join(lines), encoding="utf-8")
+    out_path.write_text(body, encoding="utf-8")
     return {
+        "conversations": len(records),
+        "markdown_files": len(md_notes),
+        "candidate_cues": cue_count,
+    }
+
+
+def import_discovered_histories(
+    out_path: Path,
+    *,
+    home: Path | None = None,
+    sources: list[str] | None = None,
+    max_files_per_source: int = 20,
+) -> dict:
+    """Import transcripts from discovered local harnesses after explicit user permission."""
+    discovered = discover_local_histories(home)
+    wanted = {s.strip().lower() for s in sources if s.strip()} if sources else None
+
+    records: list[dict] = []
+    md_notes: list[tuple[str, str]] = []
+    used_sources: list[str] = []
+
+    for entry in discovered:
+        if wanted is not None and entry["source"] not in wanted:
+            continue
+        used_sources.append(entry["source"])
+        for fstr in entry["files"][:max_files_per_source]:
+            p = Path(fstr)
+            try:
+                _ingest_single_file(p, entry["label"], records, md_notes, p.name)
+            except (OSError, ValueError):
+                continue
+
+    desc = ", ".join(used_sources) if used_sources else "local harness discovery (none found)"
+    body, cue_count = _render_staging_markdown(records, md_notes, f"local harnesses ({desc})")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(body, encoding="utf-8")
+    return {
+        "sources": used_sources,
         "conversations": len(records),
         "markdown_files": len(md_notes),
         "candidate_cues": cue_count,

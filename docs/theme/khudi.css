@@ -1,22 +1,22 @@
-/* Nocturnal dune, moonlight, and brushed-brass theme matching assets/khudi-hero.png */
+/* NASA-quiet nocturnal obsidian & brass instrument craft anchored to assets/khudi-hero.png + AIP-0002 / AIP-0010 */
 
 :root {
   --khudi-serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
   --khudi-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --khudi-mono: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
-  --content-max-width: 760px;
+  --content-max-width: 720px;
 }
 
 body {
   font-family: var(--khudi-sans);
-  font-size: 16.5px;
-  line-height: 1.72;
+  font-size: 16px;
+  line-height: 1.74;
   text-rendering: optimizeLegibility;
 }
 
 .content main {
-  padding-top: 1.25rem;
-  padding-bottom: 4rem;
+  padding-top: 1.4rem;
+  padding-bottom: 4.5rem;
 }
 
 .content h1,
@@ -25,19 +25,19 @@ body {
 .menu-title {
   font-family: var(--khudi-serif);
   letter-spacing: -0.015em;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .content h1 {
-  font-size: 2.15rem;
+  font-size: 2.25rem;
   margin-top: 0.4rem;
-  padding-bottom: 0.55rem;
+  padding-bottom: 0.65rem;
   border-bottom: 1px solid var(--table-border-color);
 }
 
 .content h2 {
-  font-size: 1.48rem;
-  margin-top: 2.2rem;
+  font-size: 1.42rem;
+  margin-top: 2.4rem;
 }
 
 .content a {
@@ -46,9 +46,9 @@ body {
 }
 
 .content img {
-  border-radius: 12px;
-  border: 1px solid rgba(200, 155, 84, 0.28);
-  box-shadow: 0 22px 50px rgba(4, 7, 14, 0.52);
+  border-radius: 2px;
+  border: 1px solid rgba(214, 178, 114, 0.24);
+  box-shadow: 0 18px 44px rgba(2, 4, 9, 0.55);
 }
 
 code, pre {
@@ -56,76 +56,71 @@ code, pre {
 }
 
 pre > code {
-  border-radius: 8px;
-  line-height: 1.55;
+  border-radius: 2px;
+  line-height: 1.56;
 }
 
-/* Nocturnal desert-and-sea palette (coal / navy) */
+/* Nocturnal aerospace-obsidian palette (coal / navy) */
 .coal,
 .navy {
-  --bg: #0c121c;
-  --fg: #ebe5d8;
-  --sidebar-bg: #080d15;
-  --sidebar-fg: #c9c1b0;
-  --sidebar-non-existant: #636e82;
-  --sidebar-active: #dfb16c;
-  --sidebar-spacer: rgba(200, 155, 84, 0.22);
-  --scrollbar: rgba(200, 155, 84, 0.26);
-  --icons: #98a3b6;
-  --icons-hover: #ebe5d8;
-  --links: #dfb16c;
-  --inline-code-color: #eab38f;
-  --theme-popup-bg: #121a28;
-  --theme-popup-border: #26334a;
-  --theme-hover: #1a2538;
-  --quote-bg: rgba(22, 33, 52, 0.72);
-  --quote-border: #c2593f;
-  --table-border-color: rgba(200, 155, 84, 0.22);
-  --table-header-bg: #131c2c;
-  --table-alternate-bg: rgba(255, 255, 255, 0.024);
-  --searchbar-border-color: #26334a;
-  --searchbar-bg: #121a28;
-  --searchbar-fg: #ebe5d8;
-  --searchresults-header-fg: #dfb16c;
-  --searchresults-border-color: #26334a;
-  --searchresults-li-bg: #131c2c;
-  --search-mark-bg: rgba(200, 155, 84, 0.32);
-}
-
-.coal body,
-.navy body {
-  background-image: radial-gradient(ellipse 90% 420px at 65% -60px, rgba(200, 155, 84, 0.08), transparent 72%);
+  --bg: #070a10;
+  --fg: #e8e2d5;
+  --sidebar-bg: #05080d;
+  --sidebar-fg: #b8b2a6;
+  --sidebar-non-existant: #556072;
+  --sidebar-active: #d6b272;
+  --sidebar-spacer: rgba(214, 178, 114, 0.18);
+  --scrollbar: rgba(214, 178, 114, 0.24);
+  --icons: #8b95a5;
+  --icons-hover: #e8e2d5;
+  --links: #d6b272;
+  --inline-code-color: #dec08b;
+  --theme-popup-bg: #0b1019;
+  --theme-popup-border: rgba(214, 178, 114, 0.22);
+  --theme-hover: #121a28;
+  --quote-bg: rgba(11, 16, 25, 0.65);
+  --quote-border: #b8563c;
+  --table-border-color: rgba(214, 178, 114, 0.20);
+  --table-header-bg: #0b1019;
+  --table-alternate-bg: rgba(255, 255, 255, 0.018);
+  --searchbar-border-color: rgba(214, 178, 114, 0.22);
+  --searchbar-bg: #0b1019;
+  --searchbar-fg: #e8e2d5;
+  --searchresults-header-fg: #d6b272;
+  --searchresults-border-color: rgba(214, 178, 114, 0.20);
+  --searchresults-li-bg: #0b1019;
+  --search-mark-bg: rgba(214, 178, 114, 0.28);
 }
 
 .coal .content h1,
 .coal .content h2,
 .navy .content h1,
 .navy .content h2 {
-  color: #f3ede0;
+  color: #f0eadc;
 }
 
 .coal pre > code,
 .navy pre > code {
-  background: #101827;
-  border: 1px solid rgba(200, 155, 84, 0.16);
+  background: #0b1019;
+  border: 1px solid rgba(214, 178, 114, 0.16);
 }
 
-/* Warm archival ivory palette (light / rust) */
+/* Archival warm rag-paper palette (light / rust) */
 .light,
 .rust {
-  --bg: #f7f3eb;
-  --fg: #1c1b18;
-  --sidebar-bg: #efe8da;
-  --sidebar-fg: #34312b;
-  --sidebar-active: #9e422b;
-  --sidebar-spacer: rgba(28, 27, 24, 0.14);
-  --links: #9e422b;
-  --inline-code-color: #7d3421;
-  --quote-bg: #ede5d6;
-  --quote-border: #c89b54;
-  --table-border-color: rgba(28, 27, 24, 0.14);
-  --table-header-bg: #ebe2d2;
-  --table-alternate-bg: rgba(28, 27, 24, 0.025);
+  --bg: #f5f0e6;
+  --fg: #181613;
+  --sidebar-bg: #ece4d4;
+  --sidebar-fg: #34302a;
+  --sidebar-active: #99432b;
+  --sidebar-spacer: rgba(24, 22, 19, 0.14);
+  --links: #99432b;
+  --inline-code-color: #7c3521;
+  --quote-bg: #ece4d4;
+  --quote-border: #d6b272;
+  --table-border-color: rgba(24, 22, 19, 0.16);
+  --table-header-bg: #ebe2d0;
+  --table-alternate-bg: rgba(24, 22, 19, 0.02);
 }
 
 .chapter li a.active {
@@ -136,30 +131,29 @@ pre > code {
 }
 
 .content blockquote {
-  border-left-width: 4px;
-  border-radius: 0 8px 8px 0;
-  padding: 0.75rem 1.1rem;
+  border-left-width: 2px;
+  border-radius: 0 2px 2px 0;
+  padding: 0.7rem 1.05rem;
   font-style: normal;
 }
 
 .content table {
   width: 100%;
   border-collapse: collapse;
-  border-radius: 8px;
+  border-radius: 2px;
   overflow: hidden;
   border: 1px solid var(--table-border-color);
 }
 
 .content th,
 .content td {
-  padding: 0.6rem 0.85rem;
+  padding: 0.58rem 0.85rem;
 }
 
 .mobile-nav-chapters {
-  border-radius: 8px;
+  border-radius: 2px;
 }
 
-/* AIP-0010 Living Light stacking + Abbasid lustreware hairline sheen */
 .page-wrapper,
 .content,
 #menu-bar {
@@ -170,5 +164,5 @@ pre > code {
 .content blockquote,
 .coal pre > code,
 .navy pre > code {
-  box-shadow: inset 0 1px 0 rgba(223, 177, 108, 0.25);
+  box-shadow: inset 0 1px 0 rgba(214, 178, 114, 0.22);
 }

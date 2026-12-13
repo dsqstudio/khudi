@@ -10,7 +10,8 @@ from . import __version__
 from .append import AppendError, append_entry
 from .config import REPO_ROOT, resolve_paths
 from .nudges import collect_nudges
-from .store import SQLiteFTSStore, format_context, sync_from_brain
+from .session import build_turn_query, load_session, record_turn
+from .store import SQLiteFTSStore, detect_workspace_scope, format_context, sync_from_brain
 from .wisdoms import lint as run_lint
 
 TOOLS = [
@@ -25,6 +26,8 @@ TOOLS = [
             "properties": {
                 "query": {"type": "string", "description": "Natural-language query or topic keywords"},
                 "task": {"type": "string", "description": "Optional task type boost (e.g. drafting-comms, building-tools)"},
+                "scope": {"type": "string", "description": "Optional workspace scope (e.g. repo/my-app or global)"},
+                "session_id": {"type": "string", "description": "Optional session key for multi-turn query expansion and variety rotation"},
                 "limit": {"type": "integer", "description": "Max hits to return (default 8)", "default": 8},
             },
             "required": ["query"],
@@ -73,12 +76,25 @@ def handle_tool_call(
             return "error: 'query' is required", True
         task = arguments.get("task")
         limit = int(arguments.get("limit", 8))
+        scope = str(arguments.get("scope") or detect_workspace_scope())
+        sess_key = str(arguments.get("session_id") or "")
+        sess = load_session(sess_key) if sess_key else {"recent_ids": [], "seen_ids": [], "recent_queries": []}
+        effective_q = build_turn_query(query, sess) if sess_key else query
         skill_dirs = [REPO_ROOT / p for p in prof_cfg.get("skill_packs", ["agent", "packs"]) if (REPO_ROOT / p).is_dir()]
         store = SQLiteFTSStore(db_path)
         try:
             sync_from_brain(store, brain_dir, skill_dirs=skill_dirs)
-            hits = store.search(query, task=task, limit=limit)
-            out = format_context(hits, query=query)
+            hits = store.search(
+                effective_q,
+                task=task,
+                limit=limit,
+                scope=scope,
+                seen_ids=set(sess.get("seen_ids") or []),
+                recent_ids=set(sess.get("recent_ids") or []),
+            )
+            if sess_key:
+                record_turn(sess_key, query, [h.obj.id for h in hits])
+            out = format_context(hits, query=query, scope=scope)
             nudges = collect_nudges(brain_dir)
             if nudges:
                 out = out.rstrip() + "\n\n" + "\n".join(nudges) + "\n"

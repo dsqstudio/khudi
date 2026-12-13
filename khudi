@@ -34,11 +34,12 @@ from khudilib.codex import (
 from khudilib.config import REPO_ROOT, resolve_paths, save_profile_config
 from khudilib.doctor import run_doctor
 from khudilib.harnesses import sync_skills_to_harnesses
-from khudilib.importer import import_history
+from khudilib.importer import discover_local_histories, import_discovered_histories, import_history
 from khudilib.mcp import serve_stdio
 from khudilib.nudges import collect_nudges
 from khudilib.server import serve_ui
-from khudilib.store import SQLiteFTSStore, format_context, sync_from_brain
+from khudilib.session import build_turn_query, load_session, record_turn
+from khudilib.store import SQLiteFTSStore, detect_workspace_scope, format_context, sync_from_brain
 from khudilib.updater import apply_update, check_update
 from khudilib.wisdoms import accept_line, lint as run_lint
 
@@ -183,13 +184,30 @@ def cmd_hydrate(args: argparse.Namespace) -> int:
         return 1
     packs = prof_cfg.get("skill_packs", ["agent", "packs"])
     skill_dirs = [REPO_ROOT / p for p in packs if (REPO_ROOT / p).is_dir()]
-    query = " ".join(args.query).strip()
+    raw_query = " ".join(args.query).strip()
+    scope = args.scope or detect_workspace_scope()
+    sess = load_session(args.session) if args.session else {"recent_ids": [], "seen_ids": [], "recent_queries": []}
+    query = build_turn_query(raw_query, sess) if args.session else raw_query
+    excl = {x.strip() for x in (args.exclude_ids or "").split(",") if x.strip()}
+    seen_set = set(sess.get("seen_ids") or []) | excl
+    recent_set = set(sess.get("recent_ids") or []) | excl
+
     store = SQLiteFTSStore(db_path)
     try:
         sync_from_brain(store, brain_dir, skill_dirs=skill_dirs)
-        hits = store.search(query, task=args.task, limit=args.limit)
+        hits = store.search(
+            query,
+            task=args.task,
+            limit=args.limit,
+            scope=scope,
+            seen_ids=seen_set,
+            recent_ids=recent_set,
+        )
     finally:
         store.close()
+
+    if args.session:
+        record_turn(args.session, raw_query, [h.obj.id for h in hits])
 
     if args.json:
         payload = [
@@ -197,6 +215,8 @@ def cmd_hydrate(args: argparse.Namespace) -> int:
                 "id": h.obj.id,
                 "kind": h.obj.kind,
                 "title": h.obj.title,
+                "scope": h.obj.scope,
+                "cross_scope": h.cross_scope,
                 "status": h.obj.status,
                 "tasks": h.obj.tasks,
                 "tags": h.obj.tags,
@@ -208,7 +228,8 @@ def cmd_hydrate(args: argparse.Namespace) -> int:
         ]
         print(json.dumps(payload, indent=2))
     else:
-        out = format_context(hits, query=query)
+        omitted = [x for x in (sess.get("recent_ids") or []) if x not in {h.obj.id for h in hits}]
+        out = format_context(hits, query=raw_query, scope=scope, omitted_seen=omitted)
         if not args.no_nudges:
             nudges = collect_nudges(brain_dir, allow_network=not args.offline)
             if nudges:
@@ -217,42 +238,60 @@ def cmd_hydrate(args: argparse.Namespace) -> int:
     return 0
 
 
-def _read_hook_prompt(cli_query: list[str]) -> str:
+def _read_hook_meta(cli_query: list[str]) -> tuple[str, str, str]:
     q = " ".join(cli_query).strip()
     if q:
-        return q
+        return q, "", ""
     if sys.stdin.isatty():
-        return ""
+        return "", "", ""
     raw = sys.stdin.read().strip()
     if not raw:
-        return ""
+        return "", "", ""
     try:
         data = json.loads(raw)
         if isinstance(data, dict):
+            prompt = ""
             for key in ("prompt", "user_prompt", "message", "input", "query"):
                 val = data.get(key)
                 if isinstance(val, str) and val.strip():
-                    return val.strip()
+                    prompt = val.strip()
+                    break
+            sid = str(data.get("session_id") or "")
+            cwd = str(data.get("cwd") or "")
+            return prompt, sid, cwd
     except ValueError:
         pass
-    return raw
+    return raw, "", ""
 
 
 def cmd_hook(args: argparse.Namespace) -> int:
     _, brain_dir, db_path, prof_cfg = resolve_paths(args.profile, args.dir)
     if not brain_dir.is_dir():
         return 0
-    query = _read_hook_prompt(args.query) or "global principles active rules"
+    raw_prompt, stdin_sid, stdin_cwd = _read_hook_meta(args.query)
+    scope = args.scope or detect_workspace_scope(stdin_cwd or None)
+    session_key = args.session or stdin_sid or f"scope:{scope}"
+    sess = load_session(session_key)
+    query = build_turn_query(raw_prompt, sess)
+
     packs = prof_cfg.get("skill_packs", ["agent", "packs"])
     skill_dirs = [REPO_ROOT / p for p in packs if (REPO_ROOT / p).is_dir()]
     store = SQLiteFTSStore(db_path)
     try:
         sync_from_brain(store, brain_dir, skill_dirs=skill_dirs)
-        hits = store.search(query[:400], limit=args.limit)
+        hits = store.search(
+            query[:400],
+            limit=args.limit,
+            scope=scope,
+            seen_ids=set(sess.get("seen_ids") or []),
+            recent_ids=set(sess.get("recent_ids") or []),
+        )
     finally:
         store.close()
 
-    body = format_context(hits, query=query[:120]).rstrip()
+    record_turn(session_key, raw_prompt, [h.obj.id for h in hits])
+    omitted = [x for x in (sess.get("recent_ids") or []) if x not in {h.obj.id for h in hits}]
+    body = format_context(hits, query=(raw_prompt or query)[:120], scope=scope, omitted_seen=omitted).rstrip()
     nudges = collect_nudges(brain_dir, allow_network=not args.offline)
     if nudges:
         body = body + "\n\n" + "\n".join(nudges)
@@ -270,7 +309,34 @@ def cmd_mcp(args: argparse.Namespace) -> int:
 
 def cmd_import(args: argparse.Namespace) -> int:
     _, brain_dir, _, _ = resolve_paths(args.profile, args.dir)
+    if args.discover:
+        found = discover_local_histories()
+        if args.json:
+            print(json.dumps(found, indent=2))
+            return 0
+        if not found:
+            print("no local harness transcripts or Downloads exports found")
+            return 0
+        print("Discovered local chat histories (metadata only, ask user permission before --auto):")
+        for item in found:
+            print(f"  - {item['source']} ({item['label']}): {item['count']} file(s)")
+        return 0
+
     out = Path(args.out).expanduser() if args.out else (brain_dir / "import-staging.md")
+    if args.auto:
+        srcs = [s.strip() for s in args.sources.split(",") if s.strip()] if args.sources else None
+        stats = import_discovered_histories(out, sources=srcs)
+        print(f"imported into {out} (sources: {', '.join(stats['sources']) or 'none'})")
+        print(
+            f"  conversations: {stats['conversations']} · markdown files: {stats['markdown_files']} "
+            f"· candidate cues: {stats['candidate_cues']}"
+        )
+        print("Next: ask your agent to run an immediate Day-0 Seed Dreaming pass (`agent/dreaming/SKILL.md`) over that file.")
+        return 0
+
+    if not args.path:
+        print("error: provide a path or pass --discover / --auto", file=sys.stderr)
+        return 2
     stats = import_history(Path(args.path), out)
     print(f"imported into {out}")
     print(
@@ -549,6 +615,9 @@ def build_parser() -> argparse.ArgumentParser:
     add_common(sp_hyd)
     sp_hyd.add_argument("query", nargs="+", help="Search query or question")
     sp_hyd.add_argument("--task", help="Task type boost (e.g. drafting-comms)")
+    sp_hyd.add_argument("--scope", help="Workspace scope override (default: detect repo/dir)")
+    sp_hyd.add_argument("--session", help="Rolling session id for query blending and variety damping")
+    sp_hyd.add_argument("--exclude-ids", help="Comma-separated hit IDs to damp as already seen")
     sp_hyd.add_argument("--limit", type=int, default=8, help="Max results (default: 8)")
     sp_hyd.add_argument("--json", action="store_true", help="Output structured JSON")
     sp_hyd.add_argument("--no-nudges", action="store_true", help="Suppress Dreaming and Update nudges")
@@ -558,6 +627,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp_hook = sub.add_parser("hook", help="UserPromptSubmit hook: inject compact hydrated context + Dreaming/Update nudges")
     add_common(sp_hook)
     sp_hook.add_argument("query", nargs="*", help="Optional prompt text (otherwise read from stdin / JSON prompt)")
+    sp_hook.add_argument("--scope", help="Workspace scope override")
+    sp_hook.add_argument("--session", help="Session key override")
     sp_hook.add_argument("--limit", type=int, default=6, help="Max results (default: 6)")
     sp_hook.add_argument("--json", action="store_true", help="Output JSON with additionalContext")
     sp_hook.add_argument("--offline", action="store_true", help="Do not fetch upstream updates on expired cache")
@@ -567,9 +638,13 @@ def build_parser() -> argparse.ArgumentParser:
     add_common(sp_mcp)
     sp_mcp.set_defaults(func=cmd_mcp)
 
-    sp_imp = sub.add_parser("import", help="Import ChatGPT JSON, Claude JSON, or Markdown folder to staging")
+    sp_imp = sub.add_parser("import", help="Discover or import local transcripts, JSON exports, or Markdown notes to staging")
     add_common(sp_imp)
-    sp_imp.add_argument("path", help="Path to conversations.json or Markdown folder")
+    sp_imp.add_argument("path", nargs="?", help="Path to conversations.json, .jsonl, .txt, or Markdown folder")
+    sp_imp.add_argument("--discover", action="store_true", help="List available local harness transcripts (metadata only)")
+    sp_imp.add_argument("--auto", action="store_true", help="Import discovered local transcripts after user permission")
+    sp_imp.add_argument("--sources", help="Comma-separated sources for --auto (e.g. antigravity,claude,codex)")
+    sp_imp.add_argument("--json", action="store_true", help="JSON output for --discover")
     sp_imp.add_argument("--out", help="Output staging file (default: <brain>/import-staging.md)")
     sp_imp.set_defaults(func=cmd_import)
 
