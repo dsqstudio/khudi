@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
   "name": "io.github.dsqstudio/khudi",
   "title": "Khudi",
-  "description": "Agnostic recursive self-alignment harness: local Markdown memory, SQLite FTS5 hydration, Social Codex graph, and Two-Voice linting.",
+  "description": "Agnostic recursive self-alignment harness: local Markdown wisdoms, SQLite FTS5 & Codex MCP.",
   "version": "0.5.1",
   "websiteUrl": "https://dsqstudio.github.io/khudi/",
   "repository": {
