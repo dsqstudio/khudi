@@ -23,6 +23,8 @@ def sync_plugin_dir() -> Path:
 
     if skills_dst.exists():
         shutil.rmtree(skills_dst)
+    if assets_dst.exists():
+        shutil.rmtree(assets_dst)
     skills_dst.mkdir(parents=True, exist_ok=True)
     assets_dst.mkdir(parents=True, exist_ok=True)
     rules_dst.mkdir(parents=True, exist_ok=True)
@@ -42,6 +44,8 @@ def sync_plugin_dir() -> Path:
             data = json.loads(mp.read_text(encoding="utf-8"))
             data["version"] = __version__
             data["skills"] = skill_dirs
+            if manifest_rel == Path(".cursor-plugin/plugin.json"):
+                data["logo"] = "./assets/khudi-icon.png"
             mp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
     mkt = REPO_ROOT / ".claude-plugin" / "marketplace.json"
@@ -51,7 +55,7 @@ def sync_plugin_dir() -> Path:
             p["version"] = __version__
         mkt.write_text(json.dumps(mdata, indent=2) + "\n", encoding="utf-8")
 
-    shutil.copy2(REPO_ROOT / "assets" / "logo.svg", assets_dst / "logo.svg")
+    shutil.copy2(REPO_ROOT / "assets" / "khudi-icon.png", assets_dst / "khudi-icon.png")
 
     manifest = {
         "name": "khudi",
@@ -62,7 +66,7 @@ def sync_plugin_dir() -> Path:
             "Dreaming self-reflection, Social Codex graph, Consensus research, "
             "and weekly backup nudges across AI harnesses."
         ),
-        "logo": "assets/logo.svg",
+        "logo": "assets/khudi-icon.png",
         "author": {"name": "DSQ Studio", "url": "https://github.com/dsqstudio"},
         "homepage": "https://dsqstudio.github.io/khudi/",
         "repository": "https://github.com/dsqstudio/khudi",
