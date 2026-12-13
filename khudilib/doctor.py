@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 from .config import REPO_ROOT, config_path, khudi_home, resolve_paths
-from .harnesses import HARNESSES, resolve_harness_paths
+from .harnesses import HARNESSES, collect_skill_folders, resolve_harness_paths
 from .nudges import dreaming_status
 from .store import sqlite_vec_available
 from .updater import check_update
@@ -58,6 +58,14 @@ def run_doctor(profile: str | None = None, dir_override: str | None = None) -> t
     cfg_exists = config_path().exists()
     lines.append(f"[{'ok' if cfg_exists else 'info'}] Config: {config_path()} ({'present' if cfg_exists else 'not created yet; run khudi init'})")
     lines.append(f"[{'ok' if brain_dir.is_dir() else 'FAIL'}] Profile '{prof_name}' brain: {brain_dir}")
+    focus = prof_cfg.get("focus", "both")
+    packs = prof_cfg.get("skill_packs", ["agent", "packs"])
+    disabled = list(prof_cfg.get("disabled_skills") or ())
+    active_skills = collect_skill_folders(packs, disabled_skills=disabled)
+    if disabled:
+        lines.append(f"[ok] Focus: {focus} ({len(active_skills)} skills active; disabled: {', '.join(disabled)})")
+    else:
+        lines.append(f"[ok] Focus: {focus} ({len(active_skills)} skills active)")
     if not brain_dir.is_dir():
         failed = True
 

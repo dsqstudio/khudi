@@ -76,7 +76,7 @@ class TestCLIInitImportAndUI(unittest.TestCase):
             self.assertEqual(r_sync.returncode, 0, msg=r_sync.stdout + r_sync.stderr)
             self.assertEqual((brain / "people.md").read_text(encoding="utf-8"), "# Custom note\n")
 
-            # Doctor should succeed
+            # Doctor should succeed and report focus + active skill count
             r_doc = subprocess.run(
                 [str(REPO_ROOT / "khudi"), "doctor", "--profile", "studio"],
                 capture_output=True,
@@ -87,6 +87,26 @@ class TestCLIInitImportAndUI(unittest.TestCase):
             self.assertEqual(r_doc.returncode, 0, msg=r_doc.stdout + r_doc.stderr)
             self.assertIn("SQLite FTS5", r_doc.stdout)
             self.assertIn("Claude Code", r_doc.stdout)
+            self.assertIn("Focus: both (17 skills active)", r_doc.stdout)
+
+            # Focus work should disable household packs and reflect cleanly in doctor
+            r_work = subprocess.run(
+                [str(REPO_ROOT / "khudi"), "init", "--profile", "studio", "--focus", "work"],
+                capture_output=True,
+                text=True,
+                env=env,
+                timeout=20,
+            )
+            self.assertEqual(r_work.returncode, 0, msg=r_work.stdout + r_work.stderr)
+            r_doc_work = subprocess.run(
+                [str(REPO_ROOT / "khudi"), "doctor", "--profile", "studio"],
+                capture_output=True,
+                text=True,
+                env=env,
+                timeout=20,
+            )
+            self.assertEqual(r_doc_work.returncode, 0, msg=r_doc_work.stdout + r_doc_work.stderr)
+            self.assertIn("Focus: work (15 skills active; disabled: groceries-and-meals, smart-shopper)", r_doc_work.stdout)
 
     def test_import_chatgpt_claude_and_markdown(self) -> None:
         with tempfile.TemporaryDirectory(prefix="khudi-imp-") as tmp:

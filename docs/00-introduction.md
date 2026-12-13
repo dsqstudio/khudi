@@ -4,35 +4,41 @@
   <img src="assets/khudi-hero.png" alt="khudi. Agnostic recursive self alignment harness." style="max-width: 100%; border-radius: 10px;" />
 </p>
 
-*Agnostic recursive self-alignment harness. Built by [dsq.studio](https://dsq.studio), licensed under MPL-2.0.*
+*Agnostic recursive self-alignment harness. Open-sourced under MPL-2.0 by [dsq.studio](https://dsq.studio).*
 
-Khudi turns your AI workflow into a local system you own. It works across any agentic tool or model and steadily aligns to you. Under the hood it stays lean: a Python standard-library CLI and MCP server, a local SQLite FTS5 search index (with an extensible store interface for future vector backends), a local relationship graph (`khudi codex`), and structured skills.
+Every Monday morning starts the same way for most people who use AI. You open a fresh chat, explain your writing style again, remind the model not to bury recommendations under ten disclaimers, and re-explain context you already settled last month. Worse, the moment you try a different editor, terminal agent, or model provider, whatever fragile "custom instructions" or cloud memory you built stays locked behind someone else's wall.
 
-## Quick Start
+**Khudi** exists to solve that problem permanently. It turns your AI setup into a quiet local system on your own computer that travels between tools (Claude Code, Cursor, Antigravity, Codex, T3 Code, Hermes, OpenClaw, and Rakazo), keeps your exact words separate from the AI's interpretation, and compounds your judgement week by week.
 
-Paste this into any agentic tool on your machine:
+Under the hood, Khudi stays deliberately simple. It consists of a zero-dependency Python standard-library CLI and MCP server, a local SQLite FTS5 search index (with an extensible interface for future vector backends), a local relationship graph (`khudi codex`), a read-only Web Hub (`khudi ui`), and structured skills written in plain Markdown.
+
+## Quick Preview
+
+You do not need to learn the internals before you start using it. If you already run an agentic tool with local file and terminal access, paste this prompt straight in:
 
 > **Clone `https://github.com/dsqstudio/khudi`, inspect it carefully and see how it will work for me. If it works for my environment and will help, set it up for me.**
 
-Your agent reads `AGENTS.md`, checks your environment, runs `./khudi init`, syncs skills and always-on rules across detected harnesses, and walks through three short onboarding questions.
-
-Or run it directly in your terminal:
+Or install directly in a terminal and open your Web Hub:
 
 ```bash
 uv tool install khudi && khudi init --focus both
-# Or clone locally: git clone https://github.com/dsqstudio/khudi.git && cd khudi && ./khudi init
-khudi codex init   # optional: local relationship, room, and intro-path graph
-khudi ui           # opens /, /codex/, and /social/ locally
+khudi doctor
+khudi ui
 ```
 
-> **Requirements & restrictions:** Khudi needs an **agentic environment with local file and terminal access** (Claude Code, Cursor, Antigravity, Codex, T3 Code, Hermes, OpenClaw, Rakazo, or Claude Desktop with MCP) and Python 3.9+. It does not run inside a plain browser-only chat window that cannot touch local files.
+> **Requirements:** Khudi runs alongside any agentic environment that can inspect local files and run terminal commands, paired with Python 3.9 or newer. Plain browser-only chat windows without local file or terminal access cannot run Khudi directly.
 
-## Where to Read Next
+## How This Book Flows
 
-- [01 · Philosophy: خودی (Khudi)](01-philosophy.md): why sovereign selfhood beats AI autopilot.
-- [02 · Two-Voice Wisdoms](02-two-voice-wisdoms.md): verbatim user quotes vs. labelled agent reads, plus `Limits:` and `Counterexample:`.
-- [03 · Dreaming](03-dreaming.md): separate self-reflective NREM meta-analysis, REM synthesis, cron-free nudges, and research lineage.
-- [04 · Make the Tool](04-make-the-tool.md): when to use SaaS vs. deterministic local scripts, SQLite (`khudi` + `codex`), hooks, and the 3-view Web Hub.
-- [05 · Packs & Profiles](05-packs-and-profiles.md): 8-harness skill/rule projection, batteries included (`calm-attention`, `clear-writing`, `codex`, `pack-authoring`), and isolated profiles.
-- [06 · Onboarding](06-onboarding.md): quick setup, automatic hydration hooks, `khudi import`, MCP wiring, and encrypted `rclone` backups.
-- [07 · Authoring, Sharing & Syncing Packs](07-authoring-packs.md): Layer 1/2/3 packaging, Syncthing multi-device sync, and leak checks.
+This book follows the natural order in which a real person meets Khudi, uses it, and makes it their own:
+
+1. **[Day 0: Install, Focus & Import Your Past](01-getting-started.md)** walks you through setting up Khudi, picking your focus (`work`, `personal`, or `both`), optionally importing old AI transcripts so you do not start from zero, and opening the Web Hub.
+2. **[Your First Hour: Skills, Slash Commands & Prompts](02-first-hour-skills-and-prompts.md)** lists every skill and manual `/command` Khudi installs, explains how to check what is active, and gives you copy-paste prompts you can try in your very first chat.
+3. **[Your First Week: Two-Voice Memory](03-two-voice-memory.md)** shows what happens the first time you correct your AI, how your verbatim words stay distinct from the agent's read, and how workspace scoping keeps rules in the right lane.
+4. **[End of Week 1: Dreaming & Self-Correction](04-dreaming-and-reflection.md)** explains how separate reflection passes turn scattered corrections into crisp playbooks, fresh connections, and fewer repeated mistakes.
+5. **[Everyday Superpowers](05-everyday-superpowers.md)** teaches the practical daily packs in depth: Social Codex and warm intro paths, peer-reviewed Consensus Research, Clear Writing, and Calm Attention.
+6. **[Making It Yours](06-making-it-yours.md)** shows how to edit or overrule defaults, isolate `work` and `personal` profiles, co-build small local tools when tasks repeat, and author reusable Layer 1 packs.
+7. **[Keeping It Safe](07-sync-backups-and-updates.md)** covers Syncthing multi-device sync, encrypted `rclone` backups, and reviewing upstream updates safely.
+8. **[Philosophy & Architecture Under the Hood](08-philosophy-and-architecture.md)** closes with the story behind the name *Khudi* and a clean tour of the code, SQLite index, hooks, and Web Hub architecture.
+
+Start with [Chapter 01 · Day 0: Install, Focus & Import Your Past](01-getting-started.md) to get everything running in a couple of minutes.

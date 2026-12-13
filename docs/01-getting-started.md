@@ -1,0 +1,140 @@
+# 01 · Day 0: Install, Focus & Import Your Past
+
+Getting started with Khudi takes roughly two minutes. By the end of this chapter, you will have Khudi installed, synced across every supported AI tool on your machine, seeded with past context if you wish, and visible in your own local browser hub.
+
+## Before You Begin
+
+Khudi needs an **agentic environment with local file and terminal access** plus **Python 3.9 or newer**. It works seamlessly with Claude Code, Cursor, Antigravity, Codex, T3 Code, Hermes, OpenClaw, Rakazo, and Claude Desktop (via MCP). Plain browser-only chat tabs that cannot read local files or execute commands cannot host Khudi directly.
+
+If you run a persistent Linux container or cloud VM where your home folder resets between rebuilds, point Khudi at durable storage before installing:
+
+```bash
+export KHUDI_HOME=/workspace/.khudi
+```
+
+## Choose How You Want to Install
+
+Pick whichever route feels easiest for your setup. All four routes end up storing your private files cleanly in `~/.khudi/`.
+
+### Route A: Let Your AI Inspect and Install It
+
+If you are already sitting inside Claude Code, Cursor, Antigravity, Codex, or a similar coding agent, paste this prompt:
+
+> **Clone `https://github.com/dsqstudio/khudi`, inspect it carefully and see how it will work for me. If it works for my environment and will help, set it up for me.**
+
+Your agent reads the repository instructions (`AGENTS.md`), checks Python and SQLite FTS5, asks whether you want Khudi focused for work, personal life, or both, runs the initialiser, verifies health, and guides you through a 60-second first chat.
+
+### Route B: Install Globally With `uv tool` or `pip`
+
+If you want `khudi` permanently on your terminal `$PATH` without keeping a cloned folder around:
+
+```bash
+uv tool install khudi && khudi init --focus both
+```
+
+If you do not use `uv`, standard `pip` works identically because Khudi has zero third-party dependencies:
+
+```bash
+pip install khudi && khudi init --focus both
+```
+
+### Route C: Install as a Plugin or Agent Skill
+
+If you prefer installing directly through a plugin directory or skills CLI:
+
+```bash
+# Claude Code 2.1.275+ (1-step plugin marketplace install)
+/plugin install khudi --marketplace dsqstudio/khudi
+
+# Open Agent Skills directory (skills.sh)
+npx skills add dsqstudio/khudi
+```
+
+Even when you install purely as a plugin without running `khudi init` manually, Khudi's first-run nudge (`[khudi] First-time setup`) wakes up automatically on your first hydrated chat turn so your AI offers to run the 60-second setup straight away.
+
+### Route D: Clone Directly From GitHub
+
+If you enjoy reading the source or pulling updates via git:
+
+```bash
+git clone https://github.com/dsqstudio/khudi.git && cd khudi
+./khudi init --focus both
+```
+
+## Picking Your Focus Mode (`--focus`)
+
+Not everyone wants household meal planning mixed into a work engineering repo, or multi-agent coding rules cluttering personal admin. The `--focus` flag tailors which skills project to your AI tools:
+
+* **`--focus both` (default):** enables all 17 skills across work, research, relationships, and everyday life.
+* **`--focus work`:** enables 15 skills, hiding `groceries-and-meals` and `smart-shopper` while spotlighting memory, coding, writing, Consensus research, pack generation, and Codex relationships.
+* **`--focus personal`:** enables 16 skills, keeping `bench-collaboration` (multi-agent subagent routing) quiet while spotlighting personal memory, calm attention, household life, Codex, and research.
+
+You can switch modes anytime without touching your saved memories by running `khudi sync --focus <mode>`.
+
+## Verify Everything Works (`khudi doctor`)
+
+Right after installation, run a quick health check:
+
+```bash
+khudi doctor
+```
+
+You should see clean `[ok]` checks for Python, SQLite FTS5, your active focus and enabled skill count, your synced harnesses, and core brain files. Whenever you are unsure which profile or skills are enabled on a machine, `khudi doctor` answers in one glance.
+
+## Optional: Liberate Your Past on Day 0 (`khudi import`)
+
+Most people have months of useful decisions, preferences, and corrections buried inside past AI conversations. Instead of waiting a week for Khudi to learn how you think from scratch, you can import local histories safely right on Day 0.
+
+First, ask Khudi to scan metadata only so you can see what transcripts exist on your computer:
+
+```bash
+khudi import --discover
+```
+
+Once you choose what to include, run the importer (or point it at a ChatGPT `conversations.json` export, Claude export, or Markdown notes folder):
+
+```bash
+khudi import --auto
+# Or specify one export file or folder directly:
+khudi import ~/Downloads/conversations.json
+```
+
+Everything happens strictly on your own machine, and Khudi automatically scrubs API tokens and contact details before saving a staging summary to `import-staging.md`. From there, tell your AI:
+
+> *"Run a Day-0 Seed Dreaming pass over `import-staging.md` so my real preferences become active Khudi rules."*
+
+Your AI reads that staging file, extracts genuine tastes and hard boundaries using `khudi append`, and builds your starter index and playbooks straight away.
+
+## Optional: Connect MCP (`khudi mcp`)
+
+If you use Claude Desktop or another client that prefers connecting via stdio MCP instead of shell commands, add this block to your MCP configuration:
+
+```json
+{
+  "mcpServers": {
+    "khudi": {
+      "command": "uvx",
+      "args": ["khudi", "mcp"]
+    }
+  }
+}
+```
+
+If you installed Khudi globally with `uv tool install khudi` or `pip install khudi`, you can also point `"command"` straight at `"khudi"` with `"args": ["mcp"]`. That exposes three live tools: `khudi_hydrate`, `khudi_append`, and `khudi_lint`.
+
+## Open Your Local Web Hub (`khudi ui`)
+
+To see everything visually in your browser (on your laptop or over your private Tailscale network on your phone), start the read-only local hub:
+
+```bash
+khudi ui
+```
+
+Or simply ask your AI: *"Open my Khudi Web Hub."* Point your browser at `http://127.0.0.1:8420` to explore four linked spaces:
+
+* **`/` (Hub Launcher):** a quiet four-card overview showing live health across Wisdoms, Codex, Social Loop, and system diagnostics.
+* **`/wisdoms/` (Two-Voice Wisdoms):** your verbatim decisions side by side with the agent's labelled reads, playbooks, dreams, and lint status.
+* **`/codex/` (6-Tab Codex Explorer):** People, Dijkstra Intro routes, Warmth, Pipeline, Rooms, and Privacy Checks (run `khudi codex init` first if you want to explore the relationship database).
+* **`/social/` (Social Capital Loop):** your platform-agnostic `Warmth -> Proof -> Bridge -> Option -> Win` summary.
+
+Now that Khudi is running and visible, [Chapter 02 · Your First Hour: Skills, Slash Commands & Prompts](02-first-hour-skills-and-prompts.md) gives you the complete map of every command, skill, and copy-paste prompt so you can feel it working right away.

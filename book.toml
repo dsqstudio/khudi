@@ -20,3 +20,12 @@ site-url = "/khudi/"
 [output.html.fold]
 enable = true
 level = 1
+
+[output.html.redirect]
+"/01-philosophy.html" = "08-philosophy-and-architecture.html"
+"/02-two-voice-wisdoms.html" = "03-two-voice-memory.html"
+"/03-dreaming.html" = "04-dreaming-and-reflection.html"
+"/04-make-the-tool.html" = "06-making-it-yours.html"
+"/05-packs-and-profiles.html" = "06-making-it-yours.html"
+"/06-onboarding.html" = "01-getting-started.html"
+"/07-authoring-packs.html" = "06-making-it-yours.html"

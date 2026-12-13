@@ -1,0 +1,71 @@
+# 03 · Your First Week: Two-Voice Memory
+
+Imagine it is Tuesday afternoon in your first week with Khudi. You ask an AI coding assistant to draft an update email. It produces three long paragraphs packed with bulleted tables, filler adjectives, and corporate sign-offs.
+
+You push back: *"Never write emails like that for me. Keep replies brief, plain, and warm, and drop the tables completely."*
+
+In an ordinary AI chat, one of two things happens. Either the model forgets that correction as soon as you open a new thread, or it saves a vague auto-summary inside a proprietary settings panel: *"User prefers short emails."* Three weeks later, that compressed paraphrase mutates into clipped, rude drafts because the system forgot *why* you wanted brevity and *where* warmth still mattered.
+
+Khudi stops that quiet drift with one simple architectural choice: **your words and the AI's interpretation are stored side by side and never blended together.**
+
+## Two Voices on One Page
+
+When your AI logs a correction, decision, or preference using `khudi append`, the entry inside `log.md` looks like this:
+
+```markdown
+### 2026-09-14-new-math-new-art · Question stale frames before polishing them
+meta: taste · task: global, building-tools, research-intel · scope: global · lanes: all · tags: craft, taste, curiosity, correction · people: — · status: active
+by: builder-agent · source: chat turn 19 · supersedes: —
+
+> "We need new math, like we need new art, like we need new gods" — User
+**Context:** Originated while building a reusable starter architecture across local projects.
+**Call:** Step back and question cramped assumptions before spending a week polishing a derivative wrapper.
+**Why:** Worked miss: two sessions were spent tuning a complex template when one fresh structure solved the real pain in an hour.
+**Roads not taken:** Adding configuration knobs on top of a rigid starter kit just because that is what existing tools do.
+**Watch for:** Novelty for its own sake when a boring, battle-tested Unix or stdlib tool already fits the job.
+**Wisdom:** Originality at the premise, radical simplicity in execution.
+**Limits:** Applies when existing tools feel tired; never invent custom plumbing where standard SQLite or plain Markdown already wins.
+**Counterexample:** Standard SQLite FTS5 for `khudi hydrate` instead of rolling a bespoke retrieval engine from scratch.
+**Read:** *Builder-agent's read, interpretation, not the user's words.* Tension to watch: user has high appetite for fresh first-principles designs, yet rejects unnecessary complexity the moment a simpler 80/20 exists.
+```
+
+Look closely at the boundary inside that entry:
+
+* **Your voice (`>`, `Call`, `Why`, `Roads not taken`, `Watch for`, `Wisdom`):** records what you actually said, what you chose, and what you explicitly rejected.
+* **The agent's voice (`Read:`):** is explicitly italicised and tagged as an interpretation. If a future model misreads the nuance, your verbatim quote and reasoning sit right above it to correct the record.
+* **Guardrails (`Limits:` and `Counterexample:`):** stop a useful preference from hardening into mindless dogma by stating where the rule ends and naming a real exception.
+
+## How Three Tiers Keep Your Prompt Sharp
+
+If every memory file were stuffed straight into every prompt, your AI would drown in noise by Month 2. Instead, Khudi organises your brain into three calm Markdown tiers inside `~/.khudi/profiles/<name>/brain/`:
+
+| Tier | File | Size Limit | When loaded | Purpose |
+| :--- | :--- | :--- | :--- | :--- |
+| **L2** | `log.md` | Unbounded | Retrieved on demand via `khudi hydrate` | Append-only record of every decision, correction, taste, and locked rule (`meta: rule`). |
+| **L1** | `playbooks.md` | Up to 20 lines per task | Before acting inside that task | Crisp task-level guidance for `drafting-comms`, `building-tools`, `money-purchases`, and more. |
+| **L0** | `WISDOM.md` | Up to 15 principles | Always, before planning | Your cross-cutting north star, with `From:`, `Limits:`, and `Counterexample:`. |
+
+Every line in `WISDOM.md`, `playbooks.md`, and `index.md` **must cite at least one entry ID** from `log.md`, such as `(from: 2026-09-14-new-math-new-art)`. Nothing floats in L0 or L1 as ungrounded opinion, and `khudi lint` checks those caps and citations automatically.
+
+## Keeping Rules in the Right Project (`scope:`)
+
+Not every rule you make in one codebase belongs everywhere else. If you tell an AI to use a specific test runner inside `acme-api`, you do not want that instruction firing when you open a personal research folder next morning.
+
+Every entry carries two safeguards:
+
+* **`scope: global`** marks tastes and principles that travel with you everywhere (such as British English or draft-before-send).
+* **`scope: repo/<name>`** marks decisions born inside a specific project, paired with a short **`**Context:**`** line explaining what you were building.
+
+When `khudi hydrate` retrieves results across workspaces, matching-repo entries stay clean and natural, while entries borrowed from *another* repository are visibly badged (for example `[from other workspace: repo/acme-api]`) so your agent can draw inspiration without blindly forcing yesterday's project rules onto today's work.
+
+## Changing Your Mind Without Erasing History
+
+People grow, and a good rule this autumn might become too rigid next spring. In Khudi, you never silently delete or rewrite an entry inside `log.md`. Instead:
+
+1. `khudi append` writes every new entry atomically under exclusive file locking (`flock`) so parallel chats never corrupt the file.
+2. When you overrule an earlier preference, your AI appends a fresh entry with `supersedes: <old-id>` and flips *only* the old entry's `status: active` line to `status: superseded`.
+3. SQLite FTS5 indexing automatically drops superseded entries from active recall while preserving the full paper trail on disk, and `khudi lint` verifies a SHA-256 baseline so earlier entries stay intact.
+
+To see your own Two-Voice entries rendered side by side, run `khudi ui` and open `http://127.0.0.1:8420/wisdoms/`. You will see your words in one column, the agent's read next to them, and the current lint health in one place.
+
+By the end of your first week, `log.md` will hold half a dozen small calls and corrections. Turning those scattered notes into concise, reliable habits is the job of Dreaming, covered next in [Chapter 04 · End of Week 1: Dreaming & Self-Correction](04-dreaming-and-reflection.md).
