@@ -3,7 +3,7 @@
   "name": "io.github.dsqstudio/khudi",
   "title": "Khudi",
   "description": "Agnostic recursive self-alignment harness: local Markdown wisdoms, SQLite FTS5 & Codex MCP.",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "websiteUrl": "https://dsqstudio.github.io/khudi/",
   "repository": {
     "url": "https://github.com/dsqstudio/khudi",
@@ -13,7 +13,7 @@
     {
       "registryType": "pypi",
       "identifier": "khudi",
-      "version": "0.5.1",
+      "version": "0.5.2",
       "transport": {
         "type": "stdio"
       }

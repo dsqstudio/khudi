@@ -4,7 +4,7 @@
   <img src="assets/khudi-hero.png" alt="khudi. Agnostic recursive self alignment harness." style="max-width: 100%; border-radius: 10px;" />
 </p>
 
-*Agnostic recursive self-alignment harness. Built by [DSQ Studio](https://github.com/dsqstudio), licensed under MPL-2.0.*
+*Agnostic recursive self-alignment harness. Built by [dsq.studio](https://dsq.studio), licensed under MPL-2.0.*
 
 Khudi turns your AI workflow into a local system you own. It works across any agentic tool or model and steadily aligns to you. Under the hood it stays lean: a Python standard-library CLI and MCP server, a local SQLite FTS5 search index (with an extensible store interface for future vector backends), a local relationship graph (`khudi codex`), and structured skills.
 
@@ -19,10 +19,10 @@ Your agent reads `AGENTS.md`, checks your environment, runs `./khudi init`, sync
 Or run it directly in your terminal:
 
 ```bash
-git clone https://github.com/dsqstudio/khudi.git && cd khudi
-./khudi init
-./khudi codex init   # optional: local relationship, room, and intro-path graph
-./khudi ui           # opens /, /codex/, and /social/ locally
+uv tool install khudi && khudi init --focus both
+# Or clone locally: git clone https://github.com/dsqstudio/khudi.git && cd khudi && ./khudi init
+khudi codex init   # optional: local relationship, room, and intro-path graph
+khudi ui           # opens /, /codex/, and /social/ locally
 ```
 
 > **Requirements & restrictions:** Khudi needs an **agentic environment with local file and terminal access** (Claude Code, Cursor, Antigravity, Codex, T3 Code, Hermes, OpenClaw, Rakazo, or Claude Desktop with MCP) and Python 3.9+. It does not run inside a plain browser-only chat window that cannot touch local files.

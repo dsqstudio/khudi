@@ -1,10 +1,44 @@
 """Safe git-based update checker & applier for Khudi Layer 1 (never touches user brain/)."""
 from __future__ import annotations
 
+import json
+import re
 import subprocess
+import urllib.error
+import urllib.request
 from pathlib import Path
 
+from . import __version__
 from .config import REPO_ROOT
+
+
+def _ver_tuple(ver: str) -> tuple[int, ...]:
+    nums = [int(x) for x in re.findall(r"\d+", ver)]
+    return tuple(nums[:3]) if nums else (0,)
+
+
+def _check_pypi_update(timeout: int = 3) -> dict:
+    try:
+        req = urllib.request.Request(
+            "https://pypi.org/pypi/khudi/json",
+            headers={"User-Agent": f"khudi/{__version__} (+https://dsq.studio)"},
+        )
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        latest = str((data.get("info") or {}).get("version") or "").strip()
+        if not latest:
+            return {"status": "offline", "behind": 0, "commits": [], "detail": "PyPI metadata unavailable"}
+        if _ver_tuple(latest) > _ver_tuple(__version__):
+            return {
+                "status": "update-available",
+                "behind": 1,
+                "commits": [f"khudi {latest} on PyPI (installed: {__version__})"],
+                "upstream": "PyPI",
+                "detail": f"khudi {latest} available on PyPI (installed: {__version__})",
+            }
+        return {"status": "up-to-date", "behind": 0, "commits": [], "upstream": "PyPI", "detail": f"up to date ({__version__})"}
+    except (OSError, ValueError, urllib.error.URLError) as e:
+        return {"status": "offline", "behind": 0, "commits": [], "detail": f"PyPI check skipped ({e})"}
 
 
 def _git(args: list[str], cwd: Path, *, timeout: int = 5) -> subprocess.CompletedProcess[str]:
@@ -33,9 +67,9 @@ def check_update(repo_root: Path | None = None, *, fetch: bool = True, timeout: 
     try:
         inside = _git(["rev-parse", "--is-inside-work-tree"], repo, timeout=timeout)
     except (OSError, subprocess.TimeoutExpired):
-        return {"status": "not-git", "behind": 0, "commits": [], "detail": "git unavailable"}
+        return _check_pypi_update(timeout=timeout) if fetch else {"status": "not-git", "behind": 0, "commits": [], "detail": "git unavailable"}
     if inside.returncode != 0 or inside.stdout.strip() != "true":
-        return {"status": "not-git", "behind": 0, "commits": [], "detail": "not a git checkout"}
+        return _check_pypi_update(timeout=timeout) if fetch else {"status": "not-git", "behind": 0, "commits": [], "detail": "not a git checkout"}
 
     has_origin = _git(["remote", "get-url", "origin"], repo, timeout=timeout)
     if has_origin.returncode != 0:
@@ -76,6 +110,8 @@ def check_update(repo_root: Path | None = None, *, fetch: bool = True, timeout: 
 def apply_update(repo_root: Path | None = None, *, timeout: int = 15) -> tuple[int, str]:
     """Fast-forward Layer 1 repo files cleanly. Refuses on dirty worktree; never touches brain/."""
     repo = (repo_root or REPO_ROOT).resolve()
+    if not (repo / ".git").exists():
+        return 1, "installed from package rather than git: run `uv tool upgrade khudi` or `pip install -U khudi` (brain/ untouched)"
     dirty = _git(["status", "--porcelain"], repo, timeout=timeout)
     if dirty.returncode != 0:
         return 1, "error: could not check git working tree"

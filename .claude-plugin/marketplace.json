@@ -1,18 +1,18 @@
 {
   "name": "dsqstudio-khudi",
   "owner": {
-    "name": "DSQ Studio",
-    "url": "https://github.com/dsqstudio"
+    "name": "dsq.studio",
+    "url": "https://dsq.studio"
   },
   "metadata": {
-    "description": "Official DSQ Studio marketplace for Khudi recursive self-alignment skills and MCP tools."
+    "description": "Official dsq.studio marketplace for Khudi recursive self-alignment skills and MCP tools."
   },
   "plugins": [
     {
       "name": "khudi",
-      "source": "./plugin",
+      "source": "./",
       "description": "Agnostic recursive self-alignment harness: Two-Voice Markdown memory, SQLite FTS5 hydration, Social Codex, Consensus research, and Pack/Tool building.",
-      "version": "0.5.1",
+      "version": "0.5.2",
       "category": "productivity",
       "homepage": "https://dsqstudio.github.io/khudi/",
       "keywords": [

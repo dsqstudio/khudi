@@ -21,13 +21,65 @@ def _format_update_message(res: dict) -> dict:
     if out.get("status") == "update-available" and int(out.get("behind", 0)) > 0:
         upstream = out.get("upstream", "origin/main")
         behind = int(out["behind"])
-        out["message"] = (
-            f"[khudi] Update available ({behind} commit(s) behind {upstream}) "
-            "— tell the user what changed and ask before running ./khudi update --apply."
-        )
+        if upstream == "PyPI":
+            detail = out.get("detail") or "newer release on PyPI"
+            out["message"] = (
+                f"[khudi] Update available ({detail}) "
+                "— tell the user what changed and ask before running uv tool upgrade khudi (or pip install -U khudi)."
+            )
+        else:
+            out["message"] = (
+                f"[khudi] Update available ({behind} commit(s) behind {upstream}) "
+                "— tell the user what changed and ask before running ./khudi update --apply."
+            )
     else:
         out["message"] = ""
     return out
+
+
+def onboarding_status(brain_dir: Path) -> dict:
+    """Detect whether first-time setup or Day-0 onboarding still needs to run."""
+    if not brain_dir.is_dir() or not (brain_dir / "log.md").is_file():
+        return {
+            "due": True,
+            "stage": "uninitialised",
+            "message": (
+                "[khudi] First-time setup: no local Khudi brain exists yet — warmly offer the 60-second onboarding "
+                "(khudi-onboarding / packs/onboarding/SKILL.md): ask work/personal/both focus, run khudi init --focus <mode>, "
+                "ask permission to scan local histories for Day-0 Seed Dreaming, and show how to nudge Memory, Social Codex, "
+                "Pack Building, and Consensus Research."
+            ),
+        }
+
+    log_txt = (brain_dir / "log.md").read_text(encoding="utf-8", errors="replace")
+    real_entries = 0
+    for eid, _, lines in parse_entries(log_txt):
+        if not eid or eid.startswith("2026-01-01-starter-"):
+            continue
+        m = parse_meta(lines)
+        if m and m.get("status") == "superseded":
+            continue
+        real_entries += 1
+
+    has_real_dream = False
+    dreams_file = brain_dir / "dreams.md"
+    if dreams_file.is_file():
+        for d in DREAM_HEAD_RE.findall(dreams_file.read_text(encoding="utf-8", errors="replace")):
+            if d != "2026-01-01":
+                has_real_dream = True
+                break
+
+    if real_entries == 0 and not has_real_dream:
+        return {
+            "due": True,
+            "stage": "starter-only",
+            "message": (
+                "[khudi] Day-0 onboarding ready (only starter defaults exist) — offer to ask work/personal/both focus, "
+                "check local histories with permission (khudi import --discover), and capture their first 3 preferences "
+                "via khudi-onboarding (packs/onboarding/SKILL.md)."
+            ),
+        }
+    return {"due": False, "stage": "complete", "message": ""}
 
 
 def dreaming_status(
@@ -191,8 +243,11 @@ def collect_nudges(
     repo_root: Path | None = None,
     allow_network: bool = True,
 ) -> list[str]:
-    """Collect active pull-based Dreaming, Backup, and Update nudges for hydrated context."""
+    """Collect active pull-based Onboarding, Dreaming, Backup, and Update nudges for hydrated context."""
     notes: list[str] = []
+    ob = onboarding_status(brain_dir)
+    if ob.get("message"):
+        notes.append(ob["message"])
     if brain_dir.is_dir():
         dr = dreaming_status(brain_dir)
         if dr.get("message"):

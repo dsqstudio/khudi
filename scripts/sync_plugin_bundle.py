@@ -67,7 +67,7 @@ def sync_plugin_dir() -> Path:
             "and weekly backup nudges across AI harnesses."
         ),
         "logo": "assets/khudi-icon.png",
-        "author": {"name": "DSQ Studio", "url": "https://github.com/dsqstudio"},
+        "author": {"name": "dsq.studio", "url": "https://dsq.studio"},
         "homepage": "https://dsqstudio.github.io/khudi/",
         "repository": "https://github.com/dsqstudio/khudi",
         "suggestedPrompts": [
@@ -96,7 +96,8 @@ def sync_plugin_dir() -> Path:
 
     plugin_readme = (
         "# Khudi Plugin Bundle\n\n"
-        "Agnostic recursive self-alignment harness by DSQ Studio (MPL-2.0).\n\n"
+        "Agnostic recursive self-alignment harness by dsq.studio (MPL-2.0).\n\n"
+        "- **Install on Claude Code 2.1.275+:** `/plugin install khudi --marketplace dsqstudio/khudi`\n"
         "- **MCP Server:** runs locally via `uvx khudi mcp` (`khudi_hydrate`, `khudi_append`, `khudi_lint`).\n"
         "- **Storage:** plain Markdown and local SQLite in `~/.khudi/`.\n"
         "- **Docs:** https://dsqstudio.github.io/khudi/\n"

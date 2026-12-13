@@ -103,6 +103,12 @@ def handle_tool_call(
         effective_q = build_turn_query(query, sess) if sess_key else query
         disabled = {d.removeprefix("khudi-") for d in (prof_cfg.get("disabled_skills") or ())}
         skill_dirs = [data_root() / p for p in prof_cfg.get("skill_packs", ["agent", "packs"]) if (data_root() / p).is_dir()]
+        if not brain_dir.is_dir():
+            nudges = collect_nudges(brain_dir)
+            msg = f"No Khudi brain initialised yet at {brain_dir}.\n"
+            if nudges:
+                msg += "\n" + "\n".join(nudges) + "\n"
+            return msg, False
         store = SQLiteFTSStore(db_path)
         try:
             sync_from_brain(store, brain_dir, skill_dirs=skill_dirs)

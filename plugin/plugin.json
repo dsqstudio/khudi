@@ -1,12 +1,12 @@
 {
   "name": "khudi",
   "displayName": "Khudi \u2014 Agnostic Recursive Self-Alignment Harness",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Local Markdown-first memory (L0/L1/L2), SQLite FTS5 hydration, Dreaming self-reflection, Social Codex graph, Consensus research, and weekly backup nudges across AI harnesses.",
   "logo": "assets/khudi-icon.png",
   "author": {
-    "name": "DSQ Studio",
-    "url": "https://github.com/dsqstudio"
+    "name": "dsq.studio",
+    "url": "https://dsq.studio"
   },
   "homepage": "https://dsqstudio.github.io/khudi/",
   "repository": "https://github.com/dsqstudio/khudi",

@@ -6,15 +6,20 @@
 <p align="center">
   <strong>Agnostic recursive self-alignment harness.</strong><br/>
   It turns your AI workflow into a system you own that works with any tool or model and steadily aligns to you.<br/>
-  Built by <a href="https://github.com/dsqstudio">DSQ Studio</a>.
+  Built by <a href="https://dsq.studio">dsq.studio</a> (<a href="https://github.com/dsqstudio">GitHub</a>).
 </p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MPL--2.0-C2593F?style=flat-square" alt="MPL-2.0 License"></a>
   <a href="https://pypi.org/project/khudi/"><img src="https://img.shields.io/pypi/v/khudi?color=2b4162&style=flat-square" alt="PyPI version"></a>
+  <a href="https://registry.modelcontextprotocol.io/v0/servers?search=khudi"><img src="https://img.shields.io/badge/MCP%20Registry-io.github.dsqstudio%2Fkhudi-C89B54?style=flat-square" alt="Official MCP Registry"></a>
   <img src="https://img.shields.io/badge/python-3.9%2B%20stdlib%20only-1b2638?style=flat-square" alt="Python 3 stdlib only">
   <img src="https://img.shields.io/badge/dependencies-zero-C89B54?style=flat-square" alt="Zero external dependencies">
   <a href="https://dsqstudio.github.io/khudi/"><img src="https://img.shields.io/badge/docs-khudi%20book-2b4162?style=flat-square" alt="Khudi Docs"></a>
+</p>
+
+<p align="center">
+  <a href="https://glama.ai/mcp/servers/dsqstudio/khudi"><img src="https://glama.ai/mcp/servers/dsqstudio/khudi/badge" alt="Khudi MCP Server on Glama" height="60" /></a>
 </p>
 
 <p align="center">
@@ -35,18 +40,23 @@ Paste this into any agentic tool on your machine:
 
 > **Clone `https://github.com/dsqstudio/khudi`, inspect it carefully and see how it will work for me. If it works for my environment and will help, set it up for me.**
 
-Or install in one line via [`uvx`](https://docs.astral.sh/uv/) / plugin marketplaces:
+Or install in seconds with zero manual setup (`uv tool` puts `khudi` on your `$PATH`, `pip install khudi` works without `uv`, or clone directly):
 
 ```bash
-# Option A · Clone & initialize (choose work, personal, or both focus)
-git clone https://github.com/dsqstudio/khudi.git && cd khudi
-./khudi init --focus both    # or --focus work / --focus personal
+# Option A · Global zero-clone install (keeps `khudi` binary on your $PATH)
+uv tool install khudi && khudi init --focus both    # or --focus work / --focus personal
+# Without uv: pip install khudi && khudi init --focus both
 
-# Option B · Claude Code Marketplace, Agent Skills (skills.sh), or standalone MCP
-claude plugin marketplace add dsqstudio/khudi
-npx skills add dsqstudio/khudi
-uvx khudi init --focus both
+# Option B · Plugin Marketplaces & Agent Skills (skills.sh)
+/plugin install khudi --marketplace dsqstudio/khudi   # Claude Code 2.1.275+ (1-step)
+npx skills add dsqstudio/khudi                        # Open Agent Skills directory
+
+# Option C · Clone locally (tracks git updates via `./khudi update`)
+git clone https://github.com/dsqstudio/khudi.git && cd khudi
+./khudi init --focus both
 ```
+
+Even if you install purely as a plugin without using the prompt above, Khudi's first-run nudge (`[khudi] First-time setup`) automatically prompts your AI to walk you through 60-second onboarding on your first turn so you feel real alignment from Day 0.
 
 Check health, review upstream improvements, or open your local Web Hub (Wisdoms + Codex) anytime:
 
@@ -191,4 +201,4 @@ flowchart TB
 
 ---
 
-Open-sourced under [MPL-2.0](LICENSE) by **DSQ Studio**, an independent research studio.
+Open-sourced under [MPL-2.0](LICENSE) by **dsq.studio** (<a href="https://dsq.studio">dsq.studio</a>), an independent research studio.

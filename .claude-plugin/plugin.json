@@ -1,10 +1,10 @@
 {
   "name": "khudi",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Agnostic recursive self-alignment harness: Two-Voice Markdown wisdoms, SQLite FTS5 hydration, Dreaming, Social Codex, Consensus research, and weekly backup nudges.",
   "author": {
-    "name": "DSQ Studio",
-    "url": "https://github.com/dsqstudio"
+    "name": "dsq.studio",
+    "url": "https://dsq.studio"
   },
   "homepage": "https://dsqstudio.github.io/khudi/",
   "repository": "https://github.com/dsqstudio/khudi",

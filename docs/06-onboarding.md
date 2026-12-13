@@ -7,12 +7,23 @@ Already inside an agentic tool with local file and terminal access (Claude Code,
 
 Your agent inspects the repository, checks Python 3.9+ and your installed tools, asks whether you want Khudi focused for **work**, **personal life**, or **both**, runs `./khudi init --focus ...`, verifies `./khudi doctor`, walks through onboarding (`packs/onboarding/SKILL.md`), and teaches you how to nudge **Memory**, **Social Codex**, **Pack/Tool Generation**, and **Consensus Research**. Plain browser-only chat windows without local file or terminal access cannot run Khudi directly.
 
-## Option 2: Two Lines in Your Terminal (or `uvx`)
+## Option 2: Zero-Clone Install (`uv tool` / `pip`), Plugin Marketplaces, or `git clone`
 
 ```bash
+# Global zero-clone install (keeps `khudi` binary on your $PATH)
+uv tool install khudi && khudi init --focus both   # or --focus work / --focus personal
+# Without uv: pip install khudi && khudi init --focus both
+
+# Claude Code 2.1.275+ (1-step plugin install) or Agent Skills (skills.sh)
+/plugin install khudi --marketplace dsqstudio/khudi
+npx skills add dsqstudio/khudi
+
+# Or clone directly
 git clone https://github.com/dsqstudio/khudi.git && cd khudi
-./khudi init --focus both    # or --focus work / --focus personal
+./khudi init --focus both
 ```
+
+Even if you install purely as a plugin, `[khudi] First-time setup` triggers automatically on your first hydrated turn so your agent offers the 60-second onboarding straight away instead of waiting passively.
 
 Check your environment or pull upstream updates anytime:
 
@@ -63,14 +74,14 @@ You do not have to wait a week to feel aligned. Check which local AI transcripts
 This writes `import-staging.md` inside your `brain/` folder with secrets and contact details scrubbed. Ask your agent to run an immediate **Day-0 Seed Dreaming** pass (`agent/dreaming/SKILL.md`) over it.
 
 ## Connect MCP (`khudi mcp`)
-Point any MCP-capable client (Claude Desktop, Claude Code, Cursor, Codex, Antigravity, Rakazo) at:
+Point any MCP-capable client (Claude Desktop, Claude Code, Cursor, Codex, Antigravity, Rakazo) at zero-clone `uvx` (or `"command": "khudi"` if installed via `uv tool install khudi` / `pip install khudi`):
 
 ```json
 {
   "mcpServers": {
     "khudi": {
-      "command": "/path/to/khudi/khudi",
-      "args": ["mcp"]
+      "command": "uvx",
+      "args": ["khudi", "mcp"]
     }
   }
 }

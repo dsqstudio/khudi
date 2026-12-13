@@ -119,5 +119,18 @@
     }
     requestAnimationFrame(frame);
   }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount); else mount();
+  function setFavicon() {
+    var script = document.querySelector('script[src*="khudi-light.js"]');
+    if (!script) return;
+    var href = new URL("../assets/khudi-icon.png", script.src).href;
+    document.querySelectorAll('link[rel="icon"], link[rel="shortcut icon"]').forEach(function (el) {
+      el.href = href;
+      el.type = "image/png";
+    });
+  }
+  function boot() {
+    setFavicon();
+    mount();
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();

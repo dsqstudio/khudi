@@ -14,7 +14,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
 from khudilib.harnesses import HARNESSES, sync_skills_to_harnesses  # noqa: E402
-from khudilib.nudges import backup_status, cached_update_status, dreaming_status  # noqa: E402
+from khudilib.nudges import backup_status, cached_update_status, dreaming_status, onboarding_status  # noqa: E402
 
 
 class TestNudgesAndHooks(unittest.TestCase):
@@ -227,6 +227,39 @@ class TestNudgesAndHooks(unittest.TestCase):
                     os.environ.pop("KHUDI_HOME", None)
                 else:
                     os.environ["KHUDI_HOME"] = old_kh
+
+    def test_onboarding_status_uninitialised_starter_and_complete(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="khudi-ob-") as tmp:
+            brain = Path(tmp) / "brain"
+            o0 = onboarding_status(brain)
+            self.assertTrue(o0["due"])
+            self.assertEqual(o0["stage"], "uninitialised")
+            self.assertIn("[khudi] First-time setup", o0["message"])
+
+            brain.mkdir()
+            (brain / "dreams.md").write_text("# Dreams\n\n## 2026-01-01 · Starter Seed\n- init\n", encoding="utf-8")
+            (brain / "log.md").write_text(
+                "# Log\n\n### 2026-01-01-starter-one · Starter\n"
+                "meta: rule · task: global · lanes: all · tags: starter · people: — · status: active\n"
+                "by: khudi · source: starter · supersedes: —\n\n"
+                "quote: house text\n**Call:** starter.\n**Read:** *House text.*\n",
+                encoding="utf-8",
+            )
+            o1 = onboarding_status(brain)
+            self.assertTrue(o1["due"])
+            self.assertEqual(o1["stage"], "starter-only")
+            self.assertIn("[khudi] Day-0 onboarding ready", o1["message"])
+
+            with (brain / "log.md").open("a", encoding="utf-8") as fh:
+                fh.write(
+                    "\n### 2026-12-13-focus-work · Keep focus on work\n"
+                    "meta: decision · task: global · lanes: all · tags: focus · people: — · status: active\n"
+                    'by: tester · source: chat · supersedes: —\n\n> "Focus on work" — User\n'
+                    "**Call:** Run work focus.\n**Read:** *Tester's read, interpretation.*\n"
+                )
+            o2 = onboarding_status(brain)
+            self.assertFalse(o2["due"])
+            self.assertEqual(o2["stage"], "complete")
 
 
 if __name__ == "__main__":
