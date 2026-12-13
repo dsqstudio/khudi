@@ -27,8 +27,29 @@ def sync_plugin_dir() -> Path:
     assets_dst.mkdir(parents=True, exist_ok=True)
     rules_dst.mkdir(parents=True, exist_ok=True)
 
+    skill_dirs: list[str] = []
     for _, src_dir in collect_skill_folders(["agent", "packs"]):
         shutil.copytree(src_dir, skills_dst / src_dir.name)
+        skill_dirs.append(f"./plugin/skills/{src_dir.name}")
+
+    for manifest_rel in (
+        Path(".grok-plugin/plugin.json"),
+        Path(".claude-plugin/plugin.json"),
+        Path(".cursor-plugin/plugin.json"),
+    ):
+        mp = REPO_ROOT / manifest_rel
+        if mp.is_file():
+            data = json.loads(mp.read_text(encoding="utf-8"))
+            data["version"] = __version__
+            data["skills"] = skill_dirs
+            mp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+    mkt = REPO_ROOT / ".claude-plugin" / "marketplace.json"
+    if mkt.is_file():
+        mdata = json.loads(mkt.read_text(encoding="utf-8"))
+        for p in mdata.get("plugins", []):
+            p["version"] = __version__
+        mkt.write_text(json.dumps(mdata, indent=2) + "\n", encoding="utf-8")
 
     shutil.copy2(REPO_ROOT / "assets" / "logo.svg", assets_dst / "logo.svg")
 

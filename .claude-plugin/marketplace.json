@@ -12,10 +12,16 @@
       "name": "khudi",
       "source": "./plugin",
       "description": "Agnostic recursive self-alignment harness: Two-Voice Markdown memory, SQLite FTS5 hydration, Social Codex, Consensus research, and Pack/Tool building.",
-      "version": "0.5.0",
+      "version": "0.5.1",
       "category": "productivity",
       "homepage": "https://dsqstudio.github.io/khudi/",
-      "keywords": ["khudi", "wisdoms", "codex", "consensus", "mcp"]
+      "keywords": [
+        "khudi",
+        "wisdoms",
+        "codex",
+        "consensus",
+        "mcp"
+      ]
     }
   ]
 }

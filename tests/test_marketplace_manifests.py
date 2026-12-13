@@ -75,6 +75,8 @@ class TestMarketplaceAndFocus(unittest.TestCase):
         for bmd in bundle_skills:
             orig = src_skills[bmd.parent.name] / "SKILL.md"
             self.assertEqual(bmd.read_bytes(), orig.read_bytes(), msg=f"Drift in {bmd}")
+        self.assertEqual(len(parsed[".grok-plugin/plugin.json"]["skills"]), len(src_skills))
+        self.assertEqual(parsed[".claude-plugin/plugin.json"]["version"], __version__)
 
     def test_focus_modes_toggle_layers_and_remove_stale_links(self) -> None:
         with tempfile.TemporaryDirectory(prefix="khudi-focus-") as tmp:

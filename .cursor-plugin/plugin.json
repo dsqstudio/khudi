@@ -1,6 +1,6 @@
 {
   "name": "khudi",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Agnostic recursive self-alignment harness: Two-Voice Markdown memory, SQLite FTS5 hydration, Social Codex, Consensus research, and Pack/Tool craft.",
   "author": {
     "name": "DSQ Studio",
@@ -10,6 +10,24 @@
   "repository": "https://github.com/dsqstudio/khudi",
   "license": "MPL-2.0",
   "logo": "./assets/logo.svg",
-  "skills": "./plugin/skills/",
+  "skills": [
+    "./plugin/skills/bench-collaboration",
+    "./plugin/skills/clear-writing",
+    "./plugin/skills/dreaming",
+    "./plugin/skills/hub-dataviz",
+    "./plugin/skills/make-the-tool",
+    "./plugin/skills/smart-recall",
+    "./plugin/skills/two-voice-wisdoms",
+    "./plugin/skills/verify-first",
+    "./plugin/skills/calm-attention",
+    "./plugin/skills/codex",
+    "./plugin/skills/consensus-research",
+    "./plugin/skills/groceries-and-meals",
+    "./plugin/skills/onboarding",
+    "./plugin/skills/own-your-tech",
+    "./plugin/skills/pack-authoring",
+    "./plugin/skills/smart-shopper",
+    "./plugin/skills/starter-wisdoms"
+  ],
   "mcpServers": "./.mcp.json"
 }
