@@ -6,6 +6,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -42,6 +43,7 @@ from .people import (
 )
 from .config import ConfigError, config_path, data_root, enabled_layers, resolve_paths, save_profile_config
 from .core import STARTER_PREFIX, build_core, core_digest, topic_text
+from . import evals as ev
 from .curate import curate
 from .doctor import run_doctor
 from .harnesses import sync_skills_to_harnesses
@@ -570,6 +572,82 @@ def cmd_update(args: argparse.Namespace) -> int:
     return 0
 
 
+def _count(text: str) -> int:
+    if not text.isdigit() or not 1 <= int(text) <= 20:
+        raise argparse.ArgumentTypeError("use a number from 1 to 20")
+    return int(text)
+
+
+def _layer_eval(args: argparse.Namespace, brain_dir: Path) -> int:
+    known = None if Path(args.path).expanduser().is_dir() else resolve_layer(args.path)
+    if known is None and not Path(args.path).expanduser().is_dir():
+        raise LayerError(f"no layer or folder called {args.path}. See `khudi layer list`")
+    folder = Path(known["path"] if known else args.path).expanduser().resolve()
+    cases = ev.layer_cases(folder)
+    own = ev.own_skills(cases, brain_dir) if args.mine else {}
+    if args.mine:
+        if not own:
+            skills = sorted({c.skill for c in cases}) or ["<skill>"]
+            raise LayerError(f"you have no version of your own yet. Start with: cp -r {ev.layer_skill_root(folder) / skills[0]} {brain_dir / 'skills' / skills[0]}")
+        cases = [c for c in cases if c.skill in own]
+        have = {(c.skill, c.name) for c in cases}
+        cases += [c for d in own.values() for c in ev.load_cases(d) if (c.skill, c.name) not in have]
+    every = len(cases)
+    if args.case:
+        cases = [c for c in cases if c.name in args.case]
+    if not cases:
+        raise LayerError("no cases to run. Add them in skills/<name>/evals/evals.json")
+
+    bench = None
+    if args.go:
+        app = ev.pick_app(args.app)
+        print(f"Asking {ev.APPS[app].name}. This takes a few minutes.")
+        show = lambda r: print(f"  {r['case']}, {'your version' if r['arm'] == 'mine' else r['arm'] + ' the layer'}, run {r['run']}: {r.get('error') or ev.of([r['passed'], r['total']])}", flush=True)  # noqa: E731
+        bench = ev.run_evals(folder, cases, app=app, model=args.model, judge_model=args.judge_model, runs=args.runs, own=own, complete=len(cases) == every, jobs=args.jobs, progress=show)
+        rec = bench["record"]
+        print(f"\n{'case':<28}{'without':>12}{'with':>12}{'yours':>12}" if own else f"\n{'case':<28}{'without':>12}{'with':>12}")
+        for c in [*rec["cases"], {"name": "all", **{k: rec[k] for k in ("without", "with", "mine") if k in rec}}]:
+            print(f"{c['name']:<28}" + "".join(f"{ev.of(c[k]):>12}" for k in ("without", "with", "mine") if k in c))
+        if rec["rules"][1]:
+            print(f"keeps to its own rules: {ev.of(rec['rules'])}")
+        for arm, missed in bench["missed"].items():
+            print(f"\nStill failing {'in your version' if arm == 'mine' else 'with the layer'}:")
+            for line in missed[:8]:
+                print(f"  {line}")
+        if bench["errors"]:
+            print(f"\n{len(bench['errors'])} did not finish, so this run cannot be recorded:")
+            for line in bench["errors"][:5]:
+                print(f"  {line}")
+        cost = f" Cost at list price: ${rec['cost_usd']:.2f}." if rec["cost_usd"] is not None else ""
+        print(f"\nEvery answer and grade, only on this computer: {bench['folder']}.{cost}")
+    if args.record:
+        if known and known["kind"] != "local":
+            raise LayerError("this is a copy of someone else's layer. Record results in your own folder of it")
+        bench = bench or ev.last_run(folder)
+        if not bench:
+            raise LayerError("nothing to record yet. Run it with --go first")
+        origin = subprocess.run(["git", "-C", str(folder), "remote", "get-url", "origin"], capture_output=True, text=True).stdout.strip()
+        m = re.search(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?$", origin)
+        print(f"recorded in {ev.record(folder, bench, m.group(1) if m else '.')}. Only scores were written.")
+    elif args.go and bench["complete"] and not (known and known["kind"] != "local"):
+        print(f"To show this result in the README: khudi layer eval {args.path} --record")
+    if not args.go and not args.record:
+        app = ev.pick_app(args.app)
+        arms = 3 if own else 2
+        n = len(cases) * args.runs * arms
+        print(f"{len(cases)} case(s), {args.runs} run(s) each, without the layer and with it{', and with your own version' if own else ''}:")
+        for c in cases:
+            print(f"  {c.name}: {' '.join(c.prompt.split())[:90]}")
+        paid = [r for r in ev.load_results(folder) if r.get("cost_usd")]
+        cost = f" The recorded run with {paid[-1]['model']} cost ${paid[-1]['cost_usd']:.2f} at list price." if paid else ""
+        print(f"\nThat is {n} answers and up to {n} gradings from {ev.APPS[app].name}, on your own account.{cost}")
+        if not ev.APPS[app].clean:
+            print("This app also loads your own rules and skills, so the result will say so.")
+        print("The AI works in a temporary folder and runs this layer's tools. Read the layer first if it is not yours.")
+        print("Add --go to start, or --go --runs 1 for a quick look.")
+    return 1 if args.go and bench["errors"] else 0
+
+
 def cmd_layer(args: argparse.Namespace) -> int:
     _, brain_dir, _, _ = resolve_paths(getattr(args, "profile", None), getattr(args, "dir", None))
     subcmd = args.layer_cmd
@@ -652,6 +730,9 @@ def cmd_layer(args: argparse.Namespace) -> int:
             print("\nKhudi cannot know every private detail. Read the files for names, places, and stories before you publish.")
             print("The checks pass." if results_ok else "Not ready to share yet.")
             return 0 if results_ok else 1
+
+        if subcmd == "eval":
+            return _layer_eval(args, brain_dir)
 
         if subcmd == "find":
             found = find_layers(args.words)
@@ -1296,6 +1377,19 @@ def build_parser() -> argparse.ArgumentParser:
     add_layer_common(l_chk)
     l_chk.add_argument("path", nargs="?", default=".", help="Layer folder (default: here)")
     l_chk.add_argument("--no-tests", action="store_true", help="Do not run the layer's tests")
+
+    l_ev = lay_sub.add_parser("eval", help="Test a layer's skills with a real AI, with and without the layer. Looks first, runs with --go")
+    add_layer_common(l_ev)
+    l_ev.add_argument("path", nargs="?", default=".", help="Layer name or folder (default: here)")
+    l_ev.add_argument("--go", action="store_true", help="Run it, on your own AI account")
+    l_ev.add_argument("--record", action="store_true", help="Add the last full run to evals/results.jsonl and the README")
+    l_ev.add_argument("--mine", action="store_true", help="Also test your own version of the skill, from brain/skills/")
+    l_ev.add_argument("--case", action="append", default=[], metavar="NAME", help="Only this case (can be repeated)")
+    l_ev.add_argument("--runs", type=_count, default=3, help="How often to run each case (default: 3)")
+    l_ev.add_argument("--app", default="", help=f"Which AI app: {', '.join(ev.APPS)}")
+    l_ev.add_argument("--model", default="", help="Model for the answers (default: the app's own)")
+    l_ev.add_argument("--judge-model", default="", help="Model for the grading (default: sonnet for Claude Code)")
+    l_ev.add_argument("--jobs", type=_count, default=3, help="How many to run at once (default: 3)")
 
     l_find = lay_sub.add_parser("find", help="Search GitHub for shared layers. Sends only the words you type")
     add_layer_common(l_find)

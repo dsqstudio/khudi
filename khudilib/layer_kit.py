@@ -142,6 +142,9 @@ def check_layer(layer_dir: Path, *, run_tests: bool = True, known_names: list[st
     clashes = skill_clashes(d, str(d))
     out.append((not clashes, "skill names are free" + (f": {', '.join(f'{k} is taken by {v}' for k, v in clashes.items())}" if clashes else "")))
 
+    from .evals import check_evals
+
+    out += check_evals(d)
     if run_tests:
         if list((d / "tests").glob("test*.py")):
             rc = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests"], cwd=d, capture_output=True, text=True)

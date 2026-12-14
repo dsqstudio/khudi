@@ -22,6 +22,7 @@ Upgrade: `uv tool upgrade khudi && khudi sync`. Your setup moves over by itself,
 * **`khudi.toml` is the whole setup.** With the new `khudi.lock`, it rebuilds your Khudi on another computer at the same versions. Your comments stay.
 * **`khudi run <layer>`** runs a layer's tool wherever it is installed, and fetches missing programs for that run if you have Nix.
 * **Share the method, keep the rest.** What a layer makes for you is saved in a private folder in your brain (`khudi layer data <name>`), so it never travels with the layer.
+* **`khudi layer eval` shows whether a layer really helps.** It gives a real AI the same requests with the layer and without it, several times, and marks the answers. `--record` puts the scores in the README, and `--mine` compares a version you changed. Requests use the open Agent Skills layout (`evals/evals.json`).
 * **`khudi layer new`, `check`, and `find`** to make, test, and discover layers. `check` also looks for street addresses and the names of your contacts, and lists every file others would get. Settings live in `layer.toml`. Older `pack.toml` files still work.
 * **Safer:** a layer cannot replace Khudi's skills or yours, two layers with one name stay apart, links that lead out of a layer are refused, removed layers are kept in a backup folder, and layer pages in `khudi ui` cannot read your memory.
 

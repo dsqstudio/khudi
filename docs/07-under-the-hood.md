@@ -56,7 +56,7 @@ Entries are added under a file lock, so two sessions cannot collide. `khudi lint
 | `khudi hydrate "question"` | What an AI sees before it answers. `--task <topic>` for one topic |
 | `khudi starters` | Eight suggested principles, and `add` for the ones you agree with |
 | `khudi ui` | Your memory in the browser, read-only, on this computer |
-| `khudi layer` | `add`, `remove`, `list`, `update`, `find`, `new`, `check`, `data`, `install-deps` |
+| `khudi layer` | `add`, `remove`, `list`, `update`, `find`, `new`, `check`, `eval`, `data`, `install-deps` |
 | `khudi run <layer>` | Run a layer's tool. It can save in `$KHUDI_LAYER_DATA`, its private folder in your brain |
 | `khudi people` | Contacts, events, and introductions (the `people` layer) |
 | `khudi import` | Learn from past chats. `--discover` looks, `--auto` reads |

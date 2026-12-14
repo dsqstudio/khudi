@@ -105,6 +105,8 @@ A shared skill file can only tell an AI what to do. A layer brings the scripts t
 
 Your friend corrects it in their own words, and soon it is theirs.
 
+**Show that it helps.** `khudi layer eval` gives your AI the same real requests with the layer and without it, marks the answers, and puts the scores in the layer's README. Anyone can run it again with their own AI, or test a version they changed. [See one](https://github.com/dsqstudio/khudi-layer-example#does-it-help)
+
 A layer can never replace one of Khudi's skills, or yours. [Make and share a layer](https://dsqstudio.github.io/khudi/05-layers.html)
 
 <a id="yours"></a>

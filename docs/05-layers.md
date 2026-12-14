@@ -15,8 +15,9 @@ meal-plan/
 ├── layer.toml                  name, description, programs it needs
 ├── README.md                   for people
 ├── skills/meal-plan/SKILL.md   for the AI: why, limits, how, what to hand back
+├── skills/meal-plan/evals/     real requests, to see whether the skill helps
 ├── tools/meal_plan.py          the part that must be exact
-└── tests/test_meal_plan.py     proof that it works
+└── tests/test_meal_plan.py     proof that the tool works
 ```
 
 The idea is borrowed with love from [Spacemacs](https://www.spacemacs.org/), a community that worked out years ago that people do not want a hundred settings. They want to type one name and have everything for that kind of work.
@@ -79,6 +80,32 @@ ffmpeg = "ffmpeg"
 Left is the command, right is its name in [nixpkgs](https://search.nixos.org/packages), the largest collection of ready-to-run software there is.
 
 When someone runs `khudi run meal-plan` and has those programs, nothing special happens. If one is missing and they have [Nix](https://nixos.org/download), Khudi fetches it for that run only. Nothing is installed, and nothing else on their computer changes. Without Nix, Khudi tells them what to install. It never installs anything without asking.
+
+## Does it really help?
+
+Most shared skills come with a promise. Yours can come with proof.
+
+Write down two or three real requests, and what is true of a good answer. Khudi gives each one to your AI several times, with your layer and without it, in an empty folder. A second AI marks every answer without being told which is which.
+
+```bash
+khudi layer eval ./meal-plan            # shows what it would ask, and spends nothing
+khudi layer eval ./meal-plan --go       # runs it, on your own AI account
+khudi layer eval ./meal-plan --record   # adds the scores to the README
+```
+
+The comparison is fair by design. It asks only what anyone would want from the answer. Your layer's own rules, such as "at most seven at a time", are counted apart, because the AI without your layer was never told them.
+
+Then read the answers. They tell you more than the score. If your layer makes no difference on a case, the case is too easy, or the AI never needed you. If it makes things worse, it is better that you find out than your friend.
+
+Each recorded result says which AI and version it was, how often it ran, and which version of the layer it tested. `khudi layer check` notices when the README no longer matches what was recorded. Older results stay in `evals/results.jsonl`, so anyone can see how the layer got better.
+
+**Anyone can repeat it.** The requests and files are in the layer. Your friend types `khudi layer eval your-name/meal-plan --go` and sees how it does with their AI.
+
+**And anyone can fine-tune it.** Copy a skill into `brain/skills/` and change what you like. `--mine` then compares three ways: without the layer, with it, and with yours. Your version, your own requests, and your results stay with you.
+
+A few honest limits. Three runs show a clear difference, not a small one. The grader is an AI and can be wrong, so every mark comes with its evidence. Claude Code runs without your own rules and skills. Codex and Cursor cannot leave them out yet, and the README says so next to their results.
+
+The requests follow the open [Agent Skills](https://agentskills.io/skill-creation/evaluating-skills) layout, so they are not tied to Khudi.
 
 ## Share it
 
