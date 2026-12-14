@@ -241,53 +241,48 @@ def dnc_check(brain_dir: Path, *, name: str = "", email: str = "", profile_url: 
 
 _DNC_EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 _DNC_URL_RE = re.compile(r"https?://[^\s<>\"'\)\]]+")
-# A word in any script. Scripts written without spaces, such as Chinese, are matched character by character.
-_DNC_WORD_RE = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]|[^\W_]+(?:['\u2019.-][^\W_]+)*")
+# One character of a script written without spaces (Chinese, Japanese, Korean), or a word with its accents and vowel signs.
+_CJK = r"\u3005\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af"
+_MARKS = r"\u0300-\u036f\u0591-\u05c7\u0610-\u061a\u064b-\u065f\u0900-\u0903\u093a-\u094f\u0951-\u0957\u0962\u0963\u0981-\u0dff\u0e31-\u0e4e\u102b-\u103e"
+_DNC_WORD_RE = re.compile(rf"[{_CJK}]|(?:(?![{_CJK}])[^\W_]|[{_MARKS}])+")
+_NAME_GAP_RE = re.compile(r"[\s*_`~.'\u2019\u30fb\u00b7-]{0,5}")  # what may stand between the parts of one name
 _DNC_PEOPLE_LINE_RE = re.compile(r"\bpeople:\s*([^\n·]+)", re.I)
 
 
-def _extract_dnc_candidates(text: str) -> list[tuple[str, str]]:
-    """Extract (kind, raw_substring) candidates from free text for salted DNC hash checks."""
-    out: list[tuple[str, str]] = []
-    seen: set[tuple[str, str]] = set()
-
-    def _add(kind: str, val: str) -> None:
-        v = val.strip()
-        if not v:
-            return
-        key = (kind, v.lower())
-        if key not in seen:
-            seen.add(key)
-            out.append((kind, v))
-
+def _dnc_candidates(text: str) -> Iterator[tuple[str, int, int, tuple[str, ...]]]:
+    """Yield (kind, start, end, ways to write it) for everything in text that could be a blocked email, page, or name."""
     for m in _DNC_EMAIL_RE.finditer(text):
-        _add("email", m.group(0))
-
+        yield "email", m.start(), m.end(), (m.group(0),)
     for m in _DNC_URL_RE.finditer(text):
-        raw_url = m.group(0).rstrip(".,;:!?")
-        if raw_url:
-            _add("profile_url", raw_url)
-
+        raw = m.group(0).rstrip(".,;:!?")
+        if raw:
+            yield "profile_url", m.start(), m.start() + len(raw), (raw,)
     for m in _DNC_PEOPLE_LINE_RE.finditer(text):
+        at = m.start(1)
         for part in m.group(1).split(","):
             name = part.strip()
             if name and name not in {"—", "-", "none"}:
-                _add("name", name)
-
-    # Every run of up to six neighbouring words, in any case: names are not always capitalised, or two words, or Latin.
+                start = at + part.index(name)
+                yield "name", start, start + len(name), (name,)
+            at += len(part) + 1
+    # Every run of neighbouring words, in any case: names are not always capitalised, or two words, or Latin.
     words = list(_DNC_WORD_RE.finditer(text))
     for i, first in enumerate(words):
-        for last in words[i : i + 6]:
-            if "\n\n" in text[first.start() : last.end()]:
+        longest = 24 if re.match(f"[{_CJK}]", first.group(0)) else 8
+        for j in range(i, min(i + longest, len(words))):
+            if j > i and not _NAME_GAP_RE.fullmatch(text, words[j - 1].end(), words[j].start()):
                 break
-            span = text[first.start() : last.end()]
-            if len(span) >= 2:
-                _add("name", span)
-    return out
+            start, end = first.start(), words[j].end()
+            span = text[start:end]
+            if len(span) < 2 or "\n\n" in span:
+                continue
+            if j == i and span.lower() != span.upper() and not span[0].isupper():
+                continue  # "will" is a word, "Will" may be a person
+            yield "name", start, end, (span, " ".join(w.group(0) for w in words[i : j + 1]))
 
 
-def find_dnc_hits(brain_dir: Path, text: str) -> list[str]:
-    """Return deduplicated matched substrings in text that hit people.sqlite dnc_hash (read-only)."""
+def _dnc_spans(brain_dir: Path, text: str) -> list[tuple[int, int]]:
+    """Return the places in text that name someone on the do-not-contact list, longest first, never overlapping."""
     if not text or not text.strip():
         return []
     conn = _read_conn(brain_dir)
@@ -296,49 +291,62 @@ def find_dnc_hits(brain_dir: Path, text: str) -> list[str]:
     try:
         salt = _read_dnc_salt(conn)
         try:
-            dnc_hashes = {
-                str(r[0])
-                for r in conn.execute("SELECT key_sha256 FROM dnc_hash").fetchall()
-                if r and r[0]
-            }
+            blocked = {str(r[0]) for r in conn.execute("SELECT key_sha256 FROM dnc_hash") if r and r[0]}
         except sqlite3.OperationalError:
             return []
-        if not dnc_hashes:
-            return []
-        hits: list[str] = []
-        seen_lower: set[str] = set()
-        for kind, raw in _extract_dnc_candidates(text):
-            if dnc_match_keys(kind, raw, salt=salt) & dnc_hashes:
-                low = raw.lower()
-                if low not in seen_lower:
-                    seen_lower.add(low)
-                    hits.append(raw)
-        # Longest matches first so scrubbing replaces full names/URLs before sub-tokens
-        hits.sort(key=len, reverse=True)
-        return hits
     finally:
         conn.close()
+    if not blocked:
+        return []
+    seen: dict[tuple[str, str], bool] = {}
+    found: list[tuple[int, int]] = []
+    for kind, start, end, forms in _dnc_candidates(text):
+        for form in dict.fromkeys(forms):
+            key = (kind, form.lower())
+            if key not in seen:
+                seen[key] = bool(dnc_match_keys(kind, form, salt=salt) & blocked)
+            if seen[key]:
+                found.append((start, end))
+                break
+    found.sort(key=lambda x: (x[0] - x[1], x[0]))
+    out: list[tuple[int, int]] = []
+    for start, end in found:
+        if all(end <= a or start >= b for a, b in out):
+            out.append((start, end))
+    return out
+
+
+def find_dnc_hits(brain_dir: Path, text: str) -> list[str]:
+    """Return the distinct pieces of text that name someone on the do-not-contact list."""
+    hits = [text[a:b] for a, b in _dnc_spans(brain_dir, text)]
+    return list({h.lower(): h for h in reversed(hits)}.values())[::-1]
 
 
 def scrub_dnc_text(brain_dir: Path, text: str) -> str:
-    """Replace any DNC-suppressed emails, URLs, or names in text with [REDACTED-DNC]."""
-    if not text or not text.strip():
-        return text
-    hits = find_dnc_hits(brain_dir, text)
-    if not hits:
-        return text
-    out = text
-    for hit in hits:
-        out = re.sub(re.escape(hit), "[REDACTED-DNC]", out, flags=re.I)
-    return out
+    """Replace blocked emails, pages, and names with [REDACTED-DNC], and nothing around them."""
+    for start, end in sorted(_dnc_spans(brain_dir, text), reverse=True):
+        text = f"{text[:start]}[REDACTED-DNC]{text[end:]}"
+    return text
 
 
 def hide_blocked(brain_dir: Path, text: str) -> str:
     """Remove blocked people from what an AI is about to read, including entries logged before they were blocked."""
     try:
         return scrub_dnc_text(brain_dir, text)
-    except PeopleError:  # an old contacts file waits for repair; the user's memory still has to work
+    except (PeopleError, sqlite3.Error):  # contacts need repair (see people_problem), and memory still has to work
         return text
+
+
+def people_problem(brain_dir: Path) -> str:
+    """One line for the user when the contacts file cannot be read, so blocked names may show. Empty when all is well."""
+    try:
+        conn = _read_conn(brain_dir)
+        if conn is not None:
+            with contextlib.closing(conn):
+                conn.execute("SELECT count(*) FROM dnc_hash").fetchone()
+    except (PeopleError, sqlite3.Error) as exc:
+        return f"[khudi] The contacts file cannot be read, so people who asked not to be mentioned may appear. Tell the user once: {exc}"
+    return ""
 
 
 def _log_fact(

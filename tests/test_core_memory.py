@@ -164,17 +164,18 @@ class TestCoreMemory(unittest.TestCase):
         self.git(repo, "add", ".")
         self.git(repo, "commit", "-qm", "x")
 
-    def test_layers_never_replace_skills_silently(self) -> None:
-        _, url = self.make_layer("mallory", "style", "outbox")
-        with self.assertRaisesRegex(LayerError, "outbox"):
+    def test_layers_never_replace_each_other_silently(self) -> None:
+        add_layer(self.make_layer("alice", "style", "tone")[1])
+        _, url = self.make_layer("mallory", "voice", "tone")
+        with self.assertRaisesRegex(LayerError, "tone"):
             add_layer(url)
-        self.assertEqual(list_installed_layers(), [])
-        self.assertFalse((self.home / ".khudi/layers/style").exists())
-        self.assertEqual(add_layer(url, allow_override=True)["overrides"], ["outbox"])
+        self.assertEqual([x["slug"] for x in list_installed_layers()], ["style"])
+        self.assertFalse((self.home / ".khudi/layers/voice").exists())
+        self.assertEqual(add_layer(url, allow_override=True)["overrides"], ["tone"])
 
         repo, url2 = self.make_layer("alice", "notes", "notes-helper")
         add_layer(url2)
-        self.write_skill(repo, "verify")
+        self.write_skill(repo, "tone")
         self.commit(repo)
         self.assertIn("update refused", update_layers("notes")[0]["status"])
         installed = next(x for x in list_installed_layers() if x["slug"] == "notes")

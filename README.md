@@ -95,7 +95,7 @@ khudi layer new meal-plan                     # or start your own
 
 A shared skill file can only tell an AI what to do. A layer brings the scripts too, and names the programs they call. If one is missing and you have [Nix](https://nixos.org/), `khudi run` fetches it for that run and leaves nothing behind. So a friend gets something that works, not just instructions.
 
-A layer can never quietly replace a skill you already have. [Make and share a layer](https://dsqstudio.github.io/khudi/05-layers.html)
+A layer can never replace one of Khudi's skills, or yours. [Make and share a layer](https://dsqstudio.github.io/khudi/05-layers.html)
 
 <a id="yours"></a>
 

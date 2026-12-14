@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import io
 import json
 import shutil
 import subprocess
@@ -13,6 +14,7 @@ from . import __version__
 from .append import KINDS, AppendError, append_entry, merge_inboxes, remember
 from .people import (
     hide_blocked,
+    people_problem,
     PeopleError,
     add_edge,
     add_org,
@@ -467,6 +469,7 @@ def cmd_hook(args: argparse.Namespace) -> int:
         [
             hide_blocked(brain_dir, core) if send_core else "",
             hide_blocked(brain_dir, format_context(hits, query=raw_prompt[:120], scope=scope)) if hits else "",
+            people_problem(brain_dir) if send_core else "",
             "\n".join(collect_nudges(brain_dir, allow_network=not args.offline)) if send_core else "",
         ],
         args.json,
@@ -1283,7 +1286,13 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
-    args = parser.parse_args(argv)
+    words = sys.argv[1:] if argv is None else argv
+    try:
+        args = parser.parse_args(words)
+    except SystemExit as e:
+        if words[:1] == ["hook"]:
+            return 0  # even a mistyped hook must not block the user's message
+        raise e
     if args.cmd == "hook":
         return _run_hook(args)
     # These only read the brain or add to it, so they keep working while an upgrade waits for the user.
@@ -1303,8 +1312,14 @@ def main(argv: list[str] | None = None) -> int:
 
 def _upgrade_if_due(*, sync: bool) -> None:
     if migrate_or_explain() and sync:
-        with contextlib.redirect_stdout(sys.stderr):
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
             _sync_all(argparse.Namespace(profile=None, dir=None))
+        print(said.getvalue(), end="", file=sys.stderr)
+        problems = [x for x in said.getvalue().splitlines() if "not installed" in x]
+        note = config_path().parent / "upgrade-note.txt"
+        if problems and note.is_file():
+            note.write_text(note.read_text(encoding="utf-8") + "\n" + "\n".join(problems), encoding="utf-8")
 
 
 def _run_hook(args: argparse.Namespace) -> int:

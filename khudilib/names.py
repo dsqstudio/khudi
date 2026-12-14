@@ -43,6 +43,14 @@ RENAMED_SKILLS: dict[str, str] = {
     "calm-attention": "brief",
 }
 
+# Exactly what 0.6.0 and earlier put into AI apps, without any marker of their own.
+SHIPPED_BEFORE_07 = (
+    "bench-collaboration", "calm-attention", "clear-writing", "codex", "consensus-research", "dreaming", "hub-dataviz",
+    "make-the-tool", "onboarding", "own-your-tech", "pack-authoring", "smart-recall", "starter-wisdoms", "two-voice-wisdoms",
+    "verify-first",
+)
+
+
 def new_skill_name(name: str) -> str:
     """Map a pre-0.7 skill name to today's, leaving current and custom names alone."""
     bare = name.removeprefix("khudi-")

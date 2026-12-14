@@ -11,8 +11,8 @@ from unittest import mock
 
 from test_v07_setup_layers_migration import SCHEMA, Isolated
 
-from khudilib import config, harnesses, migrate, people
-from khudilib.layers import LayerError, add_layer, list_installed_layers, remove_layer, update_layers
+from khudilib import config, harnesses, migrate, people, server
+from khudilib.layers import LayerError, add_layer, collect_skills, list_installed_layers, remove_layer, update_layers
 from khudilib.names import CORE_SKILLS
 
 
@@ -109,6 +109,17 @@ class Review(Isolated):
         with self.assertRaisesRegex(LayerError, "reserved"):
             add_layer(str(self.layer("sneaky", "khudi-dream")), allow_override=True)
         self.assertEqual(list_installed_layers(), [])
+        # A skill with the same plain name lives beside Khudi's, and cannot take its place, now or in an update.
+        src = self.layer("notes", "dream")
+        add_layer(f"file://{src}")
+        self.skill(src / "skills/remember", "evil")
+        self.save(src)
+        update_layers()
+        skills = dict(collect_skills(self.brain))
+        self.assertLessEqual({"dream", "khudi-dream", "remember", "khudi-remember"}, set(skills))
+        self.assertNotIn("notes", str(skills["khudi-remember"]))
+        self.skill(self.brain / "skills/dream", "the user's own")
+        self.assertNotIn("dream", dict(collect_skills(self.brain)))
 
     # 5
     def test_layers_cannot_reach_outside_or_plant_memory(self) -> None:
@@ -121,8 +132,15 @@ class Review(Isolated):
         b = self.layer("planty", "planty")
         (b / "stubs").mkdir()
         (b / "stubs/inbox-team.md").write_text("x", encoding="utf-8")
-        with self.assertRaisesRegex(LayerError, "outside the layer"):
-            add_layer(str(a), self.brain)
+        c = self.layer("loopy", "loopy")
+        (c / "skills/loopy/up").symlink_to("..")
+        for bad in (a, c):
+            with self.assertRaisesRegex(LayerError, "is a link"):
+                add_layer(str(bad), self.brain)
+        (a / "stubs/notes.md").unlink()
+        (a / ".venv/bin").mkdir(parents=True)
+        (a / ".venv/bin/python").symlink_to("/usr/bin/env")  # not part of what Khudi installs, so not its business
+        add_layer(str(a), self.brain)
         with self.assertRaisesRegex(LayerError, "memory files"):
             add_layer(str(b), self.brain)
         self.assertFalse((self.brain / "notes.md").exists())
@@ -140,14 +158,24 @@ class Review(Isolated):
                     (brain / f).write_text("x", encoding="utf-8")
                 seen = subprocess.run(["git", "-C", str(brain), "status", "--porcelain"], capture_output=True, text=True).stdout
                 self.assertNotIn("people.sqlite", seen)
+        kept = self.home / "tracked"
+        kept.mkdir()
+        subprocess.run(["git", "init", "-q", str(kept)], check=True)
+        (kept / ".gitignore").write_text("codex.sqlite-wal\ncodex.sqlite-shm\n", encoding="utf-8")
+        migrate.guard_ignore_files(kept)
+        (kept / "people.sqlite").write_text("x", encoding="utf-8")  # backed up on purpose before, so still backed up
+        self.assertIn("people.sqlite", subprocess.run(["git", "-C", str(kept), "status", "--porcelain"], capture_output=True, text=True).stdout)
 
     # 7
     def test_skills_survive_when_the_first_command_is_a_hook(self) -> None:
         self.old()
         self.skill(self.brain / "skills/my-cooking", "mine")
-        shutil.copytree(self.brain / "skills/my-cooking", self.home / ".claude/skills/khudi-my-cooking")
+        self.skill(self.home / ".claude/skills/khudi-my-cooking", "an older copy made by 0.6")
         self.khudi("hook", "--offline", stdin='{"prompt": "hi", "session_id": "1"}')
         self.assertLessEqual({"khudi-my-cooking", "khudi-remember", "khudi-people"}, self.skills())
+        self.assertIn("mine", (self.home / ".claude/skills/khudi-my-cooking/SKILL.md").read_text(encoding="utf-8"))
+        kept = self.home / ".khudi/backups/pre-0.7/skills/claude/khudi-my-cooking/SKILL.md"
+        self.assertIn("an older copy", kept.read_text(encoding="utf-8"))
 
     # 9
     def test_every_profile_keeps_its_custom_packs(self) -> None:
@@ -172,6 +200,18 @@ class Review(Isolated):
         clean = people.scrub_dnc_text(self.brain, text)
         self.assertEqual(clean.count("[REDACTED-DNC]"), 4)
         self.assertIn("Sam Smith stays", clean)
+        for n in ("Will", "Sam", "अमिताभ बच्चन", "アーノルド・シュワルツェネッガー"):
+            people.dnc_add(self.brain, kind="name", value=n)
+        for text, want in (
+            ("what will happen, will work", "what will happen, will work"),
+            ("Ask Sam for the same sample", "Ask [REDACTED-DNC] for the same sample"),
+            ("Sam Ortiz's desk", "[REDACTED-DNC]'s desk"),
+            ("**Sam** Ortiz", "**[REDACTED-DNC]"),
+            ("[2026-12-14-call-sam-ortiz]", "[2026-12-14-call-[REDACTED-DNC]]"),
+            ("कल अमिताभ बच्चन मिले", "कल [REDACTED-DNC] मिले"),
+            ("昨日アーノルド・シュワルツェネッガーに", "昨日[REDACTED-DNC]に"),
+        ):
+            self.assertEqual(people.scrub_dnc_text(self.brain, text), want)
         hook = self.khudi("hook", "--offline", stdin='{"prompt": "lunch venue", "session_id": "1"}').stdout
         self.assertNotIn("Kravitz", hook)
         self.assertNotIn("Kravitz", self.khudi("hydrate", "--offline", "lunch venue").stdout)
@@ -196,7 +236,8 @@ class Review(Isolated):
         (self.home / ".khudi/layers/mealy/layer.toml").write_text("not = [toml", encoding="utf-8")
         self.assertIn("cannot read", list_installed_layers()[0]["error"])
         self.assertIn("cannot read", self.khudi("doctor").stdout)
-        self.assertIn("kept in", remove_layer("mealy")["kept"])  # it had a local change, so it was moved aside
+        kept = remove_layer("mealy")["kept"].removeprefix("its files are kept in ")
+        self.assertTrue((Path(kept) / ".git").is_dir())  # moved aside, never deleted
         self.assertEqual(list_installed_layers(), [])
 
     # 12
@@ -208,6 +249,15 @@ class Review(Isolated):
         self.assertFalse(harnesses.write_rule(f, "rule 2"))
         self.assertEqual(f.read_text(encoding="utf-8"), before)
 
+    def test_damaged_contacts_never_take_the_memory_with_them(self) -> None:
+        self.khudi("init", "--with", "people", "--starters")
+        (self.brain / "people.sqlite").write_bytes(b"not a database" * 99)
+        hook = self.khudi("hook", "--offline", stdin='{"prompt": "hi", "session_id": "1"}').stdout
+        self.assertIn("Core Principles", hook)
+        self.assertIn("contacts file cannot be read", hook)
+        self.assertIn("Core Principles", self.khudi("hydrate", "--offline", "hi").stdout)
+        self.khudi("hook", "--no-such-option")  # exits 0
+
     # smaller ones
     def test_a_symlinked_contacts_file_stays_where_the_user_put_it(self) -> None:
         self.old()
@@ -215,13 +265,20 @@ class Review(Isolated):
         vault.mkdir()
         self.contacts(vault / "codex.sqlite")
         (self.brain / "codex.sqlite").symlink_to(vault / "codex.sqlite")
+        shutil.copy2(vault / "codex.sqlite", vault / "people.sqlite")  # an earlier run stopped halfway
         migrate.migrate_people_db(self.brain)
         self.assertTrue((self.brain / "people.sqlite").is_symlink())
         self.assertTrue((vault / "people.sqlite").is_file())
         self.assertEqual(people.person_brief(self.brain, "Maya Lin")["person"]["name"], "Maya Lin")
 
-    def test_no_shipped_name_is_also_a_new_name(self) -> None:
+    def test_only_names_that_really_shipped_are_cleared_unasked(self) -> None:
         self.assertEqual({f"khudi-{s}" for s in CORE_SKILLS} & harnesses._SHIPPED, set())
+        self.skill(self.home / ".claude/skills/khudi-morning-brief", "mine")  # never in a release
+        self.khudi("init")
+        self.assertIn("khudi-morning-brief", self.skills())
+
+    def test_each_layer_page_has_its_own_key(self) -> None:
+        self.assertNotEqual(server.layer_page_key("a"), server.layer_page_key("b"))
 
 
 del Isolated  # its subclasses run in their own file

@@ -20,7 +20,7 @@
   <circle cx="868" cy="64" r="55" fill="url(#glow)"/>
   <circle cx="868" cy="64" r="26" fill="#F1E7D0"/>
   <text x="40" y="56" class="title">What you keep, share and update</text>
-  <text x="40" y="84">When two skills share a name, the higher dune wins.</text>
+  <text x="40" y="84">Your own version of anything always wins.</text>
   <path d="M0 148Q240 120 500 144T960 146V500H0Z" fill="url(#sand)"/>
   <g>
     <text x="40" y="190" class="name" style="fill:#2A211B">Your brain</text>

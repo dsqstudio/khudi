@@ -190,28 +190,27 @@ def layer_tool_dirs() -> list[Path]:
 def skill_roots() -> list[Path]:
     """Folders holding skills, strongest first: the last layer listed, earlier layers, then Khudi's core."""
     layers = [layer_skill_root(Path(e["path"])).resolve() for e in _active_entries() if Path(e["path"]).is_dir()]
-    return [*reversed(layers), data_root() / "core"]
+    return [*reversed(layers), (data_root() / "core").resolve()]
 
 
 def collect_skills(brain_dir: Path | None = None, disabled: set[str] | list[str] | tuple[str, ...] = ()) -> list[tuple[str, Path]]:
-    """Return [(installed name, folder)]. The user's brain/skills wins, then layers, then core.
+    """Return [(installed name, folder)].
 
-    Khudi's own and the user's skills install as `khudi-<name>`. A community skill keeps its author's name.
+    Khudi's own and the user's skills install as `khudi-<name>`, and a community skill under its author's name, so a
+    layer can never replace one of Khudi's. The user's own version of any skill, in brain/skills, always wins.
     """
-    own_roots = {data_root().resolve(), *([brain_dir.resolve()] if brain_dir else [])}
     off = {d.removeprefix("khudi-") for d in disabled}
-    resolved: dict[str, Path] = {}
-    roots = [*([brain_dir / "skills"] if brain_dir else []), *skill_roots()]
-    for root in reversed(roots):
-        resolved.update(_skills_in(root))
-    out = []
-    for name, folder in sorted(resolved.items()):
-        if name in off:
-            continue
-        ours = any(folder.is_relative_to(r) for r in own_roots)
-        if ours or not name.startswith("khudi-"):  # only Khudi and the user may use that prefix
-            out.append((f"khudi-{name}" if ours else name, folder))
-    return out
+    own: dict[str, Path] = {}
+    community: dict[str, Path] = {}
+    for root in reversed(skill_roots()):
+        (own if root.is_relative_to(data_root().resolve()) else community).update(_skills_in(root))
+    if brain_dir:
+        mine = _skills_in(brain_dir / "skills")
+        own.update(mine)
+        community = {k: v for k, v in community.items() if k not in mine}
+    out = [(f"khudi-{name}", folder) for name, folder in own.items() if name not in off]
+    out += [(name, folder) for name, folder in community.items() if name not in off and not name.startswith("khudi-")]
+    return sorted(out)
 
 
 def resolve_layer(identifier: str) -> dict | None:
@@ -286,14 +285,20 @@ STUB_NAMES_TAKEN = {"wisdom.md", "playbooks.md", "log.md", "index.md", "dreams.m
 def layer_dangers(layer_dir: Path) -> list[str]:
     """Reasons not to install a community layer at all: it reaches outside its folder or poses as Khudi or the user."""
     root = layer_dir.resolve()
+    skills = layer_skill_root(root)
+    parts = [(skills / s, False) for s in _skills_in(skills)]  # copied into every AI app, so no links at all
+    parts += [(root / "stubs", False), (root / "tools", True), (root / "ui", True)]
     out: list[str] = []
-    for folder, dirs, files in os.walk(root):
-        dirs[:] = [d for d in dirs if d != ".git"]
-        for name in (*dirs, *files):
-            f = Path(folder) / name
-            if f.is_symlink() and not f.resolve().is_relative_to(root):
+    for part, inner_links_ok in parts:
+        found = [part] if part.is_symlink() else []
+        for folder, dirs, files in os.walk(part):
+            found += [f for f in (Path(folder) / n for n in (*dirs, *files)) if f.is_symlink()]
+        for f in found:
+            if not inner_links_ok:
+                out.append(f"{f.relative_to(root)} is a link: put the real file there")
+            elif not f.resolve().is_relative_to(root):
                 out.append(f"{f.relative_to(root)} is a link to something outside the layer")
-    out += [f"the skill name '{s}' is reserved: names starting with khudi- are Khudi's own" for s in _skills_in(layer_skill_root(root)) if s.startswith("khudi-")]
+    out += [f"the skill name '{s}' is reserved: names starting with khudi- are Khudi's own" for s in _skills_in(skills) if s.startswith("khudi-")]
     for f in sorted((root / "stubs").glob("*")) if (root / "stubs").is_dir() else []:
         if f.name.lower() in STUB_NAMES_TAKEN or f.name.lower().startswith("inbox-"):
             out.append(f"stubs/{f.name} would pose as one of the user's own memory files")
@@ -301,20 +306,12 @@ def layer_dangers(layer_dir: Path) -> list[str]:
 
 
 def skill_clashes(layer_dir: Path, spec: str) -> dict[str, str]:
-    """Return {skill: who has it now} for skills this layer would replace."""
-    owners = {name: "Khudi core" for name in _skills_in(data_root() / "core")}
-    for layer, skills in BUNDLED_LAYERS.items():
-        owners.update({s: f"Khudi's {layer} layer" for s in skills})
+    """Return {skill: layer} for names another community layer already uses. Khudi's own never clash: they start with khudi-."""
+    owners: dict[str, str] = {}
     for e in _active_entries():
         if e["spec"] != spec and e["kind"] != "bundled":
             owners.update({s: f"layer '{e['slug']}'" for s in _skills_in(layer_skill_root(Path(e["path"])))})
     return {s: owners[s] for s in _skills_in(layer_skill_root(layer_dir)) if s in owners}
-
-
-def _unapproved(clashes: dict[str, str], entry: dict | None) -> dict[str, str]:
-    """Clashes the user has not agreed to. "*" marks a layer carried over from 0.6, which never asked."""
-    ok = set((entry or {}).get("overrides") or ())
-    return {} if "*" in ok else {k: v for k, v in clashes.items() if k not in ok}
 
 
 def _clash_text(clashes: dict[str, str]) -> str:
@@ -362,10 +359,10 @@ def add_layer(spec: str, brain_dir: Path | None = None, *, allow_override: bool 
             if dangers:
                 raise LayerError(f"layer '{slug}' was not added: {'; '.join(dangers)}")
             clashes = skill_clashes(dest, spec)
-            if not allow_override and _unapproved(clashes, known):
+            if not allow_override and set(clashes) - set((known or {}).get("overrides") or ()):
                 raise LayerError(
-                    f"layer '{slug}' would replace skills you already have: {_clash_text(clashes)}. "
-                    "Read its version first, then add it with --override if you want the replacement"
+                    f"layer '{slug}' uses skill names you already have: {_clash_text(clashes)}. "
+                    "Read its version first, then add it with --override if you want it to take their place"
                 )
             if staged:
                 dest = layers_root() / slug
@@ -455,7 +452,8 @@ def update_layers(identifier: str | None = None) -> list[dict]:
                 parse_layer_toml(lp)
             except LayerError as exc:
                 why = why or str(exc)
-            new = _unapproved(skill_clashes(lp, layer["spec"]), layer)
+            agreed = set(layer.get("overrides") or ())
+            new = {k: v for k, v in skill_clashes(lp, layer["spec"]).items() if k not in agreed}
             if new and not why:
                 why = f"it would now replace {_clash_text(new)}. To accept it, remove the layer and add it again with --override"
             if why:
@@ -468,19 +466,15 @@ def update_layers(identifier: str | None = None) -> list[dict]:
 
 
 def _forget(entry: dict) -> str:
-    """Drop a layer from the lock and clear its clone. A clone with the user's own changes is moved aside, never deleted."""
+    """Drop a layer from the lock and move its clone aside. Nothing is deleted: it may hold the user's own changes."""
     _save_manifest([x for x in _load_manifest() if x.get("spec") != entry.get("spec")])
     lp = Path(str(entry.get("path") or ""))
     if entry.get("kind") != "git" or not lp.is_dir() or lp.resolve().parent != layers_root().resolve():
-        return ""  # the user's own folder
-    edited = not (lp / ".git").exists() or _git(lp, "status", "--porcelain") or _git(lp, "log", "--oneline", "@{u}..HEAD")
-    if not edited:
-        shutil.rmtree(lp)
-        return ""
+        return ""  # the user's own folder stays where it is
     kept = khudi_home() / "backups" / "layers" / f"{lp.name}-{datetime.datetime.now():%Y%m%d%H%M%S%f}"
     kept.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(str(lp), str(kept))
-    return f"it had changes of your own, so they were kept in {kept}"
+    return f"its files are kept in {kept}"
 
 
 def remove_layer(identifier: str) -> dict:

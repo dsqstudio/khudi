@@ -9,7 +9,7 @@ from pathlib import Path
 
 from .config import REPO_ROOT, data_root, khudi_home
 from .layers import collect_skills
-from .names import RENAMED_SKILLS
+from .names import SHIPPED_BEFORE_07
 
 
 @dataclass(frozen=True)
@@ -187,15 +187,42 @@ def _is_ours(dst: Path, links: dict[str, str]) -> bool:
     return (dst / MARKER).is_file() or dst.name in _SHIPPED
 
 
-_SHIPPED = {f"khudi-{n}" for n in RENAMED_SKILLS}  # names only Khudi used, and copied without a marker, before 0.7
+_SHIPPED = {f"khudi-{n}" for n in SHIPPED_BEFORE_07}
 
 
 def _same_skill(dst: Path, src: Path) -> bool:
     """True when an unmarked folder holds exactly what Khudi is about to install, so replacing it loses nothing."""
     if dst.is_symlink() or not dst.is_dir():
         return False
-    mine = {f.relative_to(dst): f.read_bytes() for f in dst.rglob("*") if f.is_file()}
-    return mine == {f.relative_to(src): f.read_bytes() for f in src.rglob("*") if f.is_file()}
+    return _contents(dst) == _contents(src)
+
+
+def _contents(folder: Path) -> dict[str, bytes]:
+    out: dict[str, bytes] = {}
+    for where, dirs, files in os.walk(folder):  # does not follow links
+        dirs[:] = [d for d in dirs if d != "__pycache__"]
+        out.update({os.path.relpath(os.path.join(where, f), folder): Path(where, f).read_bytes() for f in files})
+    return out
+
+
+def _skip_in_copy(folder: str, names: list[str]) -> set[str]:
+    """Leave out caches, and links that lead back to a parent folder, which would copy forever."""
+    here = Path(os.path.realpath(folder))
+    loops = {n for n in names if (here / n).is_symlink() and here.is_relative_to(os.path.realpath(here / n))}
+    return loops | ({"__pycache__", ".git", MARKER} & set(names))
+
+
+def adopt_old_copies(names: set[str], backup: Path) -> None:
+    """Mark the unmarked `khudi-<name>` copies an earlier version made, so `khudi sync` can keep them up to date."""
+    for spec in HARNESSES:
+        found, skills_dir, _ = resolve_harness_paths(spec)
+        for name in sorted(names) if found else ():
+            dst = skills_dir / f"khudi-{name}"
+            if dst.is_dir() and not dst.is_symlink() and not (dst / MARKER).exists():
+                kept = backup / "skills" / spec.id / dst.name
+                if not kept.exists():
+                    shutil.copytree(dst, kept, ignore=_skip_in_copy)
+                (dst / MARKER).write_text("Installed by `khudi sync`, which replaces this folder.\n", encoding="utf-8")
 
 
 def _drop(dst: Path) -> None:
@@ -247,7 +274,7 @@ def sync_skills_to_harnesses(
                     raise OSError
                 os.symlink(src, dst, target_is_directory=True)
             except OSError:
-                shutil.copytree(src, dst, ignore=shutil.ignore_patterns("__pycache__"))
+                shutil.copytree(src, dst, ignore=_skip_in_copy)
                 (dst / MARKER).write_text("Installed by `khudi sync`, which replaces this folder.\n", encoding="utf-8")
             info["synced"] += 1
         record[str(skills_dir)] = {n: os.readlink(skills_dir / n) for n, _ in skills if n not in info["kept"] and (skills_dir / n).is_symlink()}

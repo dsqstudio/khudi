@@ -19,7 +19,7 @@ Upgrade: `uv tool upgrade khudi && khudi sync`. Your setup moves over by itself,
 * **`khudi.toml` is the whole setup.** With the new `khudi.lock`, it rebuilds your Khudi on another computer at the same versions. Your comments stay.
 * **`khudi run <layer>`** runs a layer's tool wherever it is installed, and fetches missing programs for that run if you have Nix.
 * **`khudi layer new`, `check`, and `find`** to make, test, and discover layers. Settings live in `layer.toml`. Older `pack.toml` files still work.
-* **Safer:** a layer cannot replace a skill you have unless you say `--override`, two layers with one name stay apart, and layer pages in `khudi ui` cannot read your memory.
+* **Safer:** a layer cannot replace Khudi's skills or yours, two layers with one name stay apart, links that lead out of a layer are refused, removed layers are kept in a backup folder, and layer pages in `khudi ui` cannot read your memory.
 
 ### New names
 * `khudi codex` is now `khudi people`, so nobody mixes it up with OpenAI Codex. The old command still works.

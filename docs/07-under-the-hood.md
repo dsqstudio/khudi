@@ -41,7 +41,7 @@ There is no meaning-based (vector) search. Giving the AI the topic names and let
 
 ## Which skill wins
 
-`your brain/skills/` beats **layers**, later layers beat earlier ones, and layers beat the **core**. A community layer needs your `--override` before it may replace anything.
+Your own version, in `brain/skills/`, always wins. Khudi's skills and yours are installed as `khudi-<name>`, and a community skill under its author's name, so a layer cannot take the place of one of Khudi's. Two community layers with the same skill name need your `--override`, and then the later one wins.
 
 ## Keeping the log honest
 

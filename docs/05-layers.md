@@ -92,9 +92,11 @@ khudi layer update
 
 A layer steers your AI and runs programs on your computer, so **read it first**, or ask your AI to. Khudi helps:
 
-- **No quiet replacements.** If a layer has a skill with the same name as one of yours, it is refused, and you are told which. If you want the swap, say so with `--override`. An update that starts doing this is undone.
+- **Nothing of yours is replaced.** A layer's skills sit beside Khudi's and yours, under their author's names. If two layers use the same name, the second is refused until you say `--override`, and an update that starts doing it is undone.
 - **Your own version always wins.** Save it in `brain/skills/<name>/`.
-- **Its pages are fenced off.** A layer can add a page to `khudi ui`, and that page cannot read your memory or contacts.
+- **It stays in its folder.** A layer with links that lead elsewhere, or files that pretend to be your memory, is refused.
+- **Its pages are fenced off.** A layer can add a page to `khudi ui`. That page can read its own files (by relative address), and not your memory, your contacts, or another layer.
+- **Nothing is thrown away.** Remove a layer, and its files move to `~/.khudi/backups/layers/`, in case you had changed something.
 - **Exact versions.** `khudi.lock` records the commit you have. Nothing changes until you update.
 - **Two people can use one name.** The second `meal-plan` becomes `their-name-meal-plan`.
 

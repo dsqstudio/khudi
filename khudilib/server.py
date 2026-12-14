@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import functools
+import hmac
 import json
 import mimetypes
 import secrets
@@ -16,7 +17,7 @@ from .layers import layer_on, list_installed_layers
 from .nudges import backup_status, dreaming_status
 from .wisdoms import lint as run_lint
 
-LAYER_PAGE_KEY = secrets.token_urlsafe(16)
+_PAGE_SECRET = secrets.token_bytes(32)
 UI_ROOT = Path(__file__).resolve().parent / "ui"
 WHITELIST_MD = frozenset({"WISDOM.md", "playbooks.md", "log.md", "index.md", "dreams.md", "open-loops.md", "week-ahead.md"})
 
@@ -30,6 +31,11 @@ def _scrub_dnc(brain_dir: Path, text: str) -> str:
         return people_mod.scrub_dnc_text(brain_dir, text)
     except PeopleError as exc:
         return f"Hidden: the do-not-contact list cannot be read. {exc}\n"
+
+
+def layer_page_key(slug: str) -> str:
+    """This run's secret part of one layer's page address. Each layer has its own, so they cannot read each other."""
+    return hmac.new(_PAGE_SECRET, slug.encode("utf-8"), "sha256").hexdigest()[:32]
 
 
 def _count_live_open_loops(brain_dir: Path) -> int | None:
@@ -297,13 +303,13 @@ class KhudiUIHandler(BaseHTTPRequestHandler):
             subpath = parts[1] if len(parts) > 1 else ""
             # A layer page is sandboxed, so its requests look like any other website's. What tells them apart is this
             # run's secret in the address: opening the page adds it, and only the page itself can see it.
-            if subpath.split("/", 1)[0] != LAYER_PAGE_KEY:
+            if not hmac.compare_digest(subpath.split("/", 1)[0].encode("utf-8"), layer_page_key(slug).encode("utf-8")):
                 opening = self.headers.get("Sec-Fetch-Mode", "navigate") == "navigate" and not self.headers.get("Origin")
                 if not opening:
                     self._send_bytes(b"Forbidden\n", "text/plain; charset=utf-8", HTTPStatus.FORBIDDEN)
                     return
                 self.send_response(HTTPStatus.FOUND)
-                self.send_header("Location", f"/layers/{quote(slug)}/{LAYER_PAGE_KEY}/{quote(subpath)}")
+                self.send_header("Location", f"/layers/{quote(slug)}/{layer_page_key(slug)}/{quote(subpath)}")
                 self.send_header("Content-Length", "0")
                 self.end_headers()
                 return

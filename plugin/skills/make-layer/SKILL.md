@@ -84,11 +84,12 @@ Friends then run `khudi layer add <owner>/meal-plan`, and later `khudi layer upd
 ## Optional extras
 
 - **`stubs/`**: blank Markdown files copied once into the user's brain, such as an empty shopping list. Headings only, never content.
-- **`ui/index.html`**: a page shown in `khudi ui`. It runs on its own and cannot read the user's memory or contacts.
+- **`ui/index.html`**: a page shown in `khudi ui`. It loads its own files by relative address, and cannot read the user's memory or contacts.
 - **Memory:** add a short "If Khudi is installed" part to the skill: follow the rules in `<khudi-context>`, and log corrections with `khudi remember`. The layer must still make sense without it.
 
 ## What must always hold
 
 - No names, emails, client stories, keys, or home paths from the user's life. Examples use invented people.
-- If a skill has the same name as one the user already has, Khudi refuses the layer until they agree with `--override`. Pick a different name instead.
+- If another layer the user has already uses a skill name, Khudi refuses yours until they agree with `--override`. Pick a name of your own. Names starting with `khudi-` are reserved.
+- No links (symlinks) in `skills/` or `stubs/`. Put the real file there.
 - Reading someone else's layer before adding it is part of the job. Its skills steer the user's AI, and its tools run on their computer.

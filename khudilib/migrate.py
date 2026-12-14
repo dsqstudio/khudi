@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 from .config import CONFIG_SCHEMA, config_path, edit_config, khudi_home, load_config
-from .names import BUNDLED_LAYERS, RENAMED_SKILLS, new_skill_name
+from .names import BUNDLED_LAYERS, RENAMED_SKILLS, SHIPPED_BEFORE_07, new_skill_name
 
 OLD_DB, NEW_DB = "codex.sqlite", "people.sqlite"
 
@@ -70,8 +70,10 @@ def guard_ignore_files(brain_dir: Path) -> list[str]:
             for line in lines:
                 if "codex" not in line or line.lstrip().startswith(("//", "#")):
                     continue
-                # "codex*", "codex.sqlite-wal", "brain/codex.*" and so on all become "people.sqlite*" in the same place
-                new = re.sub(r"codex-latest[^/]*$", "people-latest.sqlite*", line) if "codex-latest" in line else re.sub(r"codex[^/]*$", "people.sqlite*", line)
+                # The same rule for the new name, no wider: hiding more could drop contacts from a backup.
+                new = line.replace("codex-latest", "people-latest").replace("codex.", "people.")
+                if "codex" in new:  # "codex*" would also hide people.md
+                    new = re.sub(r"codex[^/]*$", "people.sqlite*", new)
                 if new != line and new not in lines and new not in extra:
                     extra.append(new)
             if extra:
@@ -107,11 +109,13 @@ def migrate_people_db(brain_dir: Path) -> bool:
         tmp = old.with_name(f"{NEW_DB}.incoming")
         tmp.unlink(missing_ok=True)
         try:
-            if new.exists():
-                raise MigrationError(f"{new} already exists")
             with contextlib.closing(sqlite3.connect(str(old), timeout=15.0, isolation_level=None)) as src:
                 src.execute("BEGIN IMMEDIATE")  # no one can write to the original while it is copied
                 want = _tables(src)
+                if new.exists():  # only possible behind a link: an earlier run stopped just before making the new one
+                    with contextlib.closing(sqlite3.connect(str(new))) as done:
+                        if _tables(done) != want:
+                            raise MigrationError(f"{new} already exists and is different")
                 with contextlib.closing(sqlite3.connect(str(old), timeout=15.0)) as reader:
                     with contextlib.closing(sqlite3.connect(str(tmp))) as dst:
                         reader.backup(dst)
@@ -196,7 +200,8 @@ def migrate() -> list[str]:
 
 
 def _migrate_locked(home: Path) -> list[str]:
-    from .layers import _load_manifest, _save_manifest, bundled_dir, seed_stubs
+    from .harnesses import adopt_old_copies
+    from .layers import _load_manifest, _save_manifest, bundled_dir, layer_skill_root, seed_stubs
 
     cfg = load_config()
     profiles: dict[str, dict] = cfg.get("profiles") or {}
@@ -222,8 +227,15 @@ def _migrate_locked(home: Path) -> list[str]:
     layers = [x for x in BUNDLED_LAYERS if x in wanted]
     layers += [x for x in dict.fromkeys(wanted) if x not in BUNDLED_LAYERS]
     layers += [str(x["spec"]) for x in old_lock if x.get("spec") and str(x["spec"]) not in layers]
-    # 0.6 let layers replace skills without asking, so what they replace today is already the user's setup.
-    _save_manifest([{"rev": "", "overrides": ["*"], **x} for x in old_lock if x.get("spec")])
+    _save_manifest([{"rev": "", "overrides": [], **x} for x in old_lock if x.get("spec")])
+    theirs: set[str] = set()
+    for x in old_lock:
+        names = {p.parent.name for p in layer_skill_root(Path(str(x.get("path") or ""))).glob("*/SKILL.md")}
+        theirs |= names
+        for s in sorted(names & set(SHIPPED_BEFORE_07)):
+            notes.append(f"layer '{x.get('slug')}' used to replace Khudi's '{s}'. Both are on now: its '{s}' and Khudi's '{new_skill_name(s)}'")
+    theirs |= {p.parent.name for _, brain in brains for p in (brain / "skills").glob("*/SKILL.md")}
+    adopt_old_copies(theirs, backup_root())
 
     changes: dict[tuple[str, ...], dict[str, object]] = {("khudi",): {"layers": layers, "schema": CONFIG_SCHEMA}}
     for name, p in profiles.items():
@@ -261,7 +273,7 @@ def migrate_or_explain() -> bool:
     try:
         notes = migrate()
     except (MigrationError, LayerError, OSError, ValueError) as exc:
-        raise UpgradePending(f"the upgrade to 0.7 is waiting, and nothing was changed: {exc}") from exc
+        raise UpgradePending(f"the upgrade to 0.7 is not finished. Your memory still works, but nothing else will change until this is fixed: {exc}") from exc
     for n in notes:
         print(f"khudi: {n}", file=sys.stderr)
     return bool(notes)
