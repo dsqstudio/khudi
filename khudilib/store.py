@@ -905,6 +905,9 @@ def sync_from_brain(
     disabled_skills: set[str] | list[str] | tuple[str, ...] | None = None,
 ) -> dict[str, int]:
     """Incrementally index WISDOM.md, playbooks.md, log.md, index.md clusters, open-loops, week-ahead, briefs, people, skills, and tools."""
+    brain_dir = brain_dir.resolve()  # it may be reached through a link, as /var is on a Mac
+    skill_dirs = [d.resolve() for d in skill_dirs or ()]
+    tool_dirs = [d.resolve() for d in tool_dirs or ()]
     disabled_norm = {str(d).removeprefix("khudi-").strip() for d in (disabled_skills or ()) if str(d).strip()}
     files: list[tuple[Path, str, Path]] = []
     for fname, fkind in (
