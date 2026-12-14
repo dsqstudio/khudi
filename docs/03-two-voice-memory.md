@@ -43,6 +43,13 @@ If every memory file were stuffed straight into every prompt, your AI would drow
 * **Topic Playbooks (`playbooks.md`, `L1`) are not your Skill library:** **Skills & Layers** (`SKILL.md`) hold *shareable craft* (how to write clearly, run research, or query Codex) with zero personal history inside. **Topic Playbooks (`playbooks.md`, `L1`)** hold *your personal settled rulings per topic* (such as quiet hours, outreach limits, or local purchase habits), distilled from multiple Case-Law entries and loaded when you work in that topic.
 * **Core Principles (`WISDOM.md`, `L0`)** distils up to 15 universal standards across all topics and stays loaded on every prompt.
 
+<p align="center">
+  <img src="assets/diagrams/self-alignment-loop.svg" alt="How Khudi self-aligns across Case Law (L2), Topic Playbooks (L1), and Core Principles (L0)" style="max-width: 100%; border-radius: 8px;" />
+</p>
+
+<details>
+<summary>Editable Mermaid source</summary>
+
 ```mermaid
 flowchart LR
     CL["Case Law (log.md · L2)<br/>SOURCE OF TRUTH · Append-only<br/>Your words + Agent's read<br/>Retrieved on demand via khudi hydrate"]
@@ -54,6 +61,8 @@ flowchart LR
     CL -->|"Promoted when<br/>truly universal"| CP
     SK -.->|"Shared craft vs.<br/>private settled rulings"| PB
 ```
+
+</details>
 
 | File | Human Name (Prompt Tag) | Prompt Cadence | Size Limit | Role |
 | :--- | :--- | :--- | :--- | :--- |

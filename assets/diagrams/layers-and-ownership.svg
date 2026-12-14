@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" width="960" height="440" role="img" aria-label="Portable Khudi Layers vs Shared Core vs Private Brain Ownership">
+  <defs>
+    <linearGradient id="bg-layers" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0B1320"/>
+      <stop offset="55%" stop-color="#101B2D"/>
+      <stop offset="100%" stop-color="#152338"/>
+    </linearGradient>
+    <radialGradient id="moon-layers" cx="50%" cy="8%" r="48%">
+      <stop offset="0%" stop-color="#6BB8B3" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#0B1320" stop-opacity="0"/>
+    </radialGradient>
+    <style>
+      .kicker { font: 600 10.5px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; letter-spacing: 0.11em; fill: #D9AD63; }
+      .sub-kicker { font: 500 10px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; letter-spacing: 0.09em; fill: #6BB8B3; }
+      .rose { font: 600 10px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; letter-spacing: 0.09em; fill: #E58667; }
+      .title { font: 400 20px Georgia, "Times New Roman", serif; fill: #F2ECE1; }
+      .serif { font: 400 18px Georgia, "Times New Roman", serif; fill: #F2ECE1; }
+      .body { font: 400 12.2px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #C8D0DC; }
+      .mute { font: 400 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #8FA0B5; }
+      .mono { font: 500 11px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #D9AD63; }
+      .col { fill: #0E1726; fill-opacity: 0.93; stroke: #25364E; stroke-width: 1; rx: 3; }
+      .pill { fill: #132136; stroke: #2E4463; stroke-width: 1; rx: 3; }
+    </style>
+  </defs>
+
+  <rect width="960" height="440" fill="url(#bg-layers)" rx="6"/>
+  <rect width="960" height="440" fill="url(#moon-layers)" rx="6"/>
+  <path d="M0 356 Q 290 340 580 358 T 960 348 L 960 440 L 0 440 Z" fill="#080E18" fill-opacity="0.5"/>
+  <path d="M0 356 Q 290 340 580 358 T 960 348" fill="none" stroke="#25364E" stroke-width="1"/>
+
+  <text x="36" y="34" class="kicker">PORTABLE LAYERS &amp; OWNERSHIP · INSPIRED BY SPACEMACS</text>
+  <text x="36" y="58" class="title">What You Share, What Updates Cleanly, and What You Back Up</text>
+
+  <!-- Column 1: Shareable Portable Layers -->
+  <rect x="36" y="82" width="282" height="278" class="col"/>
+  <line x1="36" y1="83" x2="318" y2="83" stroke="#D9AD63" stroke-width="2.5"/>
+  <text x="54" y="108" class="kicker">01 · SHARE WITH FRIENDS (GIT)</text>
+  <text x="54" y="134" class="serif">Portable Khudi Layers</text>
+  <text x="54" y="156" class="mute">Not just prompt files: skills + tools + bins</text>
+  <line x1="54" y1="170" x2="300" y2="170" stroke="#1E2E44" stroke-width="1"/>
+  <text x="54" y="192" class="body"><tspan class="mono">skills/</tspan>  Zero-context guides (SKILL.md)</text>
+  <text x="54" y="216" class="body"><tspan class="mono">tools/</tspan>   Tested scripts (dry-run + --go)</text>
+  <text x="54" y="240" class="body"><tspan class="mono">pack.toml</tspan> Optional nixpkgs &amp; CLI bins</text>
+  <text x="54" y="264" class="body"><tspan class="mono">ui/ + tests/</tspan> Optional Hub tab + tests</text>
+  <text x="54" y="288" class="mute">Clean compartmentalisation per domain.</text>
+  <rect x="54" y="308" width="246" height="36" class="pill"/>
+  <text x="177" y="330" text-anchor="middle" class="mono">khudi layer add you/my-layer</text>
+
+  <!-- Column 2: Shared Core -->
+  <rect x="339" y="82" width="282" height="278" class="col"/>
+  <line x1="339" y1="83" x2="621" y2="83" stroke="#6BB8B3" stroke-width="2.5"/>
+  <text x="357" y="108" class="sub-kicker">02 · RE-INSTALLABLE SHARED CORE</text>
+  <text x="357" y="134" class="serif">24 Single-Job Skills</text>
+  <text x="357" y="156" class="mute">Upgraded cleanly across AI apps</text>
+  <line x1="357" y1="170" x2="603" y2="170" stroke="#1E2E44" stroke-width="1"/>
+  <text x="357" y="192" class="body"><tspan class="mono" style="fill:#6BB8B3">agent/</tspan>  12 core reasoning disciplines</text>
+  <text x="357" y="216" class="body"><tspan class="mono" style="fill:#6BB8B3">packs/</tspan>  12 Codex, Consensus &amp; daily packs</text>
+  <text x="357" y="240" class="body"><tspan class="mono" style="fill:#6BB8B3">khudi sync</tspan>  Projects into 8 AI apps</text>
+  <text x="357" y="264" class="body"><tspan class="mono" style="fill:#6BB8B3">khudi update</tspan>  Reviews upstream diffs first</text>
+  <text x="357" y="288" class="mute">Zero personal history inside core.</text>
+  <rect x="357" y="308" width="246" height="36" class="pill"/>
+  <text x="480" y="330" text-anchor="middle" class="sub-kicker">Updates never overwrite brain/</text>
+
+  <!-- Column 3: Private Brain (Backup + Syncthing) -->
+  <rect x="642" y="82" width="282" height="278" class="col" style="stroke:#6B3B31"/>
+  <line x1="642" y1="83" x2="924" y2="83" stroke="#C86446" stroke-width="2.5"/>
+  <text x="660" y="108" class="rose">03 · BACK UP + SYNCTHING (100% YOURS)</text>
+  <text x="660" y="134" class="serif">Private Brain &amp; Live Tasks</text>
+  <text x="660" y="156" class="mute">~/.khudi/profiles/&lt;name&gt;/brain/</text>
+  <line x1="660" y1="170" x2="906" y2="170" stroke="#1E2E44" stroke-width="1"/>
+  <text x="660" y="192" class="body"><tspan class="mono" style="fill:#E58667">log / WISDOM / playbooks</tspan>  Your L2/L0/L1</text>
+  <text x="660" y="216" class="body"><tspan class="mono" style="fill:#E58667">open-loops.md</tspan>  Errands, waits, diary holds</text>
+  <text x="660" y="240" class="body"><tspan class="mono" style="fill:#E58667">codex.sqlite</tspan>  Private social intel + DNC</text>
+  <text x="660" y="264" class="body"><tspan class="mono" style="fill:#E58667">brain/skills/ + tools/</tspan>  Overrides win</text>
+  <text x="660" y="288" class="mute">Never shipped. Weekly rclone + restore test.</text>
+  <rect x="660" y="308" width="246" height="36" class="pill" style="stroke:#6B3B31"/>
+  <text x="783" y="330" text-anchor="middle" class="rose">Back up ~/.khudi/ + khudi.toml</text>
+
+  <!-- Precedence Bar -->
+  <rect x="36" y="378" width="888" height="40" fill="#0E1726" stroke="#25364E" stroke-width="1" rx="3"/>
+  <text x="480" y="402" text-anchor="middle" class="mono" style="fill:#F2ECE1">RESOLUTION ON SYNC:  <tspan fill="#6BB8B3">Shared Core (built-ins)</tspan>  &lt;  <tspan fill="#D9AD63">Installed Khudi Layers (skills + tools + bins)</tspan>  &lt;  <tspan fill="#E58667">Private brain/skills/ (always wins)</tspan></text>
+</svg>

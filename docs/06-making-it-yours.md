@@ -2,19 +2,23 @@
 
 Khudi is built to grow around you, not to box you inside someone else's template. Every starter rule, built-in skill, local script, and installable layer follows a clean separation between **what is packaged** and **what stays private**.
 
-## What a Layer Is (And Three Privacy Tiers)
+## What a Portable Khudi Layer Is (And What You Back Up vs Share)
 
-Conventional skill managers (`skills.sh` or single-app `.claude/` and `.cursor/` drops) act like static file copiers: they paste isolated `SKILL.md` files into one app and overwrite your edits whenever an author pushes an update.
+Conventional skill managers (`skills.sh` or single-app `.claude/` and `.cursor/` drops) act like static file copiers: they paste isolated `SKILL.md` files into one app and overwrite your edits whenever an author pushes an update, without packaging the actual scripts or binaries required to get the job done.
 
-In Khudi, **Layer** means strictly one thing: a compartmentalised package folder or git repository (`skills/` plus optional `tools/`, `stubs/`, `ui/`, and `pack.toml`) that bundles **skills + tools** to isolate domains cleanly (for example work, client engagements, research, or home admin) and share across machines and AI apps.
+Inspired by **Spacemacs layers**, a **Portable Khudi Layer** bundles **single-job skills + deterministic scripts (`tools/`) + optional `nixpkgs` / CLI binary specs (`pack.toml`) + offline tests + optional Hub UI views** for one domain (work, client delivery, research, or home admin). Sharing a layer gives someone a clean, working slice of your tooling across machines and AI apps.
 
-Meanwhile, all state lives across three explicit privacy and storage tiers:
+<p align="center">
+  <img src="assets/diagrams/layers-and-ownership.svg" alt="Portable Khudi Layers: what you share, what updates cleanly, and what you back up" style="max-width: 100%; border-radius: 8px;" />
+</p>
 
-| Tier | Where it lives | Ships or shares? | Contents |
+All state stays cleanly separated across three explicit tiers, making **what to back up** and **what you can share safely** obvious:
+
+| Tier | Where it lives | Share or back up? | Contents |
 | :--- | :--- | :--- | :--- |
-| **Shared** | `agent/`, `packs/`, `~/.khudi/layers/` | Yes | Built-in single-job skills and installed compartmentalised layers |
-| **Private** | `~/.khudi/profiles/<name>/brain/` | **Never** | `WISDOM.md`, `playbooks.md`, `log.md`, `codex.sqlite`, `brain/skills/`, `brain/tools/` |
-| **Live tasks** | `brain/open-loops.md` | **Never** | Active errands, waiting-on threads, and short-horizon schedule holds |
+| **Shared Core & Layers** | `agent/`, `packs/`, `~/.khudi/layers/` | **Shareable / Re-installable** | Built-in single-job skills and installed layers (`skills/` + `tools/` + `pack.toml`). Zero private data. |
+| **Private Brain** | `~/.khudi/profiles/<name>/brain/` + `khudi.toml` | **Back up + Syncthing (Never share)** | `WISDOM.md`, `playbooks.md`, `log.md`, `codex.sqlite`, `brain/skills/`, `brain/tools/`. |
+| **Live tasks** | `brain/open-loops.md` | **Back up + Syncthing (Never share)** | Active errands, waiting-on threads, and short-horizon schedule holds. |
 
 Skill resolution follows strict precedence (`Shared built-ins < Installed Layers < Private brain/skills/`), so upstream updates never overwrite your personal edits:
 
@@ -55,9 +59,9 @@ khudi layer remove dsqstudio/khudi-layer-example
 
 If a layer ships an optional `ui/index.html` alongside `[ui]` metadata in `pack.toml`, `khudi ui` automatically mounts it as a live card on `/` and serves its read-only page at `/layers/<slug>/`.
 
-## Optional Binary Checks (`[requires]` in `pack.toml`)
+## Optional Nix & CLI Binary Dependencies (`[requires]` in `pack.toml`)
 
-Some layers call external command-line tools (`jq`, `rclone`, `sqlite3`, `ffmpeg`). Instead of guessing what is installed or silently modifying your machine, declare optional binaries in `pack.toml`:
+A portable layer does not stop at prose instructions: many real workflows need `jq`, `ripgrep`, `rclone`, `sqlite3`, or `ffmpeg`. Declare both plain `bins` and `nix_pkgs` inside `pack.toml` so anyone installing your layer gets the exact tools needed to run it cleanly:
 
 ```toml
 [layer]
@@ -67,7 +71,8 @@ description = "Compartmentalised weekly review layer combining a skill with a de
 author = "dsq.studio"
 
 [requires]
-bins = ["python3"]
+bins = ["python3", "rg"]
+nix_pkgs = ["python3", "ripgrep"]
 ```
 
 Whenever `khudi layer add` or `khudi doctor` runs:
@@ -114,17 +119,32 @@ When a workflow repeats two or three times, `khudi-make-the-tool` and `khudi-cli
 3. **Strict exit codes (`0/1/2/3`) & offline fixtures:** validate inputs before network calls, stop cleanly on auth errors, stay quiet on no-ops, and prove behaviour with offline unit tests and positive controls.
 4. **Stay small and stdlib-only:** put focused Python scripts in `brain/tools/` (or a layer's `tools/`), where `khudi hydrate` indexes them automatically.
 
-## Fork the Starter Template, Design Gold-Standard Skills & Graduate Layers
+## Fork, Self-Publish & Share Your Own Layer
 
-To package and share a domain workflow cleanly, inspect or fork [`dsqstudio/khudi-layer-example`](https://github.com/dsqstudio/khudi-layer-example), and follow the `khudi-layer-authoring` skill. It ships a focused `weekly-review` example (`pack.toml`, `skills/weekly-review/SKILL.md`, `tools/weekly_review.py`, `tests/test_weekly_review.py`, and a concise `README.md`).
+To package, validate, and publish a domain workflow cleanly, inspect or fork [`dsqstudio/khudi-layer-example`](https://github.com/dsqstudio/khudi-layer-example), and lean on the `khudi-layer-authoring` skill. It ships a focused `weekly-review` example (`pack.toml`, `skills/weekly-review/SKILL.md`, `tools/weekly_review.py`, `tests/test_weekly_review.py`, and a concise `README.md`).
 
-* **Gold-standard skill structure (`State of Mind -> Hard Invariants -> Consumable Output Contract`):** Intelligent models perform far worse when micromanaged like step-following puppets. Write each skill in your Layer around *why the practice exists and what agentic failure reflex it guards against* (State of Mind), non-negotiable safety rules (Hard Invariants), and exact output/CLI schemas (Consumable Output Contract) so any zero-context agent succeeds immediately.
-* **Layer Graduation (proposal habit, not an auto-compiler):** During Dreaming, once a Private domain grows `3+` related rules/playbooks or `2+` scripts in `brain/tools/`, Dreaming proposes graduating it into your own portable zero-context Layer so you can scaffold and verify it cleanly with `khudi-layer-authoring`.
+* **Gold-standard skill craft (`State of Mind -> Hard Invariants -> Consumable Output Contract`):** Generic checklist templates starve strong models while snapping on unfamiliar workspaces. Write each skill around *why it exists and what agent failure reflex it blocks* (State of Mind), explicit definitions and non-negotiable safety guardrails (Hard Invariants), and exact output / CLI schemas (Consumable Output Contract).
+* **Dual-mode portability (zero-context + Khudi-aware):** Write every `SKILL.md` so a brand-new AI with zero chat history can run it cold without Khudi installed, then add a concise *"When Khudi Is Available"* section so Khudi-enabled users automatically hydrate Topic Playbooks (L1), log corrections (`khudi append`), or check DNC (`khudi codex dnc-check`).
+* **Layer Graduation (proposal habit, not an auto-compiler):** During Dreaming, once a Private domain grows `3+` related rules/playbooks or `2+` scripts in `brain/tools/`, Dreaming proposes graduating it into your own portable Layer via `khudi-layer-authoring`.
 
-Before publishing any layer, run Khudi's built-in leak check (keeping private names or domains in `~/.khudi/leak-denylist.txt`) so zero personal data ever leaves your machine:
+Self-publish and share in 5 verified steps:
 
 ```bash
+# 1. Scaffold from the template or create pack.toml + skills/ + tools/ + tests/
+# 2. Scan thoroughly for personal names, emails, keys, or host paths:
 khudi lint --dir . --leaks-only
+
+# 3. Verify all deterministic tool tests offline:
+python3 -m unittest discover -s tests -v
+
+# 4. Commit, push to GitHub (public or private repo), and tag v0.1.0:
+git init && git add -A && git commit -m "v0.1.0: initial layer"
+gh repo create <you>/<layer-name> --public --source=. --push && git tag v0.1.0 && git push --tags
+
+# 5. Verify round-trip installation cleanly:
+khudi layer add <you>/<layer-name> && khudi doctor
 ```
+
+Once step 5 passes, anyone can run your entire workflow (skills, tested scripts, and checked Nix/CLI binary hints) in one command: `khudi layer add <you>/<layer-name>`.
 
 Now that your layers, tools, and profiles are shaped cleanly, [Chapter 07 · Keeping It Safe: Syncing, Backups & Updates](07-sync-backups-and-updates.md) shows how to sync across devices, snap encrypted backups with restore tests, and pull upstream improvements safely.

@@ -8,9 +8,9 @@
 
 Most AI assistants lock you into an exhausting *"not like that, do it this way"* steering loop. Even tools that remember basic facts still forget the *how*: the nuance, voice, boundaries, and standards you already settled weeks ago. And the moment you try a new editor or model, everything you tuned stays stranded inside someone else's app.
 
-**Khudi** solves the memory problem and then goes a level deeper. It gives your AI a quiet, local system on your own computer that reads between the lines of every misalignment, studies how your taste evolves, and keeps your portable skills across Claude Code, Cursor, Antigravity, Codex, and compatible desktop tools. Everything lives in plain files owned completely by you, with zero-context modular layers that are just as easy to share with friends as they are to run yourself.
+**Khudi** solves the memory problem and then goes a level deeper. It gives your AI a quiet, local system on your own computer that reads between the lines of every misalignment, studies how your taste evolves, and keeps your standards portable across Claude Code, Cursor, Antigravity, Codex, and compatible desktop tools. Everything lives in plain files owned completely by you, alongside **Portable Khudi Layers** (inspired by **Spacemacs layers**) that bundle skills, tested scripts, and optional `nixpkgs` / CLI binaries so sharing a workflow means sharing real working tools, not just dry text.
 
-Under the hood, Khudi stays deliberately simple. It consists of a zero-dependency Python standard-library CLI and stdio MCP server, a local SQLite FTS5 search index (with an extensible interface for future vector backends), a local relationship graph (`khudi codex`), a read-only Web Hub (`khudi ui`), and compartmentalised Markdown layers (`skills/` + `tools/`).
+Under the hood, Khudi stays deliberately simple. It consists of a zero-dependency Python standard-library CLI and stdio MCP server, a local SQLite FTS5 search index (with an extensible interface for future vector backends), a local relationship graph (`khudi codex`), a read-only Web Hub (`khudi ui`), and Spacemacs-inspired **Portable Khudi Layers** (`skills/` + `tools/` + optional `pack.toml` binary declarations).
 
 ## Quick Preview
 

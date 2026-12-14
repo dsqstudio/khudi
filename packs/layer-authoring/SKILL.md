@@ -96,29 +96,54 @@ Override precedence during `khudi sync`: **Shared (`agent/`, `packs/`) < install
 
 ---
 
-## 3a. Gold-Standard Skill Design (`State of Mind > Brittle Checklists`)
+## 3a. Gold-Standard Skill & Layer Craft (Defeating Generic Skill-Builder Slop)
 
-Rigid, hyper-prescriptive step lists restrict capable AI models and snap the moment a workspace looks slightly different. Author every skill in your Layer around three clean parts:
+Standard out-of-the-box skill generators emit hollow checklists (`"Step 1: understand goal, Step 2: act"`) that flatten smart models, omit real thresholds, and silently break whenever a workspace looks slightly different. Refuse those habits and author every skill around three disciplined parts:
 
-1. **State of Mind (Theory, Philosophy & Qualia):** Explain *why* the practice exists, what human friction or felt tension it protects, and what agentic failure reflex (`compliance bias`, `taxonomic list-dumping`, `inside-baseball jargon`) to resist. Philosophy aligns smarter models better than micromanagement.
-2. **Hard Invariants:** State the non-negotiable guardrails clearly (`dry-run before --go`, zero unverified counts, zero unapproved sends, zero personal leaks). Reserve numbered step-by-step sequences strictly for external wire protocols, schemas, or safety gates where ordering is mechanically required.
-3. **Consumable Output Contract & Layer Graduation:** Define the exact file format, fields, CLI exit codes, and worked fictional example so any brand-new agent with **zero prior conversation history** can run the skill immediately, and so Dreaming can propose graduating mature Private clusters (`3+` rules/playbooks or `2+` tools in `brain/`) into portable Layers.
+1. **State of Mind (Theory, Philosophy & Failure Reflexes):** Explain *why* this workflow exists, what human friction or qualia it protects, and which exact agentic failure patterns it prevents (for example: compliance bias, taxonomic list-dumping without a mental model, silent-zero pass illusions, guessing instead of reading sources, or leaking internal jargon outward).
+2. **Operational Definitions & Hard Invariants:** Spell out concrete domain terms, status enums, edge thresholds, and non-negotiable guardrails (`dry-run` default before `--go`, duplicate checks before writes, explicit `—` rather than fake `0` for unknowns, strict `0/1/2/3` CLI exit codes, zero personal leaks). Keep ordered step lists strictly for external protocols, cryptographic/safety gates, or CLI pipelines where order is mechanically forced.
+3. **Consumable Output Contract & Tool Wiring:** Name the exact file formats, JSON/Markdown fields, tool flags, and a worked placeholder example so a brand-new AI can run the layer cold. Wire bundled scripts cleanly with `${KHUDI_HOME:-$HOME/.khudi}/layers/<slug>/tools/<script>.py` (falling back to `./tools/<script>.py` inside local repo checkouts), and declare external executables via both `bins` and `nix_pkgs` in `pack.toml` so sharing a layer shares real executable tooling, not just instructions.
+
+### Anti-Patterns to Refuse When Drafting a Layer
+- **Hollow templates:** vague `"follow best practices"` bullets instead of naming real invariants and failure modes.
+- **Prompt-only wrappers for deterministic work:** asking an LLM to parse large logs or repeat file transforms manually when a 60-line Python stdlib script + `nixpkgs` binary does it deterministically with a unit test.
+- **Undefined shorthand or implicit context:** leaving terms, tables, scripts, or workspace paths assumed from earlier chats.
+- **Mono-blob bloat:** jamming three unrelated jobs into one `SKILL.md`; keep each skill focused on one clean job.
 
 ---
 
-## 4. Release Checklist Before Sharing a Layer
+## 3b. Dual-Mode Portability: Zero-Context First, Khudi-Aware When Present
 
-1. **Leak scan (mandatory):**
+Every layer must be **self-contained for zero-context strangers** and **richer when Khudi is installed**:
+
+1. **Zero-Context Standalone Guarantee (Mandatory):** Read every `SKILL.md` assuming the reader and model know *nothing* about Khudi internals, your computer, or prior sessions. Every threshold, flag, schema, and placeholder example must live right in the skill and its `tools/`. Anyone without Khudi should still be able to run the `tools/` script and follow the `SKILL.md` directly.
+2. **Khudi-Aware Progressive Enhancement (Optional Block):** Add a crisp **When Khudi Is Available** block inside domain skills so Khudi-enabled setups elevate automatically without breaking standalone users:
+   - **Pre-action alignment:** run `khudi hydrate "<topic/query>"` (or check Topic Playbooks `playbooks.md` L1) for the user's personal tastes, quiet hours, or scope rules before acting.
+   - **Capture & evolution:** propose logging recurring user corrections or domain boundaries via `khudi append` (`two-voice-wisdoms`), and flag candidates when a habit matures (`Layer Graduation`).
+   - **Relationship & privacy integration:** if outreach or people are touched, verify DNC safety via `khudi codex dnc-check` and keep outbound sends strictly draft-only.
+   - **Brain stubs & Web Hub:** declare optional blank header files under `stubs/` (seeded once if absent) or a read-only `ui/index.html` dashboard tab under `[ui]` in `pack.toml`.
+
+---
+
+## 4. Self-Publishing & Sharing Playbook (End-to-End)
+
+Help users package, harden, and publish their own portable layer from start to finish:
+
+1. **Scaffold cleanly:** fork `dsqstudio/khudi-layer-example` or create `pack.toml`, `README.md` (naming what it solves, install, usage, `[requires]` bins, test command), `skills/<name>/SKILL.md`, `tools/<tool>.py`, and `tests/test_<tool>.py`.
+2. **Verify deterministic tools & Nix/PATH bins:** confirm both `bins = [...]` and `nix_pkgs = [...]` match real runtime needs, `--help` prints clearly, and unit tests pass offline without network calls (`python3 -m unittest discover -s tests -v`).
+3. **Mandatory leak & cold-eyes audit:**
    ```bash
    khudi lint --dir /path/to/my-domain-layer --leaks-only
    ```
-   Ensure zero unexpected emails, phone numbers, secrets, local home paths, or custom denylist terms.
-2. **Run tool tests:**
+   Confirm zero private names, emails, phones, tokens, client details, or absolute `/home/<user>` paths appear anywhere. Re-read every `SKILL.md` cold to prove zero prior context is needed.
+4. **Commit, publish & tag:** document changes cleanly in `CHANGELOG.md` or commit notes, publish via git (e.g., `git init && git add -A && git commit -m "v0.1.0: initial release"` -> push to GitHub via `gh repo create <you>/<layer> --public --source=. --push` or web UI, then `git tag v0.1.0 && git push --tags`). Private GitHub/Git URLs also work for team-only layers.
+5. **Prove round-trip install & share one command:**
    ```bash
-   python3 -m unittest discover -s /path/to/my-domain-layer/tests -v
+   khudi layer add <you>/<layer>
+   khudi layer install-deps <layer>   # if [requires] bins are missing
+   khudi doctor
    ```
-3. **Zero-context self-check:** read every `SKILL.md` cold; could a fresh agent follow it without private backstory?
-4. **Document updates cleanly:** maintain a concise `CHANGELOG.md` or commit messages so `khudi update --check` / `khudi layer update` stays transparent.
+   Hand friends or teammates that single `khudi layer add <you>/<layer>` command plus `khudi layer update <layer>` for updates.
 
 ---
 

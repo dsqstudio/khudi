@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 460" width="960" height="460" role="img" aria-label="How Khudi self-aligns across Case Law (L2), Topic Playbooks (L1), and Core Principles (L0)">
+  <defs>
+    <linearGradient id="bg-sea" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0B1320"/>
+      <stop offset="55%" stop-color="#101B2D"/>
+      <stop offset="100%" stop-color="#162338"/>
+    </linearGradient>
+    <radialGradient id="moon-glow" cx="82%" cy="16%" r="36%">
+      <stop offset="0%" stop-color="#D9AD63" stop-opacity="0.16"/>
+      <stop offset="60%" stop-color="#6BB8B3" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#0B1320" stop-opacity="0"/>
+    </radialGradient>
+    <marker id="arr-gold" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9 z" fill="#D9AD63"/>
+    </marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9 z" fill="#6BB8B3"/>
+    </marker>
+    <style>
+      .kicker { font: 600 10.5px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; letter-spacing: 0.11em; fill: #D9AD63; }
+      .sub-kicker { font: 500 10px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; letter-spacing: 0.09em; fill: #6BB8B3; }
+      .serif { font: 400 17px Georgia, "Times New Roman", serif; fill: #F2ECE1; }
+      .title { font: 400 20px Georgia, "Times New Roman", serif; fill: #F2ECE1; }
+      .body { font: 400 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #C8D0DC; }
+      .mute { font: 400 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #8FA0B5; }
+      .mono { font: 500 11px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #D9AD63; }
+      .card { fill: #0E1726; fill-opacity: 0.92; stroke: #25364E; stroke-width: 1; rx: 3; }
+      .bedrock { fill: #121D2E; fill-opacity: 0.96; stroke: #C86446; stroke-width: 1.25; rx: 3; }
+    </style>
+  </defs>
+
+  <rect width="960" height="460" fill="url(#bg-sea)" rx="6"/>
+  <rect width="960" height="460" fill="url(#moon-glow)" rx="6"/>
+  <!-- Subtle dune horizon line echoing khudi hero -->
+  <path d="M0 398 Q 240 374 490 396 T 960 384 L 960 460 L 0 460 Z" fill="#080E18" fill-opacity="0.55"/>
+  <path d="M0 398 Q 240 374 490 396 T 960 384" fill="none" stroke="#25364E" stroke-width="1"/>
+  <circle cx="888" cy="40" r="14" fill="#D9AD63" fill-opacity="0.18" stroke="#D9AD63" stroke-opacity="0.45" stroke-width="1"/>
+
+  <!-- Header -->
+  <text x="36" y="34" class="kicker">SELF-ALIGNMENT ARCHITECTURE · TWO VOICES, NEVER BLENDED</text>
+  <text x="36" y="58" class="title">How Your Corrections Compound Across Sessions</text>
+
+  <!-- Step 1: Live Work -->
+  <rect x="36" y="84" width="166" height="114" class="card"/>
+  <line x1="36" y1="85" x2="202" y2="85" stroke="#6BB8B3" stroke-width="2"/>
+  <text x="50" y="106" class="sub-kicker">01 · LIVE WORK</text>
+  <text x="50" y="130" class="serif">Chat &amp; Friction</text>
+  <text x="50" y="152" class="body">You push back, praise,</text>
+  <text x="50" y="169" class="body">or lock a preference</text>
+  <text x="50" y="186" class="mute">in any AI app</text>
+
+  <line x1="202" y1="141" x2="236" y2="141" stroke="#D9AD63" stroke-width="1.5" marker-end="url(#arr-gold)"/>
+  <text x="205" y="131" class="mono" style="font-size:9.5px">append</text>
+
+  <!-- Step 2: Case Law L2 (Bedrock) -->
+  <rect x="242" y="84" width="232" height="114" class="bedrock"/>
+  <line x1="242" y1="85" x2="474" y2="85" stroke="#C86446" stroke-width="2.5"/>
+  <text x="256" y="106" class="kicker" style="fill:#E58667">02 · CASE LAW (L2 · BEDROCK)</text>
+  <text x="256" y="130" class="serif">log.md · Source of Truth</text>
+  <text x="256" y="152" class="body">Your verbatim quote stays</text>
+  <text x="256" y="169" class="body">distinct from Agent's Read</text>
+  <text x="256" y="186" class="mute">Loaded on demand (khudi hydrate)</text>
+
+  <line x1="474" y1="141" x2="508" y2="141" stroke="#D9AD63" stroke-width="1.5" marker-end="url(#arr-gold)"/>
+  <text x="477" y="131" class="mono" style="font-size:9.5px">dream</text>
+
+  <!-- Step 3: Dreaming -->
+  <rect x="514" y="84" width="160" height="114" class="card"/>
+  <line x1="514" y1="85" x2="674" y2="85" stroke="#D9AD63" stroke-width="2"/>
+  <text x="528" y="106" class="kicker">03 · DREAMING</text>
+  <text x="528" y="130" class="serif">Separate Pass</text>
+  <text x="528" y="152" class="body">Reads qualia, failure</text>
+  <text x="528" y="169" class="body">reflexes &amp; repeats</text>
+  <text x="528" y="186" class="mute">Tracked via khudi dream</text>
+
+  <!-- Split Connectors 3 -> 4a / 4b -->
+  <path d="M 674 124 L 694 124 L 694 106 L 712 106" fill="none" stroke="#D9AD63" stroke-width="1.4" marker-end="url(#arr-gold)"/>
+  <path d="M 674 156 L 694 156 L 694 174 L 712 174" fill="none" stroke="#D9AD63" stroke-width="1.4" marker-end="url(#arr-gold)"/>
+
+  <!-- Step 4a: Topic Playbooks L1 -->
+  <rect x="718" y="76" width="206" height="58" class="card"/>
+  <line x1="718" y1="77" x2="924" y2="77" stroke="#6BB8B3" stroke-width="2"/>
+  <text x="732" y="96" class="sub-kicker">04A · TOPIC PLAYBOOKS (L1)</text>
+  <text x="732" y="116" class="body"><tspan class="mono">playbooks.md</tspan> · By topic (&lt;=20/topic)</text>
+
+  <!-- Step 4b: Core Principles L0 -->
+  <rect x="718" y="146" width="206" height="58" class="card"/>
+  <line x1="718" y1="147" x2="924" y2="147" stroke="#D9AD63" stroke-width="2"/>
+  <text x="732" y="166" class="kicker">04B · CORE PRINCIPLES (L0)</text>
+  <text x="732" y="186" class="body"><tspan class="mono">WISDOM.md</tspan> · Always in prompt (&lt;=15)</text>
+
+  <!-- Return loop: Smart Hydration back to Live Work -->
+  <path d="M 821 204 L 821 242 Q 821 254 809 254 L 131 254 Q 119 254 119 242 L 119 206" fill="none" stroke="#6BB8B3" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arr-teal)"/>
+  <rect x="276" y="239" width="408" height="28" fill="#0B1320" stroke="#25364E" stroke-width="1" rx="14"/>
+  <text x="480" y="257" text-anchor="middle" class="sub-kicker">05 · KHUDI HYDRATE · SCOPED FTS5 RECALL + TURN ROTATION</text>
+
+  <!-- Bottom 2 Contrast Cards: Private Playbooks vs Shareable Skills/Layers -->
+  <rect x="36" y="288" width="432" height="114" class="card"/>
+  <text x="54" y="311" class="kicker" style="fill:#E58667">PRIVATE · PERSONAL SETTLED RULINGS (BRAIN/)</text>
+  <text x="54" y="335" class="serif">Topic Playbooks (L1) &amp; Case Law (L2)</text>
+  <text x="54" y="357" class="body">Holds your personal choices per area (quiet hours, outreach limits,</text>
+  <text x="54" y="374" class="body">buy pauses). Every line cites Case Law IDs. Never leaves your machine.</text>
+  <text x="54" y="391" class="mute">Private skills &amp; tools in brain/ override everything else.</text>
+
+  <rect x="492" y="288" width="432" height="114" class="card"/>
+  <text x="510" y="311" class="sub-kicker">SHAREABLE · PORTABLE KHUDI LAYERS (SKILL.MD + TOOLS/)</text>
+  <text x="510" y="335" class="serif">Universal Craft + Tested Tooling</text>
+  <text x="510" y="357" class="body">Packages zero-context skills, deterministic scripts &amp; optional</text>
+  <text x="510" y="374" class="body">nixpkgs / CLI binaries. Zero private history so friends can install.</text>
+  <text x="510" y="391" class="mute">Dreaming proposes graduating mature habits into new Layers.</text>
+
+  <!-- Footer Note -->
+  <text x="36" y="438" class="mono" style="fill:#8FA0B5;font-size:10.5px">Note: L0 / L1 / L2 describes prompt-loading frequency (always / by topic / on demand), never importance or recency.</text>
+</svg>

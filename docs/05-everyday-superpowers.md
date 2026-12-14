@@ -21,6 +21,13 @@ Every write in Codex and the Social Capital Loop follows strict integrity rules:
   * **Bridge** separates raw `exposure` (`signal`), recommendations (`recommended`), proposed routes (`offered`), actual `intros_made` (`made`), and `accepted` (never counting shared attendance alone as a warm intro).
   * **Option** (`offered`, `agreed`, `booked`, `attended`) and **Win** (`landed`) distinguish confirmed opportunities and landed outcomes from raw `spotted` rooms or unconfirmed pipeline noise.
 
+<p align="center">
+  <img src="assets/diagrams/social-capital-loop.svg" alt="The 5-Stage Social Capital Loop: Warmth, Proof, Bridge, Option, Win" style="max-width: 100%; border-radius: 8px;" />
+</p>
+
+<details>
+<summary>Editable Mermaid source</summary>
+
 ```mermaid
 flowchart LR
     W["1) Warmth<br/>Two-way relationships<br/>(warm vs one-way engaged)"] --> P["2) Proof<br/>Work & attendance<br/>(candidate -> confirmed)"]
@@ -29,6 +36,8 @@ flowchart LR
     O --> N["5) Win<br/>Confirmed outcomes<br/>(landed)"]
     N -->|"feeds Warmth again"| W
 ```
+
+</details>
 
 | Stage | Status words mapped here | Never claim without extra proof |
 | :--- | :--- | :--- |

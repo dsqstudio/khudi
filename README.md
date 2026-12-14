@@ -36,7 +36,7 @@ Ordinary AI tools force you into an endless *"not like that, do it this way"* st
 
 1. **Less steering, real alignment:** Every time you pause, push back, or praise an outcome, Khudi captures your exact words separately from the agent's interpretation (`**Read:**`) and tracks **Dreaming** reflection passes (`khudi dream --status` + pull-based nudges) to understand your *nuance, taste, and agent failure reflexes*, not shallow keyword rules.
 2. **Portable skills, owned completely by you:** Your memory and habits travel effortlessly across Claude Code, Cursor, Antigravity, Codex, and compatible desktop tools, solving cross-app memory cleanly without vendor lock-in.
-3. **Easy to share with friends (`skills + tools` Layers):** Modular folders package plain-English skills alongside tiny, tested scripts for each area of life or work. When a workflow matures, Dreaming proposes graduating it into a zero-context layer (`khudi-layer-authoring`) that a friend or brand-new AI can install in one command without inheriting your private brain.
+3. **Portable Khudi Layers (`skills + tools + nixpkgs`, easy to share):** Inspired by **Spacemacs layers**, modular folders package single-job skills alongside tested deterministic scripts and optional `nixpkgs` / CLI binaries (`pack.toml`). You share a working slice of your real tooling in one command (`khudi layer add <you>/<repo>`), never just dry Markdown prompts, while Dreaming proposes graduating mature habits cleanly via `khudi-layer-authoring`.
 4. **Plain local files + calm Web Hub:** Everything sits inside `~/.khudi/` as readable Markdown and local SQLite, browsable locally in **Desert Sand** or **Sea Night** mode via `khudi ui`.
 
 ---
@@ -100,11 +100,21 @@ Browse all 24 skills and starter prompts in [Chapter 02 · Your First Hour](http
 
 <a id="layers"></a>
 
-## Modular Layers & What You Back Up
+## Portable Khudi Layers & What You Back Up
 
-Most skill installers drop static Markdown files into one app folder and overwrite your tweaks on the next update. Khudi keeps what belongs to the package (**Shared**) cleanly separated from what belongs to you (**Private** and **Live tasks**).
+Most skill installers copy static Markdown files into one app folder and overwrite your edits on the next update. **Portable Khudi Layers** (inspired by **Spacemacs layers**) bundle **skills + deterministic scripts + optional `nixpkgs` / CLI binaries (`pack.toml`) + tests** into one self-contained domain unit (client work, home admin, research, finance) so you share real working tooling cleanly without touching your private brain.
 
-A **Layer** is a Spacemacs-inspired, Nix-friendly folder or git repo (`skills/` plus optional `tools/`, `stubs/`, `ui/`, and `pack.toml`) that bundles **instructions + reliable small scripts** for one domain (client work, home admin, research, finance) so you can enable, move, or share it without touching your private memory.
+<p align="center">
+  <img src="assets/diagrams/layers-and-ownership.svg" alt="Portable Khudi Layers: what you share with friends, what updates cleanly, and what you back up" width="840" />
+</p>
+
+### What You Back Up vs What You Share
+
+| What lives here | Path | Action | Notes |
+| :--- | :--- | :--- | :--- |
+| **Your Brain & Live Tasks** | `~/.khudi/profiles/<name>/brain/` + `khudi.toml` | **Back up + Syncthing** | 100% private (`log.md`, `WISDOM.md`, `playbooks.md`, `codex.sqlite`, `open-loops.md`, `brain/skills/`, `brain/tools/`). Updates never touch it. |
+| **Installed Layers & Core** | `~/.khudi/layers/` + `agent/` + `packs/` | **Re-installable** | Updates cleanly via `khudi update` and `khudi layer update` without overwriting private files. |
+| **Portable Layers You Craft** | `~/my-layers/<domain>/` | **Self-publish & share** | Zero private backstory inside: scan with `khudi lint --dir . --leaks-only`, push to GitHub, and friends run `khudi layer add <you>/<repo>`. |
 
 ```text
 Core Khudi (Shared — safely updated via `khudi update`)
@@ -139,7 +149,7 @@ khudi layer update dsqstudio/khudi-layer-example   # pull updates safely
 khudi layer remove dsqstudio/khudi-layer-example   # clean symmetric removal
 ```
 
-Want a clean template to fork? See [**`dsqstudio/khudi-layer-example`**](https://github.com/dsqstudio/khudi-layer-example) (`weekly-review`: skill + CLI tool + unit tests) and [Chapter 06 · Making It Yours](https://dsqstudio.github.io/khudi/06-making-it-yours.html).
+Want to craft and self-publish your own layer? Fork [**`dsqstudio/khudi-layer-example`**](https://github.com/dsqstudio/khudi-layer-example) (`weekly-review`: skill + CLI tool + optional `nixpkgs` / `bins` + tests), check for accidental leaks with `khudi lint --dir . --leaks-only`, push to GitHub, and share one command. Full walkthrough in [Chapter 06 · Making It Yours](https://dsqstudio.github.io/khudi/06-making-it-yours.html).
 
 ---
 
@@ -148,6 +158,10 @@ Want a clean template to fork? See [**`dsqstudio/khudi-layer-example`**](https:/
 ## How Khudi Self-Aligns & Self-Improves
 
 In Urdu and Persian poetry, **خودی (*Khudi*)** is Allama Muhammad Iqbal's word for **sovereign selfhood**: knowing your own mind instead of drifting on someone else's script. Khudi does not pretend to *be* you; it clears noise and preserves your standards so you stay free to create, choose, and think:
+
+<p align="center">
+  <img src="assets/diagrams/self-alignment-loop.svg" alt="How Khudi self-aligns across Case Law (L2), Topic Playbooks (L1), and Core Principles (L0)" width="840" />
+</p>
 
 1. **Two Voices, never blended, across three prompt-cadence files:** Your alignment bedrock is **Case Law** (`log.md`, `L2`, retrieved on demand via `khudi hydrate`), where your verbatim words stay strictly separate from the agent's labelled `**Read:**`. Dreaming distils repeated calls into **Topic Playbooks** (`playbooks.md`, `L1`, loaded by topic for your personal settled rulings, distinct from shareable Skills) and **Core Principles** (`WISDOM.md`, `L0`, always loaded in every prompt, `<=15` rules). Here `L0 / L1 / L2` means **prompt frequency, not importance** (full guide and diagram in [Chapter 03 · Two-Voice Memory](https://dsqstudio.github.io/khudi/03-two-voice-memory.html)).
 2. **Honest, tracked Dreaming:** Tracks per-profile cutoffs and uncovered evenings (`khudi dream --status`) and emits pull-based nudges during hydrated chats so reflection runs separately from live work; automated `~18:10` / Sunday scheduling uses your tool's own scheduler or cron ([Chapter 04 · Dreaming & Reflection](https://dsqstudio.github.io/khudi/04-dreaming-and-reflection.html)).

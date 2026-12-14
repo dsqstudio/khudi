@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 336" width="960" height="336" role="img" aria-label="Five-stage Social Capital Loop: Warmth, Proof, Bridge, Option, Win">
+  <defs>
+    <linearGradient id="bg-sl" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0B1320"/>
+      <stop offset="55%" stop-color="#101B2D"/>
+      <stop offset="100%" stop-color="#152338"/>
+    </linearGradient>
+    <marker id="arr-sl" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9 z" fill="#D9AD63"/>
+    </marker>
+    <marker id="arr-sl-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9 z" fill="#6BB8B3"/>
+    </marker>
+    <style>
+      .kicker { font: 600 10.5px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; letter-spacing: 0.11em; fill: #D9AD63; }
+      .sub-kicker { font: 500 10px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; letter-spacing: 0.08em; fill: #6BB8B3; }
+      .title { font: 400 20px Georgia, "Times New Roman", serif; fill: #F2ECE1; }
+      .serif { font: 400 18px Georgia, "Times New Roman", serif; fill: #F2ECE1; }
+      .body { font: 400 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #C8D0DC; }
+      .mute { font: 400 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #8FA0B5; }
+      .stage { fill: #0E1726; fill-opacity: 0.94; stroke: #25364E; stroke-width: 1; rx: 3; }
+    </style>
+  </defs>
+
+  <rect width="960" height="336" fill="url(#bg-sl)" rx="6"/>
+  <path d="M0 280 Q 320 264 620 280 T 960 272 L 960 336 L 0 336 Z" fill="#080E18" fill-opacity="0.5"/>
+
+  <text x="36" y="34" class="kicker">SOCIAL CODEX GRAPH · EVIDENCE BEFORE CLAIMS</text>
+  <text x="36" y="58" class="title">The 5-Stage Social Capital Loop</text>
+
+  <!-- 5 Stage Cards: x = 36, 218, 400, 582, 764 (w=160, gap=22) -->
+  <rect x="36" y="84" width="160" height="132" class="stage"/>
+  <line x1="36" y1="85" x2="196" y2="85" stroke="#D9AD63" stroke-width="2.5"/>
+  <text x="50" y="107" class="kicker">01 · WARMTH</text>
+  <text x="50" y="132" class="serif">Real Contact</text>
+  <text x="50" y="156" class="body">Two-way warm</text>
+  <text x="50" y="173" class="body">vs 1-way engaged.</text>
+  <text x="50" y="196" class="mute">Warmth &gt;=2 requires</text>
+  <text x="50" y="209" class="mute">a sourced touch.</text>
+
+  <line x1="196" y1="150" x2="213" y2="150" stroke="#D9AD63" stroke-width="1.5" marker-end="url(#arr-sl)"/>
+
+  <rect x="218" y="84" width="160" height="132" class="stage"/>
+  <line x1="218" y1="85" x2="378" y2="85" stroke="#D9AD63" stroke-width="2.5"/>
+  <text x="232" y="107" class="kicker">02 · PROOF</text>
+  <text x="232" y="132" class="serif">Verified Gate</text>
+  <text x="232" y="156" class="body">candidate -&gt; confirmed</text>
+  <text x="232" y="173" class="body">proof artifacts.</text>
+  <text x="232" y="196" class="mute">Scraped captures wait</text>
+  <text x="232" y="209" class="mute">for user verification.</text>
+
+  <line x1="378" y1="150" x2="395" y2="150" stroke="#D9AD63" stroke-width="1.5" marker-end="url(#arr-sl)"/>
+
+  <rect x="400" y="84" width="160" height="132" class="stage"/>
+  <line x1="400" y1="85" x2="560" y2="85" stroke="#6BB8B3" stroke-width="2.5"/>
+  <text x="414" y="107" class="sub-kicker">03 · BRIDGE</text>
+  <text x="414" y="132" class="serif">Warm Routes</text>
+  <text x="414" y="156" class="body">signal · recommended</text>
+  <text x="414" y="173" class="body">offered · made · accepted.</text>
+  <text x="414" y="196" class="mute">Weighted Dijkstra paths</text>
+  <text x="414" y="209" class="mute">exclude passive orgs.</text>
+
+  <line x1="560" y1="150" x2="577" y2="150" stroke="#D9AD63" stroke-width="1.5" marker-end="url(#arr-sl)"/>
+
+  <rect x="582" y="84" width="160" height="132" class="stage"/>
+  <line x1="582" y1="85" x2="742" y2="85" stroke="#6BB8B3" stroke-width="2.5"/>
+  <text x="596" y="107" class="sub-kicker">04 · OPTION</text>
+  <text x="596" y="132" class="serif">Open Doors</text>
+  <text x="596" y="156" class="body">offered · agreed</text>
+  <text x="596" y="173" class="body">booked · attended.</text>
+  <text x="596" y="196" class="mute">Raw spotted rooms stay</text>
+  <text x="596" y="209" class="mute">distinct from Options.</text>
+
+  <line x1="742" y1="150" x2="759" y2="150" stroke="#D9AD63" stroke-width="1.5" marker-end="url(#arr-sl)"/>
+
+  <rect x="764" y="84" width="160" height="132" class="stage" style="stroke:#6B3B31"/>
+  <line x1="764" y1="85" x2="924" y2="85" stroke="#C86446" stroke-width="2.5"/>
+  <text x="778" y="107" class="kicker" style="fill:#E58667">05 · WIN</text>
+  <text x="778" y="132" class="serif">Landed Only</text>
+  <text x="778" y="156" class="body">Confirmed outcomes</text>
+  <text x="778" y="173" class="body">only (plus unknown).</text>
+  <text x="778" y="196" class="mute">Booked calls or clicks</text>
+  <text x="778" y="209" class="mute">never count as Wins.</text>
+
+  <!-- Return arc 05 -> 01 -->
+  <path d="M 844 216 L 844 248 Q 844 258 834 258 L 126 258 Q 116 258 116 248 L 116 224" fill="none" stroke="#6BB8B3" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#arr-sl-teal)"/>
+  <rect x="304" y="244" width="352" height="24" fill="#0B1320" stroke="#25364E" stroke-width="1" rx="12"/>
+  <text x="480" y="260" text-anchor="middle" class="sub-kicker">SHARED ROOMS &amp; WINS FEED BACK INTO WARMTH</text>
+
+  <!-- Invariant footer -->
+  <text x="36" y="308" class="mute" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10.5px">Provenance: every write carries --source · Unknowns render honestly as "—" · khudi codex forget hard-deletes + stores salted DNC hash.</text>
+</svg>
