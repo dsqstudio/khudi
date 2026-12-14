@@ -212,6 +212,9 @@ def _migrate_locked(home: Path) -> list[str]:
 
     brains = [(name, brain_at(name, str(p["brain_dir"]))) for name, p in profiles.items() if p.get("brain_dir")]
     for name, brain in brains:
+        if not brain.is_dir() and brain.parts[-4:] != (".khudi", "profiles", name, "brain"):
+            raise MigrationError(f"the memory of '{name}' is not where khudi.toml says: {brain}. Connect that disk, and run this again. If it is gone for good, take the brain_dir line out of khudi.toml")
+    for name, brain in brains:
         if not brain.is_dir():
             continue
         notes += guard_ignore_files(brain)

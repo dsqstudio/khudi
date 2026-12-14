@@ -43,6 +43,8 @@ Skip anything starting with `khudi-`, and the block marked `khudi:start`: Khudi 
 
 Show one table: item, where it goes, and why. Point out contradictions and ask which is true now. Get a yes before moving anything.
 
+If nobody knows whether an old skill still earns its place, `khudi test <skill>` can find out (`khudi-improve`).
+
 ## 3. Move, then prove it
 
 Move in small groups. After each, run `khudi sync` and `khudi doctor`. Doctor must show no warning about an AI app, because a warning there means their rules are not arriving. Then start a new session in two of their apps, try a real request, and check that the old behaviour is still there.

@@ -1,4 +1,4 @@
-# 7 · Under the hood
+# 8 · Under the hood
 
 For people who like to know how things work, and for AI agents reading this to find out.
 
@@ -56,7 +56,7 @@ Entries are added under a file lock, so two sessions cannot collide. `khudi lint
 | `khudi hydrate "question"` | What an AI sees before it answers. `--task <topic>` for one topic |
 | `khudi starters` | Eight suggested principles, and `add` for the ones you agree with |
 | `khudi ui` | Your memory in the browser, read-only, on this computer |
-| `khudi layer` | `add`, `remove`, `list`, `update`, `find`, `new`, `check`, `eval`, `data`, `install-deps` |
+| `khudi layer` | `add` (`owner/repo@skill` for one skill), `remove`, `list`, `update`, `find`, `new`, `check`, `data`, `install-deps` |
 | `khudi run <layer>` | Run a layer's tool. It can save in `$KHUDI_LAYER_DATA`, its private folder in your brain |
 | `khudi people` | Contacts, events, and introductions (the `people` layer) |
 | `khudi import` | Learn from past chats. `--discover` looks, `--auto` reads |
@@ -71,7 +71,7 @@ Add `--help` to any of them.
 
 ## MCP
 
-`khudi mcp` serves the same things over the Model Context Protocol, for apps that cannot run commands. It offers 9 tools for memory, one more with the `day` layer, and four with `people`. Nothing it does goes online.
+`khudi mcp` serves the same things over the Model Context Protocol, for apps that cannot run commands. It offers 10 tools for memory and skills, one more with the `day` layer, and four with `people`. Nothing it does goes online.
 
 The `Dockerfile` in the repository exists so that the Glama directory can inspect this server. You do not need it.
 

@@ -72,6 +72,7 @@ const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
       const bits = [];
       if ((l.skills || []).length) bits.push(`${l.skills.length} skill${l.skills.length === 1 ? "" : "s"}`);
       if (l.has_tools) bits.push("tools");
+      if (l.tested) bits.push(esc(l.tested));
       if ((l.missing_bins || []).length) bits.push(`<span class="warn">missing: ${esc(l.missing_bins.join(", "))}</span>`);
       return `<span class="kh-layer-item">${esc(l.spec || l.name || l.slug)}${bits.length ? ` (${bits.join(" · ")})` : ""}</span>`;
     }).join("");

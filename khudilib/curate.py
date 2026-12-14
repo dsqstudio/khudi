@@ -54,6 +54,7 @@ def curate(
     *,
     text: str = "",
     topic: str = "",
+    skill: str = "",
     sources: list[str] | None = None,
     user_confirmed: bool = False,
     dry_run: bool = False,
@@ -88,6 +89,8 @@ def curate(
         elif action == "suggest":
             path = brain_dir / "dreams.md"
             old = path.read_text(encoding="utf-8") if path.is_file() else "# Dreams\n"
+            if skill.strip():  # about one skill, not about the user
+                line = f"skill {skill.strip().removeprefix('khudi-')}: {line}"
             new, done = _under(old, SUGGESTED[3:], f"- {line} (from: {', '.join(ids)})"), "suggested. A later session will show it to the user"
         elif action == "settle":
             if not (n := _settle(brain_dir, lambda x: line.lower() in x.lower(), dry_run=dry_run)):

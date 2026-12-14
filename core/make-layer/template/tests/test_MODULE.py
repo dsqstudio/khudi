@@ -15,7 +15,7 @@ import {{module}} as tool  # noqa: E402
 
 class TestTool(unittest.TestCase):
     def test_counts(self) -> None:
-        self.assertEqual(tool.summarise("# Title\ntwo words\n"), {"headings": 1, "words": 4})
+        self.assertEqual(tool.summarise("# Title\ntwo words\n"), {"headings": 1, "words": 3})
 
     def test_saves_only_with_go_and_in_the_private_folder(self) -> None:
         quiet = io.StringIO()

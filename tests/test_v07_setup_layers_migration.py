@@ -70,7 +70,7 @@ class TestSetup(Isolated):
         self.assertNotIn("\n1. ", (self.brain / "WISDOM.md").read_text(encoding="utf-8"))
         self.assertFalse((self.brain / "people.md").exists())
         self.assertFalse([t["name"] for t in _offered(TOOLS) if "people" in t["name"] or "loops" in t["name"]])
-        self.assertEqual([p["name"] for p in _offered(PROMPTS)], ["khudi_onboarding", "khudi_dreaming_pass"])
+        self.assertEqual([p["name"] for p in _offered(PROMPTS)], ["khudi_onboarding", "khudi_dreaming_pass", "khudi_improve_skill"])
         self.assertIn("people layer is off", self.khudi("people", "gaps", ok=False).stderr)
 
         self.khudi("layer", "add", "people")
@@ -211,7 +211,7 @@ class TestLayerKit(Isolated):
         self.khudi("init")
         d = new_layer("meal-plan", self.home)
         results = check_layer(d)
-        self.assertEqual([m for ok, m in results if not ok and not any(w in m for w in ("TODO", "describes", "YOUR-GITHUB-NAME"))], [])
+        self.assertEqual([m for ok, m in results if ok is False and not any(w in m for w in ("TODO", "describes", "YOUR-GITHUB-NAME"))], [])
         self.assertTrue(any("TODO" in m for ok, m in results if not ok))
         add_layer(str(d))
         (self.home / "notes.md").write_text("# One\ntwo words\n", encoding="utf-8")
@@ -354,7 +354,7 @@ class TestTextMatchesTheProduct(unittest.TestCase):
                 if m.group(1) not in known | allowed:
                     problems.append(f"{f.relative_to(REPO_ROOT)}: khudi-{m.group(1)}")
             for m in re.finditer(r"(?:`|^|&& )(?:\./)?khudi ([a-z][a-z-]*)", text, re.M):
-                if m.group(1) not in commands and (f.name, m.group(1)) != ("06-keep-it-yours.md", "codex"):  # the upgrade notes
+                if m.group(1) not in commands and (f.name, m.group(1)) != ("07-keep-it-yours.md", "codex"):  # the upgrade notes
                     problems.append(f"{f.relative_to(REPO_ROOT)}: khudi {m.group(1)}")
             for old in RENAMED_SKILLS:  # "verify-first" is also the name of a starting principle
                 if "-" in old and old != "verify-first" and re.search(rf"(?<![\w-]){old}(?![\w-])", text):

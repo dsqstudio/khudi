@@ -469,7 +469,7 @@ class TestLayersAndMCPv06(unittest.TestCase):
 
                 # 10. Prompts list/get
                 plist = rpc({"jsonrpc": "2.0", "id": 14, "method": "prompts/list"})["result"]["prompts"]
-                self.assertEqual([p["name"] for p in plist], ["khudi_onboarding", "khudi_morning_brief", "khudi_dreaming_pass", "khudi_people_pre_room"])
+                self.assertEqual([p["name"] for p in plist], ["khudi_onboarding", "khudi_morning_brief", "khudi_dreaming_pass", "khudi_people_pre_room", "khudi_improve_skill"])
                 p_pre = rpc({"jsonrpc": "2.0", "id": 15, "method": "prompts/get", "params": {"name": "khudi_people_pre_room", "arguments": {"target": "Sam Example"}}})["result"]
                 self.assertIn("Sam Example", p_pre["messages"][0]["content"]["text"])
                 p_miss = rpc({"jsonrpc": "2.0", "id": 16, "method": "prompts/get", "params": {"name": "khudi_people_pre_room", "arguments": {}}})

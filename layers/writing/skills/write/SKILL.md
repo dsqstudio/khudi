@@ -1,8 +1,9 @@
 ---
 name: write
 description: >-
-  Use when writing or editing an email, letter, post, or request that someone
-  else will read. Clear short sentences, real empathy, and the user's own
+  Use for every message someone else will read, however short: an email, a
+  thank-you, a letter, a post, a request, or a "no". Also for editing one.
+  Clear short sentences, real empathy, nothing invented, and the user's own
   voice.
 ---
 # Write clearly, in their voice
@@ -12,6 +13,8 @@ description: >-
 A message is one person asking for a little of another person's attention. Respect both. The reader should know in ten seconds what is wanted, and feel that someone thought about their side of it. The user should read the draft and think "yes, that is me, on a good day".
 
 So the voice is the user's, not yours and not this skill's. **Before you write, run `khudi hydrate --task writing "<what the message is about>"`.** Whatever they have settled about greetings, spelling, sign-offs, length, or tone beats everything below. If nothing is on file, read two or three messages they sent before, and copy how they open, how they close, and how long they go on.
+
+**Invent nothing.** You are speaking as a real person, to someone who knows them. Say only what the user told you, or what their files say. "I learnt a great deal" and "we loved the second half" sound warm, and are a lie if they never said so. Thank, ask, and stop. If one true detail would make it warmer, ask them for it below the draft.
 
 Use `outbox` together with this skill: it says what a message needs, and keeps it a draft until they approve it.
 

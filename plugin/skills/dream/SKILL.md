@@ -37,13 +37,17 @@ Khudi has no hidden background process. If the app can schedule tasks, offer onc
 - When two or more entries agree, or the user locked a rule, write one line in that topic's section of `playbooks.md`. Use the user's own topic words, at most 20 lines a topic, and end each line with its evidence: `(from: 2026-05-12-warm-pages, 2026-06-01-serif-titles)`.
 - When entries clash, find out which is true. Newer replaced older: mark it superseded. Both hold in different places: say where each applies. You cannot tell: leave both, and note it for the user.
 
-**3. Look for corrections they had to make twice.** If the rule was already in the log, do not log it again. The memory failed to arrive, so find out why. Was the topic name wrong? Was the rule too vague to act on? Was it buried under others? Fix that. Success is not a longer log. Success is the user correcting their AI less.
+**3. Look for corrections they had to make twice.** If the rule was already in the log, do not log it again. The memory failed to arrive, so find out why. Was the topic name wrong? Was the rule too vague to act on? Was it buried under others? Fix that.
+
+Or did the rule arrive, and a *skill* got in its way? Then the skill should change, not the memory. Write it as one line under `## Suggestions` in `dreams.md`, starting with `skill` and its name: `- skill write: opens with a compliment, though the user has asked twice for none (from: 2026-05-02-no-praise, 2026-05-20-no-praise-again)`. A later session asks the user, and `khudi-improve` then tests the new version against the old one. Never change or test a skill in this session.
+
+Success is not a longer log. Success is the user correcting their AI less.
 
 **4. Look sideways.** Link entries from different parts of life that share a root, in `index.md` under `## See also`, with one sentence on why they belong together. Ask what has gone quiet, and whether it was solved or given up on.
 
 **5. Notice what wants to become a tool.** If the same chore shows up three times, or a topic has its own scripts, suggest making it a layer (`khudi-make-layer`).
 
-**6. Suggest principles, never install them.** A Core Principle is something true across many topics, backed by at least two entries. `WISDOM.md` holds 15 at most, so sharpen an existing one before you add another. Argue against your own suggestion first: is it only true of work? Was it one bad day? Write what survives as one `- ` line under `## Suggested principles` in `dreams.md`, with its evidence. A later session then shows it to the user. **Only the user's yes moves it into `WISDOM.md`.**
+**6. Suggest principles, never install them.** A Core Principle is something true across many topics, backed by at least two entries. `WISDOM.md` holds 15 at most, so sharpen an existing one before you add another. Argue against your own suggestion first: is it only true of work? Was it one bad day? Write what survives as one `- ` line under `## Suggestions` in `dreams.md`, with its evidence. A later session then shows it to the user. **Only the user's yes moves it into `WISDOM.md`.**
 
 **7. Check and close.** Add a dated block to `dreams.md`: what you read, changed, skipped, and suggest. Run `khudi lint`. Then `khudi dream --mark-done --summary "..."`. If you could not finish, run `khudi dream --handback "<reason>"` instead. Then nothing is marked as covered, and the next pass picks it up.
 

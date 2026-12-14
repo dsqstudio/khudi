@@ -20,7 +20,8 @@ from . import wisdoms as wisdoms_mod
 from .append import KINDS, AppendError, append_entry, remember, supersede_entry
 from .config import data_root, resolve_paths, save_profile_config
 from .harnesses import sync_skills_to_harnesses
-from .layers import LayerError, add_layer, collect_skills, layer_on, layer_tool_dirs, list_installed_layers, skill_roots
+from .evals import skill_report, tested
+from .layers import LayerError, add_layer, collect_skills, layer_on, layer_tool_dirs, left_out, list_installed_layers, skill_roots
 from .migrate import needs_migration
 from .names import BUNDLED_LAYERS
 from .nudges import backup_status, collect_nudges, dreaming_status, onboarding_status
@@ -41,6 +42,7 @@ SERVER_INSTRUCTIONS = (
     "to do from now on. When they change their mind, call khudi_supersede. "
     "3) Never change WISDOM.md without their yes. "
     "4) If there is no brain yet, offer khudi_init. "
+    "5) If they ask whether a skill helps, or want one changed, call khudi_skill. It shows the skill, its test results, and how to test it. "
     "Extra tools appear when an optional layer is on (khudi_status shows which)."
 )
 
@@ -140,6 +142,11 @@ PROMPTS = [
                 "required": True,
             }
         ],
+    },
+    {
+        "name": "khudi_improve_skill",
+        "description": "Make one skill better, with proof: find what goes wrong, change one thing, and compare it with the old version.",
+        "arguments": [{"name": "skill", "description": "Name of the skill, for example write.", "required": True}],
     },
 ]
 
@@ -356,6 +363,31 @@ TOOLS = [
         },
     },
     {
+        "name": "khudi_skill",
+        "title": "Read a Skill and Its Results",
+        "description": (
+            "Read one of the user's skills in full, with its test requests, its latest results, and what still fails. Use "
+            "it when they ask whether a skill really helps, want one changed, or name a skill that your app has not loaded. "
+            "Without `skill` it lists every skill that is on. Reads only: it never runs a test, because a test uses the "
+            "user's own AI account. It returns the command they can run instead. To find which memory or skill fits a "
+            "request, use khudi_hydrate."
+        ),
+        "annotations": {
+            "title": "Read a Skill and Its Results",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
+        "inputSchema": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "skill": {"type": "string", "description": "Name of the skill, such as 'write'. Leave out for the list."},
+            },
+        },
+    },
+    {
         "name": "khudi_status",
         "title": "See the Setup",
         "description": (
@@ -548,7 +580,7 @@ TOOLS = [
         "description": (
             "Write what a Dreaming pass learned, one checked edit at a time. 'playbook' adds a line to a topic, once two "
             "or more entries agree. 'suggest' puts a possible Core Principle on a waiting list, and a later session shows "
-            "it to the user. 'principle' adds it for good, only after they saw it and said yes: set `user_confirmed`. "
+            "it to the user. Name a `skill` with it when a skill, not the memory, caused a repeated correction: the user is then asked whether to change and test that skill. 'principle' adds it for good, only after they saw it and said yes: set `user_confirmed`. "
             "'settle' takes a suggestion they turned down off the list. 'index' files every entry that is not indexed yet. 'dream_note' records what the pass "
             "read, changed, and suggests. Playbook lines and principles must name the log entries they come from in "
             "`sources`, and are refused if those do not exist. Use it in a Dreaming session, not while helping the user. "
@@ -568,6 +600,7 @@ TOOLS = [
                 "action": {"type": "string", "enum": list(CURATE_ACTIONS), "description": "Which edit to make."},
                 "text": {"type": "string", "description": "The line, principle, or note to write. For 'settle', a few words from the suggestion. Not needed for 'index'."},
                 "topic": {"type": "string", "description": "Topic name for 'playbook', in the user's own words, such as 'writing'."},
+                "skill": {"type": "string", "description": "Only for 'suggest': the skill that should change, such as 'write'."},
                 "sources": {
                     "type": "array",
                     "items": {"type": "string"},
@@ -892,7 +925,7 @@ def _seed_brain_stubs(brain_dir: Path) -> list[str]:
 
 def _sync_store(store: SQLiteFTSStore, brain_dir: Path, disabled: set[str] | list[str] = ()) -> dict:
     return sync_from_brain(
-        store, brain_dir, skill_dirs=skill_roots(), tool_dirs=layer_tool_dirs(), disabled_skills=set(disabled)
+        store, brain_dir, skill_dirs=skill_roots(), tool_dirs=layer_tool_dirs(), disabled_skills=set(disabled) | left_out(brain_dir)
     )
 
 
@@ -1327,7 +1360,7 @@ def handle_tool_call(
                 out = f"{playbook}\n\n{out}"
             if sess_key:
                 record_turn(sess_key, query, [h.obj.id for h in hits], core=digest)
-            nudges = collect_nudges(brain_dir, allow_network=False, sparing=True)
+            nudges = collect_nudges(brain_dir, allow_network=False, sparing=True, moment="start")
             if nudges:
                 out = out.rstrip() + "\n\n" + "\n".join(nudges) + "\n"
             return people_mod.hide_blocked(brain_dir, out), False
@@ -1354,6 +1387,20 @@ def handle_tool_call(
             lines.append(f"note: cite '{s}' -> status: superseded (or call khudi_supersede)")
         return "\n".join(lines), False
 
+    if name == "khudi_skill":
+        wanted = str(arguments.get("skill") or "").strip()
+        try:
+            if wanted:
+                return skill_report(wanted, brain_dir), False
+        except (LayerError, OSError) as e:
+            return f"error: {e}. Call khudi_skill without arguments for the list.", True
+        lines = []
+        for installed, folder in collect_skills(brain_dir, list(prof_cfg.get("disabled_skills") or ())):
+            mine = " (the user's own)" if folder.is_relative_to((brain_dir / "skills").resolve()) else ""
+            lines.append(f"- {installed.removeprefix('khudi-')}{mine}")
+        lines += [f"Layer '{x['slug']}': {found}." for x in list_installed_layers() if x["exists"] and (found := tested(Path(x["path"])))]
+        return "Skills that are on. Call again with `skill` to read one:\n" + "\n".join(lines), False
+
     if name == "khudi_curate":
         raw_sources = arguments.get("sources")
         try:
@@ -1362,6 +1409,7 @@ def handle_tool_call(
                 str(arguments.get("action") or ""),
                 text=str(arguments.get("text") or ""),
                 topic=str(arguments.get("topic") or ""),
+                skill=str(arguments.get("skill") or ""),
                 sources=[str(x) for x in raw_sources] if isinstance(raw_sources, list) else [],
                 user_confirmed=arguments.get("user_confirmed") is True,
                 dry_run=bool(arguments.get("dry_run", False)),
@@ -1836,6 +1884,18 @@ def _handle_prompt_get(name: str, arguments: dict[str, Any]) -> tuple[dict[str, 
             },
             None,
         )
+    if name == "khudi_improve_skill":
+        skill = str(arguments.get("skill") or "").strip()
+        if not skill:
+            return None, "Missing required prompt argument: skill"
+        text = (
+            f"Help me make my '{skill}' skill better, with proof:\n"
+            "1. Call `khudi_skill` with `skill='improve'` and follow it.\n"
+            f"2. Call `khudi_skill` with `skill='{skill}'`, and `khudi_hydrate` for what I have corrected on this subject.\n"
+            "3. Tell me what goes wrong in one sentence, then suggest one change and two or three real requests to test it with.\n"
+            "4. Never start a test that uses my AI account before I say yes. If you cannot run commands, give me the exact one to run."
+        )
+        return {"description": PROMPTS[4]["description"], "messages": [{"role": "user", "content": {"type": "text", "text": text}}]}, None
     if name == "khudi_people_pre_room":
         target = str(arguments.get("target") or "").strip()
         if not target:

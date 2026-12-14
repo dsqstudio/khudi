@@ -83,9 +83,10 @@ def render_always_on_rule(khudi_bin: Path | str, *, cursor_frontmatter: bool = F
 2. **The user comes first.** What they have settled beats any skill, layer, or habit of yours, wherever the two disagree. Never break a `rule` entry unless they say so now.
 3. **Log corrections as they happen.** When the user corrects you or states a lasting preference, run `{khudi_bin} remember "<their exact words>" --call "<what to do from now on>"`. Keep their words and your reading apart. Skip one-off requests.
 4. **Only the user changes their principles.** You may propose an edit to `WISDOM.md`. Make it only after they say yes.
-5. **Dreaming is separate.** On `[khudi] Dreaming due`, run `khudi-dream` in its own session or a background agent, never in the middle of their work.
+5. **Dreaming is separate.** On `[khudi] Dreaming due`, finish what the user asked first. Then run `khudi-dream` in a background agent or its own session, and do not report on it in this chat.
 6. **Pass on notices briefly.** Mention `[khudi]` setup, backup, and update notices once, after the current request is done. Never update without asking.
 7. **It is theirs.** Help the user change, replace, or remove anything here. Extra abilities are optional layers: `{khudi_bin} layer list --all`.
+8. **Make skills better, with proof.** When the user asks whether a skill helps, wants it changed, or corrects the same skill twice, use `khudi-improve`. Never edit an installed skill: the next update would undo it. Their own version lives in `brain/skills/<name>/`.
 """
 
 
@@ -93,6 +94,10 @@ HOOK_EVENTS = ("SessionStart", "UserPromptSubmit")
 
 
 _HOOK_RE = re.compile(r"(?:khudi(?:@[\w.]+)?['\"]?|-m khudilib) hook\b")
+
+
+# The program directly before `hook`, however it was started. Everything around it belongs to the user.
+_PROGRAM_RE = re.compile(r"""(?:(?:\S*uvx\S*|uv tool run|pipx run)\s+)?(?:"[^"]*"|'[^']*'|[^\s"'=;&|]+)(?:\s+-m\s+khudilib)?\s+hook\b""")
 
 
 def khudi_hooks(entries: object) -> list[dict]:
@@ -128,9 +133,11 @@ def install_claude_hook(settings_path: Path, khudi_bin: Path | str) -> bool:
         if not mine:
             entries.append({"matcher": "", "hooks": [{"type": "command", "command": f"{khudi_bin} hook"}]})
             changed = True
-        for cmd in mine:  # an update may have moved the program
-            if cmd["command"] != f"{khudi_bin} hook":
-                cmd["command"] = f"{khudi_bin} hook"
+        for cmd in mine:  # an update may have moved the program. What the user added around it stays
+            old = str(cmd["command"])
+            new = _PROGRAM_RE.sub(lambda m: f"{khudi_bin} hook", old, count=1)
+            if old != new:
+                cmd["command"] = new
                 changed = True
     if changed:
         settings_path.parent.mkdir(parents=True, exist_ok=True)

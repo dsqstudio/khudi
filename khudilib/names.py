@@ -1,7 +1,7 @@
 """What ships with Khudi, and what each skill was called before 0.7. The only place old names are kept."""
 from __future__ import annotations
 
-CORE_SKILLS = ("setup", "recall", "remember", "dream", "distil", "make-layer", "migrate")
+CORE_SKILLS = ("setup", "recall", "remember", "dream", "distil", "improve", "make-layer", "migrate")
 
 BUNDLED_LAYERS: dict[str, tuple[str, ...]] = {
     "people": ("people", "social-loop"),

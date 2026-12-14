@@ -1,4 +1,4 @@
-# 6 · Keep it yours
+# 7 · Keep it yours
 
 In a year this folder will hold something you cannot buy again: a record of how you think, in your own words. Look after it.
 
@@ -63,7 +63,7 @@ uv tool upgrade khudi && khudi sync   # or: pip install -U khudi && khudi sync
 khudi layer update                    # your community layers
 ```
 
-An update never touches your brain. Set `KHUDI_NO_UPDATE_CHECK=1` to switch the check off.
+An update never touches your brain. If you have your own version of a skill that changed, yours stays in use, and Khudi tells you how to [compare the two](05-better-skills.md). Set `KHUDI_NO_UPDATE_CHECK=1` to switch the check off.
 
 ### Coming from 0.6
 
@@ -82,4 +82,4 @@ If you use more than one computer, upgrade all of them before you sync.
 
 Delete `~/.khudi/`, and run `uv tool uninstall khudi`. In your AI apps, remove the skills that start with `khudi-`, the `khudi` rule file, and in Claude Code the two `khudi hook` lines in `settings.json`. Your brain is text: take it wherever you go next.
 
-Next, if you are curious: [under the hood](07-under-the-hood.md).
+Next, if you are curious: [under the hood](08-under-the-hood.md).

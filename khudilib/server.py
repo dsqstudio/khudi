@@ -13,6 +13,7 @@ from urllib.parse import quote, unquote
 
 from . import people as people_mod
 from .people import PeopleError, export_people, export_social_loop
+from .evals import tested
 from .layers import layer_on, list_installed_layers
 from .nudges import backup_status, dreaming_status
 from .wisdoms import lint as run_lint
@@ -175,6 +176,7 @@ def _export_hub_json(brain_dir: Path, prof_cfg: dict) -> dict:
                 "description": layer.get("description") or "",
                 "skills": skills,
                 "has_ui": bool(ui_dir),
+                "tested": tested(Path(layer["path"])) if layer.get("exists") else "",
                 "has_tools": bool(layer.get("tools_dir")),
                 "missing_bins": [m["bin"] for m in missing_bins],
             }

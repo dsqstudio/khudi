@@ -36,7 +36,7 @@ khudi remember "this looks like a bank app" \
 | `--call` | What to do from now on, in one sentence a stranger could follow |
 | `--kind` | `rule`: never break it. `taste`: a preference. `decision`: a settled choice. `wisdom`: a belief that guides many choices |
 | `--topic` | One plain word they would use, such as `writing`, `money`, or `home`. Reuse topics that exist |
-| `--read` | Your interpretation: what it protects, and what you did that missed it |
+| `--read` | Your interpretation: what it protects, and what you did that missed it. If you were following a skill, name it, so that Dreaming can see when a skill is the cause |
 | `--scope` | `repo/<name>` when it belongs to one project. Leave out when it is true everywhere |
 | `--supersedes` | The ID of the entry this replaces |
 

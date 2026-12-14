@@ -1,0 +1,89 @@
+---
+name: improve
+description: >-
+  Use when the user asks whether a skill really helps, says "test my skill",
+  wants a skill changed or made better, or has corrected the same skill twice:
+  find what goes wrong, test the skill with a real AI, change one thing, and
+  keep the version that is truly better.
+---
+# Improve a skill, and know that it is better
+
+Most skills are written once and believed for ever. Some help. Some do nothing. Some make an AI *worse*, and nobody notices, because nobody compared.
+
+You can compare. Give an AI the same request with the skill and without it, several times, and look at the answers. People call this an *eval*. Most users have never heard of it and do not need to. Say "let's test whether it helps", and do the work for them: you write the requests, run the test, and read the answers. They decide.
+
+## First: is it the skill at all?
+
+| What happened | What to do |
+|---|---|
+| The user has a preference the skill could not know | `khudi remember`. Memory already beats every skill. Stop here |
+| The preference was remembered, and the AI still got it wrong while using a skill | The skill is in the way. Go on |
+| The skill gives wrong numbers, misses steps, or asks needless questions | Go on |
+| The user wonders whether a skill is worth having | Go on, and be ready to hear "no" |
+
+## The loop
+
+**1. Find the skill.** `khudi test <skill>` takes a name or a folder. It finds skills in layers, in `brain/skills/`, and in an AI app's own skills folder. Without `--go` it only looks, and spends nothing.
+
+**2. Write two or three requests** in `evals/evals.json`, inside the skill's folder. For a skill that came from Khudi or from someone else, use `brain/skills/<name>/evals/evals.json`. Start with the real request that went wrong, then one ordinary request.
+
+```json
+{
+  "skill_name": "meal-plan",
+  "evals": [
+    {
+      "id": 1,
+      "name": "a-full-week",
+      "prompt": "Plan our dinners for next week from recipes.md.",
+      "expected_output": "Seven dinners from the file, none repeated, and one shopping list. Pancakes serve two, so the amounts double.",
+      "files": ["evals/files/recipes.md"],
+      "assertions": ["Every dinner it names is in recipes.md", "It gives one shopping list with amounts added up"],
+      "rules": ["It offers at most two other dishes"],
+      "memory": ["Nothing that takes an hour on a weekday."],
+      "checks": { "runs": ["meal-plan"], "unchanged": true }
+    }
+  ]
+}
+```
+
+| Part | What it is for |
+|---|---|
+| `prompt` | What a person would really type. Not a description of the skill |
+| `expected_output` | What the grader needs to know to judge: the right numbers, the trap in the file |
+| `files` | Copied into an empty folder before each answer. Make them as messy as real life, with dates that will still work next year |
+| `assertions` | Statements that can be proved from the answer. "It says 18 tasks are open", not "it is accurate" |
+| `rules` | Optional. What only this skill asks for, such as a limit or a format. Counted apart |
+| `memory` | Optional. What the user has settled, to see that the skill gives way to it |
+| `checks` | Optional, and exact, with no AI: `says`, `never_says`, `unchanged` (the user's files). `runs` (the layer's tool was used, and worked) and `max_words` are counted with the rules |
+| `should_trigger` | Optional. `false` for a request that sounds close but where the skill should stay closed |
+
+**Be fair to the AI without the skill.** An assertion must be something any sensible person would want from that request. "At most seven items" is the skill's own rule, and nobody told the other AI, so it belongs under `rules`. A test that flatters the skill is worse than none.
+
+**3. Show the cost, and ask.** Run `khudi test <skill>` and show the user what it would ask and how many answers that takes. It uses their own AI account. Run `--go` only after a yes. `--model haiku` is cheaper. `--runs 1` is a quick look, and proves nothing.
+
+**4. Read the answers, not only the score.** They are in the folder it prints. Read the failures on both sides.
+- **No clear difference:** the request is too easy, or the AI never needed the skill. Try a harder, real one. If that changes nothing, say so: the user may not need this skill.
+- **Clearly worse:** believe it. The skill is in the way. Cut.
+- **The skill was never opened:** its `description` does not say when to use it, in words a user would say. Fix that first. Nothing else matters until you do.
+- **The skill was opened and still fails:** the AI did not understand. Give the *reason* for the rule before you add another rule.
+- **Right on one run, wrong on the next:** counting, dates, and sums belong in a small program, not in an AI's head. That is when a skill should grow into a layer (`khudi-make-layer`).
+- **A mark looks wrong:** it may be. The grader is an AI, and its reason is in `grading.json`. Fix the statement, and tell the user.
+
+**5. Change one thing.** Never edit an installed skill, because an update would undo it. For a skill that came from Khudi or from someone else, copy its folder to `brain/skills/<name>/` and edit the copy. It wins from then on, and `khudi sync` puts it in every AI app. Keep the old text until the new one has proved itself.
+
+**6. Test again, with the same requests.** Khudi compares the two versions: yours with the original, and this run with the last. Keep the change only if it is clearly better, or no worse and simpler. Two or three rounds are usually enough.
+
+**7. One last, new request.** You improved the skill while looking at the same few requests, so it may only have learned those. Write a new one, run it once, and tell the user what it says, whatever it says.
+
+## What to hand back
+
+Four lines: what went wrong, what you changed, the result in plain words, and what you are still unsure of.
+
+> Your `meal-plan` skill doubled the pancakes every time, because it never said how many people a recipe serves. I added that. The same three requests went from 14 of 24 checks to 24 of 24, which is clearly better. On a new request it also got the amounts right, but I only tried that once.
+
+## What must always hold
+
+- **Their corrections stay private.** A request made from something the user said lives only in `brain/skills/<name>/evals/`. Never copy that folder into a layer, or send it to anyone.
+- **Never spend their quota without a yes.** Not from a schedule, and not in a Dreaming session.
+- **Never bend the test to fit the skill.** Do not drop a request because it fails, do not run the same version again until it wins, and do not call "no clear difference" a win.
+- **To give an improvement back to the author,** send only the changed skill. Rewrite any request with invented people and files, show the user the exact text, and wait for a yes.

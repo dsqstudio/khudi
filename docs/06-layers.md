@@ -1,4 +1,4 @@
-# 5 · Make and share a layer
+# 6 · Make and share a layer
 
 You have worked out a good way to do something. Planning the week's meals. Preparing a client report. Grading lab notes. It took a month of corrections, and now your AI does it beautifully.
 
@@ -15,7 +15,7 @@ meal-plan/
 ├── layer.toml                  name, description, programs it needs
 ├── README.md                   for people
 ├── skills/meal-plan/SKILL.md   for the AI: why, limits, how, what to hand back
-├── skills/meal-plan/evals/     real requests, to see whether the skill helps
+├── skills/meal-plan/evals/     real requests, to test whether it helps
 ├── tools/meal_plan.py          the part that must be exact
 └── tests/test_meal_plan.py     proof that the tool works
 ```
@@ -51,6 +51,8 @@ khudi layer add ./meal-plan     # use it yourself, from this folder
 khudi run meal-plan notes.md    # run its tool
 ```
 
+Already have a skill? `khudi layer new meal-plan --from my-skill` puts it in a layer, ready for a tool.
+
 `new` gives you a working tool with passing tests, and a `TODO` wherever a decision is yours. `check` reads it like a careful stranger: leftover TODOs, private details, paths that exist only on your computer, skills without a clear description, failing tests. Then it lists every file other people would get.
 
 ## Write for someone who was not there
@@ -81,31 +83,22 @@ Left is the command, right is its name in [nixpkgs](https://search.nixos.org/pac
 
 When someone runs `khudi run meal-plan` and has those programs, nothing special happens. If one is missing and they have [Nix](https://nixos.org/download), Khudi fetches it for that run only. Nothing is installed, and nothing else on their computer changes. Without Nix, Khudi tells them what to install. It never installs anything without asking.
 
-## Does it really help?
+## Show that it helps
 
-Most shared skills come with a promise. Yours can come with proof.
-
-Write down two or three real requests, and what is true of a good answer. Khudi gives each one to your AI several times, with your layer and without it, in an empty folder. A second AI marks every answer without being told which is which.
+Most shared skills come with a promise. Yours can come with a result.
 
 ```bash
-khudi layer eval ./meal-plan            # shows what it would ask, and spends nothing
-khudi layer eval ./meal-plan --go       # runs it, on your own AI account
-khudi layer eval ./meal-plan --record   # adds the scores to the README
+khudi test ./meal-plan                 # what it would ask. Spends nothing
+khudi test ./meal-plan --go --record   # runs it, and shows the result in the README
 ```
 
-The comparison is fair by design. It asks only what anyone would want from the answer. Your layer's own rules, such as "at most seven at a time", are counted apart, because the AI without your layer was never told them.
+The README then says how the AI did without your layer and with it, request by request, and how it was tested: which AI, which version of the layer, on what day. Anyone can run the same requests with their own AI, because the requests are in the layer. `khudi layer check` notices if the numbers in the README were changed by hand, or if the layer has changed since the test.
 
-Then read the answers. They tell you more than the score. If your layer makes no difference on a case, the case is too easy, or the AI never needed you. If it makes things worse, it is better that you find out than your friend.
+If you run the same version more than once, every full run counts. You cannot pick the best one by accident, or on purpose.
 
-Each recorded result says which AI and version it was, how often it ran, and which version of the layer it tested. `khudi layer check` notices when the README no longer matches what was recorded. Older results stay in `evals/results.jsonl`, so anyone can see how the layer got better.
+"No clear difference" is worth publishing too. It tells a reader that their AI already does this well, and it makes people believe you the next time. [How testing works, and how to make a skill better](05-better-skills.md).
 
-**Anyone can repeat it.** The requests and files are in the layer. Your friend types `khudi layer eval your-name/meal-plan --go` and sees how it does with their AI.
-
-**And anyone can fine-tune it.** Copy a skill into `brain/skills/` and change what you like. `--mine` then compares three ways: without the layer, with it, and with yours. Your version, your own requests, and your results stay with you.
-
-A few honest limits. Three runs show a clear difference, not a small one. The grader is an AI and can be wrong, so every mark comes with its evidence. Claude Code runs without your own rules and skills. Codex and Cursor cannot leave them out yet, and the README says so next to their results.
-
-The requests follow the open [Agent Skills](https://agentskills.io/skill-creation/evaluating-skills) layout, so they are not tied to Khudi.
+For every new version, in this order: change `version` in `layer.toml`, test and record, `khudi layer check`, then push.
 
 ## Share it
 
@@ -133,6 +126,30 @@ khudi layer find cooking
 khudi layer update
 ```
 
+You are not limited to layers made for Khudi. Any collection of [Agent Skills](https://agentskills.io) works, including repositories made for [`npx skills add`](https://github.com/vercel-labs/skills):
+
+```bash
+khudi layer add ai-openshell/openshell --list     # what is in it. Adds nothing
+khudi layer add ai-openshell/openshell            # all of it
+khudi layer add anthropics/skills@pdf,docx        # only these two
+khudi layer add https://github.com/anthropics/skills/tree/main/skills/pdf    # a link from your browser
+```
+
+| | `npx skills` | Khudi |
+|---|:---:|:---:|
+| Installs any Git repository of skills | ✓ | ✓ |
+| Into one project only, and from websites and npm packages | ✓ | |
+| Reaches dozens of AI apps | ✓ | The main ones |
+| What you settled beats what the author assumed | | ✓ |
+| Keeps your own version beside the original, uses yours, and can compare the two | | ✓ |
+| Fetches the software a skill's programs need | | ✓ |
+| Tests a skill, with and without it, on your own AI | | ✓ |
+| What a skill makes for you stays private, in your backup | | ✓ |
+
+The two get along: `khudi test` also works on skills that `npx skills` installed.
+
+Your choice is one line in `khudi.toml`, and you can change it there. If a skill brings programs in its own `scripts/` folder, `khudi run` can start them. And the other way round, `npx skills add your-name/meal-plan` installs the skills from your layer. It copies only the skill folder, so programs that people should get that way belong in `skills/<name>/scripts/`, not in `tools/`.
+
 A layer steers your AI and runs programs on your computer, so **read it first**, or ask your AI to. Khudi helps:
 
 - **Nothing of yours is replaced.** A layer's skills sit beside Khudi's and yours, under their author's names. If two layers use the same name, the second is refused until you say `--override`, and an update that starts doing it is undone.
@@ -154,4 +171,4 @@ layers = ["writing", "research", "your-friend/meal-plan", "~/layers/garden"]
 
 Edit it by hand or with `khudi layer add`. Either way, `khudi sync` makes every AI app match it. Add a comment, and it stays. Put it in your dotfiles. On a new computer, this file, `khudi.lock`, and your brain are all it takes.
 
-Next: [keeping it safe](06-keep-it-yours.md).
+Next: [keeping it safe](07-keep-it-yours.md).

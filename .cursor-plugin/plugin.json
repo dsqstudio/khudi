@@ -25,6 +25,7 @@
     "./plugin/skills/remember",
     "./plugin/skills/dream",
     "./plugin/skills/distil",
+    "./plugin/skills/improve",
     "./plugin/skills/make-layer",
     "./plugin/skills/migrate"
   ],

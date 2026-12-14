@@ -46,7 +46,7 @@ class TestNudgesAndHooks(unittest.TestCase):
             st1 = dreaming_status(brain, today=datetime.date(2026, 12, 10))
             self.assertTrue(st1["due"])
             self.assertIn("[khudi] Dreaming due", st1["message"])
-            self.assertIn("separate reflection session", st1["message"])
+            self.assertIn("Answer the user fully first", st1["message"])
             self.assertIn("khudi-dream", st1["message"])
             self.assertEqual(st1["uncovered_evenings"], 9)
             self.assertNotIn("offer a separate", st1["message"])

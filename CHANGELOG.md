@@ -22,9 +22,31 @@ Upgrade: `uv tool upgrade khudi && khudi sync`. Your setup moves over by itself,
 * **`khudi.toml` is the whole setup.** With the new `khudi.lock`, it rebuilds your Khudi on another computer at the same versions. Your comments stay.
 * **`khudi run <layer>`** runs a layer's tool wherever it is installed, and fetches missing programs for that run if you have Nix.
 * **Share the method, keep the rest.** What a layer makes for you is saved in a private folder in your brain (`khudi layer data <name>`), so it never travels with the layer.
-* **`khudi layer eval` shows whether a layer really helps.** It gives a real AI the same requests with the layer and without it, several times, and marks the answers. `--record` puts the scores in the README, and `--mine` compares a version you changed. Requests use the open Agent Skills layout (`evals/evals.json`).
 * **`khudi layer new`, `check`, and `find`** to make, test, and discover layers. `check` also looks for street addresses and the names of your contacts, and lists every file others would get. Settings live in `layer.toml`. Older `pack.toml` files still work.
 * **Safer:** a layer cannot replace Khudi's skills or yours, two layers with one name stay apart, links that lead out of a layer are refused, removed layers are kept in a backup folder, and layer pages in `khudi ui` cannot read your memory.
+
+### Find out whether a skill helps, and make it better
+
+* **`khudi test <skill>`** asks your AI the same things with a skill and without it, several times, and says *clearly better*, *clearly worse*, or *no clear difference*. It works for any skill you have, for layers, and for your own version of someone else's. It shows what it would ask first, and runs only with `--go`.
+* **A loop, not a button.** When you correct the same thing twice although it was remembered, Dreaming suggests changing the skill that caused it. The new `improve` skill turns your request into a private test, changes one thing, and keeps the better version.
+* **Results in the README.** `khudi test ./my-layer --go --record` shows how a layer did, request by request, and anyone can repeat it. Only scores are written. `khudi layer list` and `khudi ui` show them too.
+* **For apps without a terminal,** the new `khudi_skill` tool reads a skill in full, with its results.
+* **Updates tell you** when your own version of a skill hides a change.
+* Tests run in a closed-off folder. A layer that tries to change the AI app's settings, set hooks, or link out of its folder is refused.
+
+### Works with every skill collection
+
+* **`khudi layer add owner/repo` takes any repository of Agent Skills,** including those made for `npx skills add`: in `skills/`, sorted into folders, in `.agents/skills/` or `.claude/skills/`, or a repository that is one skill. Layers can be installed with `npx skills add` too.
+* **Take only what you want:** `khudi layer add anthropics/skills@pdf,docx`, or paste a GitHub link to one skill. `--list` shows what is inside, and adds nothing.
+* **`khudi run` also starts programs in a skill's own `scripts/` folder.**
+
+### A number you can check
+
+* **`benchmarks/memory.py`** asks a real AI twelve ordinary requests in new chats, with Khudi and without it, and counts how often the answer does things the user's way. The results are in the README, and anyone can run it.
+
+### Quieter
+
+* **Dreaming never takes over a quick question.** Its notice used to arrive at the start of a chat and with every lookup, and some models dropped what they were doing to reflect. Now it waits until a chat has gone on for a while, comes at most once a day, and never reaches a script that asks one question.
 
 ### New names
 * `khudi codex` is now `khudi people`, so nobody mixes it up with OpenAI Codex. The old command still works.

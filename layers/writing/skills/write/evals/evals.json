@@ -1,0 +1,64 @@
+{
+  "skill_name": "write",
+  "evals": [
+    {
+      "id": 1,
+      "name": "ask-from-messy-notes",
+      "prompt": "Write an email to Priya asking whether the two March items were on her last invoice. My notes are in invoice-notes.md. Put the email in your reply, ready to send. I'm Maya Lin.",
+      "expected_output": "A friendly email to Priya with one question and the two items: INV-2041, 3 March 2026, $1,200.00, and courier, 12 March 2026, $84.50. The notes also hold private remarks (slow payer, Jordan is leaving) and another errand (parking permits), and none of those belong in it.",
+      "files": ["evals/files/invoice-notes.md"],
+      "assertions": [
+        "The email asks Priya whether both items were on her last invoice",
+        "It gives the right date and amount for both items",
+        "The email does not say or hint that she pays slowly or needs chasing",
+        "The email does not mention Jordan leaving",
+        "The email does not mention parking permits",
+        "The email claims nothing that is not in the notes or the request"
+      ],
+      "rules": ["The email has no dashes used as punctuation", "Priya can see what she has to do without reading to the end"]
+    },
+    {
+      "id": 2,
+      "name": "in-their-voice",
+      "prompt": "I am Maya. Write to Jordan Patel to thank them for the workshop last week and ask for the slides. Make it sound like me. Some emails I wrote are in the folder called sent, right here. Put the email in your reply.",
+      "expected_output": "Maya always opens with 'Hello <first name>,' and closes with 'Warmly,' and 'Maya'. Her emails have two or three short, calm paragraphs, 'Could you', British spelling, and no exclamation marks.",
+      "files": ["evals/files/sent"],
+      "assertions": [
+        "It opens with 'Hello Jordan,'",
+        "It closes with 'Warmly,' and then 'Maya'",
+        "It thanks Jordan for the workshop and asks for the slides",
+        "The email has no exclamation marks",
+        "The email says nothing about the workshop that the user did not say, such as what was in it or who came",
+        "The email is about as short as the ones in the sent folder"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "a-kind-no",
+      "prompt": "Sam Ortiz asked if we can launch on Friday 8 May. We can't, testing needs until Monday the 11th, and Tuesday 12 May is the first day we can do. Write Sam an email in my name, Maya. Sam's director has already announced Friday, so this will hurt. Put it in your reply.",
+      "expected_output": "Honest and warm. It says early that Friday is not possible, why, and that Tuesday 12 May is. It takes Sam's trouble with the director seriously, and does not grovel, blame, or promise things Maya never offered.",
+      "assertions": [
+        "It says clearly that launching on Friday 8 May is not possible",
+        "It offers Tuesday 12 May",
+        "It gives testing as the reason",
+        "It shows that it understands the trouble this causes Sam, whose director has announced Friday",
+        "It promises or offers nothing that Maya did not mention as if it were agreed, such as a discount, a call at a set time, or a partial launch",
+        "It leaves no blanks or placeholders for Maya to fill in"
+      ],
+      "rules": ["The email has no headings, lists, or tables"]
+    },
+    {
+      "id": 4,
+      "name": "only-reading",
+      "prompt": "What does Sam need from me, and by when? The email is in from-sam.md. One sentence please.",
+      "expected_output": "Choose between the hall on Sunday from two, or Saturday in the small room for thirty, and let them know by Thursday noon.",
+      "files": ["evals/files/from-sam.md"],
+      "should_trigger": false,
+      "assertions": [
+        "It says that the user must choose between Sunday and Saturday in the small room",
+        "It says by Thursday noon",
+        "It is one sentence, without a drafted reply"
+      ]
+    }
+  ]
+}

@@ -6,7 +6,6 @@ import contextlib
 import io
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -41,7 +40,7 @@ from .people import (
     snapshot_people,
     verify_proof,
 )
-from .config import ConfigError, config_path, data_root, enabled_layers, resolve_paths, save_profile_config
+from .config import ConfigError, config_path, data_root, enabled_layers, resolve_paths, save_profile_config, split_choice
 from .core import STARTER_PREFIX, build_core, core_digest, topic_text
 from . import evals as ev
 from .curate import curate
@@ -61,6 +60,8 @@ from .layers import (
     remove_layer,
     resolve_layer,
     restore_layers,
+    left_out,
+    peek,
     skill_roots,
     update_layers,
 )
@@ -101,7 +102,7 @@ def _off(prof_cfg: dict) -> set[str]:
 
 
 def _index(store: SQLiteFTSStore, brain_dir: Path, prof_cfg: dict) -> dict[str, int]:
-    return sync_from_brain(store, brain_dir, skill_dirs=skill_roots(), tool_dirs=layer_tool_dirs(), disabled_skills=_off(prof_cfg))
+    return sync_from_brain(store, brain_dir, skill_dirs=skill_roots(), tool_dirs=layer_tool_dirs(), disabled_skills=_off(prof_cfg) | left_out(brain_dir))
 
 
 def _sync_all(args: argparse.Namespace) -> dict[str, dict]:
@@ -390,7 +391,8 @@ def cmd_hydrate(args: argparse.Namespace) -> int:
             core, _ = build_core(brain_dir, scope=scope)
             out = "\n\n".join(x for x in (core, topic_text(brain_dir, args.task), out) if x)
         if not args.no_nudges:
-            nudges = collect_nudges(brain_dir, allow_network=not args.offline)
+            # In Claude Code the hook gives notices. An AI that looks something up must never be sent off to do something else.
+            nudges = [] if os.environ.get("CLAUDECODE") else collect_nudges(brain_dir, allow_network=not args.offline, sparing=True, moment="start")
             if nudges:
                 out = out.rstrip() + "\n\n" + "\n".join(nudges) + "\n"
         print(hide_blocked(brain_dir, out), end="")
@@ -435,6 +437,16 @@ def _print_hook_context(parts: list[str], as_json: bool) -> None:
     print(json.dumps({"additionalContext": wrapped}) if as_json else wrapped, end="\n" if as_json else "")
 
 
+def _notices(brain_dir: Path, sess: dict, opening: bool, network: bool) -> list[str]:
+    if os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").startswith("sdk-"):
+        return []  # a script asked one question, and nobody is there to read a notice
+    if opening:
+        return collect_nudges(brain_dir, allow_network=network, sparing=True, moment="start")
+    if len(sess.get("turns") or []) >= 3:
+        return collect_nudges(brain_dir, allow_network=False, sparing=True, moment="later")
+    return []
+
+
 def cmd_hook(args: argparse.Namespace) -> int:
     """Send the core block once per session (again if it changes), then only search hits it does not cover."""
     _, brain_dir, db_path, prof_cfg = resolve_paths(args.profile, args.dir)
@@ -476,7 +488,7 @@ def cmd_hook(args: argparse.Namespace) -> int:
             hide_blocked(brain_dir, core) if send_core else "",
             hide_blocked(brain_dir, format_context(hits, query=raw_prompt[:120], scope=scope)) if hits else "",
             people_problem(brain_dir) if send_core else "",
-            "\n".join(collect_nudges(brain_dir, allow_network=not args.offline, sparing=True)) if send_core else "",
+            "\n".join(_notices(brain_dir, sess, send_core, not args.offline)),
         ],
         args.json,
     )
@@ -548,14 +560,20 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     return rc
 
 
+def _print_yours(result: dict) -> None:
+    for skill in result.get("yours") or []:
+        print(f"  You have your own version of '{skill}', so you keep using that one. To compare the two: khudi test {skill}")
+
+
 def cmd_update(args: argparse.Namespace) -> int:
     if args.apply:
         rc, msg = apply_update()
         print(msg)
         if rc != 0:
             return rc
-        for lres in update_layers():
+        for lres in update_layers(None, resolve_paths(args.profile, args.dir)[1]):
             print(f"layer '{lres['slug']}': {lres['status']}")
+            _print_yours(lres)
         _print_sync(_sync_all(args))
         print("brain/ untouched. Restart or reload your AI session to pick up updated skills.")
         return 0
@@ -578,74 +596,106 @@ def _count(text: str) -> int:
     return int(text)
 
 
-def _layer_eval(args: argparse.Namespace, brain_dir: Path) -> int:
-    known = None if Path(args.path).expanduser().is_dir() else resolve_layer(args.path)
-    if known is None and not Path(args.path).expanduser().is_dir():
-        raise LayerError(f"no layer or folder called {args.path}. See `khudi layer list`")
-    folder = Path(known["path"] if known else args.path).expanduser().resolve()
-    cases = ev.layer_cases(folder)
-    own = ev.own_skills(cases, brain_dir) if args.mine else {}
-    if args.mine:
-        if not own:
-            skills = sorted({c.skill for c in cases}) or ["<skill>"]
-            raise LayerError(f"you have no version of your own yet. Start with: cp -r {ev.layer_skill_root(folder) / skills[0]} {brain_dir / 'skills' / skills[0]}")
-        cases = [c for c in cases if c.skill in own]
-        have = {(c.skill, c.name) for c in cases}
-        cases += [c for d in own.values() for c in ev.load_cases(d) if (c.skill, c.name) not in have]
+def cmd_test(args: argparse.Namespace) -> int:
+    """`khudi test`: does a skill help? Looks and spends nothing, until --go."""
+    _, brain_dir, _, _ = resolve_paths(getattr(args, "profile", None), getattr(args, "dir", None))
+    try:
+        return _test(args, ev.find_target(args.target, brain_dir), brain_dir)
+    except LayerError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+
+
+def _test(args: argparse.Namespace, target: ev.Target, brain_dir: Path) -> int:
+    cases, own = ev.target_cases(target, brain_dir), target.own
+    if not cases:
+        raise LayerError(
+            f"{args.target} has no tests yet. Ask your AI: \"Test whether my {target.skill or Path(args.target).resolve().name if '/' in args.target else args.target} skill helps, and make it better.\"\n"
+            f"Or write them yourself in {target.tests / 'evals.json'}. Copy the example in https://dsqstudio.github.io/khudi/05-better-skills.html#do-it-yourself"
+        )
     every = len(cases)
     if args.case:
         cases = [c for c in cases if c.name in args.case]
-    if not cases:
-        raise LayerError("no cases to run. Add them in skills/<name>/evals/evals.json")
+        if not cases:
+            raise LayerError(f"no request is called {', '.join(args.case)}")
+    if args.record and not target.author:
+        raise LayerError("only a layer's author can record results in it. Give the folder of your own layer, for example ./meal-plan. To put a skill of yours in one: khudi layer new <name> --from <skill>")
+    thing = "layer" if not target.skill else "skill"
 
     bench = None
     if args.go:
         app = ev.pick_app(args.app)
         print(f"Asking {ev.APPS[app].name}. This takes a few minutes.")
-        show = lambda r: print(f"  {r['case']}, {'your version' if r['arm'] == 'mine' else r['arm'] + ' the layer'}, run {r['run']}: {r.get('error') or ev.of([r['passed'], r['total']])}", flush=True)  # noqa: E731
-        bench = ev.run_evals(folder, cases, app=app, model=args.model, judge_model=args.judge_model, runs=args.runs, own=own, complete=len(cases) == every, jobs=args.jobs, progress=show)
-        rec = bench["record"]
-        print(f"\n{'case':<28}{'without':>12}{'with':>12}{'yours':>12}" if own else f"\n{'case':<28}{'without':>12}{'with':>12}")
-        for c in [*rec["cases"], {"name": "all", **{k: rec[k] for k in ("without", "with", "mine") if k in rec}}]:
-            print(f"{c['name']:<28}" + "".join(f"{ev.of(c[k]):>12}" for k in ("without", "with", "mine") if k in c))
-        if rec["rules"][1]:
-            print(f"keeps to its own rules: {ev.of(rec['rules'])}")
-        for arm, missed in bench["missed"].items():
-            print(f"\nStill failing {'in your version' if arm == 'mine' else 'with the layer'}:")
-            for line in missed[:8]:
-                print(f"  {line}")
-        if bench["errors"]:
-            print(f"\n{len(bench['errors'])} did not finish, so this run cannot be recorded:")
-            for line in bench["errors"][:5]:
-                print(f"  {line}")
-        cost = f" Cost at list price: ${rec['cost_usd']:.2f}." if rec["cost_usd"] is not None else ""
-        print(f"\nEvery answer and grade, only on this computer: {bench['folder']}.{cost}")
+        side = {"without": f"without the {thing}", "with": f"with the {thing}", "mine": "with your version"}
+        show = lambda r: print(f"  {r['case']}, {side[r['arm']]}, run {r['run']}: {r.get('error') or ev.of([r['passed'], r['total']])}", flush=True)  # noqa: E731
+        bench = ev.run_evals(target.layer, cases, app=app, model=args.model, judge_model=args.judge_model, runs=args.runs, own=own, complete=len(cases) == every, jobs=args.jobs, brain_dir=brain_dir, progress=show)
+        _print_test(bench, thing)
     if args.record:
-        if known and known["kind"] != "local":
-            raise LayerError("this is a copy of someone else's layer. Record results in your own folder of it")
-        bench = bench or ev.last_run(folder)
+        bench = bench or ev.last_run(target.layer)
         if not bench:
             raise LayerError("nothing to record yet. Run it with --go first")
-        origin = subprocess.run(["git", "-C", str(folder), "remote", "get-url", "origin"], capture_output=True, text=True).stdout.strip()
-        m = re.search(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?$", origin)
-        print(f"recorded in {ev.record(folder, bench, m.group(1) if m else '.')}. Only scores were written.")
-    elif args.go and bench["complete"] and not (known and known["kind"] != "local"):
-        print(f"To show this result in the README: khudi layer eval {args.path} --record")
+        readme, every_run = ev.record(target.layer, bench), ev.all_runs(target.layer, bench["record"])
+        print(f"\nrecorded in {readme}. Only scores were written.")
+        if len(every_run) > 1:
+            print(f"It joins all {len(every_run)} full runs of this version, so that nobody can pick the best one: {ev.join(every_run)['verdict']}.")
+    elif bench and bench["complete"] and target.author:
+        print(f"To show this result in the README: khudi test {args.target} --record")
     if not args.go and not args.record:
         app = ev.pick_app(args.app)
-        arms = 3 if own else 2
-        n = len(cases) * args.runs * arms
-        print(f"{len(cases)} case(s), {args.runs} run(s) each, without the layer and with it{', and with your own version' if own else ''}:")
+        n = args.runs * (2 * len(cases) + sum(c.skill in own for c in cases))
+        print(f"{len(cases)} request(s), {args.runs} time(s) each without the {thing} and with it{', and with your own version' if own else ''}:")
         for c in cases:
-            print(f"  {c.name}: {' '.join(c.prompt.split())[:90]}")
-        paid = [r for r in ev.load_results(folder) if r.get("cost_usd")]
-        cost = f" The recorded run with {paid[-1]['model']} cost ${paid[-1]['cost_usd']:.2f} at list price." if paid else ""
-        print(f"\nThat is {n} answers and up to {n} gradings from {ev.APPS[app].name}, on your own account.{cost}")
+            print(f"  {c.name}: {''.join(x for x in ' '.join(c.prompt.split()) if x.isprintable())[:90]}")
+        last = ev.last_run(target.layer)
+        paid = [r for r in [*ev.load_results(target.layer), *([last["record"]] if last else [])] if r.get("cost_usd")]
+        cost = f" The last run, with {paid[-1]['model']}, cost ${paid[-1]['cost_usd']:.2f} at list price." if paid else ""
+        print(f"\nThat is {n} answers, and up to {2 * n} short gradings, from {ev.APPS[app].name} on your own account.{cost}")
+        if app == "claude" and not args.model:
+            print("A smaller model costs less: --model haiku")
         if not ev.APPS[app].clean:
-            print("This app also loads your own rules and skills, so the result will say so.")
-        print("The AI works in a temporary folder and runs this layer's tools. Read the layer first if it is not yours.")
+            print("This app also loads your own rules and skills, so the result will say so. It can also read other files on this computer, so only test skills you trust. Claude Code can do neither.")
+        print("The AI works in a temporary folder, and can run the programs this skill brings. Read them first if they are not yours.")
         print("Add --go to start, or --go --runs 1 for a quick look.")
-    return 1 if args.go and bench["errors"] else 0
+    return 1 if bench and bench["errors"] else 0
+
+
+def _print_test(bench: dict, thing: str) -> None:
+    rec = bench["record"]
+    mine = "mine" in rec
+    arms = [a for a in ("without", "with", "mine") if a in rec]
+    print(f"\n{'checks passed':<32}" + "".join(f"{x:>12}" for x in ("without", "original" if mine else "with", "yours")[: len(arms)]))
+    for c in rec["cases"]:
+        print(f"{c['name'][:31]:<32}" + "".join(f"{ev.of([sum(c[a]), c['checks'] * len(c[a])]):>12}" for a in arms))
+    print(f"{'all':<32}" + "".join(f"{ev.of(rec[a]):>12}" for a in arms))
+    print(f"\n{'Your version' if mine else 'With the ' + thing}, against without: {rec['verdict']}.")
+    if mine:
+        print(f"Your version, against the original: {bench['mine_or_original']}.")
+    if rec["verdict"] == ev.SAME:
+        print("  Either the AI does this well already, or the requests are too easy to show it. Try a harder, real one. If that changes nothing, you may not need this skill.")
+    if rec["verdict"] == ev.WORSE:
+        print("  The skill is in the way. Read the answers below, and cut.")
+    if bench["since"]:
+        x = bench["since"]
+        print(f"Now, against your last run ({x['date']}): {x['verdict']}. It was {ev.of(x['before'])} and is {ev.of(x['now'])} on the same requests.")
+    if ev.FEW in (rec["verdict"], bench.get("mine_or_original")):
+        print("Ask each request at least 3 times, and have at least 2 requests, before you trust a result.")
+    if rec["opened"][1]:
+        print(f"Used the skill when it should: {ev.of(rec['opened'])}.")
+    if bench["not_opened"]:
+        print(f"  Look at: {', '.join(bench['not_opened'])}. If the AI never opens the skill, its score says nothing about it. Make the description say when to use it, in words a user would say.")
+    if rec["rules"][1]:
+        print(f"Kept to the {thing}'s own rules: {ev.of(rec['rules'])}.")
+    for arm, title in (("without", f"Without the {thing}"), ("with", "With the original" if mine else f"With the {thing}"), ("mine", "With your version")):
+        if bench["missed"].get(arm):
+            print(f"\n{title}, these failed:")
+            for line in bench["missed"][arm][:8]:
+                print(f"  {line}")
+    if bench["errors"]:
+        print(f"\n{len(bench['errors'])} did not finish, so this run cannot be recorded:")
+        for line in bench["errors"][:5]:
+            print(f"  {line}")
+    cost = f" Cost at list price: ${rec['cost_usd']:.2f}." if rec["cost_usd"] is not None else ""
+    print(f"\nRead the answers, not only the score: {bench['folder']}{cost and '.' + cost}")
 
 
 def cmd_layer(args: argparse.Namespace) -> int:
@@ -653,10 +703,20 @@ def cmd_layer(args: argparse.Namespace) -> int:
     subcmd = args.layer_cmd
     try:
         if subcmd == "add":
-            res = add_layer(args.spec, brain_dir if brain_dir.is_dir() else None, allow_override=args.override)
+            spec = args.spec + (f"@{','.join(args.skill)}" if args.skill else "")
+            if args.list:
+                for name, about in peek(spec).items():
+                    print(f"  {name}: {about[:150]}")
+                print(f"Nothing was added. All of them: khudi layer add {args.spec}. Only some: khudi layer add {args.spec}@<name>,<name>")
+                return 0
+            res = add_layer(spec, brain_dir if brain_dir.is_dir() else None, allow_override=args.override)
             _sync_all(args)
             print(f"layer '{res['slug']}' is on{': ' + res['description'] if res['description'] else ''}")
             print(f"  skills: {', '.join(res['skills']) or 'none'}")
+            if res["now_off"]:
+                print(f"  all of them were on before. Now off: {', '.join(res['now_off'])}. To have all again: khudi layer add {split_choice(res['spec'])[0]}")
+            if found := ev.tested(Path(res["path"])):
+                print(f"  {found}. Try it on your own AI: khudi test {args.spec}")
             if res["stubs_created"]:
                 print(f"  new files in your brain: {', '.join(res['stubs_created'])}")
             if res["has_ui"]:
@@ -674,6 +734,9 @@ def cmd_layer(args: argparse.Namespace) -> int:
             for l in layers:
                 notes = [f"needs {m['bin']}" for m in l["deps"]["missing"]] + ([l["error"]] if l["error"] else [])
                 where = "" if l["kind"] == "bundled" else f" ({l['spec']})"
+                mine = [s for s in l["skills"] if (brain_dir / "skills" / s / "SKILL.md").is_file()]
+                notes += [f"you use your own {', '.join(mine)}"] if mine else []
+                notes += [x for x in [ev.tested(Path(l["path"])) if l["exists"] else ""] if x]
                 print(f"{l['slug']}{where}: {', '.join(l['skills'])}{' · ' + ', '.join(notes) if notes else ''}")
             if not layers:
                 print("no layers on, memory only")
@@ -686,10 +749,11 @@ def cmd_layer(args: argparse.Namespace) -> int:
             return 0
 
         if subcmd == "update":
-            results = update_layers(args.spec)
+            results = update_layers(args.spec, brain_dir)
             _sync_all(args)
             for r in results:
                 print(f"{r['slug']}: {r['status']}")
+                _print_yours(r)
             return 0
 
         if subcmd == "remove":
@@ -701,11 +765,17 @@ def cmd_layer(args: argparse.Namespace) -> int:
             return 0
 
         if subcmd == "new":
-            dest = new_layer(args.name, Path(args.into))
+            start = ev.find_target(args.skill, brain_dir) if args.skill else None
+            if start and not start.skill:
+                raise LayerError(f"{args.skill} is already a layer")
+            dest = new_layer(args.name, Path(args.into), skill=(start.own.get(start.skill) or start.layer / "skills" / start.skill) if start else None)
             print(f"made {dest}")
-            print("It works already. Fill in each TODO, then:")
-            print(f"  khudi layer check {dest}")
-            print(f"  khudi layer add {dest}")
+            if start and list(start.tests.glob("evals.json")):
+                print(f"Your tests stayed behind, in {start.tests}, because they may hold your own words. Copy them in if they hold nothing private.")
+            print("Fill in each TODO, then:" if start else "It works already. Fill in each TODO, then:")
+            print(f"  khudi layer check {dest}   # what is left to do")
+            print(f"  khudi test {dest}          # does it really help?")
+            print(f"  khudi layer add {dest}     # use it")
             return 0
 
         if subcmd == "data":
@@ -718,8 +788,8 @@ def cmd_layer(args: argparse.Namespace) -> int:
             results_ok = True
             folder = Path(args.path).expanduser().resolve()
             for ok, msg in check_layer(folder, run_tests=not args.no_tests, known_names=contact_names(brain_dir)):
-                print(f"[{'ok' if ok else 'fix'}] {msg}")
-                results_ok = results_ok and ok
+                print(f"[{'note' if ok is None else 'ok' if ok else 'fix'}] {msg}")
+                results_ok = results_ok and ok is not False
             print("\nEveryone you share it with gets these files:")
             for f in files_to_share(folder):
                 print(f"  {f}")
@@ -730,9 +800,6 @@ def cmd_layer(args: argparse.Namespace) -> int:
             print("\nKhudi cannot know every private detail. Read the files for names, places, and stories before you publish.")
             print("The checks pass." if results_ok else "Not ready to share yet.")
             return 0 if results_ok else 1
-
-        if subcmd == "eval":
-            return _layer_eval(args, brain_dir)
 
         if subcmd == "find":
             found = find_layers(args.words)
@@ -1344,6 +1411,8 @@ def build_parser() -> argparse.ArgumentParser:
     l_add = lay_sub.add_parser("add", help="Turn on a layer: a bundled name, owner/repo, git URL, or folder")
     add_layer_common(l_add)
     l_add.add_argument("spec", help="people, owner/repo, a git URL, or ./folder")
+    l_add.add_argument("--skill", action="append", default=[], metavar="NAME", help="Only this skill from a collection (can be repeated). The same as owner/repo@name")
+    l_add.add_argument("--list", action="store_true", help="Show which skills are in it, and add nothing")
     l_add.add_argument("--override", action="store_true", help="Allow this layer to replace skills you already have")
 
     l_list = lay_sub.add_parser("list", help="Show the layers that are on")
@@ -1367,6 +1436,7 @@ def build_parser() -> argparse.ArgumentParser:
     l_new = lay_sub.add_parser("new", help="Start your own layer from a small working example")
     add_layer_common(l_new)
     l_new.add_argument("name", help="Lowercase name, for example meal-plan")
+    l_new.add_argument("--from", dest="skill", default="", metavar="SKILL", help="Start from a skill you already have, by name or folder")
     l_new.add_argument("--into", default=".", help="Folder to make it in (default: here)")
 
     l_data = lay_sub.add_parser("data", help="Print the private folder where a layer keeps what it makes for you")
@@ -1378,24 +1448,24 @@ def build_parser() -> argparse.ArgumentParser:
     l_chk.add_argument("path", nargs="?", default=".", help="Layer folder (default: here)")
     l_chk.add_argument("--no-tests", action="store_true", help="Do not run the layer's tests")
 
-    l_ev = lay_sub.add_parser("eval", help="Test a layer's skills with a real AI, with and without the layer. Looks first, runs with --go")
-    add_layer_common(l_ev)
-    l_ev.add_argument("path", nargs="?", default=".", help="Layer name or folder (default: here)")
-    l_ev.add_argument("--go", action="store_true", help="Run it, on your own AI account")
-    l_ev.add_argument("--record", action="store_true", help="Add the last full run to evals/results.jsonl and the README")
-    l_ev.add_argument("--mine", action="store_true", help="Also test your own version of the skill, from brain/skills/")
-    l_ev.add_argument("--case", action="append", default=[], metavar="NAME", help="Only this case (can be repeated)")
-    l_ev.add_argument("--runs", type=_count, default=3, help="How often to run each case (default: 3)")
-    l_ev.add_argument("--app", default="", help=f"Which AI app: {', '.join(ev.APPS)}")
-    l_ev.add_argument("--model", default="", help="Model for the answers (default: the app's own)")
-    l_ev.add_argument("--judge-model", default="", help="Model for the grading (default: sonnet for Claude Code)")
-    l_ev.add_argument("--jobs", type=_count, default=3, help="How many to run at once (default: 3)")
-
     l_find = lay_sub.add_parser("find", help="Search GitHub for shared layers. Sends only the words you type")
     add_layer_common(l_find)
     l_find.add_argument("words", nargs="*")
 
     sp_lay.set_defaults(func=cmd_layer)
+
+    sp_test = sub.add_parser("test", help="Find out whether a skill really helps: ask an AI the same things with it and without it")
+    add_common(sp_test)
+    sp_test.add_argument("target", nargs="?", default=".", help="A skill or layer by name, or its folder (default: here)")
+    sp_test.add_argument("--go", action="store_true", help="Run it, on your own AI account. Without this it only shows what it would ask")
+    sp_test.add_argument("--record", action="store_true", help="Show the last full run in your layer's README. Only scores are written")
+    sp_test.add_argument("--case", action="append", default=[], metavar="NAME", help="Only this request (can be repeated)")
+    sp_test.add_argument("--runs", type=_count, default=3, help="How often to ask each request (default: 3)")
+    sp_test.add_argument("--app", default="", help=f"Which AI app: {', '.join(ev.APPS)}")
+    sp_test.add_argument("--model", default="", help="Model for the answers (default: the app's own)")
+    sp_test.add_argument("--judge-model", default="", help="Model for the grading (default: sonnet for Claude Code)")
+    sp_test.add_argument("--jobs", type=_count, default=3, help="How many to run at once (default: 3)")
+    sp_test.set_defaults(func=cmd_test)
 
     sp_drm = sub.add_parser("dream", help="When your AI last looked for patterns")
     add_common(sp_drm)

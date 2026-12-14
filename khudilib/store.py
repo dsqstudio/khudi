@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import wisdoms as W
+from .layers import _skills_in
 
 STOPWORDS = frozenset({
     "a", "an", "and", "are", "as", "at", "be", "but", "by", "can", "could",
@@ -925,8 +926,8 @@ def sync_from_brain(
         all_skill_roots.extend(d for d in skill_dirs if d.is_dir())
     seen_skill_names: set[str] = set()
     for sroot in all_skill_roots:
-        for sp in sorted(sroot.rglob("SKILL.md")):
-            sname = sp.parent.name
+        for sname, folder in _skills_in(sroot, deep=sroot != brain_dir / "skills").items():
+            sp = folder / "SKILL.md"
             if sname in disabled_norm or sname in seen_skill_names:
                 continue
             seen_skill_names.add(sname)

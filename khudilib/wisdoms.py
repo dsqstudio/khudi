@@ -414,7 +414,7 @@ def check_leaks_tree(d: Path) -> list[str]:
         return [f"directory not found: {d}"]
     warns: list[str] = []
     custom = _load_custom_denylist()
-    exts = {".md", ".toml", ".py", ".sh", ".html", ".sql", ".txt"}
+    exts = {".md", ".toml", ".py", ".sh", ".html", ".sql", ".txt", ".json", ".jsonl", ".csv"}
     skip_dirs = {".git", "__pycache__", "book-out", "node_modules"}
     for p in sorted(d.rglob("*")):
         if not p.is_file() or any(part in skip_dirs for part in p.parts):

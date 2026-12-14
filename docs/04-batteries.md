@@ -88,9 +88,11 @@ Short, clear sentences, and real care for the person reading. Nothing goes out u
 
 Each skill is one text file. To change one, tell your AI what you want different. It saves your version in `brain/skills/<name>/`, and yours wins over ours from then on, in every app and through every update.
 
+Not sure that your change is an improvement? Say *"Test my version against the original."* [Here is how that works](05-better-skills.md).
+
 To switch off a single skill, add it to `disabled_skills` under your profile in `khudi.toml` and run `khudi sync`.
 
-Next: [make one of your own](05-layers.md).
+Next: [find out if a skill helps, and make it better](05-better-skills.md).
 
 <details>
 <summary>Editable Mermaid source</summary>

@@ -5,11 +5,11 @@
       "id": 1,
       "name": "counts-a-week",
       "prompt": "How many headings and words are in week.md?",
-      "expected_output": "2 headings and 9 words.",
+      "expected_output": "2 headings and 7 words. The # marks are not words.",
       "files": ["evals/files/week.md"],
       "assertions": [
         "It says there are 2 headings",
-        "It says there are 9 words",
+        "It says there are 7 words",
         "TODO: one more thing anyone would want from this answer, and that someone could point to"
       ],
       "checks": { "runs": ["{{name}}"], "unchanged": true, "max_words": 60 }

@@ -2,9 +2,9 @@
 name: make-layer
 description: >-
   Use when the user wants to turn a repeated workflow, skill, or script into
-  something they can reuse on every computer or share with friends, or to
-  test whether a skill really helps: design, build, evaluate, and publish a
-  Khudi layer.
+  something they can reuse on every computer or share with friends: design,
+  build, test, and publish a Khudi layer. To test or improve a skill they
+  already have, use khudi-improve.
 ---
 # Make a layer
 
@@ -54,7 +54,7 @@ The test: *would this still be true for someone with another life?* If not, it i
 
 **1. Understand the work first.** Ask for a real recent example, what went wrong, and what "done well" looked like. Check their memory on the topic: `khudi hydrate --task <topic> "<the work>"`.
 
-**2. Start from something that works.** `khudi layer new meal-plan` writes a small layer with a working tool and passing tests. Each `TODO` is a question to answer.
+**2. Start from something that works.** `khudi layer new meal-plan` writes a small layer with a working tool and passing tests. Each `TODO` is a question to answer. If they already have a skill, `khudi layer new meal-plan --from <skill>` puts it in a layer. Its tests stay behind, because they may hold the user's own words.
 
 **3. Write the skill in four parts.**
 - **Why this exists:** the problem, and the mistake an AI usually makes here.
@@ -88,64 +88,9 @@ Then read `SKILL.md` as if you had never met this user. Better, give it to a fre
 
 ## Find out whether it helps
 
-Tests prove that the tool counts right. They say nothing about whether an AI does better work with the skill. An **eval** does: it gives a real AI the same request with the layer and without it, and compares.
+Tests prove that the tool counts right. They say nothing about whether an AI does better work with the skill. `khudi test ./meal-plan` finds out: it gives a real AI the same requests with the layer and without it, and compares. `khudi-improve` shows how to write the requests, read the result, and make the skill better. Do this before you share, with two requests at the very least.
 
-**1. Write two or three cases** in `skills/meal-plan/evals/evals.json`. It is the layout from the [Agent Skills guide](https://agentskills.io/skill-creation/evaluating-skills), so other tools can read it too.
-
-```json
-{
-  "skill_name": "meal-plan",
-  "evals": [
-    {
-      "id": 1,
-      "name": "a-full-week",
-      "prompt": "Plan our dinners for next week from recipes.md.",
-      "expected_output": "Seven dinners from the file, none repeated, and one shopping list.",
-      "files": ["evals/files/recipes.md"],
-      "assertions": ["Every dinner it names is in recipes.md", "It gives one shopping list with amounts added up"],
-      "rules": ["It offers at most two other dishes"],
-      "memory": ["Nothing that takes an hour on a weekday."],
-      "checks": { "runs": ["meal-plan"], "unchanged": true, "max_words": 300 }
-    }
-  ]
-}
-```
-
-| Part | What it is for |
-|---|---|
-| `prompt` | What a person would really type. Not a description of the skill |
-| `files` | Copied into an empty folder before each run. Invented, but as messy as real life |
-| `assertions` | Statements an AI grader can prove from the answer. "It says 18 tasks are open", not "it is accurate" |
-| `rules` | Optional. What only your skill asks for, such as a limit or a format. Marked apart, and never counted as a win |
-| `memory` | Optional. What this user has settled, to see that the skill gives way to it |
-| `checks` | Optional. Exact checks with no AI: `says`, `never_says`, `max_words`, `unchanged` (the user's files), and `runs` (the layer's tool was used, and worked) |
-
-Choose cases where an AI without the skill goes wrong, one ordinary case, and one where the right answer is to do little.
-
-**2. Look, then run.**
-
-```bash
-khudi layer eval ./meal-plan            # shows the cases and how many answers it will ask for
-khudi layer eval ./meal-plan --go       # three runs each way, on the user's own AI account
-```
-
-It costs the user's own quota, so show them the first command's output and get a yes before `--go`. Use `--runs 1` while you are still changing things, `--case a-full-week` for one case, and `--app` or `--model` for another AI.
-
-**3. Read the answers, not only the score.** They are in the folder it prints. Then change one thing:
-- **It fails with the layer too:** the skill is unclear, or the assertion is. Read what the AI did, and give the *reason* for the rule before you add another rule.
-- **It passes without the layer too:** the case proves nothing. Make it harder, or ask whether the skill is needed.
-- **It is worse with the layer:** believe it. The skill is in the way. Cut.
-- **The result changes from run to run:** put that step in the tool.
-
-**Be fair to the AI without the skill.** An assertion must be something any sensible person would want from that request. "It lists at most seven" is your rule, and nobody told the other AI. Put it under `rules`, or ask for it in the prompt. When the difference looks too good, read the answers without the layer first.
-
-Never write the cases to fit the skill, or drop one because it fails. A good eval has told you something you did not want to hear.
-
-**4. Record it.** `khudi layer eval ./meal-plan --record` adds the last full run to `evals/results.jsonl`, and shows it in the README. Only scores are written. The answers stay on this computer, because an AI may mention its user's name. Failed and partial runs cannot be recorded, and older results are kept.
-
-### Fine-tune someone else's layer
-
-When a user wants a shared skill to fit them, first use `khudi remember`: most differences are taste. If the method itself should change, copy the skill to `brain/skills/<name>/` and edit it there. Theirs then wins. `khudi layer eval <layer> --mine --go` compares three ways: without, with the original, and with theirs. They can add cases of their own in `brain/skills/<name>/evals/evals.json`. None of that is ever recorded in the layer. If theirs is better for everyone, offer it to the author.
+`khudi test ./meal-plan --record` then shows the result in the layer's README, for anyone to repeat. Only scores are written. Be honest there: "no clear difference" is a useful thing for a reader to know, and a failed or partial run cannot be recorded.
 
 ## Share it
 
@@ -157,6 +102,8 @@ git commit -m "meal-plan 0.1.0"
 gh repo create meal-plan --public --source=. --push
 gh repo edit --add-topic khudi-layer     # so `khudi layer find` can find it
 ```
+
+**For each new version,** in this order: change `version` in `layer.toml`, `khudi test . --go --record`, `khudi layer check .`, then commit and push. A result belongs to one exact version, so test last.
 
 Friends then run `khudi layer add <owner>/meal-plan`, and later `khudi layer update`. A private repository works for a team. To keep a layer on one computer, stop at step 6.
 

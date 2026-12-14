@@ -10,6 +10,8 @@ People make sense of their days in their sleep. The day is for living, and the n
 
 It **tidies**: files new entries, and when you have said the same thing twice, writes it into that topic's playbook. It **settles contradictions**: did you change your mind, or is one rule for work and the other for home? It **looks sideways**, for things in different corners of your life that share a root. And it notices what has **gone quiet**.
 
+It also looks for corrections you had to make **twice**. Sometimes the memory did not arrive, and Dreaming repairs that. Sometimes a *skill* got in the way. Then it leaves a note, and your AI asks whether to [change the skill and test it against the old one](05-better-skills.md).
+
 It reads for the person, not the instruction. *What did that moment feel like? What were they protecting? What did the AI do that missed it?* An AI that only collects rules can follow them. One that understands why you flinched can act well in a situation no rule mentions.
 
 Everything it did is written in `dreams.md`, in plain words.
@@ -31,7 +33,7 @@ Your AI can suggest. It can never decide. A self that someone else writes for yo
 Khudi has no hidden program running in the background. Dreaming is a session of your AI, and there are three ways it starts:
 
 - **On a schedule**, if your app has one. Say: *"Schedule Khudi's Dreaming every evening, and the full pass on Sundays."* This is the best way: you never think about it.
-- **By itself, when it is due.** After five new entries, or a week with any, your AI sees a note and starts a pass on the side, apart from your work.
+- **By itself, when it is due.** In Claude Code, after five new entries, your AI sees a note once a chat has gone on for a while, and starts a pass on the side when it has finished what you asked. In other apps the note comes after a week. A quick question is never interrupted.
 - **When you ask.** *"What patterns have you noticed about me?"*
 
 If a pass cannot finish, it says so, and the next one covers the same ground.

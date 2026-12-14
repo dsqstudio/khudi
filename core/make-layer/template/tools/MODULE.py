@@ -8,13 +8,14 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
 
 def summarise(text: str) -> dict[str, int]:
     """Do the work in a plain function, so that a test can call it."""
-    return {"headings": sum(line.startswith("#") for line in text.splitlines()), "words": len(text.split())}
+    return {"headings": sum(line.startswith("#") for line in text.splitlines()), "words": len(re.findall(r"\w[\w'’-]*", text))}
 
 
 def main(argv: list[str] | None = None) -> int:

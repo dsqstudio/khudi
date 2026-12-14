@@ -294,8 +294,8 @@ def dreaming_status(
     )
     message = (
         f"[khudi] Dreaming due ({last_label}, {new_entries} new log {noun}{handback_note}) "
-        "— run khudi-dream as a separate reflection session or background agent, never in the middle of the user's "
-        "work. Changes to their principles wait for their yes."
+        "— this can wait. Answer the user fully first. When their request is done, run khudi-dream in a background agent "
+        "or a session of its own, and say nothing about it here, not even if it fails. Changes to their principles wait for their yes."
         if due
         else ""
     )
@@ -451,12 +451,12 @@ def backup_status(
     }
 
 
-SUGGESTED = "## Suggested principles"
-_EVERY_DAYS = {"setup": 1, "backup": 3, "update": 1, "suggestion": 6}
+SUGGESTED = "## Suggestions"
+_EVERY_DAYS = {"setup": 1, "backup": 3, "update": 1, "suggestion": 6, "dreaming": 1}
 
 
 def waiting_suggestion(brain_dir: Path) -> str:
-    """The oldest principle Dreaming suggested that the user has not answered, from `## Suggested principles` in dreams.md."""
+    """The oldest thing Dreaming suggested that the user has not answered, from `## Suggestions` in dreams.md."""
     f = brain_dir / "dreams.md"
     text = f.read_text(encoding="utf-8", errors="replace") if f.is_file() else ""
     m = re.search(rf"(?ms)^{SUGGESTED}[ \t]*$(.*?)(?=^## |\Z)", text)
@@ -486,17 +486,31 @@ def collect_nudges(
     repo_root: Path | None = None,
     allow_network: bool = True,
     sparing: bool = False,
+    moment: str = "",
 ) -> list[str]:
-    """Collect notices for the AI. With sparing=True, as the hook uses it, each kind returns only after some days."""
+    """Collect notices for the AI. With sparing=True, as the hook uses it, each kind returns only after some days.
+
+    A reflection session must never take over a quick question. So at the "start" of a chat it is mentioned only if it
+    is a week late, and otherwise "later", once the chat has gone on for a while.
+    """
     found: list[tuple[str, str]] = []
     upgraded = khudi_home() / "upgrade-note.txt"
-    if upgraded.is_file():  # written once by the 0.7 upgrade, shown once
+    if upgraded.is_file() and moment != "later":  # written once by the 0.7 upgrade, shown once
         found.append(("upgrade", "[khudi] " + " ".join(upgraded.read_text(encoding="utf-8").split())))
         upgraded.unlink(missing_ok=True)
     found.append(("setup", onboarding_status(brain_dir)["message"]))
     if brain_dir.is_dir():
         idea = waiting_suggestion(brain_dir)
-        if idea:
+        if re.match(r"skill\b", idea, re.I):
+            found.append(
+                (
+                    "suggestion",
+                    f"[khudi] Dreaming noticed a skill that needs work: {idea} At a calm moment, not mid-task, tell the user what they had to correct "
+                    "twice, and ask \"Shall I change the skill, and test it against the old one?\" If yes, use khudi-improve. If not, leave it as it is. "
+                    "Either way, take it off the list in dreams.md.",
+                )
+            )
+        elif idea:
             found.append(
                 (
                     "suggestion",
@@ -504,9 +518,13 @@ def collect_nudges(
                     "\"Is this you?\" If yes, add it to WISDOM.md. If not, log what is closer. Either way, take it off the list in dreams.md.",
                 )
             )
-        found.append(("dreaming", dreaming_status(brain_dir)["message"]))
+        dream = dreaming_status(brain_dir)
+        if moment != "start" or dream["days_since"] >= 7:
+            found.append(("dreaming", dream["message"]))
         backup = backup_status(brain_dir)
         if not sparing or backup["real_entries"] >= 5:  # not on the first day, when there is little to lose
             found.append(("backup", backup["message"]))
     found.append(("update", cached_update_status(repo_root, allow_network=allow_network)["message"]))
+    if moment == "later":
+        found = [x for x in found if x[0] == "dreaming"]
     return [text for kind, text in found if text and (not sparing or _not_lately(kind, brain_dir))]

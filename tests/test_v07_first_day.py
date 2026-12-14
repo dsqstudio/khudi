@@ -41,6 +41,54 @@ class FirstDay(Isolated):
         self.assertEqual(_check_claude_hook(settings), (True, ""))
         self.assertEqual(len(harnesses.khudi_hooks(json.loads(settings.read_text(encoding="utf-8"))["hooks"]["SessionStart"])), 1)
 
+    def test_what_the_user_added_to_the_hook_stays(self) -> None:
+        settings = self.home / ".claude/settings.json"
+        settings.parent.mkdir()
+        mine = {"hooks": [{"type": "command", "command": "KHUDI_HOME=/work /old/khudi hook --profile work --offline"}]}
+        settings.write_text(json.dumps({"hooks": {"SessionStart": [mine]}}), encoding="utf-8")
+        harnesses.install_claude_hook(settings, "/new/khudi")
+        command = json.loads(settings.read_text(encoding="utf-8"))["hooks"]["SessionStart"][0]["hooks"][0]["command"]
+        self.assertEqual(command, "KHUDI_HOME=/work /new/khudi hook --profile work --offline")
+        for old, new in (
+            ('KHUDI_DIR="/my dir/brain" khudi hook', 'KHUDI_DIR="/my dir/brain" /new/khudi hook'),
+            ("cd /x && timeout 5 khudi hook", "cd /x && timeout 5 /new/khudi hook"),
+            ("uvx khudi@0.6.0 hook", "/new/khudi hook"),
+            ("'/my dir/khudi' hook --offline", "/new/khudi hook --offline"),
+            ("/usr/bin/python3 -m khudilib hook", "/new/khudi hook"),
+        ):
+            settings.write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": old}]}]}}), encoding="utf-8")
+            harnesses.install_claude_hook(settings, "/new/khudi")
+            self.assertEqual(json.loads(settings.read_text(encoding="utf-8"))["hooks"]["SessionStart"][0]["hooks"][0]["command"], new)
+
+    def test_dreaming_never_takes_over_a_quick_question(self) -> None:
+        self.khudi("init")
+        for n in range(6):
+            self.remember(f"words {n}", f"Do thing {n}.")
+
+        def hook(event: str, env: str = "cli") -> str:
+            self.env["CLAUDE_CODE_ENTRYPOINT"] = env
+            return self.khudi("hook", "--offline", stdin=json.dumps({"hook_event_name": event, "session_id": env, "prompt": "what should I cook tonight then"})).stdout
+
+        self.env["CLAUDECODE"] = "1"
+        self.assertNotIn("[khudi]", self.khudi("hydrate", "dinner").stdout)  # looking something up is not a moment for notices
+        del self.env["CLAUDECODE"]
+        self.assertNotIn("Dreaming due", self.khudi("hydrate", "dinner").stdout)
+        first = hook("SessionStart") + hook("UserPromptSubmit") + hook("UserPromptSubmit")
+        self.assertIn("Do thing 5", first)
+        self.assertNotIn("Dreaming due", first)
+        self.assertIn("Dreaming due", hook("UserPromptSubmit"))  # the chat has gone on for a while
+        self.assertNotIn("Dreaming due", hook("UserPromptSubmit"))  # and once is enough
+        self.assertNotIn("[khudi]", "".join(hook(e, "sdk-cli") for e in ("SessionStart", *["UserPromptSubmit"] * 4)))
+
+    def test_a_brain_on_a_disk_that_is_away_is_never_swapped(self) -> None:
+        self.khudi("init")
+        away = self.home / "disk/brain"
+        self.assertEqual(config.brain_at("default", str(away)), away.resolve())
+        # An upgrade waits for the disk instead of leaving the contacts behind.
+        config.config_path().write_text(f'[khudi]\nactive_profile = "default"\n[profiles.default]\nbrain_dir = "{away}"\n', encoding="utf-8")
+        self.assertIn("Connect that disk", self.khudi("sync", ok=False).stderr)
+        self.assertNotIn("schema", config.config_path().read_text(encoding="utf-8"))
+
     def test_other_peoples_hooks_are_not_ours(self) -> None:
         entries = [{"hooks": [{"command": "my-khudi-helper hooked"}, {"command": "echo hook"}]}, {"hooks": [{"command": "'/a b/khudi' hook"}, {"command": "uvx khudi@0.6.0 hook"}, {"command": f"{sys.executable} -m khudilib hook"}]}]
         self.assertEqual(len(harnesses.khudi_hooks(entries)), 3)

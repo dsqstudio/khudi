@@ -26,6 +26,7 @@ class TestMarketplaceAndFocus(unittest.TestCase):
             "khudi_append",
             "khudi_supersede",
             "khudi_lint",
+            "khudi_skill",
             "khudi_status",
             "khudi_brain_read",
             "khudi_open_loops",
@@ -38,13 +39,14 @@ class TestMarketplaceAndFocus(unittest.TestCase):
         ]
         self.assertEqual([t["name"] for t in TOOLS], expected)
         core = [t for t in TOOLS if "people" not in t["name"] and "loops" not in t["name"]]
-        self.assertIn(f"offers {len(core)} tools for memory", (REPO_ROOT / "docs/07-under-the-hood.md").read_text(encoding="utf-8"))
+        self.assertIn(f"offers {len(core)} tools for memory", (REPO_ROOT / "docs/08-under-the-hood.md").read_text(encoding="utf-8"))
         self.assertEqual(len(RESOURCES), 6)
-        self.assertEqual(len(PROMPTS), 4)
+        self.assertEqual(len(PROMPTS), 5)
 
         ro_expected = {
             "khudi_hydrate",
             "khudi_lint",
+            "khudi_skill",
             "khudi_status",
             "khudi_brain_read",
             "khudi_people_query",

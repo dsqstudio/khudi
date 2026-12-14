@@ -249,8 +249,20 @@ def short_path(path: Path | str) -> str:
         return str(path)
 
 
+_CHOICE = re.compile(r"((?:https?|file)://\S+?|[\w.-]+/[\w.-]+)@([\w.-]+(?:,[\w.-]+)*)")
+
+
+def split_choice(spec: str) -> tuple[str, list[str]]:
+    """owner/repo@pdf,docx -> (owner/repo, [docx, pdf]). Anything else has no choice in it: every skill is on."""
+    m = _CHOICE.fullmatch(spec)
+    return (m.group(1), sorted(set(m.group(2).split(",")))) if m else (spec, [])
+
+
 def full_spec(spec: str) -> str:
-    """Expand a folder written as ~/x or ./x, so it matches the path in khudi.lock. Other specs are unchanged."""
+    """One spelling for each spec, so that khudi.toml and khudi.lock agree: whole folder paths, and sorted choices."""
+    base, only = split_choice(spec)
+    if only:
+        return f"{base.removesuffix('.git') if '://' not in base else base}@{','.join(only)}"
     return str(Path(spec).expanduser().resolve()) if spec.startswith(("~", ".", "/")) else spec.removesuffix(".git") if "://" not in spec and "@" not in spec else spec
 
 
@@ -260,9 +272,13 @@ def enabled_layers() -> list[str]:
 
 
 def brain_at(profile: str, written: str) -> Path:
-    """The brain folder a profile names, or the usual one if the file came from a computer with another home folder."""
+    """The brain folder a profile names. If that is the usual place in another computer's home folder, the usual place here.
+
+    Any other folder that is missing may be a disk that is not connected, so it is never swapped for a different brain.
+    """
     named, usual = Path(written).expanduser().resolve(), (khudi_home() / "profiles" / profile / "brain").resolve()
-    return usual if usual.is_dir() and not named.is_dir() else named
+    moved = named.parts[-4:] == (".khudi", "profiles", profile, "brain")
+    return usual if moved and usual.is_dir() and not named.is_dir() else named
 
 
 def save_profile_config(
