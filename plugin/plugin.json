@@ -2,7 +2,7 @@
   "name": "khudi",
   "displayName": "Khudi: Self-Aligning AI Memory & Portable Layers",
   "version": "0.6.1",
-  "description": "Local Markdown-first memory (L0/L1/L2), SQLite FTS5 hydration, Dreaming self-reflection, Social Codex graph, Consensus research, portable layers, and weekly backup nudges across AI apps.",
+  "description": "Two-Voice local memory (Core Principles (L0), Topic Playbooks (L1), Case Law (L2)), SQLite FTS5 hydration, Dreaming self-reflection, Social Codex graph, Consensus research, portable layers, and weekly backup nudges across AI apps.",
   "logo": "assets/khudi-icon.png",
   "author": {
     "name": "dsq.studio",

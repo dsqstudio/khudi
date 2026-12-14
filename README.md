@@ -117,9 +117,9 @@ Core Khudi (Shared — safely updated via `khudi update`)
 │   └── skills/ + tools/      compartmentalised workflows + scripts
 │
 └── profiles/<name>/brain/    100% YOURS (updates never touch this)    [BACK UP + SYNCTHING]
-    ├── WISDOM.md             your <=15 core principles
-    ├── playbooks.md          your task playbooks (<=20 lines per task)
-    ├── log.md + index.md     verbatim user quotes + agent reads + links
+    ├── WISDOM.md             Core Principles (L0: always in prompt, <=15 rules)
+    ├── playbooks.md          Topic Playbooks (L1: loaded by topic, settled private rulings)
+    ├── log.md + index.md     Case Law (L2: source of truth, verbatim quotes + reads)
     ├── open-loops.md         Live tasks: errands, waits, schedule holds
     ├── codex.sqlite          contacts, rooms, routes (+ snapshots/codex-latest.sqlite for sync)
     ├── skills/               your private overrides (always beat Core & Layers)
@@ -149,7 +149,7 @@ Want a clean template to fork? See [**`dsqstudio/khudi-layer-example`**](https:/
 
 In Urdu and Persian poetry, **خودی (*Khudi*)** is Allama Muhammad Iqbal's word for **sovereign selfhood**: knowing your own mind instead of drifting on someone else's script. Khudi does not pretend to *be* you; it clears noise and preserves your standards so you stay free to create, choose, and think:
 
-1. **Two Voices, never blended:** Logs your exact words separately from the agent's labelled interpretation (`**Read:**`) so slow paraphrase drift never corrupts your standards (see the full worked example in [Chapter 03 · Two-Voice Memory](https://dsqstudio.github.io/khudi/03-two-voice-memory.html)).
+1. **Two Voices, never blended, across three prompt-cadence files:** Your alignment bedrock is **Case Law** (`log.md`, `L2`, retrieved on demand via `khudi hydrate`), where your verbatim words stay strictly separate from the agent's labelled `**Read:**`. Dreaming distils repeated calls into **Topic Playbooks** (`playbooks.md`, `L1`, loaded by topic for your personal settled rulings, distinct from shareable Skills) and **Core Principles** (`WISDOM.md`, `L0`, always loaded in every prompt, `<=15` rules). Here `L0 / L1 / L2` means **prompt frequency, not importance** (full guide and diagram in [Chapter 03 · Two-Voice Memory](https://dsqstudio.github.io/khudi/03-two-voice-memory.html)).
 2. **Honest, tracked Dreaming:** Tracks per-profile cutoffs and uncovered evenings (`khudi dream --status`) and emits pull-based nudges during hydrated chats so reflection runs separately from live work; automated `~18:10` / Sunday scheduling uses your tool's own scheduler or cron ([Chapter 04 · Dreaming & Reflection](https://dsqstudio.github.io/khudi/04-dreaming-and-reflection.html)).
 3. **Proposes graduating repeating habits into portable Layers:** When a workflow settles into `2+` scripts or `3+` playbooks, Dreaming proposes promoting it into a clean zero-context layer via `khudi-layer-authoring` (a guided workflow, not a background auto-compiler).
 4. **Honest Codex, Research & Calm Attention:** Tracks real relationships (`Warmth`, `Proof`, `Bridge`, `Option`, `Win`) with unverified metrics left explicitly unknown rather than inflated to `0`, checks primary scholarly sources, keeps external messages as drafts until you approve, and protects quiet hours ([Chapter 05 · Everyday Superpowers](https://dsqstudio.github.io/khudi/05-everyday-superpowers.html)).
@@ -167,13 +167,13 @@ Each skill stays focused on one job, sets the right **state of mind and invarian
 | [`bench-collaboration`](agent/bench-collaboration/SKILL.md): parallel delegation under one editorial voice | [`codex`](packs/codex/SKILL.md): local people, orgs, rooms, Dijkstra intros & snapshots ([`schema.sql`](packs/codex/schema.sql)) |
 | [`clear-writing`](agent/clear-writing/SKILL.md): STE100 + DEAR/AAA empathy, voice lanes, overlays | [`social-capital-loop`](packs/social-capital-loop/SKILL.md): 5-stage loop (`Warmth`, `Proof`, `Bridge`, `Option`, `Win`) |
 | [`outbox-and-gates`](agent/outbox-and-gates/SKILL.md): draft-only send gates, task clocks, blind-reader checks | [`inbox-triage`](packs/inbox-triage/SKILL.md): 5 protected lanes, unread doctrine, safe header unsubscribes |
-| [`dreaming-autonomous`](agent/dreaming-autonomous/SKILL.md): nightly/Sunday/correction Dreaming & separate L0 review | [`morning-brief`](packs/morning-brief/SKILL.md): 5-line morning brief, quiet hours, delta-only pulses |
+| [`dreaming-autonomous`](agent/dreaming-autonomous/SKILL.md): nightly/Sunday/correction Dreaming & separate Core Principles (L0) review | [`morning-brief`](packs/morning-brief/SKILL.md): 5-line morning brief, quiet hours, delta-only pulses |
 | [`wisdom-distillation`](agent/wisdom-distillation/SKILL.md): qualia & reflex analysis, `-v2` fixes, partial supersedes | [`calendar-and-loops`](packs/calendar-and-loops/SKILL.md): clash verdicts, open-loops state machine, horizon checks |
 | [`hub-dataviz`](agent/hub-dataviz/SKILL.md): computed answer integrity, fail-closed privacy, viewports | [`consensus-research`](packs/consensus-research/SKILL.md): peer-reviewed Consensus + primary scholarly checks |
 | [`make-the-tool`](agent/make-the-tool/SKILL.md): gather requirements first, dry-run/`--go`, duplicate guard | [`onboarding`](packs/onboarding/SKILL.md): Day-0 transcript import, skill migration prompt, Web Hub tour |
 | [`cli-and-tool-testing`](agent/cli-and-tool-testing/SKILL.md): strict exit codes `0/1/2/3`, offline fixtures, controls | [`migrate-my-skills`](packs/migrate-my-skills/SKILL.md): move existing rules & scripts cleanly into a private layer |
 | [`smart-recall`](agent/smart-recall/SKILL.md): automatic `khudi hydrate`, query rotation, `scope:` isolation | [`own-your-tech`](packs/own-your-tech/SKILL.md): capability planes, Unix tools, tested `rclone` backups |
-| [`two-voice-wisdoms`](agent/two-voice-wisdoms/SKILL.md): L0/L1/L2 memory contract, `Limits:`, `khudi append` | [`layer-authoring`](packs/layer-authoring/SKILL.md): build `skills/` + `tools/` packages, optional `[requires]`, leak checks |
+| [`two-voice-wisdoms`](agent/two-voice-wisdoms/SKILL.md): Core Principles (L0), Topic Playbooks (L1) & Case Law (L2) contract, `khudi append` | [`layer-authoring`](packs/layer-authoring/SKILL.md): build `skills/` + `tools/` packages, optional `[requires]`, leak checks |
 | [`verify-first`](agent/verify-first/SKILL.md): trace end-to-end, positive controls, verify after edits | [`starter-wisdoms`](packs/starter-wisdoms/SKILL.md): 8 inspectable, editable starter defaults seeded on init |
 | [`negative-space-and-retro`](agent/negative-space-and-retro/SKILL.md): spot silent zero failures, widen before adding | [`weekly-maintenance`](packs/weekly-maintenance/SKILL.md): weekly backup/restore check, `merge-inbox`, `codex snapshot`, sync & updates |
 
@@ -184,8 +184,8 @@ Each skill stays focused on one job, sets the right **state of mind and invarian
 
 ```mermaid
 flowchart LR
-    Chat["1. Live Work<br/>Decision or correction"] -->|khudi append| Log["2. Two-Voice Log (L2)<br/>Your words + agent read"]
-    Log -->|Dreaming pass| Tiers["3. Distilled Tiers<br/>L0 WISDOM.md · L1 playbooks.md"]
+    Chat["1. Live Work<br/>Decision or correction"] -->|khudi append| Log["2. Case Law (L2 · log.md)<br/>Source of truth: your words + agent read"]
+    Log -->|Dreaming pass| Tiers["3. Distilled Files<br/>Topic Playbooks (L1) · Core Principles (L0)"]
     Tiers -->|khudi lint| Safe["4. Verified Rules<br/>Citations, caps, leak check"]
     Safe -->|SQLite FTS5| Recall["5. Smart Hydration<br/>Top matches via khudi hydrate"]
     Recall -->|Better aligned turn| Chat

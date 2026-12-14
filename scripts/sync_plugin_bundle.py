@@ -62,7 +62,7 @@ def sync_plugin_dir() -> Path:
         "displayName": "Khudi: Self-Aligning AI Memory & Portable Layers",
         "version": __version__,
         "description": (
-            "Local Markdown-first memory (L0/L1/L2), SQLite FTS5 hydration, "
+            "Two-Voice local memory (Core Principles (L0), Topic Playbooks (L1), Case Law (L2)), SQLite FTS5 hydration, "
             "Dreaming self-reflection, Social Codex graph, Consensus research, "
             "portable layers, and weekly backup nudges across AI apps."
         ),

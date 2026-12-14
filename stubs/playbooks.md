@@ -1,6 +1,6 @@
-# Playbooks (L1, task-specific wisdom)
+# Topic Playbooks (L1 · loaded by topic)
 
-One section per task type (`## <task-slug>`), capped at 20 lines each. Every bullet cites at least one `log.md` ID: `(from: YYYY-MM-DD-slug)`. Overflow lives in `log.md` and is retrieved via `khudi hydrate`.
+Your personal settled rulings per topic (`## <topic-slug>`), distinct from shareable Skills & Layers and capped at 20 lines each (`L1` = loaded when working in that topic). Every bullet cites at least one Case-Law (`log.md`, L2) ID: `(from: YYYY-MM-DD-slug)`. Overflow lives in Case Law (`log.md`) and is retrieved via `khudi hydrate`.
 
 ## drafting-comms
 - Answer first, plain English, say each fact once, and cut filler; nothing external sends without confirmation on that exact draft. (from: 2026-01-01-starter-answer-first, 2026-01-01-starter-draft-until-confirm)

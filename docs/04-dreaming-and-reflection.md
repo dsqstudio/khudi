@@ -34,19 +34,19 @@ The distillation pass filters strictly for real user and workspace behaviour (sk
 * Then it consolidates the log calmly (the nightly consolidation phase, often nicknamed NREM in cognitive science):
 
 1. **Index every orphan:** tags and cross-links every unindexed active entry inside `index.md` so search never misses it.
-2. **Fold repeated patterns into `playbooks.md` (L1):** once two or more entries point the same way, or you explicitly lock a `meta: rule`, Dreaming writes a concise playbook line citing `(from: id1, id2)` while keeping each task section at or below 20 lines.
+2. **Fold repeated patterns into Topic Playbooks (`playbooks.md`, L1):** once two or more Case-Law entries point the same way, or you explicitly lock a `meta: rule`, Dreaming writes a concise playbook line citing `(from: id1, id2)` while keeping each topic section at or below 20 lines.
 3. **Resolve contradictions openly without deleting history:** when two decisions appear to clash, the pass chooses one of three honest paths:
    * **Overruled:** marks the old entry `status: superseded` (or `supersedes: <id> (X clause only)` for a partial update) and records `(overrules: old-id)` on the updated playbook line.
    * **Distinguished:** keeps both active and clarifies the boundary (for instance, casual team chat notes versus external client letters).
    * **Unresolved:** flags the open tension in `dreams.md` and pings you **only** when a single unresolved contradiction genuinely needs your decision.
-4. **Separate L0 Approver / Contrarian pass:** rather than letting the same turn quietly rewrite `WISDOM.md`, a separate L0 Approver/Contrarian pass (or your main interactive session reviewing the brief) evaluates proposed L0 edits (`widen > add`, keeping `WISDOM.md` at or below 15 principles, backing up before any edit, and running a negative-space check for blind spots or over-corrections).
+4. **Separate Core Principles (L0) Approver / Contrarian pass:** rather than letting the same turn quietly rewrite `WISDOM.md`, a separate Approver/Contrarian pass (or your main interactive session reviewing the brief) evaluates proposed Core Principles (L0) edits (`widen > add`, keeping `WISDOM.md` at or below 15 principles, backing up before any edit, and running a negative-space check for blind spots or over-corrections).
 
 ### 2. Cross-Lane Synthesis & Negative-Space Auditing
 
 Once consolidation leaves your rules tidy, lateral synthesis (nicknamed REM) and `khudi-negative-space-and-retro` look sideways across lanes:
 
 * **Cross-lane `"see also"` links:** pairs entries from unrelated lanes (for example, how a 48-hour cooling rule in personal purchasing mirrors avoiding premature dependencies in code) with one clear sentence explaining *why*.
-* **Layer Graduation proposals & silent-zero checks:** audits what went quiet or stalled (`"0 items = verify emitter and probe"`), catches chores repeated twice across chats, widens existing rules before adding new ones, and proposes graduating mature domain clusters (`3+` related rules/entries, `2+` scripts in `brain/tools/`, or an L1 playbook approaching 20 lines) into a self-contained, zero-context portable **Layer** via the `khudi-layer-authoring` workflow (a Dreaming proposal habit, not an automatic background repo compiler).
+* **Layer Graduation proposals & silent-zero checks:** audits what went quiet or stalled (`"0 items = verify emitter and probe"`), catches chores repeated twice across chats, widens existing rules before adding new ones, and proposes graduating mature domain clusters (`3+` related rules/entries, `2+` scripts in `brain/tools/`, or a Topic Playbook (L1) approaching 20 lines) into a self-contained, zero-context portable **Layer** via the `khudi-layer-authoring` workflow (a Dreaming proposal habit, not an automatic background repo compiler).
 
 ### 3. Seed Dreaming (On Day 0)
 

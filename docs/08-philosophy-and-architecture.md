@@ -65,7 +65,7 @@ flowchart TB
 | `khudi append [--file entry.md] [--inbox host] [--dry-run]` | Validates Two-Voice structure and atomically appends one entry to `log.md` (or an offline `--inbox` staging file). |
 | `khudi merge-inbox [--check]` | Safely folds per-device `inbox-<host>.md` append files into `log.md` under exclusive file locking (`--check` previews without writing). |
 | `khudi dream <--status \| --mark-done \| --handback reason>` | Inspects and records per-profile Dreaming state in `~/.khudi/profiles/<name>/dream-state.json` without advancing cutoffs on failure. |
-| `khudi lint [--leak-check] [--leaks-only] [--rebase]` | Validates Two-Voice syntax, unique IDs, citations, L0/L1 caps, immutable SHA-256 baseline, and privacy leaks. |
+| `khudi lint [--leak-check] [--leaks-only] [--rebase]` | Validates Two-Voice syntax, unique IDs, citations, Core Principles (L0) / Topic Playbooks (L1) caps, immutable SHA-256 baseline, and privacy leaks. |
 | `khudi hydrate "<query>" [--task slug] [--scope s] [--session id]` | Queries FTS5 with workspace `scope:` handling, multi-turn rotation, and pull-based footer nudges. |
 | `khudi hook [--limit 6] [--offline]` | Claude Code `UserPromptSubmit` hook injecting `<khudi-context>`. |
 | `khudi codex <subcommand>` | Manages `codex.sqlite`: `init`, `person-add`, `org-add`, `room-add`, `edge-add`, `touch`, `proof-add`, `proof-verify`, `stage-set`, `stage-confirm`, `brief`, `intro`, `gaps`, `enrich`, `import`, `merge-queue`, `merge`, `dnc-add`, `dnc-check`, `forget`, `snapshot`. |

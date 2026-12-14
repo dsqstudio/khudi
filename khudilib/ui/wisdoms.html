@@ -14,12 +14,32 @@
 <body>
 <main id="main">
   <h1 class="px-title">Two-Voice Wisdoms</h1>
-  <p class="lede">Principles (L0), Case Law (L2), and Playbooks (L1) — your verbatim quotes kept strictly separate from each agent's labelled read.</p>
+  <p class="lede">Three files keep your alignment sharp without flooding every prompt. <code>L0</code>, <code>L1</code>, and <code>L2</code> mark how often each file enters the AI's prompt, not importance or recency: <strong>Case Law (L2)</strong> is your alignment bedrock.</p>
+  <div class="ws-arch" aria-label="How the three memory files work">
+    <a class="ws-arch-card" href="#principles">
+      <div class="ws-arch-cadence">Always in prompt · L0</div>
+      <div class="ws-arch-title">Core Principles (L0)</div>
+      <div class="ws-arch-file"><code>WISDOM.md</code> · &le;15 universal rules</div>
+      <p class="ws-arch-desc">Universal standards loaded on every chat. Every line cites Case Law below.</p>
+    </a>
+    <a class="ws-arch-card" href="#playbooks">
+      <div class="ws-arch-cadence">Loaded by topic · L1</div>
+      <div class="ws-arch-title">Topic Playbooks (L1)</div>
+      <div class="ws-arch-file"><code>playbooks.md</code> · &le;20 lines / topic</div>
+      <p class="ws-arch-desc">Your personal settled rulings per topic (distinct from shareable Skills &amp; Layers).</p>
+    </a>
+    <a class="ws-arch-card is-bedrock" href="#log">
+      <div class="ws-arch-cadence">Source of truth · on demand · L2</div>
+      <div class="ws-arch-title">Case Law (L2)</div>
+      <div class="ws-arch-file"><code>log.md</code> · append-only bedrock</div>
+      <p class="ws-arch-desc">Your verbatim quotes plus each agent's read, searched via <code>khudi hydrate</code>.</p>
+    </a>
+  </div>
   <div class="ws-meta-strip">
     <div class="ws-jumps" aria-label="Jump to section">
-      <a href="#principles">Principles (L0)</a>
+      <a href="#principles">Core Principles (L0)</a>
       <a href="#log">Case Law (L2)</a>
-      <a href="#playbooks">Playbooks (L1)</a>
+      <a href="#playbooks">Topic Playbooks (L1)</a>
       <a href="#corrections">Corrections</a>
       <a href="#health">Dreams &amp; lint</a>
       <a href="#open-loops">Live tasks</a>

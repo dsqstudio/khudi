@@ -35,17 +35,33 @@ Look closely at the boundary inside that entry:
 * **The agent's voice (`Read:`):** is explicitly italicised and tagged as an interpretation. If a future model misreads the nuance, your verbatim quote and reasoning sit right above it to correct the record.
 * **Guardrails (`Limits:` and `Counterexample:`):** stop a useful preference from hardening into mindless dogma by stating where the rule ends and naming a real exception.
 
-## How Three Memory Tiers Keep Your Prompt Sharp
+## Three Memory Files Explained (And What `L0 / L1 / L2` Really Means)
 
-If every memory file were stuffed straight into every prompt, your AI would drown in noise by Month 2. Instead, Khudi organises your **Private** brain inside `~/.khudi/profiles/<name>/brain/` into three calm Markdown memory tiers:
+If every memory file were stuffed straight into every prompt, your AI would drown in noise by Month 2. Instead, Khudi organises your **Private** brain inside `~/.khudi/profiles/<name>/brain/` across three plain Markdown files named by **how often each file enters the AI's prompt** (`L0`, `L1`, `L2`), **not by importance or recency**.
 
-| Memory Tier | File | Size Limit | When loaded | Purpose |
+* **Case Law (`log.md`, `L2`) is actually the bedrock of alignment:** it holds every verbatim decision, boundary, context, and `Agent's read`, and every line in the other two files must point back to it. It carries the `L2` label solely because the AI retrieves relevant cards from it **on demand** via `khudi hydrate` instead of loading all history into every prompt.
+* **Topic Playbooks (`playbooks.md`, `L1`) are not your Skill library:** **Skills & Layers** (`SKILL.md`) hold *shareable craft* (how to write clearly, run research, or query Codex) with zero personal history inside. **Topic Playbooks (`playbooks.md`, `L1`)** hold *your personal settled rulings per topic* (such as quiet hours, outreach limits, or local purchase habits), distilled from multiple Case-Law entries and loaded when you work in that topic.
+* **Core Principles (`WISDOM.md`, `L0`)** distils up to 15 universal standards across all topics and stays loaded on every prompt.
+
+```mermaid
+flowchart LR
+    CL["Case Law (log.md · L2)<br/>SOURCE OF TRUTH · Append-only<br/>Your words + Agent's read<br/>Retrieved on demand via khudi hydrate"]
+    PB["Topic Playbooks (playbooks.md · L1)<br/>PERSONAL RULINGS BY TOPIC<br/>Folds repeated rulings & overrides<br/>Loaded when working in that topic"]
+    CP["Core Principles (WISDOM.md · L0)<br/>ALWAYS IN PROMPT · Max 15<br/>Universal standards across all work<br/>Every line cites Case Law"]
+    SK["Skills & Layers (SKILL.md)<br/>UNIVERSAL CRAFT · Shareable<br/>How-to workflows for any tool<br/>Zero personal history inside"]
+
+    CL -->|"Dreaming folds<br/>repeated patterns"| PB
+    CL -->|"Promoted when<br/>truly universal"| CP
+    SK -.->|"Shared craft vs.<br/>private settled rulings"| PB
+```
+
+| File | Human Name (Prompt Tag) | Prompt Cadence | Size Limit | Role |
 | :--- | :--- | :--- | :--- | :--- |
-| **L2** | `log.md` | Unbounded | Retrieved on demand via `khudi hydrate` | Append-only record of every decision, correction, taste, and locked rule (`meta: rule`). |
-| **L1** | `playbooks.md` | Up to 20 lines per task | Before acting inside that task | Crisp task-level guidance for `drafting-comms`, `building-tools`, `money-purchases`, and more. |
-| **L0** | `WISDOM.md` | Up to 15 principles | Always, before planning | Your cross-cutting north star, with `From:`, `Limits:`, and `Counterexample:`. |
+| `log.md` | **Case Law (L2)** | On demand (`khudi hydrate`) | Unbounded | Append-only bedrock: your verbatim quotes, context, corrections, and `Agent's read`. |
+| `playbooks.md` | **Topic Playbooks (L1)** | Loaded by topic | Up to 20 lines per topic | Your personal settled rulings for a topic (`drafting-comms`, `building-tools`, `money-purchases`). |
+| `WISDOM.md` | **Core Principles (L0)** | Always loaded | Up to 15 principles | Cross-cutting north star loaded on every prompt, with `From:`, `Limits:`, and `Counterexample:`. |
 
-Every line in `WISDOM.md`, `playbooks.md`, and `index.md` **must cite at least one entry ID** from `log.md`, such as `(from: 2026-09-14-new-math-new-art)`. Nothing floats in L0 or L1 as ungrounded opinion, and `khudi lint` checks those caps and citations automatically.
+Every line in **Core Principles (`WISDOM.md`, L0)**, **Topic Playbooks (`playbooks.md`, L1)**, and `index.md` **must cite at least one Case-Law ID** from `log.md`, such as `(from: 2026-09-14-new-math-new-art)`. Nothing floats ungrounded, and `khudi lint` verifies those caps and citations automatically.
 
 ## Keeping Rules in the Right Project (`scope:`)
 

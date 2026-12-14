@@ -1,6 +1,6 @@
-# Wisdoms Log (L2, canonical, append-only)
+# Case Law (L2 · source of truth, append-only)
 
-Decisions, corrections, stated tastes, and locked rules. Append only through `khudi append` (which writes under `flock` and validates the Two-Voice format); never edit earlier lines except flipping `status: active` to `status: superseded`.
+Your alignment bedrock: decisions, corrections, stated tastes, and locked rules (`L2` = retrieved on demand via `khudi hydrate`, never lower priority). Append only through `khudi append` (which writes under `flock` and validates the Two-Voice format); never edit earlier lines except flipping `status: active` to `status: superseded`.
 
 The eight `2026-01-01-starter-*` entries below are Khudi's opinionated default nudges so your AI starts sharp on day one. Any rule here is precedent, not dogma: overrule or refine any of them anytime by appending a new entry with `supersedes: <id>`.
 

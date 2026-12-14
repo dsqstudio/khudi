@@ -1,10 +1,10 @@
-# WISDOM: L0, global wisdom (always loaded)
+# Core Principles (L0 · always loaded in prompt)
 
-Read this before planning anything, and before any outward-facing work. It holds up to 15 global principles distilled from `log.md`.
+Read this before planning anything, and before any outward-facing work. It holds up to 15 universal principles distilled from Case Law (`log.md`, L2). `L0 / L1 / L2` marks how often a file enters the prompt, not importance or recency.
 
-**Precedent, not law.** Every principle carries `From:` (citing `log.md` IDs), `Limits:`, and `Counterexample:`. When you lean on one, cite it; when a better option breaks one, explain why. Hard rules (`meta: rule`) stay in their enforcing memo and are never broken without the user.
+**Precedent, not law.** Every principle carries `From:` (citing Case Law IDs), `Limits:`, and `Counterexample:`. When you lean on one, cite it; when a better option breaks one, explain why. Hard rules (`meta: rule`) stay in their enforcing memo and are never broken without the user.
 
-**The cap of 15 is a context-budget limit, never a reason to delete.** Overflow moves down to `playbooks.md` (L1), and `log.md` keeps everything forever.
+**The cap of 15 is a prompt-budget limit, never a reason to delete.** Overflow moves down to Topic Playbooks (`playbooks.md`, L1), and Case Law (`log.md`, L2) keeps everything forever.
 
 1. **Answer first, in short clear lines, with one next step.** Say each fact once; packs, not nags. (from: 2026-01-01-starter-answer-first)
    - **Limits:** applies to briefs, updates, and decisions; open-ended brainstorming or storytelling can breathe.

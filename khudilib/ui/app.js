@@ -118,7 +118,7 @@ function parseWisdomL0(W) {
 function renderPrinciplesL0(W) {
   const {intro, items} = parseWisdomL0(W);
   const introHtml = intro ? `<div class="md intro l0-intro">${md(intro, {skipH1: true})}</div>` : "";
-  if (!items.length) return {count: 0, html: `${introHtml}<p class="empty">No L0 principles distilled yet.</p>`};
+  if (!items.length) return {count: 0, html: `${introHtml}<p class="empty">No Core Principles (L0) distilled yet.</p>`};
   const cards = items.map(it => {
     const num = String(it.num).padStart(2, "0");
     const citeHtml = it.cites.length
@@ -134,7 +134,7 @@ function renderPrinciplesL0(W) {
     return `<article class="l0-card">
       <header class="l0-top">
         <span class="l0-num">${esc(num)}</span>
-        <span class="l0-kicker">L0 Principle</span>
+        <span class="l0-kicker">Core Principle (L0)</span>
         ${citeHtml}
       </header>
       <h3 class="l0-head">${inline(it.title)}</h3>
@@ -320,7 +320,7 @@ function drawLog() {
   const houseN = shown.length - userN;
   const f = ["task", "lane", "tag", "type", "status"].filter(k => F[k]).map(k => `${k} ${esc(F[k])}`).concat(F.q ? [`"${esc(F.q)}"`] : []);
   $("#log-answer").innerHTML = `<b>${recent}</b> decided in the last 14 days (newest ${esc(day(newest.id))}) · <b>${act}</b> active (${userN} your words, ${houseN} house baseline)` +
-    (f.length ? ` for ${f.join(", ")}` : " overall") + `<span class="hl-why">Structured precedent cards newest first; use filters or click any tag/task chip to slice.</span>`;
+    (f.length ? ` for ${f.join(", ")}` : " overall") + `<span class="hl-why">Source of truth retrieved on demand via <code>khudi hydrate</code> (L2 means context cadence, never lower priority).</span>`;
   $("#count").textContent = `${shown.length} of ${E.length} case-law entries` + (shown.length < E.length ? " (filtered)" : "");
   const TOP = 6, filtered = shown.length < E.length;
   if (!shown.length) {
@@ -401,13 +401,13 @@ async function main() {
   let lint = null; try { lint = await fetch("/lint.json", {cache: "no-cache"}).then(r => r.ok ? r.json() : null); } catch (e) {}
   const sec = (id, title, answer, body, cls = "") => `<section class="px-card hl-sec ${cls}" id="${id}"><h2>${title}</h2><p class="hl-answer"${id === "log" ? ' id="log-answer"' : ""}>${answer}</p>${body}</section>`;
   app.innerHTML = `<div class="hl-grid">
-${sec("principles", "Principles · L0", `<b>${l0.count}</b> always-loaded global principles distilled from Case Law (precedent, not dogma; click any <code>From</code> link to open its precedent card below)`, l0.html, "hl-wide")}
-${sec("log", "Case Law · L2 Log", "", `
+${sec("principles", "Core Principles (L0)", `<b>${l0.count}</b> universal principles always loaded into every prompt; distilled from Case Law (precedent, not dogma; click any <code>From</code> link to jump to its card below)`, l0.html, "hl-wide")}
+${sec("log", "Case Law (L2)", "", `
   <div class="filters"><input id="f-q" type="search" placeholder="search case law (quote, read, call, tags)" aria-label="search">
   ${opts("task", uniq("task"))}${opts("lane", uniq("lanes"))}${opts("tag", TAGS)}${opts("type", uniq("type"))}${opts("status", uniq("status"))}</div>
   <p class="count" id="count"></p><div id="entries"></div>
   <details class="hl-sub"><summary>About Case Law (L2)</summary><div class="md intro">${md(log.intro, {skipH1: true})}</div></details>`, "hl-wide")}
-${sec("playbooks", "Playbooks · L1", `<b>${pbN}</b> task-type playbooks, <b>${pbLines}</b> lines`, `<div class="md intro">${md(pbParts[0], {skipH1: true})}</div>${pb ? `<div class="pb-grid">${pb}</div>` : '<p class="empty">No playbook sections yet.</p>'}`, "hl-wide")}
+${sec("playbooks", "Topic Playbooks (L1)", `<b>${pbN}</b> personal topic playbooks, <b>${pbLines}</b> settled lines · loaded by topic (distinct from shareable Skills &amp; Layers)`, `<div class="md intro">${md(pbParts[0], {skipH1: true})}</div>${pb ? `<div class="pb-grid">${pb}</div>` : '<p class="empty">No topic playbooks yet.</p>'}`, "hl-wide")}
 ${sec("corrections", "Superseded &amp; corrected", `<b>${pairs.length}</b> corrections on file, <b>${supN}</b> entries superseded` + (pairs[0] ? `; latest: <a href="#e-${esc(pairs[0].id)}">${inline(pairs[0].head)}</a> (${esc(day(pairs[0].id))})` : ""),
   pairs.length ? `<table class="hl-table"><thead><tr><th class="hl-w-d">Date</th><th>Now</th><th>Replaces</th></tr></thead><tbody>${pairs.slice(0, 12).map(e =>
     `<tr><td data-label="">${esc(day(e.id))}</td><td data-label="Now">${idlink(e.id)} ${inline(e.head)}</td><td data-label="Replaces">${e.sup.length ? e.sup.map(idlink).join(", ") : '<span class="px-mute">correction</span>'}</td></tr>`).join("")}</tbody></table>` : '<p class="empty">None yet.</p>')}
