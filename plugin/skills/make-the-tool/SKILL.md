@@ -48,3 +48,4 @@ Every script that writes files, databases, tasks, or external APIs must implemen
 - **Python 3 stdlib first** (`sqlite3`, `json`, `csv`, `urllib.request`, `pathlib`, `unittest`): zero third-party packages unless genuinely earned.
 - **Keep views read-only (`hub-dataviz`):** open SQLite with `?mode=ro`, write deterministically, and stay quiet on no-op.
 - **Tighten periodically:** audit `brain/tools/` for unused or overlapping scripts, merge or retire dead tools cleanly (`cli-and-tool-testing`), and ship one concrete improvement rather than writing essays.
+- **Layer Graduation:** when one domain accumulates `2+` related scripts in `brain/tools/` paired with recurring rules or playbooks, graduate the domain workflow into a standalone, zero-context portable **Layer** (`skills/` + `tools/` + `tests/` + `pack.toml`, validated with `khudi lint --dir <layer> --leaks-only` per `packs/layer-authoring/SKILL.md`) so fresh agents across any tool can pick it up cleanly.

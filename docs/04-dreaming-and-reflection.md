@@ -28,9 +28,12 @@ Between scheduled runs, `khudi hook` and `khudi hydrate` also monitor `dreams.md
 
 Each reflection pass moves through calm, auditable phases documented in `dreams.md`, backed by `agent/wisdom-distillation/SKILL.md` and `agent/negative-space-and-retro/SKILL.md`.
 
-### 1. Human-Only Distillation & NREM Consolidation
+### 1. Human-Only Qualia Distillation & NREM Consolidation
 
-The distillation pass filters strictly for real user and workspace behaviour (skipping bot chatter, one-offs, and thin notes), tracks hand-coded counts with verbatim examples, and records `**Became:**` outcome markers:
+The distillation pass filters strictly for real user and workspace behaviour (skipping bot chatter, one-offs, and thin notes), tracks hand-coded counts with verbatim examples, and applies **Four-Lens Qualia & Malalignment Meta-Analysis** (`agent/wisdom-distillation/SKILL.md`):
+
+* Rather than logging brittle surface commands ("checkbox meta-analysis"), Dreaming reads for the human's **felt sense (qualia)**, **unspoken taste**, exact **agentic failure reflex** (such as literal compliance bias, taxonomic list-dumping without a mental model, or inside-baseball jargon), and **living polarity** before recording `**Read:**` and `**Became:**` outcome markers.
+* Then it consolidates the log calmly:
 
 1. **Index every orphan:** tags and cross-links every unindexed active entry inside `index.md` so search never misses it.
 2. **Fold repeated patterns into `playbooks.md` (L1):** once two or more entries point the same way, or you explicitly lock a `meta: rule`, Dreaming writes a concise playbook line citing `(from: id1, id2)` while keeping each task section at or below 20 lines.
@@ -45,7 +48,7 @@ The distillation pass filters strictly for real user and workspace behaviour (sk
 Once NREM leaves your rules tidy, REM and `negative-space-and-retro` look sideways across lanes:
 
 * **Zettelkasten `"see also"` links:** pairs entries from unrelated lanes (for example, how a 48-hour cooling rule in personal purchasing mirrors avoiding premature dependencies in code) with one clear sentence explaining *why*.
-* **Silent-zero & friction checks:** audits what went quiet or stalled (`"0 items = verify emitter and probe"`), catches chores repeated twice across chats, and suggests widening existing rules before adding new ones or retiring obsolete tools.
+* **Layer Graduation & silent-zero checks:** audits what went quiet or stalled (`"0 items = verify emitter and probe"`), catches chores repeated twice across chats, widens existing rules before adding new ones, and graduates mature domain clusters (`3+` related rules/entries, `2+` scripts in `brain/tools/`, or an L1 playbook approaching 20 lines) into self-contained, zero-context portable **Layers** (`skills/` + `tools/` + `tests/`).
 
 ### 3. Seed Dreaming (On Day 0)
 

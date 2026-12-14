@@ -1,14 +1,14 @@
 # خودی · Khudi
 
 <p align="center">
-  <img src="assets/khudi-hero.png" alt="khudi. Agnostic recursive self alignment harness." style="max-width: 100%; border-radius: 10px;" />
+  <img src="assets/khudi-hero.png" alt="khudi. Self-aligning, self-improving AI memory and portable skills." style="max-width: 100%; border-radius: 10px;" />
 </p>
 
-*Agnostic recursive self-alignment harness. Open-sourced under MPL-2.0 by [dsq.studio](https://dsq.studio).*
+*Self-aligning, self-improving AI memory and portable skills. Open-sourced under MPL-2.0 by [dsq.studio](https://dsq.studio).*
 
 Every Monday morning starts the same way for most people who use AI. You open a fresh chat, explain your writing style again, remind the model not to bury recommendations under ten disclaimers, and re-explain context you already settled last month. Worse, the moment you try a different editor, terminal agent, or model provider, whatever fragile "custom instructions" or cloud memory you built stays locked behind someone else's wall.
 
-**Khudi** exists to solve that problem permanently. It turns your AI setup into a quiet local system on your own computer that travels between tools (Claude Code, Cursor, Antigravity, Codex, and compatible local coding harnesses), keeps your exact words separate from the AI's interpretation, and compounds your judgement week by week.
+**Khudi** exists to solve that problem permanently. It turns your AI setup into a quiet, self-improving local memory and Spacemacs-inspired layer system on your own computer that travels cleanly across Claude Code, Cursor, Antigravity, Codex, and compatible desktop tools. It keeps your exact words separate from the AI's interpretation, learns from your lived qualia rather than rigid scripts, and compounds your judgement week by week.
 
 Under the hood, Khudi stays deliberately simple. It consists of a zero-dependency Python standard-library CLI and stdio MCP server, a local SQLite FTS5 search index (with an extensible interface for future vector backends), a local relationship graph (`khudi codex`), a read-only Web Hub (`khudi ui`), and compartmentalised Markdown layers (`skills/` + `tools/`).
 

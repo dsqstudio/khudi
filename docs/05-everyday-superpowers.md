@@ -17,9 +17,26 @@ Every write in Codex and the Social Capital Loop follows strict integrity rules:
 * **Provenance on every record (`--source`):** whether you add a person, an organisation, an event room, a weighted connection edge, or a catch-up note, Khudi requires where the fact came from (`chat`, an event note, or a URL). Re-adding an existing person or room never clobbers `VERIFIED` state or existing fields.
 * **Five explicit loop stages (`Warmth`, `Proof`, `Bridge`, `Option`, `Win`):**
   * **Warmth** separates one-way `engaged` signals from two-way `warmth` (`warmth >= 2` requires sourced evidence, never an unsourced guess).
-  * **Proof** is its own verified gate backed by links, screenshots, or citations.
-  * **Bridge** separates raw `exposure`, `potential_warm_routes`, and actual `intros_made` (never counting shared attendance alone as a warm intro).
-  * **Option** and **Win** distinguish confirmed opportunities and landed outcomes from raw rooms or unconfirmed pipeline noise.
+  * **Proof** is its own verified gate (`candidate` to `confirmed`) backed by links, screenshots, or citations.
+  * **Bridge** separates raw `exposure` (`signal`), recommendations (`recommended`), proposed routes (`offered`), actual `intros_made` (`made`), and `accepted` (never counting shared attendance alone as a warm intro).
+  * **Option** (`offered`, `agreed`, `booked`, `attended`) and **Win** (`landed`) distinguish confirmed opportunities and landed outcomes from raw `spotted` rooms or unconfirmed pipeline noise.
+
+```mermaid
+flowchart LR
+    W["1) Warmth<br/>Two-way relationships<br/>(warm vs one-way engaged)"] --> P["2) Proof<br/>Work & attendance<br/>(candidate -> confirmed)"]
+    P --> B["3) Bridge<br/>Visibility, routes & intros<br/>(signal · recommended · offered · made · accepted)"]
+    B --> O["4) Option<br/>Bookers & open rooms<br/>(offered · agreed · booked · attended)"]
+    O --> N["5) Win<br/>Confirmed outcomes<br/>(landed)"]
+    N -->|"feeds Warmth again"| W
+```
+
+| Stage | Status words mapped here | Never claim without extra proof |
+| :--- | :--- | :--- |
+| **Warmth** | Two-way `warm` vs one-way `engaged` | 1st-degree connection or passive like = `warm` |
+| **Proof** | `candidate` -> `confirmed` | Scraped link or candidate capture = confirmed proof |
+| **Bridge** | `signal`, `recommended`, `offered`, `made`, `accepted` | Mention = intro; `offered` = `made`; `accepted` = meeting held |
+| **Option** | `offered`, `agreed`, `booked`, `attended` (`spotted` excluded) | Raw `spotted` room = warm Option; `booked` = `attended` |
+| **Win** | `landed` (plus `unknown`/`pending` on unresolved items) | Invite, booked call, or follower spike = Win |
 * **Honest unknowns (`—`):** unverified or unknown metrics render explicitly as `—` with a reason, never as a misleading `0`.
 * **Candidate-vs-confirmed stages (`stage-set` / `stage-confirm`):** agent proposals stay candidates until you confirm them.
 * **Dijkstra warm routes & privacy (`intro`, `forget`, `snapshot`):** `khudi codex intro` computes shortest weighted `knows` paths (depth-1 weight `1.0`, depth-2 weight `3.0`, excluding `member_of` edges). `khudi codex forget` hard-deletes the person (including merged duplicates and `history` PII under `PRAGMA secure_delete = ON`) and stores a per-DB salted hash in `dnc_hash`. When syncing across devices with Syncthing, `khudi codex snapshot` creates a verified atomic copy in `snapshots/codex-latest.sqlite`.

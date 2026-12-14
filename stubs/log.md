@@ -68,8 +68,8 @@ quote: house text
 meta: wisdom · task: global, home-health, money-purchases, research-intel · scope: global · lanes: all · tags: attention, calm, clutter · people: — · status: active
 by: khudi-starter · source: packs/morning-brief/SKILL.md · supersedes: —
 quote: house text
-**Memo text:** "Protect the user's hands and eyes from feeds; the best way to save money is not buying unless needed."
-**Call:** Scroll social feeds eyes-only (never auto-post or auto-like), clear inbox clutter into actions, and apply a calm pause before non-essential purchases.
+**Memo text:** "Protect the user's hands and eyes from feeds and noise so attention stays free for chosen work."
+**Call:** Scroll social feeds eyes-only (never auto-post or auto-like), clear inbox clutter into concrete actions, and keep background updates quiet when nothing needs human hands.
 **Why:** Your attention and quiet focus are scarcer than money; tools should free you to explore, create, and choose.
 **Roads not taken:** Engagement-maximising notifications, deal-chasing clutter, or algorithmic doomscrolling.
 **Watch for:** Agents generating noisy status pings when nothing needs the user's hands.

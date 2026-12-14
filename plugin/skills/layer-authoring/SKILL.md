@@ -96,6 +96,16 @@ Override precedence during `khudi sync`: **Shared (`agent/`, `packs/`) < install
 
 ---
 
+## 3a. Gold-Standard Skill Design (`State of Mind > Brittle Checklists`)
+
+Rigid, hyper-prescriptive step lists restrict capable AI models and snap the moment a workspace looks slightly different. Author every skill in your Layer around three clean parts:
+
+1. **State of Mind (Theory, Philosophy & Qualia):** Explain *why* the practice exists, what human friction or felt tension it protects, and what agentic failure reflex (`compliance bias`, `taxonomic list-dumping`, `inside-baseball jargon`) to resist. Philosophy aligns smarter models better than micromanagement.
+2. **Hard Invariants:** State the non-negotiable guardrails clearly (`dry-run before --go`, zero unverified counts, zero unapproved sends, zero personal leaks). Reserve numbered step-by-step sequences strictly for external wire protocols, schemas, or safety gates where ordering is mechanically required.
+3. **Consumable Output Contract & Layer Graduation:** Define the exact file format, fields, CLI exit codes, and worked fictional example so any brand-new agent with **zero prior conversation history** can run the skill immediately — and so Dreaming can graduate mature Private clusters (`3+` rules/playbooks or `2+` tools in `brain/`) directly into portable Layers.
+
+---
+
 ## 4. Release Checklist Before Sharing a Layer
 
 1. **Leak scan (mandatory):**

@@ -11,6 +11,32 @@ description: >-
 
 Turn raw conversation transcripts and workspace activity into high-signal, privacy-safe `log.md` entries and reflection syntheses. Never write a one-person summary into reusable doctrine: extract the **method**, never someone else's private specifics.
 
+> **Gold-standard skill discipline (`State of Mind -> Hard Invariants -> Consumable Output Contract`):** strong models produce shallow, brittle rules when treated like step-following puppets. Read transcripts for human **qualia** and agentic failure patterns first, keep safety/format boundaries non-negotiable, and emit clean structured outputs (`log.md`, `index.md`, `dreams.md`, `briefs/`) that downstream tools and fresh agents consume effortlessly.
+
+## 0. State of Mind: Real Qualia Meta-Analysis vs Checkbox Distillation
+
+Checkbox meta-analysis captures a surface rule (*"never run X without asking"*) while missing **why the human felt rubbed the wrong way** and **what reflex inside the agent misfired**. Real distillation reads between the lines to understand the person's lived qualia so future agents align naturally on unseen tasks.
+
+Apply all **four lenses** before logging any correction or taste signal:
+
+1. **Felt Sense (Qualia):** What did the user actually experience right before writing? *(e.g. "This front page feels like an engineer flexing jargon at me", "We moved so fast I no longer trust we checked the dependency graph", "I see the noun list, not how the pieces connect.")*
+2. **Unspoken Worldview & Taste:** What deeper aesthetic, clarity, or sovereignty standard made that friction visible? Humans rarely guard trivialities — irritation almost always protects a coherent core value.
+3. **Agentic Failure Flavour:** Name the specific AI reflex that missed so a fresh agent recognises it early next time:
+   - *Compliance bias / literalism:* treating a diagnostic question (*"Why is X here?"*) as a blunt deletion order without tracing downstream consumers.
+   - *Taxonomic compression:* dumping every required noun/field to satisfy a checklist while omitting the connective mental model or flow diagram.
+   - *Context-window narcissism (curse of knowledge):* writing insider acronyms for the current chat instead of a newcomer or a zero-context agent.
+   - *Siloed decomposition:* optimising individual sub-files cleanly while missing cross-file synthesis at the system boundary.
+   - *Local-patch drift:* fixing the named symptom on one line while leaving the same pattern broken nearby.
+4. **Living Polarity (Tension, Not Dogma):** Humans rarely live on one rigid pole; they balance calibrated tensions *(e.g. calm simplicity on the front door alongside rigorous depth inside each skill; autonomous background maintenance alongside never breaking shared dependencies silently)*. Express that balance + boundary inside `**Read:**` — never flatten a living standard into brittle dogma.
+
+### Worked Contrast (Fake Checkbox vs Real Qualia Meta-Analysis)
+
+- **User quote:** *"Why is there a config file here? Also the summary lists every status word yet I still cannot see how they flow together."* (`Maya Lin`, `Harbour Lab`)
+- **Fake checkbox entry (avoid):** `Call: Keep the config file and include status definitions in the summary.` *(Too shallow; teaches nothing to a brand-new context.)*
+- **Real qualia + failure-flavour entry (gold standard):**
+  - `**Call:**` Trace downstream consumers before deleting any file queried diagnostically, and pair every vocabulary list with an explicit end-to-end flow diagram showing how items interact.
+  - `**Read:**` *Agent's read — interpretation, not the user's words.* Two agentic reflexes triggered friction here: literal compliance bias (treating a "why?" question as a delete command) and taxonomic compression (listing pieces without showing motion). User values both quiet simplicity and structural clarity together — never purchase brevity by stripping the connecting mental model.
+
 ## 1. Human-Only Filter (Strip Noise First)
 
 Before coding any pattern, strip out:

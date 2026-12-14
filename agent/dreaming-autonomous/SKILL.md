@@ -11,6 +11,8 @@ description: >-
 
 Raw logs capture every moment; Dreaming turns raw episodes into structured, retrievable judgement without losing detail. **Dreaming runs autonomously with zero human-in-the-loop prompting**: never stall waiting to *"offer"* a pass, and never run Dreaming inline during unrelated live work.
 
+> **State of Mind -> Hard Invariants -> Consumable Output Contract:** Enter Dreaming with philosophical curiosity about *why* friction or delight happened (**qualia + agentic failure analysis** via `agent/wisdom-distillation/SKILL.md`), obey hard invariants (separate L0 gate, append-only history, zero fabricated cutoffs), and output clean artefacts (`log.md`, `index.md`, `playbooks.md`, `dreams.md`, candidate portable Layers) consumable by any fresh agent with zero prior context.
+
 ## 1. Three Autonomous Cadences (Plus Seed Dreaming)
 
 | Pass | Trigger / Timing | Scope |
@@ -52,7 +54,7 @@ Keep **Dreamer** (synthesis) and **L0 Approver / Contrarian** (L0 gatekeeper) st
 ## 5. Phase 2 — REM Synthesis (Connect Laterally)
 
 1. **Cross-lane Zettelkasten clusters:** add `## See also` entries in `index.md` linking entries from unrelated lanes that share an underlying principle even with zero overlapping keywords, including **one explicit sentence explaining *why*** they belong together.
-2. **Spot recurring friction:** when `3+` entries show manual chores, tool workarounds, or silent failures, write a concrete proposal under `### Proposals` in `dreams.md` (tighten/merge/prune first, or build a small stdlib tool via `make-the-tool`).
+2. **Spot recurring friction & Layer Graduation:** when `3+` entries show manual chores, tool workarounds, or silent failures, write a concrete proposal under `### Proposals` in `dreams.md` (tighten/merge/prune first, or build a small stdlib tool via `make-the-tool`). When a domain accumulates `3+` related rules/entries, `2+` scripts in `brain/tools/`, or hits an L1 `20`-line playbook cap, propose/scaffold **graduating it into a self-contained, zero-context portable Layer** (`skills/` + `tools/` + `tests/` + `pack.toml`, validated with `khudi lint --dir <layer> --leaks-only` per `packs/layer-authoring/SKILL.md`) so fresh agents across any tool can adopt it immediately without backstory.
 3. **Vector recall trigger:** stdlib SQLite FTS5 covers hundreds of entries cleanly. Run a monthly 10-task recall spot-check; once `log.md` passes `~500` active entries **or** `>=2/10` relevant entries are missed, enable/implement the vector backend behind `BrainStore` in `khudilib/store.py`.
 
 ## 6. Quiet-by-Default User Communication & Verification

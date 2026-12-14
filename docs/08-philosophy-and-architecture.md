@@ -21,9 +21,13 @@ Khudi draws four deliberate boundaries instead:
 3. **Your tools belong to you:** everything lives in plain Markdown and local SQLite inside `~/.khudi/`, backed up and carried freely between machines.
 4. **Precedent, not dogma:** rules record `Limits:` and `Counterexample:` so sharp judgement always wins over rigid automation.
 
+### State of Mind Over Puppet Scripts
+
+Rigid, over-scripted checklists suffocate capable models: they obey the surface words while missing the intent the moment a situation bends slightly. Khudi authorises skills around **State of Mind -> Hard Invariants -> Consumable Output Contract**: teach the agent the human qualia, philosophy, and failure reflexes to watch for, pin only true safety invariants and schemas strictly, and specify clean output artefacts so any zero-context AI tool can step in seamlessly.
+
 ## Architecture Under the Hood
 
-Khudi proves that serious personal alignment tooling needs zero runtime dependency bloat. The CLI, layer manager, linter, atomic append and supersession helpers, FTS5 search engine, hook, 6-tool stdio MCP server, relationship Codex, autonomous Dreaming tracker, and Hub Web UI all run on the **Python 3.9+ standard library** alone (`sqlite3` with FTS5 built in).
+Khudi proves that serious personal alignment tooling needs zero runtime dependency bloat. The CLI, layer manager, linter, atomic append and supersession helpers, FTS5 search engine, hook, 6-tool stdio MCP server, relationship Codex, autonomous Dreaming tracker, and Hub Web UI all run on the **Python 3.9+ standard library** alone (`sqlite3` with FTS5 built in). The root `Dockerfile` exists solely so the Glama MCP directory can inspect and grade `khudi mcp` cleanly; desktop users install via `uv`, `pip`, or plugin marketplaces without containers.
 
 ```mermaid
 flowchart TB

@@ -20,13 +20,29 @@ Relationships are not a sales funnel. This skill defines the exact capture, veri
 
 Social momentum is non-linear; one real encounter can advance several aspects, yet remains one underlying event:
 
-```text
-Warmth -> Proof -> Bridge -> Option -> Win -> (feeds back into Warmth)
+```mermaid
+flowchart LR
+    W["1) Warmth<br/>Named two-way relationships<br/>(warm vs one-way engaged)"] --> P["2) Proof<br/>Shipped work & attendance<br/>(candidate -> confirmed)"]
+    P --> B["3) Bridge<br/>Visibility, routes & intros<br/>(signal · recommended · offered · made · accepted)"]
+    B --> O["4) Option<br/>Warm bookers & open doors<br/>(offered · agreed · booked · attended)"]
+    O --> N["5) Win<br/>Confirmed outcomes<br/>(landed)"]
+    N -->|"feeds Warmth again"| W
 ```
 
 - **Endogenous (user's craft & presence):** showing up in real rooms and shipping honest work/proof.
 - **Exogenous (eyes-only agent tracking):** observing incoming warmth, verified warm bridges, open doors/options, and confirmed outcomes.
 - **Eyes-only boundary:** the agent watches, verifies, logs, and prepares briefs. Without explicit same-turn approval for a single named action, the agent **never** auto-posts, auto-comments, auto-likes, sends DMs, or sends connection invites.
+
+### Stage-to-Status Mapping & "Do Not Claim" Gate
+
+| Stage | Status words mapped here | What it proves | Never claim without extra proof |
+|---|---|---|---|
+| **1. Warmth** | Separate two-way gate (`warm` vs one-way `engaged`) | Named two-way exchange (`met`, two-way DM/email, call, or replied thread) | 1st-degree connection or one-way like = `warm` |
+| **2. Proof** | `candidate` -> `confirmed` *(proof gate)* | Work artefact, photo, or diary capture confirmed by user | Scraped post or candidate file = `confirmed` proof |
+| **3. Bridge** | **`signal`**, **`recommended`**, **`offered`**, **`made`**, **`accepted`** | Public mention (`signal`), endorsement (`recommended`), intro offer (`offered`), connecting act (`made`), recipient acceptance (`accepted`) | Mention = intro; `offered` = `made`; `accepted` = meeting held |
+| **4. Option** | **`offered`**, **`agreed`**, **`booked`**, **`attended`** *(+ doors `spotted -> invited -> tentative -> booked -> passed\|declined\|done`)* | Warm booker or concrete room access/next step | Every `spotted` room = warm Option; `booked` = `attended` |
+| **5. Win** | **`landed`** | Verified landed outcome (panel delivered, grant/contract/stall landed) | Mention, invite, booked call, or follower spike = Win |
+| **Any stage** | **`unknown` / `pending`** | Incomplete capture, missing source, or awaiting reply | Unknown = `0` or `landed` |
 
 ---
 

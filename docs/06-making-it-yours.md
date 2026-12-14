@@ -16,7 +16,24 @@ Meanwhile, all state lives across three explicit privacy and storage tiers:
 | **Private** | `~/.khudi/profiles/<name>/brain/` | **Never** | `WISDOM.md`, `playbooks.md`, `log.md`, `codex.sqlite`, `brain/skills/`, `brain/tools/` |
 | **Live tasks** | `brain/open-loops.md` | **Never** | Active errands, waiting-on threads, and short-horizon schedule holds |
 
-Skill resolution follows strict precedence (`Shared built-ins < Installed Layers < Private brain/skills/`), so upstream updates never overwrite your personal edits.
+Skill resolution follows strict precedence (`Shared built-ins < Installed Layers < Private brain/skills/`), so upstream updates never overwrite your personal edits:
+
+```text
+Core Khudi (Shared — updated by `khudi update`)
+└── agent/ + packs/           24 built-in skills (never edit directly)
+
+~/.khudi/
+├── khudi.toml                your config & disabled skills            [BACK UP]
+├── layers/<slug>/            installed community/team layers          [RE-INSTALLABLE]
+│
+└── profiles/<name>/brain/    100% YOURS (updates never touch this)    [BACK UP + SYNCTHING]
+    ├── WISDOM.md / playbooks.md / log.md / index.md / open-loops.md
+    ├── codex.sqlite          (+ snapshots/codex-latest.sqlite for sync)
+    └── skills/ + tools/      private overrides & bespoke scripts
+
+~/my-layers/<domain>/         YOUR portable zero-context layers        [GIT / SHAREABLE]
+└── pack.toml + skills/ + tools/ + tests/
+```
 
 ## Managing Layers Symmetrically (`khudi layer`)
 
@@ -97,9 +114,12 @@ When a workflow repeats two or three times, `agent/make-the-tool/SKILL.md` and `
 3. **Strict exit codes (`0/1/2/3`) & offline fixtures:** validate inputs before network calls, stop cleanly on auth errors, stay quiet on no-ops, and prove behaviour with offline unit tests and positive controls.
 4. **Stay small and stdlib-only:** put focused Python scripts in `brain/tools/` (or a layer's `tools/`), where `khudi hydrate` indexes them automatically.
 
-## Fork the Starter Template & Share Your Own Layer
+## Fork the Starter Template, Design Gold-Standard Skills & Graduate Layers
 
 To package and share a domain workflow cleanly, inspect or fork [`dsqstudio/khudi-layer-example`](https://github.com/dsqstudio/khudi-layer-example), and follow `packs/layer-authoring/SKILL.md`. It ships a focused `weekly-review` example (`pack.toml`, `skills/weekly-review/SKILL.md`, `tools/weekly_review.py`, `tests/test_weekly_review.py`, and a concise `README.md`).
+
+* **Gold-standard skill structure (`State of Mind -> Hard Invariants -> Consumable Output Contract`):** Intelligent models perform far worse when micromanaged like step-following puppets. Write each skill in your Layer around *why the practice exists and what agentic failure reflex it guards against* (State of Mind), non-negotiable safety rules (Hard Invariants), and exact output/CLI schemas (Consumable Output Contract) so any zero-context agent succeeds immediately.
+* **Automatic Layer Graduation:** During Autonomous Dreaming, once a Private domain grows `3+` related rules/playbooks or `2+` scripts in `brain/tools/`, Khudi prompts or scaffolds graduating it into your own portable zero-context Layer.
 
 Before publishing any layer, run Khudi's built-in leak check (keeping private names or domains in `~/.khudi/leak-denylist.txt`) so zero personal data ever leaves your machine:
 
