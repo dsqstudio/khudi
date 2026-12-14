@@ -47,8 +47,10 @@ khudi test writing --go --app claude --model claude-haiku-5-5
 ```
 <!-- khudi:evals:end -->
 
-**How much to trust this.** Treat it as encouraging, and no more than that. We improved the skill while looking at these same four requests, and reworded one of them after a longer run had come out level (115 of 126 with the skill, 116 without). The last result is good, but a fair verdict needs requests the skill has never seen, and we haven't run those yet.
+**What this does and doesn't tell you.** These four requests check things that can be proved from the page: the right dates and amounts, no private notes slipping through, nothing invented, and the greeting and sign-off you always use. They don't check whether a letter is kind, persuasive, or likely to get a yes, which is most of what the skill is for, and only one of the four is the sort of difficult letter where it has the most to offer.
 
-What the tests did do was teach us something. A capable AI writes a decent email on its own, and its most common slip was adding small, warm, untrue things, such as "I learnt a great deal". The skill now asks it to invent nothing, and in the last run that fault appeared in all six thank-you notes without the skill and in none of them with it.
+Even for what they do check, treat the result as encouraging and no more. We improved the skill while looking at these same requests, and reworded one of them after a longer run had come out level (115 of 126 with the skill, 116 without). A fair verdict needs requests it has never seen.
+
+The tests did teach us something along the way. The most common slip was adding small, warm, untrue things, such as "I learnt a great deal". The skill now asks for nothing to be invented, and in the last run that fault appeared in all six thank-you notes without the skill and in none of them with it.
 
 Whether a letter sounds like *you* is something only you can judge, and your corrections are what teaches it.
