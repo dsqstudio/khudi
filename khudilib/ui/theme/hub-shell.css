@@ -98,5 +98,8 @@ tbody tr:hover td{background:var(--px-soft)}
 .hub-bar .hub-ctl:hover{background:var(--px-soft);opacity:1}
 @media (max-width:680px){
   .hub-bar{padding:0 14px;gap:10px}
-  .hub-links{display:none}
+  .hub-crumbs{display:none}
+  .hub-links{display:flex;flex:1;min-width:0;overflow-x:auto;gap:12px;margin-right:4px;scrollbar-width:none}
+  .hub-links::-webkit-scrollbar{display:none}
+  .hub-nav-link{white-space:nowrap}
 }

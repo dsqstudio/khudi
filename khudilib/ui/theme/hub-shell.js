@@ -47,7 +47,7 @@
       ["/", "Hub"],
       ["/wisdoms/", "Wisdoms"],
       ["/codex/", "Codex"],
-      ["/social/", "Social"]
+      ["/social/", "Social Loop"]
     ].map(function (item) {
       var active = (item[0] === "/" && p === "/") || (item[0] !== "/" && p.indexOf(item[0].slice(0, -1)) === 0);
       return '<a class="hub-nav-link' + (active ? " is-active" : "") + '" href="' + item[0] + '">' + item[1] + "</a>";
