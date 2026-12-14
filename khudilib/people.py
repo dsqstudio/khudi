@@ -338,6 +338,19 @@ def hide_blocked(brain_dir: Path, text: str) -> str:
         return text
 
 
+def contact_names(brain_dir: Path) -> list[str]:
+    """Full names of people and organisations in the user's contacts, to keep them out of things the user shares."""
+    try:
+        conn = _read_conn(brain_dir)
+        if conn is None:
+            return []
+        with contextlib.closing(conn):
+            rows = conn.execute("SELECT name FROM person WHERE deleted_at IS NULL UNION SELECT name FROM org WHERE deleted_at IS NULL").fetchall()
+    except (PeopleError, sqlite3.Error):
+        return []
+    return [str(r[0]) for r in rows if r[0] and len(str(r[0])) > 3]
+
+
 def people_problem(brain_dir: Path) -> str:
     """One line for the user when the contacts file cannot be read, so blocked names may show. Empty when all is well."""
     try:
@@ -666,7 +679,7 @@ def log_touch(
     channel: str,
     summary: str,
     source: str,
-    direction: str = "two_way",
+    direction: str = "one_way",
     touched_at: str | None = None,
     next_step: str = "",
     actor: str = "cli",

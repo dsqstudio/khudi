@@ -507,6 +507,8 @@ def lint(
                 for k, v in sections(txt).items()
                 if len(v) > L1_MAX
             ]
+        if f == "WISDOM.md":
+            w += [f"WISDOM.md:{i}: not read, because a principle must be one numbered line: '1. **Title.** Detail. (from: entry-id)'" for i, l in enumerate(txt.splitlines(), 1) if re.match(r"([-*] |\*\*)\S", l) and "Precedent, not law" not in l and "The cap of 15" not in l]
         for c in sorted(set(CITE.findall(txt))):
             if c not in ids:
                 w.append(f"{f}: cites {c}, which is not in log.md")

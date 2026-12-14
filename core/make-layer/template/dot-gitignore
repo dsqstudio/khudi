@@ -1,2 +1,10 @@
 __pycache__/
 *.pyc
+.env
+.venv/
+
+# Results are private. They belong in `khudi layer data`, not here.
+data/
+output/
+outputs/
+results/

@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
   "name": "io.github.dsqstudio/khudi",
   "title": "Khudi",
-  "description": "Self-aligning, self-improving AI memory, portable layers & local Codex MCP in plain files.",
+  "description": "Your AI learns how you like things done, in your own words. Plain files you own, in every AI app.",
   "version": "0.7.0",
   "websiteUrl": "https://dsqstudio.github.io/khudi/",
   "repository": {

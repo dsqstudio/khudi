@@ -7,100 +7,85 @@ description: >-
 ---
 # Outbox: nothing leaves without a yes
 
-The operational pipeline around external writing (`write`). Nothing external leaves without explicit human confirmation on that exact draft.
+## State of mind
 
-## 1. What an email needs (work it out, never print it)
+A sent message cannot be taken back, and it carries the user's name. So everything here is slow in one place only, the moment before sending, and quick everywhere else. Work out what you can. Ask only what would change the message. Use `write` for the wording.
 
-Infer slot values from the thread, `khudi hydrate`, and contact records. Never print a slot table or ask the user to fill a template form.
+## 1. What a message needs
 
-### Required Slots (3)
-| Slot | Meaning | If missing |
+Work these out from the conversation, `khudi hydrate`, and their contacts. Never show the user a form to fill in.
+
+| Needed | Meaning | If you cannot tell |
 |---|---|---|
-| **Recipient Name(s)** | Real **person** in `Hi <Name>,` (plus address if known), never a firm name | Use recipient overlay default if unambiguous; ask only if two people compete |
-| **Main Purpose** | **One job:** the single unblocking move only they can do | Ask with one recommended default; never bundle leftovers |
-| **Closing Sign-Off** | How the letter ends | Default: `<User>'s AI Agent` (Operational Pack) or `<User>` (First-Person Negotiation) |
+| **Who** | The real person in the greeting, and their address | Ask only if two people are possible |
+| **One job** | The single thing only they can do | Suggest one. Keep the rest for another message |
+| **Sign-off** | How the user ends messages | Copy their earlier ones, or use their first name |
 
-### Optional Colour Slots (Omit Silently if Empty; Never Stall)
-Project name · existing thread summary (`From / To / Cc / Subject / DateTime / Content`) · earned appreciation · scope/direction acknowledgement · their perspective · shared goal (one clause) · what we *can* do (*never "we cannot…"*) · invitation for input (*"Let me know your thoughts"*) · our next step (stated **once**) · courteous close · internal follow-up actions (off-page) · signature block.
+**Nice to have, and left out in silence when empty:** the project name, the thread so far, thanks that were earned, their view of it, the shared goal, what you can offer, your next step, a kind close.
 
-### Negotiation-Only Slots (Only When Interests Conflict)
-Our interest or constraint · one proposal holding both sides · mutual benefit · invitation for a counter-proposal.
+**Only when interests differ:** what the user needs, one proposal that works for both, why it helps them too, and an invitation to suggest something else.
 
-## 2. Material vs Non-Material Stop Gate & Subagent Get-Info Format
+## 2. Draft, or stop and ask?
 
-- **Infer-and-skip:** if the thread, records, and overlay fill the 3 required slots, skip interviewing and draft immediately. Empty optional colour is omitted silently; the letter still coheres.
-- **Material gaps (STOP; never draft-and-hope):**
-  1. Two competing people for `Hi <Name>,` with no clear default.
-  2. Two competing, unrelated jobs with no obvious priority.
-  3. An unknown negotiation constraint when interests genuinely conflict.
-  4. An unseen thread or attachment that would change what we ask.
-- **Non-material gaps (NEVER stall):** missing appreciation, project name, scope change, or closing flourish.
+**Draft straight away** if you know who, what, and how it ends. A missing compliment or project name is no reason to wait.
 
-**Subagent Get-Info return format:** if a subagent lacks material context and cannot ask the user directly, it MUST **stop without drafting** and return this exact block to the parent:
+**Stop and ask** when:
+1. Two people could be the one you are greeting.
+2. Two unrelated jobs compete and neither is clearly first.
+3. The two sides want different things, and you do not know what the user can accept.
+4. There is an earlier message or attachment you have not seen, and it would change the ask.
+
+If you are a subagent and cannot ask the user, do not draft. Give this back to the agent that called you, which asks once and then continues with you:
 
 ```text
 GET-INFO NEEDED
-- Slot missing: <which required slot or unseen constraint>
-- Why required: <one sentence on how the answer changes the draft>
-- Recommended default: <single best 80/20 option>
-- Silent omits: <non-material colour slots safely omitted>
+- Missing: <what you do not know>
+- Why it matters: <how the answer changes the message>
+- My suggestion: <the most likely answer>
+- Left out on purpose: <small things you can do without>
 ```
 
-The parent asks the user once, then resumes the subagent with the answer.
+## 3. The gate
 
-## 3. Draft-Only Hard Gate & Review Flow
+- **Draft only.** Never call a send, reply, or schedule action. Save a draft if the mail app can hold one. Naming the recipient is not permission to send. Permission is the user saying "send" after reading *this exact text*. If one word changes, ask again.
+- **Direct messages are theirs to send.** Give them the link to the person, a line of context, and wording if they want it.
+- **Never delete or unsubscribe** unless the user named that message or sender just now.
+- **If nobody has been named yet,** put `DRAFT FOR REVIEW` in the subject and at the top, so it cannot be forwarded by accident. Once the user names the person, remove both.
+- **Attachments you cannot add:** say exactly where the file is, so that they can attach it.
 
-- **No autonomous send:** never call `send_mail`, `reply_to_mail`, or `isSchedule` (scheduled send) as a draft. Naming `To` is **not** permission to send; send only after the user explicitly says `send` after reading *that exact draft*, unchanged.
-- **Direct messages stay human:** never send DMs on social or chat platforms; supply the profile link, brief context, and optional wording.
-- **Never delete or unsubscribe** unless the user explicitly names that message or sender in the current turn.
-- **Internal review vs named-To draft:**
-  - *Internal review draft* (no `To` confirmed yet): subject `DRAFT FOR REVIEW — <subject> (do not forward yet)` with a red `INTERNAL / DRAFT FOR REVIEW` banner. The user strips the banner before forwarding; agents never strip-and-send autonomously.
-  - *Named-To draft* (user named `To` in the current turn): address the draft to them from the expected alias, with **no** `INTERNAL` banner, held in a review card or local provider draft (`create_draft` where supported).
-  - *Attachments:* if the review surface cannot attach files, state the local file path clearly so the user attaches it by hand before sending.
+## 4. Two checks before you show it
 
-## 4. Blind-Reader, Domain-Fit & Withheld-vs-Hollow Mirror
+**Would a stranger understand it?** Read it as someone who knows nothing but this message. Every sentence has to make sense in *their* world. Watch for two opposite mistakes:
+- *Something leaked:* a private label, a file name, a comment such as "we are not mentioning the refund". Delete it.
+- *Something went hollow:* you removed a label, and now a person has a name but no role. Say who they are to this reader.
 
-Run both checks before presenting any draft:
-- **Blind-reader test:** if a stranger read only this email cold, does every sentence make sense in *their* world without internal labels, routing tags, memory notes, or unspoken backstory?
-- **Domain-fit test:** does the wording match the recipient's domain (finance, legal, operations, events) rather than leaking wrong-domain jargon or internal agent shorthand?
-- **Withheld vs hollow-intro mirror:**
-  - *Withheld leak:* internal tags (`(operating)`), memory IDs, fee/refund winks, `"we do not state X"`, process narration, or comparisons to departed collaborators. Fix: delete the sentence, because omission is the policy, not a secrecy vibe.
-  - *Hollow intro (the opposite miss):* stripping an internal tag down to a bare name/label with no shared social frame so the reader has nobody real to work with. Fix: introduce the person by a real role in the recipient's world (e.g. `"Maya Lin, founder at Harbour Lab"`).
+**Are these the reader's words?** An accountant, a lawyer, and an event host each have their own vocabulary. Use theirs, not yours.
 
-## 5. HTML Wrapper Template
+## 5. If it has to be HTML
 
-Use clean HTML paragraphs with margins (never `<br>`-only gaps), real `<strong>` headings (never raw `**` markdown), bordered inline tables, HTTPS `<img src>` only (never `data:` URLs, which mail clients strip), and `includeSignature: false`.
+Use real paragraphs with space between them, real bold, and simple tables with borders. Link images over HTTPS, because mail apps strip pasted ones. Turn off the app's automatic signature if you wrote one. Keep the user's usual font. If you do not know it, use a plain one:
 
 ```html
-<div style="font-family:'Courier New',Courier,monospace;font-size:8pt;color:#111;">
-  <div style="font-family:Inconsolata,'Courier New',Courier,monospace;font-size:10pt;line-height:1.45;max-width:42em;">
-    <p style="margin:0 0 1em 0;">Hi Sam,</p>
-    <p style="margin:0 0 1em 0;">This is Maya Lin's AI agent, I hope you're doing well.</p>
-    <p style="margin:0 0 1em 0;">Could you confirm the March invoice lines below?</p>
-    <p style="margin:0 0 0.4em 0;"><strong>Actions</strong></p>
-    <ul style="margin:0 0 1em 0;padding-left:1.2em;">
-      <li>Confirm whether INV-2041 ($1,200.00) was issued on 3 Mar 2026.</li>
-    </ul>
-    <p style="margin:0 0 0.4em 0;"><strong>Detail</strong></p>
-    <table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;margin:0 0 1em 0;">
-      <thead><tr><th>Date</th><th>Name</th><th>Amount</th></tr></thead>
-      <tbody>
-        <tr><td>3 Mar 2026</td><td>INV-2041</td><td>$1,200.00</td></tr>
-        <tr><td></td><td>Total</td><td>$1,200.00</td></tr>
-      </tbody>
-    </table>
-    <p style="margin:1em 0 0 0;">Maya Lin's AI Agent<br>Harbour Lab</p>
-  </div>
+<div style="font-family:Arial,Helvetica,sans-serif;font-size:11pt;line-height:1.5;color:#111;max-width:42em;">
+  <p style="margin:0 0 1em 0;">Hi Sam,</p>
+  <p style="margin:0 0 1em 0;">Could you confirm the March line below?</p>
+  <table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;margin:0 0 1em 0;">
+    <tr><th>Date</th><th>Name</th><th>Amount</th></tr>
+    <tr><td>3 Mar 2026</td><td>INV-2041</td><td>$1,200.00</td></tr>
+  </table>
+  <p style="margin:0;">Thanks,<br>Maya</p>
 </div>
 ```
 
-## 6. Two Task Clocks & 401 Fallback (Never Inside the Email Body)
+## 6. After it is written
 
-Track email follow-ups in your task tool or `open-loops.md` under one parent per mail (`Mail · {one job} · {recipient}`):
+Keep one line for each message in `open-loops.md`, or in the user's task app if they use one. Never inside the message.
 
-| Clock | Children | Rules |
-|---|---|---|
-| **Clock 1 (Draft exists)** | `Agent:` (our prep/fix) · `User:` (human review) | Check existing open tasks first; edit matching parent instead of spawning a duplicate. **Never** title a task `"send"`. |
-| **Clock 2 (Confirmed send)** | `Wait:` (what they owe us) · `Follow-up:` (our dated nudge) | Complete Clock 1 children once the user confirms send. Record the **Sent** `messageId` in the task **title or description** (API mail-link fields often do not read back). |
+| Stage | What to track |
+|---|---|
+| **Draft exists** | What you still have to fix, and what the user has to read. Update the line that is there instead of adding another. Do not call a task "send": it invites someone to do it |
+| **User says it was sent** | What you are waiting for, from whom, and the day to look again. Keep the link to the sent message |
 
-- **401 / `INVALID_OAUTHSCOPE` fallback:** if the task API returns `401` or lacks scope, **do not block drafting the email** and **do not print tasks inside the email body**. List the intended task titles cleanly in the chat turn report instead.
+If the task app fails, draft anyway, and list the follow-ups in the chat.
+
+**Before any follow-up, read their last message.** A date in a tracker is not a reason to write. Look for a cue in their words, or a new reason of your own. If they closed warmly ("I'll keep you posted"), the next move is theirs. Do not chase, and do not add a new ask to a thank-you.

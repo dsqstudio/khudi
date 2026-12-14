@@ -33,7 +33,7 @@ It replaces only what it put there itself. If you already have a skill with the 
 
 ## What the AI is given
 
-At the start of a session, and again after a long conversation is compacted: all Core Principles, then standing entries from the log (rules first, then tastes, then decisions, newest first) up to about 8 KB, then the names of your topics. On each prompt after that, only matching entries it has not seen. If nothing matches, nothing is added.
+At the start of a session, and again after a long conversation is compacted: all Core Principles, then standing entries from the log (rules first, then tastes, then wisdoms, then decisions, newest first) up to about 8 KB, then the names of your topics. On each prompt after that, only matching entries it has not seen. If nothing matches, nothing is added.
 
 `khudi hydrate --task <topic>` prints everything settled on one topic. Search is SQLite's built-in full-text search. Entries from other projects count for less and are marked. Age never lowers a rule: only you retire it.
 
@@ -56,11 +56,11 @@ Entries are added under a file lock, so two sessions cannot collide. `khudi lint
 | `khudi hydrate "question"` | What an AI sees before it answers. `--task <topic>` for one topic |
 | `khudi starters` | Eight suggested principles, and `add` for the ones you agree with |
 | `khudi ui` | Your memory in the browser, read-only, on this computer |
-| `khudi layer` | `add`, `remove`, `list`, `update`, `find`, `new`, `check`, `install-deps` |
-| `khudi run <layer>` | Run a layer's tool |
+| `khudi layer` | `add`, `remove`, `list`, `update`, `find`, `new`, `check`, `data`, `install-deps` |
+| `khudi run <layer>` | Run a layer's tool. It can save in `$KHUDI_LAYER_DATA`, its private folder in your brain |
 | `khudi people` | Contacts, events, and introductions (the `people` layer) |
 | `khudi import` | Learn from past chats. `--discover` looks, `--auto` reads |
-| `khudi dream` | When the last reflection was, and marking one done |
+| `khudi dream` | When the last reflection was, marking one done, and `--index` to file new entries |
 | `khudi sync` | Make every AI app match `khudi.toml` |
 | `khudi update` | Check for a new version |
 | `khudi doctor`, `khudi lint` | Is it connected, and is it consistent |
@@ -71,13 +71,13 @@ Add `--help` to any of them.
 
 ## MCP
 
-`khudi mcp` serves the same things over the Model Context Protocol, for apps that cannot run commands. It offers 10 tools for memory, one more with the `day` layer, and four with `people`. Nothing it does goes online.
+`khudi mcp` serves the same things over the Model Context Protocol, for apps that cannot run commands. It offers 9 tools for memory, one more with the `day` layer, and four with `people`. Nothing it does goes online.
 
 The `Dockerfile` in the repository exists so that the Glama directory can inspect this server. You do not need it.
 
 ## Privacy
 
-Everything stays in `~/.khudi/` (or wherever `KHUDI_HOME` points). `khudi ui` listens only on your own computer and turns away websites that try to reach it. Keys, passwords, and card or account numbers are refused by the log. Your contacts file is protected by your computer's own permissions, not encrypted, so encrypt the disk.
+Everything stays in `~/.khudi/` (or wherever `KHUDI_HOME` points). `khudi ui` listens only on your own computer and turns away websites that try to reach it. The log refuses the keys, passwords, and card or account numbers it recognises. It cannot recognise all of them, so do not tell it secrets. Your contacts file is protected by your computer's own permissions, not encrypted, so encrypt the disk.
 
 What your AI reads, its maker receives, just like anything else you type into that app. Khudi cannot change that. It keeps the original with you.
 

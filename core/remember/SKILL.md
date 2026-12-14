@@ -19,6 +19,8 @@ Log it in the same turn, quietly, when it would change how you act **next time**
 
 Do not log one-off requests ("make this one blue"), facts you can look up, passing moods, or anything about another person that they would not want written down. If you are unsure whether it is lasting, ask in one short line.
 
+**Log it as widely as they meant it.** "This is how I like things done" is not about the one email in front of you. **One idea, one entry:** if they said two things, log two, so that each can change on its own. And many messages are dictated. If a word makes no sense, work out what they meant before you save it. Never record a misheard word as a fact about them.
+
 ## How to log
 
 ```bash
@@ -38,14 +40,14 @@ khudi remember "this looks like a bank app" \
 | `--scope` | `repo/<name>` when it belongs to one project. Leave out when it is true everywhere |
 | `--supersedes` | The ID of the entry this replaces |
 
-Over MCP, call `khudi_append` with the same fields. For an entry that needs more, such as the options that were rejected, write the full form below and pass it to `khudi append`.
+Over MCP, call `khudi_append` with the same parts. For an entry that needs more, such as the options that were rejected, write the full form below and pass it to `khudi append`.
 
 ## What must always hold
 
 - **Two voices, never blended.** If you did not hear it, it is not a quote.
 - **Nothing is rewritten.** When they change their mind, log the new call with `--supersedes <id>`. The old one stays, marked superseded, so the path of their thinking is kept.
 - **A small change is not a reversal.** If only part of an entry changed, write the full form with `supersedes: <id> (tone only)`. The rest of the old entry stays active.
-- **Strip secrets.** No passwords, card or account numbers, home addresses, or amounts of money, unless the amount is the decision. Khudi refuses most of these. Do not work around it.
+- **Strip secrets.** No passwords, card or account numbers, home addresses, or amounts of money, unless the amount is the decision. In that case add `--money "why it matters"`. Khudi refuses the passwords, card numbers, and amounts it recognises. It cannot recognise every address or secret, so this is your job first.
 - **Never edit `WISDOM.md` from here.** Principles come later, from patterns, and only with the user's yes.
 - If the app you run in has its own memory, keep a pointer there at most. The log is the one true copy.
 

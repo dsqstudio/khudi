@@ -43,7 +43,25 @@ Empirical questions deserve peer-reviewed evidence rather than confident recolle
 
 ---
 
-## 3. Research Failure-Mode Table
+## 3. A big question that is not about science
+
+For a market, a company, a policy, or a large purchase, there may be no study to find. Work like this:
+
+1. Write down the question, the decision it feeds, and what you believe now. The research exists to test that belief.
+2. Split it into five to nine areas. Include one that looks sideways, such as tax, law, history, or the opposite case.
+3. Go down this ladder: public records and filings, official statistics, quality reporting, then commentary, labelled as opinion.
+4. Keep notes with a source on every fact. Mark guesses. Contradictions are often where the insight is.
+5. Every half hour or so, write three lines on what you believe now and why. Then go where the evidence is thin.
+6. Argue the opposite as well as you can. Say what evidence would change your mind.
+7. Report the bottom line, what you would do, the evidence, what would change it, the biggest risks, and what you could not find.
+
+If they gave you a time limit, use all of it. Keep about a tenth for writing.
+
+**Show the real options, then choose one.** Give the trade-off for each and say what you would do and why. Never drop an option because of a limit you only guessed. If they are excited, treat that as context, not evidence.
+
+---
+
+## 4. Research Failure-Mode Table
 
 | Failure Mode | What Goes Wrong | Guardrail |
 |---|---|---|

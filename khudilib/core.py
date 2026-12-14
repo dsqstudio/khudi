@@ -42,6 +42,7 @@ def build_core(
         and not o.id.startswith(STARTER_PREFIX)  # starters are already stated by WISDOM.md
         and _in_scope(o, scope)
     ]
+    standing.reverse()  # within one day, the later line in the log is the newer one
     standing.sort(key=lambda o: o.date, reverse=True)
     standing.sort(key=lambda o: _PRIORITY[o.entry_type])
     names = topics(brain_dir)
@@ -95,7 +96,7 @@ def topics(brain_dir: Path) -> list[str]:
     """Topics the user has settled something about: playbook headings first, then topics used in the log."""
     p = brain_dir / "playbooks.md"
     named = [o.tasks[0] for o in _parse_playbooks_file(p)] if p.is_file() else []
-    logged = [t for o in _active_log(brain_dir) if not o.id.startswith(STARTER_PREFIX) for t in o.tasks]
+    logged = [t for o in reversed(_active_log(brain_dir)) if not o.id.startswith(STARTER_PREFIX) for t in o.tasks]
     return [t for t in dict.fromkeys([*named, *logged]) if t != "global" and len(t) <= 40][:40]
 
 

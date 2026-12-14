@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://pypi.org/project/khudi/"><img src="https://img.shields.io/pypi/v/khudi?color=2b4162&style=flat-square" alt="PyPI version"></a>
   <a href="https://registry.modelcontextprotocol.io/v0/servers?search=khudi"><img src="https://img.shields.io/badge/MCP%20Registry-io.github.dsqstudio%2Fkhudi-C89B54?style=flat-square" alt="Official MCP Registry"></a>
-  <a href="https://glama.ai/mcp/servers/dsqstudio/khudi"><img src="https://img.shields.io/badge/Glama-MCP%20server-2b4162?style=flat-square" alt="Khudi on Glama"></a>
+  <a href="https://glama.ai/mcp/servers/dsqstudio/khudi"><img src="https://glama.ai/mcp/servers/dsqstudio/khudi/badges/score.svg" alt="Khudi's score on Glama"></a>
   <img src="https://img.shields.io/badge/python-3.9%2B%20zero%20deps-1b2638?style=flat-square" alt="Python 3.9+ zero dependencies">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MPL--2.0-C2593F?style=flat-square" alt="MPL-2.0 License"></a>
 </p>
@@ -94,6 +94,16 @@ khudi layer new meal-plan                     # or start your own
 ```
 
 A shared skill file can only tell an AI what to do. A layer brings the scripts too, and names the programs they call. If one is missing and you have [Nix](https://nixos.org/), `khudi run` fetches it for that run and leaves nothing behind. So a friend gets something that works, not just instructions.
+
+**Share the method, keep the rest.** Say you worked out a good way to plan meals:
+
+| | For example | Who has it |
+| :--- | :--- | :--- |
+| **The method** | How to plan a week, and the script that adds up the shopping | In the layer. Your friend types `khudi layer add you/meal-plan` |
+| **Your taste** | "No mushrooms. Nothing slow on a weekday." | Only you, in your log |
+| **Your results** | This week's plan, and every list so far | Only you, in a private folder |
+
+Your friend corrects it in their own words, and soon it is theirs.
 
 A layer can never replace one of Khudi's skills, or yours. [Make and share a layer](https://dsqstudio.github.io/khudi/05-layers.html)
 

@@ -4,14 +4,17 @@ from __future__ import annotations
 import datetime
 import json
 import os
+import shlex
 import shutil
 import sqlite3
+import subprocess
 import sys
 from collections import Counter
 from pathlib import Path
 
+from . import __version__
 from .config import REPO_ROOT, config_path, khudi_home, resolve_paths
-from .harnesses import HARNESSES, resolve_harness_paths
+from .harnesses import HARNESSES, HOOK_EVENTS, khudi_hooks, resolve_harness_paths
 from .layers import collect_skills, list_installed_layers
 from .migrate import NEW_DB, OLD_DB
 from .nudges import dreaming_status
@@ -21,33 +24,23 @@ from .wisdoms import entries as parse_entries
 from .wisdoms import lint as run_lint
 
 
-def _claude_has_khudi_hook(settings_path: Path) -> bool:
-    """Return True only if Claude settings.json wires 'khudi hook' inside UserPromptSubmit."""
-    if not settings_path.is_file():
-        return False
+def _check_claude_hook(settings_path: Path) -> tuple[bool, str]:
+    """Start the very command Claude Code would start. Returns (works, what is wrong)."""
     try:
-        data = json.loads(settings_path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return False
-    if not isinstance(data, dict):
-        return False
-    hooks = data.get("hooks")
-    if not isinstance(hooks, dict):
-        return False
-    ups = hooks.get("UserPromptSubmit")
-    if not isinstance(ups, list):
-        return False
-    for entry in ups:
-        if not isinstance(entry, dict):
-            continue
-        if "khudi hook" in str(entry.get("command", "")):
-            return True
-        nested = entry.get("hooks")
-        if isinstance(nested, list):
-            for sub in nested:
-                if isinstance(sub, dict) and "khudi hook" in str(sub.get("command", "")):
-                    return True
-    return False
+        hooks = json.loads(settings_path.read_text(encoding="utf-8")).get("hooks") or {}
+        commands = {event: [c["command"] for c in khudi_hooks(hooks.get(event))] for event in HOOK_EVENTS}
+    except (OSError, ValueError, AttributeError):
+        return False, "Claude Code has no Khudi hook"
+    absent = [event for event, found in commands.items() if not found]
+    if absent:
+        return False, f"Claude Code is missing the {' and '.join(absent)} hook"
+    program = shlex.split(commands[HOOK_EVENTS[0]][0])[:-1]
+    try:
+        rc = subprocess.run([*program, "--version"], capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return False, f"the Claude Code hook cannot start ({exc})"
+    said = (rc.stdout or rc.stderr).strip()
+    return (True, "") if rc.returncode == 0 and __version__ in said else (False, f"the Claude Code hook starts another Khudi ({said[:60] or 'no answer'}), and this is {__version__}")
 
 
 def _stale_inboxes(brain_dir: Path, max_age_hours: float = 24.0) -> list[tuple[str, int]]:
@@ -194,14 +187,21 @@ def run_doctor(profile: str | None = None, dir_override: str | None = None) -> t
     lines.append(f"[{'ok' if db_path.exists() else 'info'}] FTS5 index DB: {db_path} ({'warm' if db_path.exists() else 'will build on first hydrate'})")
 
     detected_list = []
+    hook_problems: list[str] = []
     for spec in HARNESSES:
         detected, sdir, rule_file = resolve_harness_paths(spec)
         if detected:
             synced = sum((sdir / name / "SKILL.md").is_file() for name, _ in active_skills)
             has_rule = rule_file.is_file() and "# Khudi" in rule_file.read_text(encoding="utf-8", errors="replace")
             rule_flag = "+rule" if has_rule else ""
-            hook_flag = "+hook" if spec.id == "claude" and _claude_has_khudi_hook(rule_file.parent.parent / "settings.json") else ""
+            hook_flag = ""
+            if spec.id == "claude":
+                works, wrong = _check_claude_hook(rule_file.parent.parent / "settings.json")
+                hook_flag = "+hook" if works else ""
+                if not works:
+                    hook_problems.append(f"[WARN] {wrong}, so your memory may not arrive. Run `khudi sync`")
             detected_list.append(f"{spec.label} ({synced} skills{rule_flag}{hook_flag})")
+    lines += hook_problems
     if detected_list:
         lines.append(f"[ok] AI apps: {', '.join(detected_list)}")
     else:

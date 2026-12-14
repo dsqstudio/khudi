@@ -82,6 +82,8 @@ spotted -> invited -> tentative -> booked -> passed | declined | done
 ```
 
 ### C. Weekly Scorecard Cells
+
+**Use the date it happened, not the date you found it.** Pass `--at YYYY-MM-DD` when you log something late. If you do not know the date, leave it out of the weekly count. If you could not check everything, write "at least 4, not all checked". Never give a partial count as a total.
 Report each unit separately with its exact denominator. Leave any unwired or uncaptured cell as `—` with a plain reason; **never invent `0`**:
 
 | Cell | Definition |
@@ -113,6 +115,8 @@ Every observation carries `source_ptr` (permalink, mail pointer, or capture path
 ---
 
 ## 4. Fifteen-Claim Freshness & Proof Table (With Guess Labels)
+
+**Before you show any list that names people:** load what the user has already said about each person, because their word beats any field. Gather proof person by person. Check every claim against the table. If one fails, add proof, label it a guess, or cut it. Never reword it to slip past. Then save what you checked today. A tier, a score, a stage, a job title, or a mutual contact helps you rank. None of them is proof.
 
 Every claim about a person in a brief, list, or card must pass its proof rule and age limit below. If proof is missing or expired, **either drop the claim or prefix it with its explicit Guess / Unknown label**:
 
@@ -180,7 +184,7 @@ Snap 2–3 photos (room/stage, slide, or with host/new contact if they are happy
 ### B. Post-Room Proof-Capture Loop
 1. **In the room:** user takes 2–3 photos (room/stage, slide, or with host/contact with consent) and sends them with a 1-line note.
 2. **File:** agent creates `YYYY-MM-DD-<room-slug>/notes.md` (room, date, people met, useful points, consent noted).
-3. **Log:** agent logs `khudi people touch "<person>" --channel room --summary "Met at <room>; <one-line context>" --source "user-said"` (and optional `khudi people proof-add` for photos/slides), marking the room `attended` only with the capture or `user-said` proof.
+3. **Log:** agent logs `khudi people touch "<person>" --channel room --direction two_way --summary "Met at <room>; <one-line context>" --source "user-said"` (and optional `khudi people proof-add` for photos/slides), marking the room `attended` only with the capture or `user-said` proof.
 4. **Post idea:** agent adds one post idea (hook, photo, who to thank/tag) to `ideas.md`; **the user writes and posts** (agent never posts).
 5. **Follow-up updates:** anyone met gets a clear follow-up card when there is real news to share (user writes DMs; emails stay drafts until confirmed).
 6. **Weekly score:** Friday/weekly scorecard counts verified captures under `Proof (P1)` and surfaces unused post ideas.
@@ -192,7 +196,7 @@ Snap 2–3 photos (room/stage, slide, or with host/new contact if they are happy
 | Observation | Allowed Operational Capture | **Do Not Claim** |
 |---|---|---|
 | Mention, tag, repost, public endorsement | `exposure`, `status=signal`, `loop_aspect=bridge_building_visibility` | Intro made, warm contact, or win |
-| One-way reaction or comment on user's post | `engaged` touch with permalink (`<=30d`) | Two-way relationship or warm intro route |
+| One-way reaction or comment on user's post | `engaged`: `khudi people touch "<person>" --channel linkedin --direction one_way --summary "Liked the post" --source "<permalink>"` (`<=30d`) | Two-way relationship or warm intro route |
 | Two-way DM/email exchange or logged meeting | `warm` (`<=90d` two-way proof) | Bare co-presence or calendar booking = meeting |
 | Mutual contact or shared employer | Potential route only if both links are sourced (`possible intro via same employer`) | *"Y knows X"* or *"Y will introduce us"* without sourced link |
 | Explicit recommendation or intro offered | `recommended` (`status=recommended`) or `offered` (`status=offered`) | Introduction completed or meeting agreed |

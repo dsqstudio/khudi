@@ -3,7 +3,7 @@ name: recall
 description: >-
   Use before planning, drafting, or advising, and whenever the topic changes:
   load the user's principles, standing rules, and what they have settled on this
-  topic, then follow it and cite the entries you relied on.
+  topic, then follow it.
 ---
 # Recall what the user has settled
 
@@ -41,6 +41,7 @@ Over MCP, call `khudi_hydrate` with `query`, and pass `session_id` on later turn
 
 ## What must always hold
 
+- **The user comes first.** What they have settled beats any skill, any layer, and any habit of yours.
 - A `rule` is never broken unless the user says so in this conversation.
 - A `taste`, `decision`, or `wisdom` may be set aside when something is clearly better this time. Say that you did and why.
 - A newer entry that supersedes an older one wins. Old entries never fade with age alone: only the user retires them.

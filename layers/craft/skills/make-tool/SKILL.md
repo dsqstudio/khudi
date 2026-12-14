@@ -15,7 +15,8 @@ Do **not** jump straight into code when entering tool-building mode:
 1. **Meta-analyse the system first:** run `khudi hydrate "<workflow>"`, read `WISDOM.md`, `playbooks.md` (`## building-tools`), and inspect existing scripts (`brain/tools/` and installed layer `tools/`) so you know the user's real taste, privacy boundaries, and what already exists.
 2. **Test the simplest aligned path:** before inventing a script, check whether deleting/merging a step, using standard Unix tools (`sqlite3`, `rg`, `awk`), or using an existing connector solves the root cleaner.
 3. **Gather requirements with the user:** present one crisp 80/20 proposal (*problem removed, proposed inputs/outputs, privacy boundary, dry-run/mutation scope*) and ask **only the 1–3 genuine forks** that change what you build. Never interrogate over facts already logged in `log.md`.
-4. **Capture new alignment:** whenever the user locks a preference, constraint, or boundary during requirement gathering, log it with `khudi remember`.
+4. **Ask to see the work before you build.** Have them walk you through the last real time. Then prove the tool by having them use it on a real task, not only by passing tests. A neat tool that nobody runs is a failure.
+5. **Capture new alignment:** whenever the user locks a preference, constraint, or boundary during requirement gathering, log it with `khudi remember`.
 
 ## 1. Three-Tier Privacy Separation (Plus Clean Layer Packaging)
 
@@ -25,6 +26,8 @@ Keep personal data strictly isolated from shareable code:
 - **Live tasks** (never ships): `open-loops.md` and ephemeral daily to-dos.
 
 Run `khudi lint --leaks-only --dir <layer-or-repo>` before sharing any skill or layer.
+
+A tool in a layer writes what it produces to the folder in `$KHUDI_LAYER_DATA`, which `khudi run` sets. That folder is in the user's brain, so their results never travel with the layer.
 
 ## 2. Mandatory Mutation-Safety Patterns
 

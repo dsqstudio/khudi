@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -19,15 +20,16 @@ def summarise(text: str) -> dict[str, int]:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("file", type=Path)
-    ap.add_argument("--go", action="store_true", help="write the result to --output")
-    ap.add_argument("--output", type=Path, help="file to write with --go")
+    ap.add_argument("--go", action="store_true", help="save the result")
+    ap.add_argument("--output", type=Path, help="where to save it (default: this layer's private folder)")
     args = ap.parse_args(argv)
-    if args.go and not args.output:
-        ap.error("--go needs --output")
+    # `khudi run` sets KHUDI_LAYER_DATA to a folder in the user's brain. Results go there, never into the layer.
+    output = args.output or Path(os.environ.get("KHUDI_LAYER_DATA", ".")) / f"{args.file.stem}.json"
     try:
         result = json.dumps(summarise(args.file.read_text(encoding="utf-8")), indent=2)
         if args.go:
-            args.output.write_text(result + "\n", encoding="utf-8")
+            output.write_text(result + "\n", encoding="utf-8")
+            print(f"saved {output}", file=sys.stderr)
     except OSError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

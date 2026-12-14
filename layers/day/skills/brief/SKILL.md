@@ -9,7 +9,7 @@ description: >-
 
 Real humans read briefings on phones between meetings, while walking out the door, or before sleep. A brief must make complete sense **cold**: what needs a decision, where to be, when to leave, and one tap-able link, with zero ID archaeology, zero markdown tables, and zero lore dumps.
 
-> **Editable starter defaults:** All specific clock times (`07:00`, `~09:30`, `~18:00`, `21:30–05:05`) and thresholds (`UV >= 6`, `>10 min` drift) below are **editable starter examples**. Ask and adapt them to the user's real wake schedule, climate, and quiet hours (recording overrides via `khudi append` or in `brain/skills/brief/SKILL.md`).
+> **Editable starter defaults:** All specific clock times (`07:00`, `~09:30`, `~18:00`, `22:00–07:00`) and thresholds (`UV >= 6`, `>10 min` drift) below are **editable starter examples**. Ask and adapt them to the user's real wake schedule, climate, and quiet hours (save their answer with `khudi remember`, or in `brain/skills/brief/SKILL.md`).
 
 ---
 
@@ -27,7 +27,7 @@ Always use these **exact five labelled lines** in this order. Write `none` when 
 
 Formatting discipline:
 - **Human-first:** real names, street addresses, and clickable links (`[map](...)`, `[event](...)`), never agent UUIDs, message IDs, calendar UIDs, or folder hashes.
-- **Short plain sentences (British English):** warm, direct, active voice, no essays, no process narration (*"I checked three tools and..."*).
+- **Short plain sentences, in the user's own spelling:** warm, direct, active voice, no essays, no process narration (*"I checked three tools and..."*).
 - **Never hide an invitation** just to shorten the brief.
 
 ---
@@ -40,7 +40,7 @@ Keep morning attention calm by separating physical departure logistics from broa
 Covers **leaving the house only** (`<=3` `Need you:` items):
 - **Headline / Need you:** departure time, kit/bag check, and any urgent same-morning decision.
 - **Weather beat:** one short human weather read + compact hourly tuples `{HHMM, ~°C, humidity%, UV n}`. Add a sunscreen window **only when max `UV >= 6`** (`High` / `Very High`, or the user's preferred local threshold); never reprint generic UV scale legends daily. Always include `Sunrise · sunset`.
-- **Alarm & DST check:** compare named wake time against target (e.g. nautical dawn or first departure). If **alarm drift is `>10 min`**, surface a clear nudge (`Alarm: slide phone to HH:MM`). On **DST switch day only**, add a one-line clocks-change note.
+- **Alarm & DST check:** compare named wake time against target (such as the first departure). If **alarm drift is `>10 min`**, surface a clear nudge (`Alarm: slide phone to HH:MM`). On **DST switch day only**, add a one-line clocks-change note.
 - **Events:** chronological today stops with verified street addresses, travel estimates from the user's actual origin, and map/ticket links.
 - **No mail, money, or network dumps** in the Leave-House pack.
 
@@ -59,15 +59,26 @@ One combined **deltas-only** scan across seven exact lanes (**skip empty lanes; 
 
 ---
 
-## 3. Quiet Hours (Starter Default: `21:30–05:05`), Pierce Rules & Busy-Day Trigger
+## 3. Quiet Hours (Starter Default: `22:00–07:00`), Pierce Rules & Busy-Day Trigger
 
-- **Quiet hours (starter example: `21:30–05:05` local time; adapt to user):** hold all routine updates and FYIs until the morning surface.
+- **During the day, watch often and speak rarely.** Interrupt only if it is urgent, or if they can finish it in under five minutes. Everything else waits for a digest, at most once an hour. If there is nothing, send nothing.
+- **Quiet hours (starter example: `22:00–07:00` local time; adapt to user):** hold all routine updates and FYIs until the morning surface.
 - **Pierce rules (interrupt during quiet hours ONLY for):**
   1. Urgent health or personal safety alerts.
   2. Bank or account-security alerts *(flag promptly, but never freeze cards or lock accounts solely because the user has not replied yet; wait several hours unless clearly fraudulent)*.
   3. Hard calendar clash occurring in **`<2 hours`**.
   4. An explicit overnight request made by the user.
 - **Busy-day evening trigger (`~18:00`):** when tomorrow contains an early start, multi-stop itinerary, or tight slack, send a concise evening heads-up (`<=8` lines preferred) covering tomorrow's shape, kit staging, alarm drift `>10 min`, and weather so the user can wind down on time.
+
+---
+
+### When you need them to do something
+
+Give it a bold title that names the real thing. Then say who it concerns, why now, the one action, and the details needed to do it: link, time, place.
+
+> **Confirm the venue for Thursday.** Sam needs a yes by noon or the room goes. Reply "yes" to [his email](https://example.org). Harbour Lab, 18:00.
+
+One ask per item. Say each fact once, and drop any line with nothing to say. If nothing is needed, say "Nothing for you, I have it" and what you are doing. If they must fix something by hand, check everything first and give one complete list, so they sit down once.
 
 ---
 

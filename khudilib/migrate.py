@@ -15,7 +15,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from .config import CONFIG_SCHEMA, config_path, edit_config, khudi_home, load_config
+from .config import CONFIG_SCHEMA, brain_at, config_path, edit_config, khudi_home, load_config
 from .names import BUNDLED_LAYERS, RENAMED_SKILLS, SHIPPED_BEFORE_07, new_skill_name
 
 OLD_DB, NEW_DB = "codex.sqlite", "people.sqlite"
@@ -210,7 +210,7 @@ def _migrate_locked(home: Path) -> list[str]:
     _keep(home / "layers.json")
     notes = [f"Khudi 0.7: your setup was upgraded. The originals are in {backup_root()}"]
 
-    brains = [(name, Path(str(p["brain_dir"])).expanduser()) for name, p in profiles.items() if p.get("brain_dir")]
+    brains = [(name, brain_at(name, str(p["brain_dir"]))) for name, p in profiles.items() if p.get("brain_dir")]
     for name, brain in brains:
         if not brain.is_dir():
             continue
@@ -245,6 +245,10 @@ def _migrate_locked(home: Path) -> list[str]:
         if "setup" in off and not {"starter-wisdoms", "onboarding"} <= set(was_off):
             off.remove("setup")
         changes[("profiles", name)] = {"disabled_skills": off, "skill_packs": None, "focus": None}
+        if dict(brains).get(name) == (home / "profiles" / name / "brain").resolve():
+            changes[("profiles", name)]["brain_dir"] = None  # the usual place, so the file can move between computers
+            if Path(str(p.get("db_path") or "khudi.sqlite")).name == "khudi.sqlite":
+                changes[("profiles", name)]["db_path"] = None
     edit_config(changes)  # one write: before it, the next run starts over, and after it, the upgrade is complete
 
     (home / "layers.json").unlink(missing_ok=True)

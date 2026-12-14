@@ -25,6 +25,8 @@ Use clean, consistent title prefixes so any scan reads accurately at a glance. T
 | `Hustle:` | Busy, movable | Deep-work or flexible block that can shift if needed |
 
 Hard calendar rules:
+- **An offered time is not a meeting.** Until the other person says yes, call it a hold. Never plan anything around it as if it were confirmed.
+- **Before you remove anything, name it back.** Give the exact title and date and wait for a yes. Two events with similar names are easy to confuse.
 - **Never title a live hold `DECLINED`.** A titled block still paints a busy bar and looks booked. On a true decline, **delete your own hold** or **ICS-decline** the invitation.
 - **Do not invent legacy/internal prefixes** (such as `DASH:`) on new holds.
 - **Verify `transparency` writes:** some CalDAV/calendar APIs silently ignore or revert `"1"` (free) writes back to `"0"` (opaque/busy). Read back after writing; for a `TENTATIVE:` room overlapping a booked call, start the tentative block after the call if needed so the call stays unambiguous.
@@ -77,5 +79,9 @@ Before giving any travel, leave-by, packing, or scheduling advice:
 
 1. **Read `today −4` through `today +4`** (plus skim **`±1 month`** to stack upcoming wins or pickups onto today's trip, and check any fixed programme end date).
 2. **Physical grounding (`body vs bag` & `vehicle vs body`):** never assume keys, chargers, equipment, or a vehicle are with the user unless confirmed in the log or schedule. Verify where the user actually woke up or is currently located.
+   - **If the person and their bag are in different places,** getting to the bag is the first line of the plan.
+   - **If the car is in for service,** plan without one until pickup is confirmed.
+   - **If nothing proves it came along, do not mention it.** Never say "bring your charger" if it may be at home.
+   - If you cannot tell where they slept or how they travel, ask once.
 3. **Measure, do not guess:** calculate real travel time and distance from the user's current origin before stating a leave-by time, and bundle `<=15 min` on-route errands to lighten tomorrow.
 4. **Prune stale pivots:** when updating the rolling horizon memo, add dated material twists (`travel without kit`, `cancelled hold`, `changed sleep location`) and prune resolved entries older than `~14 days`.

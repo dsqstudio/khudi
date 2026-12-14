@@ -26,6 +26,18 @@ You are packing a bag for a stranger. They were not in this conversation. Their 
 
 And respect the AI that will read it. A capable model given a long checklist follows the words and misses the point. Given the *reason*, the limits, and the shape of a good answer, it handles cases you never imagined.
 
+## Method, taste, results
+
+Everything in the user's work is one of three things. Sort it before you write a line.
+
+| | Example | Where it lives | Shared? |
+|---|---|---|---|
+| **Method** | How to plan a week of meals, and the script that adds up the shopping | The layer | Yes |
+| **Taste** | "No mushrooms", "nothing that takes an hour on a weekday" | Their log, with `khudi remember` | No |
+| **Results** | This week's plan, the shopping lists so far | `khudi layer data meal-plan`, a folder in their brain | No |
+
+The test: *would this still be true for someone with another life?* If not, it is not method. A friend who adds the layer gets the method, and their own taste and results grow around it.
+
 ## Is it a layer?
 
 | What they have | Where it belongs |
@@ -49,7 +61,7 @@ And respect the AI that will read it. A capable model given a long checklist fol
 
 One skill, one job. The `description` decides whether an AI ever opens it, so write when to use it, in words the user would say.
 
-**4. Put exact work in a tool.** Counting, parsing, dates, and file changes belong in a small script, not in an AI's head. It prints what it would do by default and changes something only with `--go`. It exits 0 when done, 1 when it failed, and 2 for wrong arguments. Use Python's standard library where you can.
+**4. Put exact work in a tool.** Counting, parsing, dates, and file changes belong in a small script, not in an AI's head. It prints what it would do by default and changes something only with `--go`. It saves what it makes in the folder named by `$KHUDI_LAYER_DATA`, which `khudi run` sets. It exits 0 when done, 1 when it failed, and 2 for wrong arguments. Use Python's standard library where you can.
 
 **5. Name the programs it needs** in `layer.toml`, as the command and its name in [nixpkgs](https://search.nixos.org/packages):
 
@@ -63,18 +75,21 @@ Always call tools through `khudi run meal-plan ...`. It finds the layer wherever
 **6. Check it like a stranger.**
 
 ```bash
-khudi layer check ./meal-plan    # names, tests, private data, paths, leftover TODOs
+khudi layer check ./meal-plan    # tests, private data, leftover TODOs, and every file others will get
 khudi layer add ./meal-plan      # use it for real, from this folder
 ```
+
+`check` knows what a password, an email, or one of their contacts looks like. It cannot know that "the blue house" is their mother's. Read every file it lists, and look for names, places, and stories.
 
 Then read `SKILL.md` as if you had never met this user. Better, give it to a fresh AI session with one real request and watch where it hesitates.
 
 ## Share it
 
-Publishing is public and hard to take back. Show the user exactly what will be visible, and continue only after a clear yes.
+Publishing is public and hard to take back. Show the user the file list from `khudi layer check`, and the name and email on their commits, and continue only after a clear yes.
 
 ```bash
-cd meal-plan && git init && git add -A && git commit -m "meal-plan 0.1.0"
+cd meal-plan && git init && git add . && git status   # read this list with the user
+git commit -m "meal-plan 0.1.0"
 gh repo create meal-plan --public --source=. --push
 gh repo edit --add-topic khudi-layer     # so `khudi layer find` can find it
 ```

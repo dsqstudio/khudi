@@ -20,7 +20,7 @@ from khudilib.mcp import PROMPTS, RESOURCES, TOOLS  # noqa: E402
 
 class TestMarketplaceAndFocus(unittest.TestCase):
     def test_mcp_tool_annotations_present(self) -> None:
-        expected_15 = [
+        expected = [
             "khudi_init",
             "khudi_hydrate",
             "khudi_append",
@@ -30,15 +30,15 @@ class TestMarketplaceAndFocus(unittest.TestCase):
             "khudi_brain_read",
             "khudi_open_loops",
             "khudi_dream",
+            "khudi_curate",
             "khudi_people_query",
             "khudi_people_record",
             "khudi_people_proof_stage",
             "khudi_people_privacy",
-            "khudi_doctor",
-            "khudi_layers",
         ]
-        self.assertEqual([t["name"] for t in TOOLS], expected_15)
-        self.assertEqual(len(TOOLS), 15)
+        self.assertEqual([t["name"] for t in TOOLS], expected)
+        core = [t for t in TOOLS if "people" not in t["name"] and "loops" not in t["name"]]
+        self.assertIn(f"offers {len(core)} tools for memory", (REPO_ROOT / "docs/07-under-the-hood.md").read_text(encoding="utf-8"))
         self.assertEqual(len(RESOURCES), 6)
         self.assertEqual(len(PROMPTS), 4)
 
@@ -48,8 +48,6 @@ class TestMarketplaceAndFocus(unittest.TestCase):
             "khudi_status",
             "khudi_brain_read",
             "khudi_people_query",
-            "khudi_doctor",
-            "khudi_layers",
         }
         for t in TOOLS:
             self.assertTrue(t.get("title"), msg=f"{t['name']} missing top-level title")
@@ -169,7 +167,7 @@ class TestMarketplaceAndFocus(unittest.TestCase):
             self.assertFalse((skills_dir / "khudi-people").exists())
 
             cfg_path = home / ".khudi" / "khudi.toml"
-            cfg_path.write_text(cfg_path.read_text(encoding="utf-8") + 'disabled_skills = ["delegate"]\n', encoding="utf-8")
+            cfg_path.write_text(cfg_path.read_text(encoding="utf-8").replace("disabled_skills = []", 'disabled_skills = ["delegate"]'), encoding="utf-8")
             custom = home / ".khudi/profiles/default/brain/skills/fitness-plan"
             custom.mkdir(parents=True)
             (custom / "SKILL.md").write_text("---\nname: fitness-plan\n---\nPersonal fitness skill.\n", encoding="utf-8")

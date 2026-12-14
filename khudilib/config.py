@@ -241,6 +241,14 @@ def layer_lines() -> list[str]:
     return [str(x).strip() for x in load_config().get("khudi", {}).get("layers") or [] if str(x).strip()]
 
 
+def short_path(path: Path | str) -> str:
+    """Write a path under the home folder as ~/..., so a setup file can move between computers."""
+    try:
+        return f"~/{Path(path).resolve().relative_to(Path.home().resolve()).as_posix()}"
+    except ValueError:
+        return str(path)
+
+
 def full_spec(spec: str) -> str:
     """Expand a folder written as ~/x or ./x, so it matches the path in khudi.lock. Other specs are unchanged."""
     return str(Path(spec).expanduser().resolve()) if spec.startswith(("~", ".", "/")) else spec.removesuffix(".git") if "://" not in spec and "@" not in spec else spec
@@ -249,6 +257,12 @@ def full_spec(spec: str) -> str:
 def enabled_layers() -> list[str]:
     """Layers named in khudi.toml: bundled names, owner/repo, git URLs, or folders."""
     return list(dict.fromkeys(full_spec(x) for x in layer_lines()))
+
+
+def brain_at(profile: str, written: str) -> Path:
+    """The brain folder a profile names, or the usual one if the file came from a computer with another home folder."""
+    named, usual = Path(written).expanduser().resolve(), (khudi_home() / "profiles" / profile / "brain").resolve()
+    return usual if usual.is_dir() and not named.is_dir() else named
 
 
 def save_profile_config(
@@ -267,12 +281,15 @@ def save_profile_config(
     if "layers" not in kh:
         values["layers"] = []
     update_config("khudi", **values)
+    # The usual places are not written down, and others are written from ~, so the file works on another computer.
+    usual = khudi_home() / "profiles" / profile / "brain"
+    db = db_path or brain_dir.parent / "khudi.sqlite"
     prof: dict[str, object] = {
-        "brain_dir": str(brain_dir),
-        "db_path": str(db_path or (brain_dir.parent / "khudi.sqlite")),
+        "brain_dir": None if brain_dir.resolve() == usual.resolve() else short_path(brain_dir),
+        "db_path": None if db.resolve() == brain_dir.resolve().parent / "khudi.sqlite" else short_path(db),
     }
-    if disabled_skills is not None:
-        prof["disabled_skills"] = list(disabled_skills)
+    if disabled_skills is not None or "disabled_skills" not in (load_config().get("profiles", {}).get(profile) or {}):
+        prof["disabled_skills"] = list(disabled_skills or ())
     return update_config(f"profiles.{profile}", **prof)
 
 
@@ -291,7 +308,9 @@ def resolve_paths(profile: str | None = None, dir_override: str | Path | None = 
     elif env_dir:
         brain_dir = Path(env_dir).expanduser().resolve()
     elif prof_cfg.get("brain_dir"):
-        brain_dir = Path(prof_cfg["brain_dir"]).expanduser().resolve()
+        brain_dir = brain_at(active, str(prof_cfg["brain_dir"]))
+        if brain_dir != Path(prof_cfg["brain_dir"]).expanduser().resolve():
+            prof_cfg = {k: v for k, v in prof_cfg.items() if k not in ("brain_dir", "db_path")}
     else:
         brain_dir = (khudi_home() / "profiles" / active / "brain").resolve()
 
@@ -299,6 +318,8 @@ def resolve_paths(profile: str | None = None, dir_override: str | Path | None = 
         # Never write an index file inside or beside an external --dir target; store in XDG data dir unless it matches the profile brain_dir
         if prof_cfg.get("brain_dir") and Path(prof_cfg["brain_dir"]).expanduser().resolve() == brain_dir and prof_cfg.get("db_path"):
             db_path = Path(prof_cfg["db_path"]).expanduser().resolve()
+        elif not prof_cfg.get("brain_dir") and brain_dir == (khudi_home() / "profiles" / active / "brain").resolve():
+            db_path = brain_dir.parent / "khudi.sqlite"
         else:
             xdg = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "khudi"
             h = hashlib.sha256(str(brain_dir).encode()).hexdigest()[:8]

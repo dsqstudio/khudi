@@ -127,6 +127,36 @@ class TestSetup(Isolated):
         )
         self.assertFalse(err, text)
 
+    def test_an_app_without_files_can_finish_a_dreaming_pass(self) -> None:
+        self.khudi("init")
+        ids = [remember(self.brain, w, c, topic="design")[0] for w, c in (("childish", "Keep pages calm."), ("shouting", "No emoji in emails."))]
+
+        def call(**args: object) -> tuple[str, bool]:
+            return handle_tool_call("khudi_curate", args, brain_dir=self.brain, db_path=self.home / "x", prof_cfg={})
+
+        self.assertFalse(call(action="index")[1])
+        self.assertFalse(call(action="playbook", topic="design", text="Calm, with character.", sources=ids)[1])
+        self.assertIn("Not found", call(action="playbook", topic="design", text="Made up.", sources=["2020-01-01-nope"])[0])
+        self.assertIn("Is this you?", call(action="principle", text="Calm that still has character.", sources=ids)[0])
+        self.assertNotIn("1. Calm", (self.brain / "WISDOM.md").read_text(encoding="utf-8"))
+        self.assertFalse(call(action="principle", text="Calm that still has character.", sources=ids, user_confirmed=True)[1])
+        self.assertFalse(call(action="dream_note", text="Read 2 entries.")[1])
+        self.assertIn("1. Calm that still has character.", (self.brain / "WISDOM.md").read_text(encoding="utf-8"))
+        self.khudi("lint")
+
+    def test_what_a_layer_makes_stays_private(self) -> None:
+        self.khudi("init")
+        d = new_layer("meal-plan", self.home)
+        add_layer(str(d))
+        (d / "tools/meal_plan.py").write_text("import os; print(os.environ['KHUDI_LAYER_DATA'])", encoding="utf-8")
+        where = self.khudi("run", "meal-plan").stdout.strip()
+        self.assertEqual(where, str(self.brain / "data/meal-plan"))
+        self.assertEqual(where, self.khudi("layer", "data", "meal-plan").stdout.strip())
+        self.assertTrue(Path(where).is_dir())
+        (d / "output").mkdir()
+        (d / "output/week.md").write_text("my week", encoding="utf-8")
+        self.assertTrue(any("not your results" in m for ok, m in check_layer(d, run_tests=False) if not ok))
+
     def test_rebuild_from_two_files_and_the_brain(self) -> None:
         repo = new_layer("meal-plan", self.home / "remote")
         self.git(repo, "init", "-q")
@@ -181,7 +211,7 @@ class TestLayerKit(Isolated):
         self.khudi("init")
         d = new_layer("meal-plan", self.home)
         results = check_layer(d)
-        self.assertEqual([m for ok, m in results if not ok and "TODO" not in m and "describes" not in m], [])
+        self.assertEqual([m for ok, m in results if not ok and not any(w in m for w in ("TODO", "describes", "YOUR-GITHUB-NAME"))], [])
         self.assertTrue(any("TODO" in m for ok, m in results if not ok))
         add_layer(str(d))
         (self.home / "notes.md").write_text("# One\ntwo words\n", encoding="utf-8")

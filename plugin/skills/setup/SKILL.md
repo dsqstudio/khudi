@@ -64,7 +64,8 @@ Turn one on with `khudi layer add <name>`. These are examples as much as feature
 
 ```bash
 khudi import --discover   # which apps have chats; reads no content
-khudi import --auto       # or --sources claude,cursor
+khudi import --auto                           # every app it finds
+khudi import --auto --sources claude,cursor   # only these
 ```
 
 Then use `khudi-distil` on `import-staging.md` in their brain folder. Show the five strongest findings and keep the ones they confirm.

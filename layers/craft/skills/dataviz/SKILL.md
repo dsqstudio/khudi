@@ -9,6 +9,8 @@ description: >-
 
 A local static web page is a **read-only instrument**. It reads small JSON or Markdown files produced by a deterministic exporter, never mutates state, and makes zero external network requests.
 
+The `hl-*` classes and `--px-*` colours below come from Khudi's own pages, in `khudilib/ui/theme/` of the Khudi source. A page of your own can load only its own files, so copy the styles you use next to it, or define the same names yourself. The rules hold either way.
+
 ## 1. Layout & Computed `hl-answer` Discipline
 
 1. **One section per recurring user question**, ordered by frequency of need.
@@ -32,12 +34,12 @@ A local static web page is a **read-only instrument**. It reads small JSON or Ma
 ## 4. Zero CDN, Theme Tokens & Contrast `>= 4.5:1`
 
 - **Zero external requests:** vendor all fonts, styles, and scripts locally with their licences (`SIL OFL`, `MIT`, etc.). Escape every rendered string cleanly.
-- **Theme tokens only:** bind all colours to CSS custom properties (`--px-ink`, `--px-mute`, `--px-card`, `--px-soft`, `--px-line`, `--px-pink`, `--px-pink-t`, `--px-ok`, `--px-bad`) so every built-in theme (dark `nocturnal`/`pixel`/`mint` and light `paper`) renders coherently.
+- **Theme tokens only:** bind all colours to CSS custom properties (`--px-ink`, `--px-mute`, `--px-card`, `--px-soft`, `--px-line`, `--px-pink`, `--px-pink-t`, `--px-ok`, `--px-bad`) so the page works in both a dark and a light theme.
 - **Contrast bar:** verify foreground-to-background contrast is **`>= 4.5:1`** (WCAG AA) for all body text, muted labels, status badges, and links across both dark and light themes.
 
 ## 5. Browser Verification Checklist (Playwright)
 
 Before declaring any Hub or static dashboard change done, run headless Playwright against the **real served view**:
 1. **Three viewports:** inspect `390px` (mobile), `820px` (tablet), and `1280px` (desktop), asserting `document.documentElement.scrollWidth <= document.documentElement.clientWidth` at every width.
-2. **2-theme open-`<details>` check:** switch between at least **2 themes** (one dark, one light, e.g. `nocturnal` and `paper`), expand `<details>` blocks (including `.hl-all` and `.hl-sub`), and re-check `scrollWidth <= clientWidth`, readable wrapping, and `>= 4.5:1` contrast with `<details>` open.
+2. **2-theme open-`<details>` check:** switch between a dark and a light theme, expand `<details>` blocks (including `.hl-all` and `.hl-sub`), and re-check `scrollWidth <= clientWidth`, readable wrapping, and `>= 4.5:1` contrast with `<details>` open.
 3. **Zero runtime errors or external calls:** assert `0` console errors, `0` uncaught page errors, `0` failed local asset requests, and `0` third-party network calls.

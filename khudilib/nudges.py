@@ -1,6 +1,7 @@
 """Autonomous Dreaming state/nudges, weekly backup, and cached upstream update nudges."""
 from __future__ import annotations
 
+import contextlib
 import datetime
 import json
 import os
@@ -32,6 +33,7 @@ def _default_dream_state() -> dict:
         "last_summary": "",
         "cutoffs": {},
         "handed_back": None,
+        "last_entry": None,
     }
 
 
@@ -64,6 +66,7 @@ def load_dream_state(state_path: Path | None = None, *, brain_dir: Path | None =
     out["last_summary"] = str(data.get("last_summary") or "")
     out["cutoffs"] = dict(data.get("cutoffs") or {}) if isinstance(data.get("cutoffs"), dict) else {}
     out["handed_back"] = data.get("handed_back")
+    out["last_entry"] = data.get("last_entry")
     return out
 
 
@@ -109,6 +112,11 @@ def mark_dream_done(
     else:
         cur_cutoffs["log"] = now.date().isoformat()
     state["cutoffs"] = cur_cutoffs
+    log = brain_dir / "log.md" if brain_dir else None
+    if log and log.is_file():
+        ids = [eid for eid, _, _ in parse_entries(log.read_text(encoding="utf-8", errors="replace")) if eid]
+        seen = [i for i in ids if i[:10] <= cur_cutoffs["log"]]
+        state["last_entry"] = seen[-1] if seen else None
     state["handed_back"] = None
     save_dream_state(state, state_path, brain_dir=brain_dir)
     return state
@@ -243,16 +251,16 @@ def dreaming_status(
 
     new_dates: list[str] = []
     if log_file.is_file():
-        log_txt = log_file.read_text(encoding="utf-8", errors="replace")
-        for eid, _, lines in parse_entries(log_txt):
-            if not eid or eid.startswith("2026-01-01-starter-"):
-                continue
+        found = [(eid, lines) for eid, _, lines in parse_entries(log_file.read_text(encoding="utf-8", errors="replace")) if eid]
+        ids = [eid for eid, _ in found]
+        seen_to = str(state.get("last_entry") or "")
+        after = ids.index(seen_to) + 1 if seen_to in ids else None  # the last pass read up to here, whatever the day
+        for place, (eid, lines) in enumerate(found):
             m = parse_meta(lines)
-            if m and m.get("status") == "superseded":
+            if eid.startswith("2026-01-01-starter-") or (m and m.get("status") == "superseded"):
                 continue
-            edate = eid[:10]
-            if last_dream is None or edate > last_dream:
-                new_dates.append(edate)
+            if place >= after if after is not None else (last_dream is None or eid[:10] > last_dream):
+                new_dates.append(eid[:10])
 
     new_entries = len(new_dates)
     days_since = 0
@@ -423,14 +431,13 @@ def backup_status(
         days_since = cfg_age_days
         if real_entries > 0:
             noun = "entry" if real_entries == 1 else "entries"
-            detail = f"no backup recorded yet, {real_entries} personal log {noun}"
+            detail = f"no backup yet, {real_entries} {noun} in the log"
         else:
-            detail = "no backup recorded yet"
+            detail = "no backup yet"
 
     message = (
-        f"[khudi] Backup reminder ({detail}) — gently remind the user that sync is not backup "
-        "and verify an encrypted rclone or tar snapshot + tested restore of ~/.khudi/ "
-        "(then `touch ~/.khudi/last-backup`)."
+        f"[khudi] Backup reminder ({detail}). Mention once, kindly: a weekly copy of ~/.khudi on another disk is worth having. "
+        "Offer to make one now, then run `touch ~/.khudi/last-backup`."
         if due
         else ""
     )
@@ -444,29 +451,62 @@ def backup_status(
     }
 
 
+SUGGESTED = "## Suggested principles"
+_EVERY_DAYS = {"setup": 1, "backup": 3, "update": 1, "suggestion": 6}
+
+
+def waiting_suggestion(brain_dir: Path) -> str:
+    """The oldest principle Dreaming suggested that the user has not answered, from `## Suggested principles` in dreams.md."""
+    f = brain_dir / "dreams.md"
+    text = f.read_text(encoding="utf-8", errors="replace") if f.is_file() else ""
+    m = re.search(rf"(?ms)^{SUGGESTED}[ \t]*$(.*?)(?=^## |\Z)", text)
+    return next((x[2:].strip() for x in (m.group(1).splitlines() if m else []) if x.startswith("- ")), "")
+
+
+def _not_lately(kind: str, brain_dir: Path) -> bool:
+    """True if this kind of notice has not been given to this brain for a while, and note that it is given now."""
+    path = khudi_home() / "notices.json"
+    try:
+        seen = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        seen = {}
+    key, now = f"{kind}:{brain_dir}", time.time()
+    if now - float(seen.get(key) or 0) < _EVERY_DAYS.get(kind, 0) * 86400:
+        return False
+    seen[key] = now
+    with contextlib.suppress(OSError):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(seen), encoding="utf-8")
+    return True
+
+
 def collect_nudges(
     brain_dir: Path,
     *,
     repo_root: Path | None = None,
     allow_network: bool = True,
+    sparing: bool = False,
 ) -> list[str]:
-    """Collect active pull-based Onboarding, Dreaming, Backup, and Update nudges for hydrated context."""
-    notes: list[str] = []
+    """Collect notices for the AI. With sparing=True, as the hook uses it, each kind returns only after some days."""
+    found: list[tuple[str, str]] = []
     upgraded = khudi_home() / "upgrade-note.txt"
     if upgraded.is_file():  # written once by the 0.7 upgrade, shown once
-        notes.append("[khudi] " + " ".join(upgraded.read_text(encoding="utf-8").split()))
+        found.append(("upgrade", "[khudi] " + " ".join(upgraded.read_text(encoding="utf-8").split())))
         upgraded.unlink(missing_ok=True)
-    ob = onboarding_status(brain_dir)
-    if ob.get("message"):
-        notes.append(ob["message"])
+    found.append(("setup", onboarding_status(brain_dir)["message"]))
     if brain_dir.is_dir():
-        dr = dreaming_status(brain_dir)
-        if dr.get("message"):
-            notes.append(dr["message"])
-        bk = backup_status(brain_dir)
-        if bk.get("message"):
-            notes.append(bk["message"])
-    up = cached_update_status(repo_root, allow_network=allow_network)
-    if up.get("message"):
-        notes.append(up["message"])
-    return notes
+        idea = waiting_suggestion(brain_dir)
+        if idea:
+            found.append(
+                (
+                    "suggestion",
+                    f"[khudi] A pattern is waiting for the user: {idea} At a calm moment, not mid-task, show it with its evidence and ask "
+                    "\"Is this you?\" If yes, add it to WISDOM.md. If not, log what is closer. Either way, take it off the list in dreams.md.",
+                )
+            )
+        found.append(("dreaming", dreaming_status(brain_dir)["message"]))
+        backup = backup_status(brain_dir)
+        if not sparing or backup["real_entries"] >= 5:  # not on the first day, when there is little to lose
+            found.append(("backup", backup["message"]))
+    found.append(("update", cached_update_status(repo_root, allow_network=allow_network)["message"]))
+    return [text for kind, text in found if text and (not sparing or _not_lately(kind, brain_dir))]

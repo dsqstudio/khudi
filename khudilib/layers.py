@@ -13,7 +13,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from .config import _parse_simple_toml, data_root, enabled_layers, full_spec, khudi_home, layer_lines, update_config
+from .config import _parse_simple_toml, data_root, enabled_layers, full_spec, khudi_home, layer_lines, short_path, update_config
 from .names import BUNDLED_LAYERS
 
 
@@ -55,7 +55,7 @@ def _save_manifest(entries: list[dict]) -> Path:
 
 def _set_enabled(spec: str, on: bool) -> None:
     now = [x for x in layer_lines() if full_spec(x) != spec]
-    update_config("khudi", layers=[*now, spec] if on else now)
+    update_config("khudi", layers=[*now, short_path(spec) if spec.startswith("/") else spec] if on else now)
 
 
 def bundled_dir(name: str) -> Path:
@@ -358,6 +358,9 @@ def add_layer(spec: str, brain_dir: Path | None = None, *, allow_override: bool 
             dangers = layer_dangers(dest)
             if dangers:
                 raise LayerError(f"layer '{slug}' was not added: {'; '.join(dangers)}")
+            if not _skills_in(layer_skill_root(dest)):
+                bare = " It looks like a bare git repository: add it as file://" + str(dest) if (dest / "HEAD").is_file() else ""
+                raise LayerError(f"there are no skills in {spec}. A layer needs skills/<name>/SKILL.md.{bare}")
             clashes = skill_clashes(dest, spec)
             if not allow_override and set(clashes) - set((known or {}).get("overrides") or ()):
                 raise LayerError(

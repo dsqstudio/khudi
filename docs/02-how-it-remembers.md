@@ -53,7 +53,7 @@ You are allowed to. Nothing in your log is ever rewritten. When you say somethin
 
 ## What never goes in
 
-Passwords, keys, and card or account numbers are refused before anything is written. When you learn from past chats, emails and phone numbers are removed too. If someone asks not to be in your notes, `khudi people forget` (in the `people` layer) removes them and makes sure nobody adds them back by accident.
+Khudi refuses the passwords, keys, and card or account numbers it recognises. It cannot recognise every secret, so do not tell it any. When you learn from past chats, emails and phone numbers are removed too. If someone asks not to be in your notes, `khudi people forget` (in the `people` layer) removes them and makes sure nobody adds them back by accident.
 
 Next: [how single corrections become understanding](03-dreaming.md).
 

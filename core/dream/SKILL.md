@@ -33,17 +33,35 @@ Khudi has no hidden background process. If the app can schedule tasks, offer onc
 **1. See what is new.** `khudi dream --status` shows the last pass and how many entries came after it. On a computer that receives entries from others, run `khudi merge-inbox` first. If you can also read recent conversations, use `khudi-distil` on them.
 
 **2. Tidy.**
-- Give every new active entry a place in `index.md`, by tag and by topic.
+- File every new active entry in `index.md`, by tag and by topic. `khudi dream --index` does it for you.
 - When two or more entries agree, or the user locked a rule, write one line in that topic's section of `playbooks.md`. Use the user's own topic words, at most 20 lines a topic, and end each line with its evidence: `(from: 2026-05-12-warm-pages, 2026-06-01-serif-titles)`.
 - When entries clash, find out which is true. Newer replaced older: mark it superseded. Both hold in different places: say where each applies. You cannot tell: leave both, and note it for the user.
 
-**3. Look sideways.** Link entries from different parts of life that share a root, in `index.md` under `## See also`, with one sentence on why they belong together. Ask what has gone quiet, and whether it was solved or given up on.
+**3. Look for corrections they had to make twice.** If the rule was already in the log, do not log it again. The memory failed to arrive, so find out why. Was the topic name wrong? Was the rule too vague to act on? Was it buried under others? Fix that. Success is not a longer log. Success is the user correcting their AI less.
 
-**4. Notice what wants to become a tool.** If the same chore shows up three times, or a topic has its own scripts, suggest making it a layer (`khudi-make-layer`).
+**4. Look sideways.** Link entries from different parts of life that share a root, in `index.md` under `## See also`, with one sentence on why they belong together. Ask what has gone quiet, and whether it was solved or given up on.
 
-**5. Suggest principles, never install them.** A Core Principle is something true across many topics, backed by at least two entries. `WISDOM.md` holds 15 at most, so sharpen an existing one before you add another. Argue against your own suggestion first: is it only true of work? Was it one bad day? Write what survives under `## Suggested principles` in `dreams.md`. **Only the user's yes moves it into `WISDOM.md`.**
+**5. Notice what wants to become a tool.** If the same chore shows up three times, or a topic has its own scripts, suggest making it a layer (`khudi-make-layer`).
 
-**6. Check and close.** Add a dated block to `dreams.md`: what you read, changed, skipped, and suggest. Run `khudi lint`. Then `khudi dream --mark-done --summary "..."`. If you could not finish, run `khudi dream --handback "<reason>"` instead. Then nothing is marked as covered, and the next pass picks it up.
+**6. Suggest principles, never install them.** A Core Principle is something true across many topics, backed by at least two entries. `WISDOM.md` holds 15 at most, so sharpen an existing one before you add another. Argue against your own suggestion first: is it only true of work? Was it one bad day? Write what survives as one `- ` line under `## Suggested principles` in `dreams.md`, with its evidence. A later session then shows it to the user. **Only the user's yes moves it into `WISDOM.md`.**
+
+**7. Check and close.** Add a dated block to `dreams.md`: what you read, changed, skipped, and suggest. Run `khudi lint`. Then `khudi dream --mark-done --summary "..."`. If you could not finish, run `khudi dream --handback "<reason>"` instead. Then nothing is marked as covered, and the next pass picks it up.
+
+### How the lines must look
+
+Khudi reads these files by their shape. A line in another shape is kept, but no AI ever sees it.
+
+| File | Line |
+|---|---|
+| `WISDOM.md` | `1. **Calm with character.** Quiet pages that still feel like someone made them. (from: 2026-05-12-warm-pages, 2026-06-01-serif-titles)` |
+| `playbooks.md` | `- Headings in a serif face. (from: 2026-06-01-serif-titles)` under `## design` |
+| `index.md`, by tag or topic | `- **writing**: 2026-05-12-warm-pages, 2026-06-01-serif-titles` |
+| `index.md`, under `## See also` | `- **Calm over clever**: 2026-05-12-warm-pages, 2026-06-03-no-emoji. Why: both turn down noise.` |
+| `dreams.md` | A heading `## 2026-06-07 · Sunday`, then what you read, changed, skipped, and suggest |
+
+### Once a month, test the memory
+
+Take ten real requests from the past month. Run `khudi hydrate` on each, and check whether the entry that mattered came back. Two or more misses mean something is wrong. Rename topics in the user's own words, or sharpen the entries that were missed.
 
 ## What to bring the user
 
@@ -53,7 +71,7 @@ Nightly passes are silent. Once a week, show **one** pattern, in their words, an
 >
 > **Is this you?**
 
-If yes, offer it as a principle. If no, ask what is closer, log their answer, and drop yours. If they say nothing, it waits. Interrupt outside this rhythm only when two active rules contradict each other and it changes what you would do today.
+If yes, add it to `WISDOM.md` and take it off the list in `dreams.md`. If no, ask what is closer, log their answer, and drop yours. If they say nothing, it waits. Interrupt outside this rhythm only when two active rules contradict each other and it changes what you would do today.
 
 ## What must always hold
 

@@ -53,7 +53,8 @@ khudi people room-add --name "Autumn Systems Meetup" --starts-at "2026-05-14" --
 
 # Wire edges, log touches & record proof artefacts
 khudi people edge-add --src self --dst "Maya Lin" --type knows --degree 1 --confidence confirmed --source "user-said"
-khudi people touch "Maya Lin" --channel coffee --summary "Discussed local-first tools" --next-step "Share repo link" --source "user-said"
+khudi people touch "Maya Lin" --channel coffee --direction two_way --summary "Discussed local-first tools" --next-step "Share repo link" --source "user-said"
+khudi people touch "Sam Reed" --channel linkedin --direction one_way --summary "Liked my post" --source "https://example.org/post"
 khudi people proof-add --title "Autumn Meetup stage photo" --evidence-ref "briefs/2026-05-14-meetup/photo.jpg" --kind screenshot --entity "Maya Lin" --source "user-said"
 khudi people proof-verify 1 --source "user-said"
 
@@ -79,6 +80,10 @@ khudi people forget "Person Name" --reason request
 # Atomic snapshot for safe Syncthing sync and the read-only Hub
 khudi people snapshot
 ```
+
+---
+
+**Warmth** runs from 0 to 3: 0 cold, 1 met once, 2 warm, 3 close. Only a two-way exchange raises it, so a like, a view, or an email nobody answered is `--direction one_way`. That is also what you get if you leave the option out.
 
 ---
 
@@ -138,5 +143,5 @@ Deletion on request must be complete and irreversible:
 ## 7. `khudi people snapshot` for Syncthing & Bounded Coverage Checkpoints
 
 - **Never sync live SQLite files:** keep `people.sqlite`, `people.sqlite-wal`, `people.sqlite-shm`, and `people.write.lock` in `.stignore` so concurrent writes across machines never corrupt WAL state.
-- **Atomic snapshot for Syncthing and the Hub:** run `khudi people snapshot`. It uses SQLite's online `.backup()` API to write `snapshots/people-latest.sqlite.tmp`, validates integrity with `PRAGMA quick_check`, and atomically renames it to `snapshots/people-latest.sqlite`. Syncthing and the the read-only Hub (`khudi ui` -> `/people/`, `/social/`) read snapshots safely without taking locks.
+- **Atomic snapshot for Syncthing and the Hub:** run `khudi people snapshot`. It uses SQLite's online `.backup()` API to write `snapshots/people-latest.sqlite.tmp`, validates integrity with `PRAGMA quick_check`, and atomically renames it to `snapshots/people-latest.sqlite`. Syncthing and the read-only Hub (`khudi ui` -> `/people/`, `/social/`) read snapshots safely without taking locks.
 - **Bounded coverage checkpoints:** track `complete_through` per source lane (inbox window, event platform feed, public reactions scrolled to end). **Unknown is not zero:** an unchecked lane, truncated list, or failed fetch must be labelled `unknown (coverage incomplete)`, never reported as `0` activity.

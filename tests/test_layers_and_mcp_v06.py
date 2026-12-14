@@ -325,7 +325,7 @@ class TestLayersAndMCPv06(unittest.TestCase):
                 else:
                     os.environ["KHUDI_HOME"] = prev_kh
 
-    def test_mcp_v061_15_tools_resources_prompts_and_error_recovery(self) -> None:
+    def test_mcp_tools_resources_prompts_and_error_recovery(self) -> None:
         with tempfile.TemporaryDirectory(prefix="khudi-mcp15-") as tmp:
             t = Path(tmp)
             prev_kh = os.environ.get("KHUDI_HOME")
@@ -450,13 +450,10 @@ class TestLayersAndMCPv06(unittest.TestCase):
                 fgt = json.loads(call("khudi_people_privacy", {"action": "forget", "target": "Maya Lin"})["content"][0]["text"])
                 self.assertEqual(fgt["forgotten"], "Maya Lin")
 
-                # 8. khudi_doctor (offline) + khudi_layers
-                doc_res = call("khudi_doctor", {})
-                self.assertFalse(doc_res["isError"])
-                self.assertIn("SQLite FTS5", doc_res["content"][0]["text"])
-                lay_res = call("khudi_layers", {})
-                self.assertFalse(lay_res["isError"])
-                self.assertIn("active skills:", lay_res["content"][0]["text"])
+                # 8. status, with the full checks
+                full = call("khudi_status", {"full": True})["content"][0]["text"]
+                self.assertIn("SQLite FTS5", full)
+                self.assertIn("active skills:", full)
 
                 # 9. Resources list/read
                 rlist = rpc({"jsonrpc": "2.0", "id": 10, "method": "resources/list"})["result"]["resources"]

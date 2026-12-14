@@ -9,6 +9,15 @@
   "homepage": "https://dsqstudio.github.io/khudi/",
   "repository": "https://github.com/dsqstudio/khudi",
   "license": "MPL-2.0",
+  "keywords": [
+    "memory",
+    "personalisation",
+    "preferences",
+    "skills",
+    "layers",
+    "local-first",
+    "mcp"
+  ],
   "logo": "./assets/khudi-icon.png",
   "skills": [
     "./plugin/skills/setup",

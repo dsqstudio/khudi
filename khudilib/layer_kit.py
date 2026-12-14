@@ -19,6 +19,17 @@ from .wisdoms import check_leaks_tree
 TOOL_SUFFIXES = {".py", ".sh"}
 
 
+def data_dir(identifier: str, brain_dir: Path, *, create: bool = True) -> Path:
+    """Where a layer keeps what it makes for this user: in their brain, so it is private, backed up, and never shared."""
+    layer = resolve_layer(identifier)
+    if layer is None:
+        raise LayerError(f"layer not installed: {identifier}. See `khudi layer list`")
+    folder = brain_dir / "data" / str(layer["slug"])
+    if create:
+        folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
 def _tools(layer_dir: Path) -> dict[str, Path]:
     folder = layer_dir / "tools"
     files = sorted(folder.iterdir()) if folder.is_dir() else []
@@ -78,12 +89,25 @@ def _frontmatter(skill_md: Path) -> dict[str, str]:
     return {m.group(1): m.group(2).strip().strip("\"'") for m in re.finditer(r"^(\w+):[ \t]*(\S.*)$", flat, re.M)}
 
 
-def check_layer(layer_dir: Path, *, run_tests: bool = True) -> list[tuple[bool, str]]:
+_ADDRESS = re.compile(r"\b\d{1,5}[A-Za-z]? (?:[A-Z][\w'-]+ ){1,3}(?:Street|St|Road|Rd|Avenue|Ave|Drive|Dr|Lane|Ln|Place|Pl|Court|Ct|Crescent|Cres|Terrace|Tce|Way|Close)\b")
+
+
+def files_to_share(layer_dir: Path) -> list[str]:
+    """What others would receive: every file git would publish, or every file if this is not a repository yet."""
+    rc = subprocess.run(["git", "-C", str(layer_dir), "ls-files", "-co", "--exclude-standard"], capture_output=True, text=True)
+    if rc.returncode == 0 and rc.stdout.strip():
+        return sorted(rc.stdout.split("\n")[:-1])
+    skip = {"__pycache__", ".git", ".venv", "node_modules"}
+    return sorted(str(f.relative_to(layer_dir)) for f in layer_dir.rglob("*") if f.is_file() and not skip & set(f.parts))
+
+
+def check_layer(layer_dir: Path, *, run_tests: bool = True, known_names: list[str] | None = None) -> list[tuple[bool, str]]:
     """Check that a stranger could install, trust, and use this layer. Returns [(passed, message)]."""
     d = layer_dir.expanduser().resolve()
     if not d.is_dir():
         raise LayerError(f"not a folder: {d}")
     out: list[tuple[bool, str]] = []
+    known_names = known_names or []
 
     meta = parse_layer_toml(d)
     has_toml = (d / "layer.toml").is_file() or (d / "pack.toml").is_file()
@@ -97,15 +121,22 @@ def check_layer(layer_dir: Path, *, run_tests: bool = True) -> list[tuple[bool, 
         ok = fm.get("name") == s.parent.name and len(fm.get("description", "")) >= 20
         out.append((ok, f"skill '{s.parent.name}' has a matching name and a description that says when to use it"))
 
-    text_files = [f for f in d.rglob("*") if f.is_file() and ".git" not in f.parts and f.suffix in {".md", ".py", ".sh", ".toml"}]
+    text_files = [f for f in d.rglob("*") if f.is_file() and ".git" not in f.parts and not {".venv", "node_modules"} & set(f.parts) and f.suffix in {".md", ".py", ".sh", ".toml", ".txt", ".csv", ".json", ".html", ".js"}]
     bodies = {f: f.read_text(encoding="utf-8", errors="replace") for f in text_files}
     todo = [str(f.relative_to(d)) for f, t in bodies.items() if "TODO" in t]
     out.append((not todo, "no TODO left" + (f": {', '.join(todo)}" if todo else "")))
+    made = [x for x in ("data", "output", "outputs", "results") if (d / x).is_dir() and any((d / x).iterdir())]
+    out.append((not made, "holds the method, not your results" + (f": move {', '.join(made)} to the folder `khudi layer data {meta['name']}` prints" if made else "")))
     fixed = [str(f.relative_to(d)) for f, t in bodies.items() if re.search(r"/home/\w|/Users/\w|\.khudi/layers/", t)]
     out.append((not fixed, "no path that exists only on one machine" + (f": {', '.join(fixed)} (use `khudi run`)" if fixed else "")))
 
     leaks = check_leaks_tree(d)
-    out.append((not leaks, "no secrets or personal contacts" + "".join(f"\n      {x}" for x in leaks[:5])))
+    for f, t in bodies.items():
+        leaks += [f"{f.relative_to(d)}: street address '{m.group(0)}'" for m in _ADDRESS.finditer(t)]
+        leaks += [f"{f.relative_to(d)}: '{n}' is one of your contacts" for n in known_names if re.search(rf"\b{re.escape(n)}\b", t)]
+    out.append((not leaks, "no passwords, emails, phone numbers, street addresses, or contacts of yours" + "".join(f"\n      {x}" for x in leaks[:8])))
+    blanks = [str(f.relative_to(d)) for f, t in bodies.items() if "YOUR-GITHUB-NAME" in t]
+    out.append((not blanks, "install line has a real name" + (f": replace YOUR-GITHUB-NAME in {', '.join(blanks)}" if blanks else "")))
     dangers = layer_dangers(d)
     out.append((not dangers, "it stays inside its own folder" + "".join(f"\n      {x}" for x in dangers)))
     clashes = skill_clashes(d, str(d))

@@ -5,6 +5,7 @@ import argparse
 import contextlib
 import io
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -13,6 +14,7 @@ from pathlib import Path
 from . import __version__
 from .append import KINDS, AppendError, append_entry, merge_inboxes, remember
 from .people import (
+    contact_names,
     hide_blocked,
     people_problem,
     PeopleError,
@@ -40,10 +42,11 @@ from .people import (
 )
 from .config import ConfigError, config_path, data_root, enabled_layers, resolve_paths, save_profile_config
 from .core import STARTER_PREFIX, build_core, core_digest, topic_text
+from .curate import curate
 from .doctor import run_doctor
 from .harnesses import sync_skills_to_harnesses
 from .importer import discover_local_histories, import_discovered_histories, import_history
-from .layer_kit import check_layer, find_layers, new_layer, run_command
+from .layer_kit import check_layer, data_dir, files_to_share, find_layers, new_layer, run_command
 from .layers import (
     LayerError,
     add_layer,
@@ -231,6 +234,7 @@ def cmd_remember(args: argparse.Namespace) -> int:
             supersedes=args.supersedes,
             dry_run=args.dry_run,
             inbox=args.inbox,
+            money=args.money,
         )
     except AppendError as e:
         print(f"refused: {e}", file=sys.stderr)
@@ -244,12 +248,12 @@ def cmd_remember(args: argparse.Namespace) -> int:
 
 
 def cmd_run(args: argparse.Namespace) -> int:
-    try:
-        cmd = run_command(args.layer, args.args)
-    except LayerError as e:
-        print(f"error: {e}", file=sys.stderr)
-        return 2
-    return subprocess.run(cmd).returncode
+    _, brain_dir, _, _ = resolve_paths(None, None)
+    cmd = run_command(args.layer, args.args)
+    env = dict(os.environ)
+    if brain_dir.is_dir():
+        env["KHUDI_LAYER_DATA"] = str(data_dir(args.layer, brain_dir))
+    return subprocess.run(cmd, env=env).returncode
 
 
 def cmd_append(args: argparse.Namespace) -> int:
@@ -470,7 +474,7 @@ def cmd_hook(args: argparse.Namespace) -> int:
             hide_blocked(brain_dir, core) if send_core else "",
             hide_blocked(brain_dir, format_context(hits, query=raw_prompt[:120], scope=scope)) if hits else "",
             people_problem(brain_dir) if send_core else "",
-            "\n".join(collect_nudges(brain_dir, allow_network=not args.offline)) if send_core else "",
+            "\n".join(collect_nudges(brain_dir, allow_network=not args.offline, sparing=True)) if send_core else "",
         ],
         args.json,
     )
@@ -497,7 +501,7 @@ def cmd_import(args: argparse.Namespace) -> int:
         return 0
 
     out = Path(args.out).expanduser() if args.out else (brain_dir / "import-staging.md")
-    if args.auto:
+    if args.auto or args.sources:
         srcs = [s.strip() for s in args.sources.split(",") if s.strip()] if args.sources else None
         stats = import_discovered_histories(out, sources=srcs)
         print(f"imported into {out} (sources: {', '.join(stats['sources']) or 'none'})")
@@ -528,7 +532,11 @@ def cmd_ui(args: argparse.Namespace) -> int:
     if not brain_dir.is_dir():
         print(f"error: brain directory does not exist: {brain_dir} (run `khudi init` first)", file=sys.stderr)
         return 1
-    return serve_ui(brain_dir, prof_cfg, host=args.host, port=args.port)
+    try:
+        return serve_ui(brain_dir, prof_cfg, host=args.host, port=args.port)
+    except OSError as e:
+        print(f"error: cannot use port {args.port} ({e.strerror or e}). Khudi may already be open there, or try --port {args.port + 1}", file=sys.stderr)
+        return 1
 
 
 def cmd_doctor(args: argparse.Namespace) -> int:
@@ -622,12 +630,27 @@ def cmd_layer(args: argparse.Namespace) -> int:
             print(f"  khudi layer add {dest}")
             return 0
 
+        if subcmd == "data":
+            if not brain_dir.is_dir():
+                raise LayerError("no brain yet, run `khudi init` first")
+            print(data_dir(args.spec, brain_dir))
+            return 0
+
         if subcmd == "check":
             results_ok = True
-            for ok, msg in check_layer(Path(args.path), run_tests=not args.no_tests):
+            folder = Path(args.path).expanduser().resolve()
+            for ok, msg in check_layer(folder, run_tests=not args.no_tests, known_names=contact_names(brain_dir)):
                 print(f"[{'ok' if ok else 'fix'}] {msg}")
                 results_ok = results_ok and ok
-            print("ready to share" if results_ok else "not ready to share yet")
+            print("\nEveryone you share it with gets these files:")
+            for f in files_to_share(folder):
+                print(f"  {f}")
+            who = subprocess.run(["git", "-C", str(folder), "config", "user.name"], capture_output=True, text=True).stdout.strip()
+            mail = subprocess.run(["git", "-C", str(folder), "config", "user.email"], capture_output=True, text=True).stdout.strip()
+            if who or mail:
+                print(f"and the name on your commits: {who} <{mail}>")
+            print("\nKhudi cannot know every private detail. Read the files for names, places, and stories before you publish.")
+            print("The checks pass." if results_ok else "Not ready to share yet.")
             return 0 if results_ok else 1
 
         if subcmd == "find":
@@ -666,7 +689,12 @@ def cmd_layer(args: argparse.Namespace) -> int:
 def cmd_dream(args: argparse.Namespace) -> int:
     _, brain_dir, _, _ = resolve_paths(getattr(args, "profile", None), getattr(args, "dir", None))
     try:
+        if args.index:
+            print(curate(brain_dir, "index"))
+            return 0
         if args.mark_done:
+            for w in run_lint(brain_dir, read_only=True)[0] if (brain_dir / "log.md").is_file() else []:
+                print(f"WARN khudi: {w}", file=sys.stderr)
             state = mark_dream_done(cutoff=args.cutoff, summary=args.summary, brain_dir=brain_dir)
             if args.json:
                 print(json.dumps(state, indent=2, sort_keys=True))
@@ -713,7 +741,7 @@ def cmd_dream(args: argparse.Namespace) -> int:
             else:
                 print("  handed_back:  none")
         return 0
-    except ValueError as e:
+    except (ValueError, AppendError, FileNotFoundError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
 
@@ -929,7 +957,7 @@ def cmd_people(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="khudi", description="Khudi — sovereign, Markdown-first personal memory & skill system")
+    p = argparse.ArgumentParser(prog="khudi", description="Khudi: your AI learns how you like things done, in your own words. Start with `khudi init`.")
     p.add_argument("--version", action="version", version=f"khudi {__version__}")
     sub = p.add_subparsers(dest="cmd", required=True)
 
@@ -937,7 +965,7 @@ def build_parser() -> argparse.ArgumentParser:
         sp.add_argument("--profile", help="Profile name (default: active profile in khudi.toml)")
         sp.add_argument("--dir", help="Explicit brain/wisdoms directory override")
 
-    sp_init = sub.add_parser("init", help="Initialize a profile brain/ from stubs and project skills, rules, and hooks")
+    sp_init = sub.add_parser("init", help="Create your memory and connect your AI apps")
     add_common(sp_init)
     sp_init.add_argument("--all-harnesses", action="store_true", help="Create skill/rule links for all 8 supported harnesses")
     sp_init.add_argument("--no-hooks", action="store_true", help="Skip always-on rules and Claude Code hook installation")
@@ -955,6 +983,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp_rem.add_argument("--read", default="", help="Your interpretation, stored apart from their words")
     sp_rem.add_argument("--scope", default="global", help="Limit it to one project, for example repo/my-app")
     sp_rem.add_argument("--supersedes", default="", metavar="ID", help="Entry this replaces")
+    sp_rem.add_argument("--money", default="", metavar="WHY", help="Allow an amount of money in this entry, and say why it matters")
     sp_rem.add_argument("--by", default="agent", help="Who is writing this")
     sp_rem.add_argument("--source", default="chat", help="Where it was said")
     sp_rem.add_argument("--inbox", help="Write to inbox-<host>.md, for a second computer")
@@ -973,13 +1002,13 @@ def build_parser() -> argparse.ArgumentParser:
     st_add.add_argument("names", nargs="+")
     sp_st.set_defaults(func=cmd_starters)
 
-    sp_sync = sub.add_parser("sync", help="Refresh skill links, always-on rules, and hooks without touching brain/")
+    sp_sync = sub.add_parser("sync", help="Make every AI app match khudi.toml")
     add_common(sp_sync)
     sp_sync.add_argument("--all-harnesses", action="store_true", help="Create skill/rule links for all 8 supported harnesses")
     sp_sync.add_argument("--no-hooks", action="store_true", help="Skip always-on rules and Claude Code hook installation")
     sp_sync.set_defaults(func=cmd_sync)
 
-    sp_app = sub.add_parser("append", help="Atomically append one Two-Voice entry to log.md under flock")
+    sp_app = sub.add_parser("append", help="Add a full log entry from a file. For everyday use, see remember")
     add_common(sp_app)
     sp_app.add_argument("--file", help="Markdown file containing the entry (default: stdin)")
     sp_app.add_argument("--dry-run", action="store_true", help="Validate without writing")
@@ -987,13 +1016,13 @@ def build_parser() -> argparse.ArgumentParser:
     sp_app.add_argument("--allow-unlabelled-read", action="store_true", help="Skip strict **Read:** interpretation check")
     sp_app.set_defaults(func=cmd_append)
 
-    sp_mi = sub.add_parser("merge-inbox", help="Safely merge multi-host inbox-*.md entries into log.md")
+    sp_mi = sub.add_parser("merge-inbox", help="Bring in entries written on your other computers")
     add_common(sp_mi)
     sp_mi.add_argument("--check", action="store_true", help="Dry run: report what would merge without changing files")
     sp_mi.add_argument("--json", action="store_true", help="Output structured JSON")
     sp_mi.set_defaults(func=cmd_merge_inbox)
 
-    sp_lint = sub.add_parser("lint", help="Validate wisdoms entries, citations, caps, baseline, and optional leak scan")
+    sp_lint = sub.add_parser("lint", help="Check that your memory files are consistent")
     add_common(sp_lint)
     sp_lint.add_argument("--leak-check", action="store_true", help="Scan for accidental emails, phone numbers, PANs, or secrets")
     sp_lint.add_argument("--leaks-only", action="store_true", help="Scan any layer or folder tree for secrets/contacts without requiring log.md")
@@ -1005,7 +1034,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp_lint.add_argument("--by", help="Reviewer name for --accept-line")
     sp_lint.set_defaults(func=cmd_lint)
 
-    sp_hyd = sub.add_parser("hydrate", help="Print Core Principles, standing rules, and matching memory for a topic")
+    sp_hyd = sub.add_parser("hydrate", help="Show what your AI is given before it answers")
     add_common(sp_hyd)
     sp_hyd.add_argument("query", nargs="+", help="Search query or question")
     sp_hyd.add_argument("--task", help="Task type boost (e.g. drafting-comms)")
@@ -1019,7 +1048,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp_hyd.add_argument("--offline", action="store_true", help="Do not fetch upstream updates on expired cache")
     sp_hyd.set_defaults(func=cmd_hydrate)
 
-    sp_hook = sub.add_parser("hook", help="SessionStart and UserPromptSubmit hook: core memory once per session, then matching memory per prompt")
+    sp_hook = sub.add_parser("hook", help="Used by Claude Code")
     add_common(sp_hook)
     sp_hook.add_argument("query", nargs="*", help="Optional prompt text (otherwise read from stdin / JSON prompt)")
     sp_hook.add_argument("--scope", help="Workspace scope override")
@@ -1029,11 +1058,11 @@ def build_parser() -> argparse.ArgumentParser:
     sp_hook.add_argument("--offline", action="store_true", help="Do not fetch upstream updates on expired cache")
     sp_hook.set_defaults(func=cmd_hook)
 
-    sp_mcp = sub.add_parser("mcp", help="Run stdio JSON-RPC MCP server (15 tools, resources, and prompts)")
+    sp_mcp = sub.add_parser("mcp", help="Used by apps that speak MCP")
     add_common(sp_mcp)
     sp_mcp.set_defaults(func=cmd_mcp)
 
-    sp_imp = sub.add_parser("import", help="Discover or import local transcripts, JSON exports, or Markdown notes to staging")
+    sp_imp = sub.add_parser("import", help="Learn from past chats, after asking you")
     add_common(sp_imp)
     sp_imp.add_argument("path", nargs="?", help="Path to conversations.json, .jsonl, .txt, or Markdown folder")
     sp_imp.add_argument("--discover", action="store_true", help="List available local harness transcripts (metadata only)")
@@ -1043,17 +1072,17 @@ def build_parser() -> argparse.ArgumentParser:
     sp_imp.add_argument("--out", help="Output staging file (default: <brain>/import-staging.md)")
     sp_imp.set_defaults(func=cmd_import)
 
-    sp_ui = sub.add_parser("ui", help="Serve the local Two-Voice Wisdoms Hub UI (read-only)")
+    sp_ui = sub.add_parser("ui", help="See your memory in the browser")
     add_common(sp_ui)
     sp_ui.add_argument("--host", default="127.0.0.1", help="Bind address (default: 127.0.0.1)")
     sp_ui.add_argument("--port", type=int, default=8420, help="Port (default: 8420)")
     sp_ui.set_defaults(func=cmd_ui)
 
-    sp_doc = sub.add_parser("doctor", help="Check Python, SQLite FTS5, harnesses, brain/ health, lint, and backups")
+    sp_doc = sub.add_parser("doctor", help="Check that everything is connected")
     add_common(sp_doc)
     sp_doc.set_defaults(func=cmd_doctor)
 
-    sp_upd = sub.add_parser("update", help="Check for Khudi Shared updates (ask user before --apply; never touches brain/)")
+    sp_upd = sub.add_parser("update", help="Check for a new version")
     add_common(sp_upd)
     sp_upd.add_argument("--check", action="store_true", help="Check only and report incoming commits (default)")
     sp_upd.add_argument("--apply", action="store_true", help="Fast-forward repo files and re-sync skills (never touches brain/)")
@@ -1123,7 +1152,7 @@ def build_parser() -> argparse.ArgumentParser:
     c_touch.add_argument("--channel", required=True)
     c_touch.add_argument("--summary", required=True)
     c_touch.add_argument("--source", required=True)
-    c_touch.add_argument("--direction", choices=("one_way", "two_way"), default="two_way")
+    c_touch.add_argument("--direction", choices=("one_way", "two_way"), default="one_way", help="two_way only if they answered or you met. It raises warmth")
     c_touch.add_argument("--at", default=None)
     c_touch.add_argument("--next-step", default="")
 
@@ -1259,6 +1288,10 @@ def build_parser() -> argparse.ArgumentParser:
     l_new.add_argument("name", help="Lowercase name, for example meal-plan")
     l_new.add_argument("--into", default=".", help="Folder to make it in (default: here)")
 
+    l_data = lay_sub.add_parser("data", help="Print the private folder where a layer keeps what it makes for you")
+    add_layer_common(l_data)
+    l_data.add_argument("spec", help="Layer name")
+
     l_chk = lay_sub.add_parser("check", help="Check that a layer is safe and ready to share")
     add_layer_common(l_chk)
     l_chk.add_argument("path", nargs="?", default=".", help="Layer folder (default: here)")
@@ -1270,12 +1303,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     sp_lay.set_defaults(func=cmd_layer)
 
-    sp_drm = sub.add_parser("dream", help="Inspect or record per-profile autonomous Dreaming state")
+    sp_drm = sub.add_parser("dream", help="When your AI last looked for patterns")
     add_common(sp_drm)
     drm_grp = sp_drm.add_mutually_exclusive_group()
     drm_grp.add_argument("--status", action="store_true", help="Show Dreaming state, cutoffs, and any handback")
     drm_grp.add_argument("--mark-done", action="store_true", help="Mark Dreaming pass complete and advance cutoffs")
     drm_grp.add_argument("--handback", metavar="REASON", help="Record failed/blocked run without advancing cutoffs")
+    drm_grp.add_argument("--index", action="store_true", help="File every new log entry in index.md, by tag and topic")
     sp_drm.add_argument("--cutoff", default=None, help="Explicit cutoff timestamp or YYYY-MM-DD for --mark-done")
     sp_drm.add_argument("--summary", default="", help="Brief summary for --mark-done")
     sp_drm.add_argument("--json", action="store_true", help="Output structured JSON")

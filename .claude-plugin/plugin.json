@@ -10,11 +10,12 @@
   "repository": "https://github.com/dsqstudio/khudi",
   "license": "MPL-2.0",
   "keywords": [
-    "khudi",
     "memory",
-    "wisdoms",
-    "codex",
-    "consensus",
+    "personalisation",
+    "preferences",
+    "skills",
+    "layers",
+    "local-first",
     "mcp"
   ],
   "skills": [

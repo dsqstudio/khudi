@@ -55,6 +55,8 @@ Read **only** the real human user's direct messages alongside the real workspace
 
 ## Write down what you skipped
 
+**Write down where you stopped.** For each conversation, note the last message you read, so the next pass starts there. List what you could not open. Unread is not the same as empty. If you only sampled, say so.
+
 So that nobody reads the same thing twice, list what you passed over, in four groups:
 - **Skipped (too thin):** brief acks (`"ok"`, `"thanks"`), casual small talk, or vague taps with no generalisable rule.
 - **Skipped (one-off):** single-errand logistics, ephemeral lookups, or one-time booking/date tweaks.

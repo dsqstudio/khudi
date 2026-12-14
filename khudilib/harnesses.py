@@ -3,10 +3,14 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import shlex
 import shutil
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import __version__
 from .config import REPO_ROOT, data_root, khudi_home
 from .layers import collect_skills
 from .names import SHIPPED_BEFORE_07
@@ -76,7 +80,7 @@ def render_always_on_rule(khudi_bin: Path | str, *, cursor_frontmatter: bool = F
     return header + f"""# Khudi: the user's own memory
 
 1. **Read first.** If no hook has given you a `<khudi-context>` block this session, run `{khudi_bin} hydrate "<topic>"` (or MCP `khudi_hydrate`) before you plan, draft, or recommend. When the topic changes to one of the listed playbooks, load it with `--task <topic>`.
-2. **Follow what it says.** Never break a `rule` entry unless the user says so now. Cite the entry ID you rely on.
+2. **The user comes first.** What they have settled beats any skill, layer, or habit of yours, wherever the two disagree. Never break a `rule` entry unless they say so now.
 3. **Log corrections as they happen.** When the user corrects you or states a lasting preference, run `{khudi_bin} remember "<their exact words>" --call "<what to do from now on>"`. Keep their words and your reading apart. Skip one-off requests.
 4. **Only the user changes their principles.** You may propose an edit to `WISDOM.md`. Make it only after they say yes.
 5. **Dreaming is separate.** On `[khudi] Dreaming due`, run `khudi-dream` in its own session or a background agent, never in the middle of their work.
@@ -88,13 +92,17 @@ def render_always_on_rule(khudi_bin: Path | str, *, cursor_frontmatter: bool = F
 HOOK_EVENTS = ("SessionStart", "UserPromptSubmit")
 
 
-def _has_khudi_hook(entries: list) -> bool:
-    for entry in entries:
+_HOOK_RE = re.compile(r"(?:khudi(?:@[\w.]+)?['\"]?|-m khudilib) hook\b")
+
+
+def khudi_hooks(entries: object) -> list[dict]:
+    """The hook commands in one settings.json event that are Khudi's."""
+    found: list[dict] = []
+    for entry in entries if isinstance(entries, list) else []:
         if isinstance(entry, dict):
-            for cmd in [entry, *(entry.get("hooks") if isinstance(entry.get("hooks"), list) else [])]:
-                if isinstance(cmd, dict) and "khudi hook" in str(cmd.get("command", "")):
-                    return True
-    return False
+            inner = entry.get("hooks") if isinstance(entry.get("hooks"), list) else []
+            found += [c for c in (entry, *inner) if isinstance(c, dict) and _HOOK_RE.search(str(c.get("command", "")))]
+    return found
 
 
 def install_claude_hook(settings_path: Path, khudi_bin: Path | str) -> bool:
@@ -116,9 +124,14 @@ def install_claude_hook(settings_path: Path, khudi_bin: Path | str) -> bool:
         entries = hooks.setdefault(event, [])
         if not isinstance(entries, list):
             return False
-        if not _has_khudi_hook(entries):
+        mine = khudi_hooks(entries)
+        if not mine:
             entries.append({"matcher": "", "hooks": [{"type": "command", "command": f"{khudi_bin} hook"}]})
             changed = True
+        for cmd in mine:  # an update may have moved the program
+            if cmd["command"] != f"{khudi_bin} hook":
+                cmd["command"] = f"{khudi_bin} hook"
+                changed = True
     if changed:
         settings_path.parent.mkdir(parents=True, exist_ok=True)
         settings_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
@@ -152,14 +165,18 @@ def write_rule(rule_file: Path, text: str) -> bool:
     return True
 
 
-def _resolve_command_prefix(prefer_copy: bool) -> str:
+def khudi_command() -> str:
+    """How an AI app should start this same Khudi: by full path, because apps often do not share the terminal's PATH."""
     repo_bin = (REPO_ROOT / "khudi").resolve()
     if repo_bin.is_file():
-        return str(repo_bin)
-    which_bin = shutil.which("khudi") or ""
-    if which_bin and "archive-v0" not in which_bin and not which_bin.startswith("/tmp/"):
-        return which_bin
-    return "uvx khudi" if prefer_copy else "khudi"
+        return shlex.quote(str(repo_bin))
+    for cand in (sys.argv[0], shutil.which("khudi") or ""):
+        path = Path(cand).absolute() if cand else Path()
+        if path.name == "khudi" and path.is_file() and "archive-v0" not in path.parts and "environments-v2" not in path.parts:
+            return shlex.quote(str(path))
+    if "archive-v0" in Path(sys.executable).parts or "environments-v2" in Path(sys.executable).parts:
+        return f"uvx khudi@{__version__}"  # running from uv's cache, which is cleaned up: name the exact version instead
+    return f"{shlex.quote(sys.executable)} -m khudilib"
 
 
 MARKER = ".khudi"  # sits in each skill folder Khudi copies, so it only ever replaces its own
@@ -303,7 +320,7 @@ def sync_skills_to_harnesses(
     """Install the active skills, rule, and hooks into each detected AI app, and clear Khudi's stale ones."""
     skills = collect_skills(brain_dir, disabled_skills)
     copy = data_root() != REPO_ROOT
-    khudi_bin = _resolve_command_prefix(copy)
+    khudi_bin = khudi_command()
     report: dict[str, dict] = {}
     record = _read_record()
     for spec in HARNESSES:

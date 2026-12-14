@@ -18,7 +18,7 @@ class AppendError(Exception):
 _EXTRA_SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("PEM/private key", re.compile(r"-----BEGIN [A-Z ]*(PRIVATE KEY|CERTIFICATE)")),
     ("API key/token", re.compile(r"\b(?:sk|pk|rk)-[A-Za-z0-9_-]{16,}|\bAKIA[0-9A-Z]{16}\b|\bgh[pousr]_[A-Za-z0-9]{20,}|\bxox[abpr]-[A-Za-z0-9-]{10,}|\btskey-[A-Za-z0-9-]{10,}")),
-    ("credential", re.compile(r"(?i)\b(?:api[_ -]?key|secret|password|passwd|passcode|token|otp|pin)\b\s*[:=]\s*\S{4,}")),
+    ("credential", re.compile(r"(?i)\b(?:api[_ -]?key|secret|password|passwd|passcode|token|otp|pin)\b\s*(?:[:=]|\bis\b)\s*(?=\S*[\d!@#$%^&*])\S{4,}|\b(?:password|passwd|passcode|secret|api[_ -]?key)\b\s*[:=]\s*\S{4,}")),
     ("bank account", re.compile(r"(?i)\bBSB\b|\b\d{3}-\d{3}\s+\d{5,10}\b|\b(?:acct|account)\s*(?:no\.?|number|#)?\s*[:#]?\s*\d{6,}|\bIBAN\b|\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b")),
 )
 _CARD_CAND_RE = re.compile(r"\b(?:\d[ -]?){12,18}\d\b")
@@ -81,6 +81,7 @@ def remember(
     supersedes: str = "",
     dry_run: bool = False,
     inbox: str | None = None,
+    money: str = "",
 ) -> tuple[str, list[str], list[str]]:
     """Build a Two-Voice entry from its parts and append it. Returns the same as append_entry."""
 
@@ -100,7 +101,7 @@ def remember(
         eid = base if n == 1 else f"{base}-{n}"
         lines = [
             f"### {eid} · {title}",
-            f"meta: {kind} · task: {', '.join(topics)} · scope: {flat(scope) or 'global'} · lanes: all · tags: {', '.join(topics)} · people: — · status: active",
+            f"meta: {kind} · task: {', '.join(topics)} · scope: {flat(scope) or 'global'} · lanes: all · tags: {', '.join(topics)} · people: — · status: active{' · money: ' + flat(money) if money.strip() else ''}",
             f"by: {flat(by)} · source: {flat(source)} · supersedes: {supersedes.strip() or '—'}",
             f'> "{words}" — User',
             f"**Call:** {call_line}",

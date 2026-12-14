@@ -21,6 +21,20 @@ meal-plan/
 
 The idea is borrowed with love from [Spacemacs](https://www.spacemacs.org/), a community that worked out years ago that people do not want a hundred settings. They want to type one name and have everything for that kind of work.
 
+## What you share, and what stays yours
+
+Three things are mixed together in any piece of work. Khudi keeps them apart.
+
+| | For meal planning | Where it lives | Your friend gets it? |
+|---|---|---|---|
+| **The method** | How to plan a week, and the script that adds up the shopping | The layer | Yes |
+| **Your taste** | "No mushrooms. Nothing slow on a weekday." | Your log | No |
+| **Your results** | This week's plan, and every list so far | A private folder in your brain | No |
+
+They meet only while your AI is working. So your friend types one line and gets a planner that works, with none of your dinners in it. They correct it in their own words, and within a week it is theirs: the same method, another taste. When you improve the method, they run `khudi layer update`, and nothing of theirs changes.
+
+`khudi layer data meal-plan` shows your private folder. It is backed up with your brain, and it stays when you remove the layer.
+
 ## Make one
 
 Ask your AI:
@@ -36,7 +50,7 @@ khudi layer add ./meal-plan     # use it yourself, from this folder
 khudi run meal-plan notes.md    # run its tool
 ```
 
-`new` gives you a working tool with passing tests, and a `TODO` wherever a decision is yours. `check` reads it like a careful stranger: leftover TODOs, private details, paths that exist only on your computer, skills without a clear description, failing tests.
+`new` gives you a working tool with passing tests, and a `TODO` wherever a decision is yours. `check` reads it like a careful stranger: leftover TODOs, private details, paths that exist only on your computer, skills without a clear description, failing tests. Then it lists every file other people would get.
 
 ## Write for someone who was not there
 
@@ -51,7 +65,6 @@ A good skill says four things:
 
 Resist the twenty-step checklist. A capable AI with a reason will handle things you never thought of. With a checklist, it follows the words and misses the point.
 
-And keep *yourself* out of it. The layer holds the craft. Your own preferences stay in your brain, and Khudi brings the two together when you use it. That is what makes a layer worth sharing: your friend gets the craft, and their own taste on top.
 
 ## Programs, with a little help from Nix
 
@@ -69,8 +82,11 @@ When someone runs `khudi run meal-plan` and has those programs, nothing special 
 
 ## Share it
 
+Khudi can spot a password, a phone number, or the name of someone in your contacts. It cannot spot every story. Read the files once before you make them public.
+
 ```bash
-cd meal-plan && git init && git add -A && git commit -m "meal-plan 0.1.0"
+khudi layer check ./meal-plan    # read the list of files at the end
+cd meal-plan && git init && git add . && git commit -m "meal-plan 0.1.0"
 gh repo create meal-plan --public --source=. --push
 gh repo edit --add-topic khudi-layer
 ```

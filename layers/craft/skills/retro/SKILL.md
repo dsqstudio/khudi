@@ -19,6 +19,8 @@ Instead of checking only what succeeded, explicitly inspect the empty spaces:
 2. **Stalled loops & forgotten holds:** treat any long-lived `"pending"`, `"hold"`, or `"on pause"` state as a suspect bug. Check whether the blocker already cleared and surface stale holds for immediate resolution.
 3. **Unknowns vs zeros:** flag any report or UI table displaying `0` when coverage is actually missing or unverified (`dataviz` requires `—` with reason).
 
+**Every standing job shows that it is alive.** Give it a name, a rhythm, and a visible last run. If it pauses or fails, say so the same day. If it waits for the user's approval, ask again on the next run. No answer means "not seen yet", not "no". Never change a step to avoid the question.
+
 ## 2. Full-Path Miss Diagnosis (Before Building New Tools)
 
 When a live opportunity, calendar shift, or defect was missed, do **not** bolt on another notification script. Trace the entire chain end-to-end first:

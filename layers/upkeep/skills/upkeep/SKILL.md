@@ -10,7 +10,19 @@ A local-first system stays trustworthy when maintenance is light, deterministic,
 
 ---
 
-## 1. Weekly Backup & Tested-Restore Check
+## 1. Multi-Device Hygiene: `khudi merge-inbox` & `khudi people snapshot`
+If you sync across multiple devices (Syncthing, Drive, Dropbox), merge any per-device inbox appends first and refresh your contacts snapshot. Do this before the backup, so that the backup holds both:
+```bash
+khudi merge-inbox --check
+khudi merge-inbox
+khudi people snapshot
+```
+- `khudi merge-inbox` safely folds per-device append inbox files into `log.md` without losing concurrent edits.
+- `khudi people snapshot` uses SQLite `.backup()` -> `PRAGMA quick_check` -> atomic rename to `snapshots/people-latest.sqlite`, safe for Syncthing replication and read-only Hub browsing without touching live WAL locks (`khudi-people` skill).
+
+---
+
+## 2. Weekly Backup & Tested-Restore Check
 Sync (Syncthing, Drive, Dropbox) is **not** a backup.
 
 1. Run your encrypted off-site or local archive backup, chaining `last-backup` with `&&` so failures never stamp falsely (`khudi-own-tech` skill):
@@ -22,18 +34,6 @@ Sync (Syncthing, Drive, Dropbox) is **not** a backup.
    - Extract the latest archive into a temporary directory (`mktemp -d`).
    - Run `sqlite3 "<restore>/people.sqlite" "PRAGMA quick_check;"` (if the `people` layer is used) and `khudi doctor --dir "<restore>/brain"`.
    - Confirm `ok`, then remove the temporary directory.
-
----
-
-## 2. Multi-Device Hygiene: `khudi merge-inbox` & `khudi people snapshot`
-If you sync across multiple devices (Syncthing, Drive, Dropbox), merge any per-device inbox appends first and refresh your contacts snapshot:
-```bash
-khudi merge-inbox --check
-khudi merge-inbox
-khudi people snapshot
-```
-- `khudi merge-inbox` safely folds per-device append inbox files into `log.md` without losing concurrent edits.
-- `khudi people snapshot` uses SQLite `.backup()` -> `PRAGMA quick_check` -> atomic rename to `snapshots/people-latest.sqlite`, safe for Syncthing replication and read-only Hub browsing without touching live WAL locks (`khudi-people` skill).
 
 ---
 

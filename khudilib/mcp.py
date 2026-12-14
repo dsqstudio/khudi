@@ -4,12 +4,13 @@ from __future__ import annotations
 import datetime
 import fcntl
 import inspect
+import contextlib
 import json
 import os
 import shutil
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 from . import __version__
 from . import people as people_mod
@@ -24,6 +25,8 @@ from .migrate import needs_migration
 from .names import BUNDLED_LAYERS
 from .nudges import backup_status, collect_nudges, dreaming_status, onboarding_status
 from .session import build_turn_query, load_session, record_turn
+from .curate import ACTIONS as CURATE_ACTIONS
+from .curate import curate
 from .core import build_core, core_digest, topic_text
 from .store import SQLiteFTSStore, detect_workspace_scope, format_context, sync_from_brain
 from .wisdoms import lint as run_lint
@@ -38,7 +41,7 @@ SERVER_INSTRUCTIONS = (
     "to do from now on. When they change their mind, call khudi_supersede. "
     "3) Never change WISDOM.md without their yes. "
     "4) If there is no brain yet, offer khudi_init. "
-    "Extra tools appear when an optional layer is on (khudi_layers shows which)."
+    "Extra tools appear when an optional layer is on (khudi_status shows which)."
 )
 
 ALLOWED_BRAIN_FILES = (
@@ -143,17 +146,16 @@ PROMPTS = [
 TOOLS = [
     {
         "name": "khudi_init",
-        "title": "Initialise Khudi Brain",
+        "title": "Set Up Khudi",
         "description": (
-            "Create the user's Khudi brain: empty files for principles, topic playbooks, the log, its index, and "
-            "dreams. Can also turn on optional bundled layers, install skills into AI apps found on this computer, "
-            "and build the search index. Ask the user which layers they want; memory alone is the default. "
-            "Use when `khudi_status` or `khudi_hydrate` reports no brain yet, or when onboarding a new client. "
-            "Existing personal brain files are never overwritten (safe to re-run to refresh stubs and index). "
-            "Do not use just to check status; call `khudi_status` instead. Strictly local; makes zero network calls."
+            "Create the user's memory on this computer. Use it once, when khudi_hydrate or khudi_status says there is no "
+            "brain yet and the user has agreed. Ask first which optional layers they want: memory alone is the default. "
+            "Creates empty files for principles, topic playbooks, the log, and its index, and installs Khudi's skills "
+            "into the AI apps it finds. Safe to run again: files that exist are never overwritten. Returns the folder it "
+            "made and the apps it connected. To only look, use khudi_status."
         ),
         "annotations": {
-            "title": "Initialise Khudi Brain",
+            "title": "Set Up Khudi",
             "readOnlyHint": False,
             "destructiveHint": False,
             "idempotentHint": True,
@@ -183,18 +185,17 @@ TOOLS = [
     },
     {
         "name": "khudi_hydrate",
-        "title": "Hydrate Khudi Context",
+        "title": "Recall What Is Settled",
         "description": (
-            "Return the user's Core Principles, standing rules, and topic names, the full playbook for `task`, and "
-            "matching log entries, skills, and tools from the local index. Automatically "
-            "excludes `status: superseded` entries, pins matching hard rules (`meta: rule`), rotates non-rule hits "
-            "when `session_id` is supplied, badges cross-workspace hints, and appends offline Onboarding, Dreaming, "
-            "and Backup nudges when due. Use before planning, drafting, or recommending. Do not use to read an "
-            "entire brain file verbatim; call `khudi_brain_read` instead. Read-only against Markdown, offline "
-            "(`allow_network=False`), and refreshes derived FTS5 index rows if files changed on disk."
+            "Load what the user has already settled, before you plan, draft, or recommend anything. Returns plain text: "
+            "their Core Principles, standing rules and tastes, the names of their topics, then log entries that match "
+            "`query`, each with an ID to cite. If one of the topic names fits the request, even loosely, call again with "
+            "`task` set to it to get everything settled on that topic: a question about dinner belongs to `home`, though "
+            "no words match. Entries the user has replaced are left out, and entries from other projects are marked. "
+            "Changes nothing in their files. To read one file word for word, use khudi_brain_read."
         ),
         "annotations": {
-            "title": "Hydrate Khudi Context",
+            "title": "Recall What Is Settled",
             "readOnlyHint": True,
             "destructiveHint": False,
             "idempotentHint": True,
@@ -212,7 +213,7 @@ TOOLS = [
                 "task": {
                     "type": "string",
                     "minLength": 1,
-                    "description": "Optional task category slug boost (e.g. 'drafting-comms', 'building-tools', 'research-intel').",
+                    "description": "One of the user's topic names, as listed in an earlier result, such as 'writing' or 'home'. Returns everything settled on it.",
                 },
                 "scope": {
                     "type": "string",
@@ -237,17 +238,17 @@ TOOLS = [
     },
     {
         "name": "khudi_append",
-        "title": "Append Two-Voice Entry",
+        "title": "Remember a Correction",
         "description": (
-            "Add one entry to the user's log. Give `quote` (their exact words) and `call` (what to do from now on), "
-            "or a complete Markdown `entry`. Use whenever the user states a preference, makes a decision, corrects your behaviour, or locks a "
-            "rule. Preserves the user's exact quote separately from the labelled agent `**Read:**` interpretation. "
-            "Do not use to retire or modify an existing entry; call `khudi_supersede` instead. Do not use for "
-            "short-lived tasks or errands; call `khudi_open_loops` instead. Returns the accepted entry ID or exact "
-            "validation errors; set `dry_run=true` to validate without writing. Strictly local; never deletes history."
+            "Remember something the user just taught you: a correction, a lasting preference, a settled choice, or a line "
+            "never to cross. Use it in the same turn, without being asked. Give their exact words in `quote`, what to do "
+            "from now on in `call`, and your own interpretation, if any, in `read`. The two are stored apart and never "
+            "mixed. Skip one-off requests and facts you can look up. Refuses passwords, card and account numbers, and "
+            "people on the do-not-contact list, and says why. Returns the new entry's ID. If the user changed their mind "
+            "about an earlier entry, use khudi_supersede."
         ),
         "annotations": {
-            "title": "Append Two-Voice Entry",
+            "title": "Remember a Correction",
             "readOnlyHint": False,
             "destructiveHint": False,
             "idempotentHint": False,
@@ -287,17 +288,15 @@ TOOLS = [
     },
     {
         "name": "khudi_supersede",
-        "title": "Supersede Two-Voice Entry",
+        "title": "Replace an Earlier Entry",
         "description": (
-            "Atomically mark an active `log.md` entry `status: superseded` under `flock` (and optionally append "
-            "one validated replacement entry citing `supersedes: <target_id>` in the same lock). Use whenever the "
-            "user changes their mind, narrows a rule, or retires an outdated starter default. Do not use for brand "
-            "new entries with no predecessor; call `khudi_append` instead. Never deletes history from `log.md`; "
-            "superseded entries remain readable on disk while disappearing from active `khudi_hydrate` retrieval. "
-            "Set `dry_run=true` to check target resolution and replacement schema without writing."
+            "Replace an earlier entry when the user changes their mind. Marks the entry in `target_id` as superseded, so "
+            "it stops being followed, and can add its replacement in the same step. Nothing is deleted: the old entry "
+            "stays in the log as history. Get the ID from khudi_hydrate. For something new that replaces nothing, use "
+            "khudi_append. Returns the IDs of both entries."
         ),
         "annotations": {
-            "title": "Supersede Two-Voice Entry",
+            "title": "Replace an Earlier Entry",
             "readOnlyHint": False,
             "destructiveHint": False,
             "idempotentHint": False,
@@ -328,17 +327,17 @@ TOOLS = [
     },
     {
         "name": "khudi_lint",
-        "title": "Lint Khudi Brain",
+        "title": "Check the Memory Files",
         "description": (
-            "Run read-only validation on the active Khudi brain directory: verifies Two-Voice syntax, unique IDs, "
-            "`supersedes:` chains, valid citations in `WISDOM.md`/`playbooks.md`/`index.md`, L0 (<=15) and L1 "
-            "(<=20/section) caps, immutable SHA-256 baseline integrity, and optional privacy `leak_check`. Use after "
-            "editing Markdown files, after a Dreaming pass, or before sharing a custom layer. Do not use on an "
-            "uninitialised brain; call `khudi_init` first. Returns clean status or structured warnings with count "
-            "(`isError: false` for lint warnings, `isError: true` if uninitialised) with zero disk modifications."
+            "Check that the user's memory files are consistent: every entry is complete, every principle and playbook "
+            "line points to a real entry, nothing in the log was rewritten, and limits are respected. Use it after "
+            "khudi_curate, after a Dreaming pass, or when something looks wrong. Reads only. Returns 'clean', or a "
+            "numbered list of problems, each naming the file and entry to fix. Set `leak_check` to also look for "
+            "passwords and contact details. For setup problems, such as an AI app that is not connected, use "
+            "khudi_status."
         ),
         "annotations": {
-            "title": "Lint Khudi Brain",
+            "title": "Check the Memory Files",
             "readOnlyHint": True,
             "destructiveHint": False,
             "idempotentHint": True,
@@ -358,17 +357,16 @@ TOOLS = [
     },
     {
         "name": "khudi_status",
-        "title": "Inspect Khudi Status",
+        "title": "See the Setup",
         "description": (
-            "Return a read-only diagnostic summary of the Khudi environment: initialisation state, active profile, "
-            "active/custom skill counts, installed community layers and missing binary hints (Nix/brew/apt), "
-            "Dreaming due status, weekly backup freshness, onboarding status, and the local Web Hub URL (`khudi ui`). "
-            "Use at session start when unsure if a brain exists, before running onboarding, or to check what layers "
-            "and tools are currently enabled. Do not use for full system diagnostics (Python/FTS5/harnesses); call "
-            "`khudi_doctor` instead. Strictly local and offline."
+            "See how Khudi is set up: whether a brain exists, which layers and skills are on, when the last reflection "
+            "and backup were, and what needs attention. Use it when setting up, when the user asks what is turned on, or "
+            "when something is not working. Set `full` to also test Python, the search index, every connected AI app, and "
+            "every memory file. Reads only. Returns a short text report. It does not return memories: for those, use "
+            "khudi_hydrate."
         ),
         "annotations": {
-            "title": "Inspect Khudi Status",
+            "title": "See the Setup",
             "readOnlyHint": True,
             "destructiveHint": False,
             "idempotentHint": True,
@@ -383,21 +381,25 @@ TOOLS = [
                     "minLength": 1,
                     "description": "Optional profile name to inspect (defaults to active server profile).",
                 },
+                "full": {
+                    "type": "boolean",
+                    "description": "Also test Python, the search index, every connected AI app, and every memory file (default: false).",
+                    "default": False,
+                },
             },
         },
     },
     {
         "name": "khudi_brain_read",
-        "title": "Read Khudi Brain File",
+        "title": "Read One Memory File",
         "description": (
-            "Read one allowlisted Markdown file from the active Khudi brain (`WISDOM.md`, `playbooks.md`, `log.md`, "
-            "`index.md`, `dreams.md`, `open-loops.md`, `week-ahead.md`, `people.md`), with optional `tail_lines` "
-            "slicing or exact `entry_id` lookup in `log.md`. Use when you need verbatim file contents, recent lines, "
-            "or a specific log entry during Dreaming, auditing, or morning brief prep. Do not use for broad topic "
-            "search; call `khudi_hydrate` instead. Strictly read-only, offline, and blocks path traversal."
+            "Read one of the user's memory files word for word, for example to review the whole log during a Dreaming "
+            "pass or to quote an entry exactly. Choose the `file`, and narrow it with `tail_lines` or a single "
+            "`entry_id`. Reads only, and only the files listed. Returns the Markdown text. To find what matters for a "
+            "request, use khudi_hydrate: it is shorter and already filtered."
         ),
         "annotations": {
-            "title": "Read Khudi Brain File",
+            "title": "Read One Memory File",
             "readOnlyHint": True,
             "destructiveHint": False,
             "idempotentHint": True,
@@ -429,16 +431,15 @@ TOOLS = [
     },
     {
         "name": "khudi_open_loops",
-        "title": "Manage Open Loops Board",
+        "title": "Track Things in Progress",
         "description": (
-            "List, add, update, or close active tasks on the `open-loops.md` keep-up board under an exclusive "
-            "`flock` file lock with atomic writes. Use to park named buys, tickets, hunts, diary holds, sends, "
-            "and waits the same turn they appear, update their status/next action, or close completed loops into "
-            "`## Done (recent)`. Do not use for durable wisdoms or rules; call `khudi_append` instead. Strictly "
-            "local and offline; preserves existing Markdown structure."
+            "Keep track of things the user is waiting on or must not forget: tickets, errands, purchases, messages to "
+            "send, and replies to come. 'add' one as soon as it comes up, 'update' its status or next step, 'close' it "
+            "with the outcome, or 'list' what is open. Returns the matching rows as text. For lasting preferences and "
+            "decisions, use khudi_append."
         ),
         "annotations": {
-            "title": "Manage Open Loops Board",
+            "title": "Track Things in Progress",
             "readOnlyHint": False,
             "destructiveHint": False,
             "idempotentHint": False,
@@ -494,16 +495,16 @@ TOOLS = [
     },
     {
         "name": "khudi_dream",
-        "title": "Manage Autonomous Dreaming State",
+        "title": "Track Dreaming",
         "description": (
-            "Inspect per-profile Dreaming status (`status`), record a completed autonomous Dreaming pass "
-            "(`mark_done`, advancing cutoffs and clearing handback), or record a blocked/failed run (`handback`, "
-            "preserving prior cutoffs without advancing `last_success`). Use in a separate self-reflective Dreaming "
-            "session or to check whether Dreaming is due. Do not run Dreaming synthesis inline during live user "
-            "tasks. Strictly local and offline."
+            "Keep track of Dreaming, the separate session in which you read the user's corrections together and look for "
+            "the pattern. Use 'status' to see what is new since the last pass, 'mark_done' when a pass is finished and "
+            "checked, and 'handback' with a `reason` when it could not be finished, so that the next pass covers the same "
+            "entries. This tool only keeps the record. Read entries with khudi_brain_read, and write what you learned "
+            "with khudi_curate. Never reflect in the middle of the user's work. Returns the current state as JSON."
         ),
         "annotations": {
-            "title": "Manage Autonomous Dreaming State",
+            "title": "Track Dreaming",
             "readOnlyHint": False,
             "destructiveHint": False,
             "idempotentHint": False,
@@ -542,18 +543,58 @@ TOOLS = [
         },
     },
     {
-        "name": "khudi_people_query",
-        "title": "Query People",
+        "name": "khudi_curate",
+        "title": "Write What Was Learned",
         "description": (
-            "Run read-only queries against the local people database (`people.sqlite`): one-page source-cited person "
-            "brief (`brief`), weighted warm-intro shortest paths (`intro`), isolated contacts with no warm path "
-            "(`gaps`), salted Do-Not-Contact suppression check (`dnc_check`), open duplicate candidates "
-            "(`merge_queue`), or aggregate counts and Social Capital Loop stage summary (`summary`). Use before "
-            "meetings, intros, or outreach. Do not use to mutate records; call `khudi_people_record` instead. "
-            "Strictly read-only, offline, and never exposes raw email addresses or DNC hashes."
+            "Write what a Dreaming pass learned, one checked edit at a time. 'playbook' adds a line to a topic, once two "
+            "or more entries agree. 'suggest' puts a possible Core Principle on a waiting list, and a later session shows "
+            "it to the user. 'principle' adds it for good, only after they saw it and said yes: set `user_confirmed`. "
+            "'settle' takes a suggestion they turned down off the list. 'index' files every entry that is not indexed yet. 'dream_note' records what the pass "
+            "read, changed, and suggests. Playbook lines and principles must name the log entries they come from in "
+            "`sources`, and are refused if those do not exist. Use it in a Dreaming session, not while helping the user. "
+            "Returns one line saying what was written. To record what the user just said, use khudi_append."
         ),
         "annotations": {
-            "title": "Query People",
+            "title": "Write What Was Learned",
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": False,
+            "openWorldHint": False,
+        },
+        "inputSchema": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "action": {"type": "string", "enum": list(CURATE_ACTIONS), "description": "Which edit to make."},
+                "text": {"type": "string", "description": "The line, principle, or note to write. For 'settle', a few words from the suggestion. Not needed for 'index'."},
+                "topic": {"type": "string", "description": "Topic name for 'playbook', in the user's own words, such as 'writing'."},
+                "sources": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "IDs of the log entries this comes from, for 'playbook', 'suggest', and 'principle'.",
+                },
+                "user_confirmed": {
+                    "type": "boolean",
+                    "description": "True only if the user saw this exact principle and said yes to it.",
+                    "default": False,
+                },
+                "dry_run": {"type": "boolean", "description": "Check the edit without writing it.", "default": False},
+            },
+            "required": ["action"],
+        },
+    },
+    {
+        "name": "khudi_people_query",
+        "title": "Look Up People",
+        "description": (
+            "Look up people the user knows, from the private contacts on their computer. 'brief' gives one page on a "
+            "person with a source for every fact, 'intro' finds who could introduce them, 'gaps' lists people with no way "
+            "to reach them, 'dnc_check' says whether someone asked not to be mentioned, 'merge_queue' lists possible "
+            "duplicates, and 'summary' counts everything. Use it before a meeting, an introduction, or a message. Reads "
+            "only, and never returns email addresses. Returns JSON. To add or change someone, use khudi_people_record."
+        ),
+        "annotations": {
+            "title": "Look Up People",
             "readOnlyHint": True,
             "destructiveHint": False,
             "idempotentHint": True,
@@ -610,17 +651,16 @@ TOOLS = [
     },
     {
         "name": "khudi_people_record",
-        "title": "Record People Entity",
+        "title": "Save a Person or Event",
         "description": (
-            "Initialise `people.sqlite` (`init`) or record/update a source-cited `person`, `org`, `room`, `edge`, "
-            "or `touch` in the local people database under exclusive `flock`. Every mutation requires a non-empty "
-            "`source` provenance string (URL or `'user-said'`), and `person` writes enforce fail-closed `dnc_hash` "
-            "suppression checks. Use when logging new contacts, organisations, events, introductions, or touchpoints. "
-            "Do not use for proof artifacts, pipeline stages, or snapshots (`khudi_people_proof_stage`) or destructive "
-            "privacy/merge operations (`khudi_people_privacy`). Strictly local and offline."
+            "Save something the user told you about a person, organisation, or event, such as meeting someone, who knows "
+            "whom, or a conversation. Choose what to save with `action`, and always give `source`: a web address, or "
+            "'user-said'. Existing facts are kept, not overwritten. Refuses anyone on the do-not-contact list. Returns "
+            "the record's ID. To look someone up, use khudi_people_query. For evidence and follow-up steps, use "
+            "khudi_people_proof_stage. To forget someone, use khudi_people_privacy."
         ),
         "annotations": {
-            "title": "Record People Entity",
+            "title": "Save a Person or Event",
             "readOnlyHint": False,
             "destructiveHint": False,
             "idempotentHint": False,
@@ -704,7 +744,7 @@ TOOLS = [
                 "direction": {
                     "type": "string",
                     "enum": ["one_way", "two_way"],
-                    "description": "Touch direction: 'two_way' (reciprocal) or 'one_way' (outreach/engagement only; default: 'two_way').",
+                    "description": "'two_way' only if they answered or you met, because it raises warmth. A like, a view, or an unanswered message is 'one_way' (default).",
                 },
                 "touched_at": {"type": "string", "description": "Optional ISO date of touch (defaults to today)."},
                 "next_step": {"type": "string", "description": "Optional follow-up action (for 'touch')."},
@@ -714,16 +754,16 @@ TOOLS = [
     },
     {
         "name": "khudi_people_proof_stage",
-        "title": "Manage People Proof, Stages & Snapshots",
+        "title": "Record Evidence and Follow-ups",
         "description": (
-            "Manage Social Capital Loop proof artifacts (`proof_add`, `proof_verify`), relationship pipeline stages "
-            "(`stage_set`, `stage_confirm`), and verified atomic SQLite backup snapshots (`snapshot`) in "
-            "`people.sqlite`. Use to record/verify proof evidence, advance or confirm pipeline stages, or create a "
-            "Syncthing-safe snapshot. Do not use for creating people/orgs/edges (`khudi_people_record`) or privacy "
-            "deletions (`khudi_people_privacy`). Strictly local and offline."
+            "Record evidence and progress with someone: 'proof_add' a link, screenshot, or citation, 'proof_verify' it "
+            "once the user confirms, 'stage_set' where things stand, 'stage_confirm' a step the user has agreed to, or "
+            "'snapshot' a copy of the contacts that is safe to sync. New evidence and steps stay marked as candidates "
+            "until confirmed, so nothing is claimed early. Every change needs a `source`. Returns JSON with the new "
+            "record's ID. For the person's details, use khudi_people_record."
         ),
         "annotations": {
-            "title": "Manage People Proof, Stages & Snapshots",
+            "title": "Record Evidence and Follow-ups",
             "readOnlyHint": False,
             "destructiveHint": False,
             "idempotentHint": False,
@@ -772,17 +812,15 @@ TOOLS = [
     },
     {
         "name": "khudi_people_privacy",
-        "title": "Manage People Privacy & Merges",
+        "title": "Forget, Block, or Merge People",
         "description": (
-            "Execute high-trust, destructive or irreversible People privacy and deduplication actions: "
-            "add a per-DB salted Do-Not-Contact suppression hash (`dnc_add`), hard-delete a person and all "
-            "plaintext rows/history with `PRAGMA secure_delete` plus salted DNC tombstone (`forget`), or merge a "
-            "duplicate person record into a canonical record (`merge`). Use ONLY on explicit user confirmation. "
-            "Do not use for routine edits or lookups; call `khudi_people_query` or `khudi_people_record` instead. "
-            "Strictly local and offline."
+            "Forget a person, block them, or merge two records of the same person. These cannot be undone, so use them "
+            "only when the user asks for exactly this. 'forget' erases everything about someone and stops them being "
+            "added again, 'dnc_add' blocks a name, email, or page without erasing, and 'merge' joins a duplicate into the "
+            "record to keep. Returns JSON saying what was removed. To look before you act, use khudi_people_query."
         ),
         "annotations": {
-            "title": "Manage People Privacy & Merges",
+            "title": "Forget, Block, or Merge People",
             "readOnlyHint": False,
             "destructiveHint": True,
             "idempotentHint": False,
@@ -835,64 +873,6 @@ TOOLS = [
             "required": ["action"],
         },
     },
-    {
-        "name": "khudi_doctor",
-        "title": "Run Khudi Offline Diagnostics",
-        "description": (
-            "Run full offline Khudi environment diagnostics via `doctor.run_doctor`: checks Python version, "
-            "SQLite FTS5/sqlite-vec availability, config and brain files, Two-Voice lint health, FTS5 index "
-            "warmth, detected local harnesses, Dreaming state, backup freshness, and layer binary dependencies. "
-            "Use when troubleshooting setup, indexing, or harness sync issues. Do not use for a brief session-start "
-            "summary; call `khudi_status` instead. Strictly read-only and offline (update network checks disabled)."
-        ),
-        "annotations": {
-            "title": "Run Khudi Offline Diagnostics",
-            "readOnlyHint": True,
-            "destructiveHint": False,
-            "idempotentHint": True,
-            "openWorldHint": False,
-        },
-        "inputSchema": {
-            "type": "object",
-            "additionalProperties": False,
-            "properties": {
-                "profile": {
-                    "type": "string",
-                    "minLength": 1,
-                    "description": "Optional profile name to diagnose (defaults to active server profile).",
-                },
-            },
-        },
-    },
-    {
-        "name": "khudi_layers",
-        "title": "Inspect Khudi Layers & Skills",
-        "description": (
-            "List installed community/local Khudi layers, active skills (including private `brain/skills/` "
-            "overrides and disabled skills), Hub UI routes (`/layers/<slug>/`), and missing binary dependency "
-            "hints (Nix/brew/apt) in read-only mode. Use when checking which capabilities, layers, or tools are "
-            "available in this Khudi environment. Do not use to install or remove layers (use the `khudi layer` "
-            "CLI). Strictly read-only and offline."
-        ),
-        "annotations": {
-            "title": "Inspect Khudi Layers & Skills",
-            "readOnlyHint": True,
-            "destructiveHint": False,
-            "idempotentHint": True,
-            "openWorldHint": False,
-        },
-        "inputSchema": {
-            "type": "object",
-            "additionalProperties": False,
-            "properties": {
-                "profile": {
-                    "type": "string",
-                    "minLength": 1,
-                    "description": "Optional profile name to inspect (defaults to active server profile).",
-                },
-            },
-        },
-    },
 ]
 
 
@@ -918,6 +898,20 @@ def _sync_store(store: SQLiteFTSStore, brain_dir: Path, disabled: set[str] | lis
 
 # Tools that belong to an optional layer are offered only while that layer is on.
 _LAYER_TOOLS = {"khudi_people_": "people", "khudi_open_loops": "day", "khudi_morning_brief": "day"}
+
+
+@contextlib.contextmanager
+def _offline() -> Iterator[None]:
+    """Keep the checks off the network: MCP tools promise to stay offline."""
+    before = os.environ.get("KHUDI_NO_UPDATE_CHECK")
+    os.environ["KHUDI_NO_UPDATE_CHECK"] = "1"
+    try:
+        yield
+    finally:
+        if before is None:
+            os.environ.pop("KHUDI_NO_UPDATE_CHECK", None)
+        else:
+            os.environ["KHUDI_NO_UPDATE_CHECK"] = before
 
 
 def _layer_for(name: str) -> str:
@@ -1333,7 +1327,7 @@ def handle_tool_call(
                 out = f"{playbook}\n\n{out}"
             if sess_key:
                 record_turn(sess_key, query, [h.obj.id for h in hits], core=digest)
-            nudges = collect_nudges(brain_dir, allow_network=False)
+            nudges = collect_nudges(brain_dir, allow_network=False, sparing=True)
             if nudges:
                 out = out.rstrip() + "\n\n" + "\n".join(nudges) + "\n"
             return people_mod.hide_blocked(brain_dir, out), False
@@ -1359,6 +1353,21 @@ def handle_tool_call(
         for s in sups:
             lines.append(f"note: cite '{s}' -> status: superseded (or call khudi_supersede)")
         return "\n".join(lines), False
+
+    if name == "khudi_curate":
+        raw_sources = arguments.get("sources")
+        try:
+            return curate(
+                brain_dir,
+                str(arguments.get("action") or ""),
+                text=str(arguments.get("text") or ""),
+                topic=str(arguments.get("topic") or ""),
+                sources=[str(x) for x in raw_sources] if isinstance(raw_sources, list) else [],
+                user_confirmed=arguments.get("user_confirmed") is True,
+                dry_run=bool(arguments.get("dry_run", False)),
+            ), False
+        except AppendError as e:
+            return f"refused: {e}", True
 
     if name == "khudi_supersede":
         target_id = str(arguments.get("target_id", "")).strip()
@@ -1425,7 +1434,12 @@ def handle_tool_call(
             miss = l.get("missing_bins") or []
             hint = f" | missing: {', '.join(m['bin'] + ' -> ' + m['hint'] for m in miss)}" if miss else ""
             ui_tag = f" | ui: {l['ui_route']}" if l.get("ui_route") else ""
-            lines.append(f"- layer '{l['slug']}': {len(l['skills'])} skill(s){ui_tag}{hint}")
+            lines.append(f"- layer '{l['slug']}': {', '.join(l['skills'])}{ui_tag}{hint}")
+        lines.append(f"- active skills: {', '.join(k for k, _ in collect_skills(bdir, pcfg.get('disabled_skills') or ()))}")
+        if arguments.get("full"):
+            with _offline():
+                rc, checks = doctor_mod.run_doctor(profile=prof_name, dir_override=None if prof_arg else str(bdir))
+            lines += ["", f"checks ({'all passed' if rc == 0 else 'something needs fixing'}):", *checks]
         return "\n".join(lines), False
 
     if name == "khudi_brain_read":
@@ -1609,7 +1623,7 @@ def handle_tool_call(
                     channel=str(arguments.get("channel") or ""),
                     summary=str(arguments.get("summary") or ""),
                     source=source,
-                    direction=str(arguments.get("direction") or "two_way"),
+                    direction=str(arguments.get("direction") or "one_way"),
                     touched_at=arguments.get("touched_at"),
                     next_step=str(arguments.get("next_step") or ""),
                     actor="mcp",
@@ -1708,53 +1722,6 @@ def handle_tool_call(
             return "error: 'action' must be one of dnc_add, forget, merge", True
         except people_mod.PeopleError as e:
             return f"people error: {e}", True
-
-    if name == "khudi_doctor":
-        prof_arg = str(arguments.get("profile") or "").strip() or None
-        prev_no_upd = os.environ.get("KHUDI_NO_UPDATE_CHECK")
-        os.environ["KHUDI_NO_UPDATE_CHECK"] = "1"
-        try:
-            if prof_arg:
-                rc, lines = doctor_mod.run_doctor(profile=prof_arg, dir_override=None)
-            else:
-                rc, lines = doctor_mod.run_doctor(profile=profile_name, dir_override=str(brain_dir))
-        finally:
-            if prev_no_upd is None:
-                os.environ.pop("KHUDI_NO_UPDATE_CHECK", None)
-            else:
-                os.environ["KHUDI_NO_UPDATE_CHECK"] = prev_no_upd
-        header = f"khudi_doctor (exit_code={rc}, offline=True)"
-        return header + "\n" + "\n".join(lines), False
-
-    if name == "khudi_layers":
-        prof_arg = str(arguments.get("profile") or "").strip() or None
-        if prof_arg:
-            prof_name, bdir, _, pcfg = resolve_paths(prof_arg, None)
-        else:
-            prof_name = profile_name
-            bdir, pcfg = brain_dir, prof_cfg
-        disabled = list(pcfg.get("disabled_skills") or ())
-        user_skills_dir = bdir / "skills"
-        custom_skills = sorted(p.parent.name for p in user_skills_dir.glob("*/SKILL.md")) if user_skills_dir.is_dir() else []
-        active_skills = collect_skills(bdir, disabled)
-        layers = list_installed_layers()
-        lines = [
-            f"khudi_layers (profile '{prof_name}')",
-            f"- installed layers: {len(layers)}",
-            f"- active skills: {len(active_skills)} (private brain/skills/: {len(custom_skills)}, disabled: {len(disabled)})",
-            f"- active skill names: {', '.join(k for k, _ in active_skills)}",
-        ]
-        if disabled:
-            lines.append(f"- disabled skills: {', '.join(disabled)}")
-        for l in layers:
-            ui_status = f"/layers/{l['slug']}/" if l.get("ui_dir") else "none"
-            miss = (l.get("deps") or {}).get("missing") or []
-            miss_txt = "; ".join(f"{m['bin']} -> {m['hint']}" for m in miss) if miss else "all satisfied"
-            lines.append(
-                f"- layer '{l['slug']}' ({l.get('name')} v{l.get('version')}, {l.get('kind', 'git')}): "
-                f"skills=[{', '.join(l.get('skills') or ())}] | hub_ui={ui_status} | deps={miss_txt}"
-            )
-        return "\n".join(lines), False
 
     return f"unknown tool: {name}. Call tools/list to see the tools that are on.", True
 
@@ -1858,7 +1825,7 @@ def _handle_prompt_get(name: str, arguments: dict[str, Any]) -> tuple[dict[str, 
                                 "Run a separate, autonomous self-reflective Dreaming pass:\n"
                                 "1. Call `khudi_dream` with `action='status'` to inspect the last cutoff and new entries.\n"
                                 "2. Read `log.md`, `WISDOM.md`, `playbooks.md`, `index.md`, and `dreams.md` via `khudi_brain_read`.\n"
-                                "3. Find the patterns, supersede stale entries with `khudi_supersede`, and run `khudi_lint`. Show me any change "
+                                "3. Find the patterns. Write them with `khudi_curate`, supersede stale entries with `khudi_supersede`, and run `khudi_lint`. Show me any change "
                                 "to my principles and ask \"Is this you?\" before you make it.\n"
                                 "4. Record completion with `khudi_dream(action='mark_done', summary=...)` or record any blocker "
                                 "with `khudi_dream(action='handback', reason=...)` without advancing cutoffs."

@@ -54,6 +54,17 @@ class Review(Isolated):
         conn.commit()
         conn.close()
 
+    def test_an_old_setup_from_another_computer_upgrades_whole(self) -> None:
+        self.old()
+        text = config.config_path().read_text(encoding="utf-8").replace(str(self.brain), "/another-computer/.khudi/profiles/default/brain")
+        config.config_path().write_text(text, encoding="utf-8")
+        self.contacts(self.brain / "codex.sqlite")
+        self.skill(self.brain / "skills/clear-writing", "mine")
+        migrate.migrate()
+        self.assertTrue((self.brain / "people.sqlite").is_file())
+        self.assertTrue((self.brain / "skills/write/SKILL.md").is_file())
+        self.assertNotIn("another-computer", config.config_path().read_text(encoding="utf-8"))
+
     # 1, 2
     def test_a_waiting_upgrade_changes_nothing_and_blocks_setup_commands(self) -> None:
         self.old(git_layer=True)

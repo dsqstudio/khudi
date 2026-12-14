@@ -14,11 +14,15 @@ Upgrade: `uv tool upgrade khudi && khudi sync`. Your setup moves over by itself,
 * **`khudi remember "your words" --call "what to do from now on"`** logs a correction in one line.
 * **Only you change your principles.** Dreaming suggests, shows its evidence, and asks "Is this you?"
 
+* **A suggested principle finds its way back to you.** It waits in `dreams.md`, and a later session brings it up at a calm moment, at most once a week.
+* **Apps that only speak MCP can reflect too,** with the new `khudi_curate` tool. `khudi_doctor` and `khudi_layers` are now part of `khudi_status`.
+
 ### Layers
 * **Memory is the core, and everything else is optional:** `people`, `day`, `writing`, `research`, `craft`, and `upkeep`. `khudi init` asks. New brains start without our opinions: `khudi starters` offers eight.
 * **`khudi.toml` is the whole setup.** With the new `khudi.lock`, it rebuilds your Khudi on another computer at the same versions. Your comments stay.
 * **`khudi run <layer>`** runs a layer's tool wherever it is installed, and fetches missing programs for that run if you have Nix.
-* **`khudi layer new`, `check`, and `find`** to make, test, and discover layers. Settings live in `layer.toml`. Older `pack.toml` files still work.
+* **Share the method, keep the rest.** What a layer makes for you is saved in a private folder in your brain (`khudi layer data <name>`), so it never travels with the layer.
+* **`khudi layer new`, `check`, and `find`** to make, test, and discover layers. `check` also looks for street addresses and the names of your contacts, and lists every file others would get. Settings live in `layer.toml`. Older `pack.toml` files still work.
 * **Safer:** a layer cannot replace Khudi's skills or yours, two layers with one name stay apart, links that lead out of a layer are refused, removed layers are kept in a backup folder, and layer pages in `khudi ui` cannot read your memory.
 
 ### New names
@@ -27,7 +31,17 @@ Upgrade: `uv tool upgrade khudi && khudi sync`. Your setup moves over by itself,
 * Community skills keep their author's name, without the `khudi-` prefix.
 * In plugin marketplaces, `khudi` is the memory, and each bundled layer is its own plugin, such as `khudi-writing`.
 
+### Changed in the skills
+* `write` and `outbox` start from your own voice, greeting, and sign-off. They no longer open with an AI introduction.
+* `research` also covers big questions that are not about science. `brief` knows when to interrupt, and how to ask you for something.
+* `dream` checks whether a correction had to be made twice, and tests your memory once a month.
+* A contact's warmth rises only when they answered or you met: `khudi people touch` is one-way unless you add `--direction two_way`.
+
 ### Fixed
+* The Claude Code hook starts the Khudi you installed, by its full path. `khudi doctor` runs that command to check it.
+* `khudi.toml` no longer holds the path of your home folder, so it works on a computer with another user name.
+* When there is more memory than fits, the newest entries are kept, also within one day.
+* Reminders about backups and updates no longer appear in every session.
 * Codex now receives Khudi's rule, in a marked block in `~/.codex/AGENTS.md`.
 * Importing past chats reads real Antigravity conversations, and leaves out text written by machines in Claude Code ones.
 * `khudi ui` turns away requests from other websites.
