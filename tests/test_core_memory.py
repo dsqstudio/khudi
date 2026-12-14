@@ -200,19 +200,24 @@ class TestCoreMemory(unittest.TestCase):
         self.addCleanup(httpd.shutdown)
         port = httpd.server_address[1]
 
-        def get(path: str, host: str) -> http.client.HTTPResponse:
+        def get(path: str, host: str, **headers: str) -> http.client.HTTPResponse:
             conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
             self.addCleanup(conn.close)
-            conn.request("GET", path, headers={"Host": host})
+            conn.request("GET", path, headers={"Host": host, **headers})
             return conn.getresponse()
 
         self.assertEqual(get("/api/hub.json", f"localhost:{port}").status, 200)
         self.assertEqual(get("/api/hub.json", "evil.example").status, 403)
-        page = get("/layers/dash/", f"127.0.0.1:{port}")
+        opened = get("/layers/dash/", f"127.0.0.1:{port}")
+        self.assertEqual(opened.status, 302)
+        page = get(opened.getheader("Location"), f"127.0.0.1:{port}")
         self.assertEqual(page.status, 200)
         self.assertIn("sandbox", page.getheader("Content-Security-Policy"))
         self.assertNotIn("allow-same-origin", page.getheader("Content-Security-Policy"))
         self.assertIsNone(get("/api/hub.json", f"localhost:{port}").getheader("Access-Control-Allow-Origin"))
+        # Another website can ask, but without this run's address it gets neither the page nor the address.
+        asked = get("/layers/dash/", f"127.0.0.1:{port}", **{"Sec-Fetch-Mode": "cors", "Origin": "https://evil.example"})
+        self.assertEqual((asked.status, asked.getheader("Location")), (403, None))
 
 
 if __name__ == "__main__":

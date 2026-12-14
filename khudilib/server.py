@@ -4,10 +4,11 @@ from __future__ import annotations
 import functools
 import json
 import mimetypes
+import secrets
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import quote, unquote
 
 from . import people as people_mod
 from .people import PeopleError, export_people, export_social_loop
@@ -15,6 +16,7 @@ from .layers import layer_on, list_installed_layers
 from .nudges import backup_status, dreaming_status
 from .wisdoms import lint as run_lint
 
+LAYER_PAGE_KEY = secrets.token_urlsafe(16)
 UI_ROOT = Path(__file__).resolve().parent / "ui"
 WHITELIST_MD = frozenset({"WISDOM.md", "playbooks.md", "log.md", "index.md", "dreams.md", "open-loops.md", "week-ahead.md"})
 
@@ -221,13 +223,6 @@ class KhudiUIHandler(BaseHTTPRequestHandler):
         host = (self.headers.get("Host") or "").strip().lower()
         return host.rsplit(":", 1)[0].strip("[]") in loopback or host in loopback
 
-    def _from_this_hub(self) -> bool:
-        """Layer files may be read across origins (their pages are sandboxed), so turn away requests other websites make."""
-        if (self.headers.get("Sec-Fetch-Site") or "").lower() != "cross-site":
-            return True
-        ref = urlsplit(self.headers.get("Referer") or "")
-        return ref.netloc.lower() == (self.headers.get("Host") or "").lower()
-
     def do_GET(self) -> None:  # noqa: N802
         if not self._host_allowed():
             self._send_bytes(b"Forbidden host\n", "text/plain; charset=utf-8", HTTPStatus.FORBIDDEN)
@@ -299,10 +294,20 @@ class KhudiUIHandler(BaseHTTPRequestHandler):
             rest = path[len("/layers/"):]
             parts = rest.split("/", 1)
             slug = parts[0]
-            if not self._from_this_hub():
-                self._send_bytes(b"Forbidden\n", "text/plain; charset=utf-8", HTTPStatus.FORBIDDEN)
-                return
             subpath = parts[1] if len(parts) > 1 else ""
+            # A layer page is sandboxed, so its requests look like any other website's. What tells them apart is this
+            # run's secret in the address: opening the page adds it, and only the page itself can see it.
+            if subpath.split("/", 1)[0] != LAYER_PAGE_KEY:
+                opening = self.headers.get("Sec-Fetch-Mode", "navigate") == "navigate" and not self.headers.get("Origin")
+                if not opening:
+                    self._send_bytes(b"Forbidden\n", "text/plain; charset=utf-8", HTTPStatus.FORBIDDEN)
+                    return
+                self.send_response(HTTPStatus.FOUND)
+                self.send_header("Location", f"/layers/{quote(slug)}/{LAYER_PAGE_KEY}/{quote(subpath)}")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            subpath = subpath.partition("/")[2]
             layer = next((l for l in list_installed_layers() if l.get("slug") == slug and l.get("ui_dir")), None)
             if layer is None:
                 self._send_bytes(b"Not found\n", "text/plain; charset=utf-8", HTTPStatus.NOT_FOUND)
