@@ -43,7 +43,9 @@ The small limits, 15 principles and 20 lines for each topic, are about attention
 
 Suppose you once said "we don't eat meat in this house", and tonight you ask "what should I cook?". The two share no words, so a search would never connect them.
 
-For that reason Khudi doesn't rely on search for the things that matter most. Every session opens with your principles, your standing rules and tastes, and the *names* of your topics. Your AI sees `home` in the list, understands that dinner belongs there, and opens it. Search covers the long tail: decisions from last spring that nobody would think to list.
+For that reason Khudi doesn't rely on search for the things that matter most. Every session opens with your principles, your standing rules and tastes, and the *names* of your topics. Your AI sees `home` in the list, understands that dinner belongs there, and opens it. Search covers the long tail, such as a decision from last spring that nobody would think to list.
+
+That search is a proper one. Your text files are indexed in SQLite with its FTS5 engine and ranked by BM25, the same family of ranking that has driven search engines for decades. On top of that, rules and corrections count for more than passing tastes, entries from the project you are in come first, and nothing sinks because it is old. It all runs on your computer, and the index can be rebuilt from your text files at any time.
 
 In Claude Code all of this happens by itself. Other apps are told to look before they answer, and you can always remind them by saying *"check Khudi first"*.
 

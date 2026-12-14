@@ -48,6 +48,9 @@ The loop is about building real social capital, and it has nothing to do with sa
 | `brief` | *"What matters today?"* Five lines: what needs you, opportunities, people, events, and what can wait |
 | `inbox` | *"Triage my inbox."* Real people and invitations first, noise last |
 | `calendar` | *"Any clashes next week?"* · *"I'm waiting on the plumber, don't let me forget"* |
+| `outbox` | *"Is this safe to send?"* · *"Who hasn't replied?"* |
+
+These four are how one real person keeps their days in order, with the private parts taken out. The method suits most people. The labels are theirs, so the first time you use it, your AI asks for yours.
 
 Your AI app needs its own connection to your mail or calendar for this, because Khudi never logs in to anything.
 
@@ -56,11 +59,10 @@ Your AI app needs its own connection to your mail or calendar for this, because 
 | Skill | Say |
 | :--- | :--- |
 | `write` | *"Ask Sam to move Thursday by an hour"* · *"This sounds cold, warm it up"* |
-| `outbox` | *"Is this safe to send?"* · *"Who hasn't replied?"* |
 
 The writing skill joins two traditions. One is Simplified Technical English (ASD-STE100), made so that nobody could misread an aircraft manual, and it keeps every page short and clear. The other comes from negotiation, with models such as DEAR and AAA, and it makes sure that your reader feels understood and that you still ask for what you need.
 
-It writes as you, or as your agent in practical matters if you prefer, and then it takes care to cost the other person as little time as possible. Nothing goes out until you approve that exact text, and personal messages are always yours to send.
+It has three modes beyond a plain note. A *strategic* letter is for when something is at stake. An *action* message asks for one thing with the least possible effort for the reader. A *pack* holds a short list of decisions with the evidence in a table. It writes as you, or as your agent in practical matters if you prefer, and then it takes care to cost the other person as little time as possible. Nothing goes out until you approve that exact text, and personal messages are always yours to send.
 
 ## `research`
 
@@ -83,8 +85,7 @@ It writes as you, or as your agent in practical matters if you prefer, and then 
 
 | Skill | Say |
 | :--- | :--- |
-| `upkeep` | *"Do the weekly check-up"* |
-| `own-tech` | *"Help me back this up somewhere I control"* |
+| `upkeep` | *"Do the weekly check-up"* · *"Help me back this up somewhere I control"* |
 
 ## Make them yours
 

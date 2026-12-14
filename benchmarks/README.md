@@ -32,6 +32,21 @@ Tested on 2026-12-14 with Khudi 0.7.0, 5 tries for each request.
 | "don't tell me how it ends, or what happens halfway" | Our book club is about to start Rebecca by Daphne du Maurier. What is it about? | 10 of 10 | 10 of 10 |
 <!-- benchmark:end -->
 
+## What happens when the log gets long?
+
+Thirty entries all fit in what Khudi shows the AI when a chat opens. A few years of corrections won't. This second check hides the same thirty among hundreds of made-up ones, and asks whether the one entry that matters would still reach the AI. It needs no AI and costs nothing to run.
+
+<!-- scale:start -->
+| Entries in the log | In the block that opens the chat | With search as well | With the topic opened as well |
+|---|---|---|---|
+| 30 | 12 of 12 | 12 of 12 | 12 of 12 |
+| 100 | 12 of 12 | 12 of 12 | 12 of 12 |
+| 200 | 10.2 of 12 | 11.2 of 12 | 12 of 12 |
+| 500 | 6.6 of 12 | 9.2 of 12 | 12 of 12 |
+<!-- scale:end -->
+
+This is how the parts of Khudi work together. The block at the start of a chat carries rules first and then the newest tastes. Search (SQLite FTS5, ranked by BM25) brings back more of them, and can't find the ones that share no words with the request. The list of topic names closes the gap, because an AI can see that dinner belongs under `home` and open it. That last step depends on the AI doing so, and this check doesn't measure how often it does. The check also leaves out Dreaming, which would have folded many of these entries into short playbooks by then.
+
 ## What these numbers leave out
 
 The gap is large partly because of what is being compared. Without Khudi the AI has no way to know about Ana's migraines, so the left-hand column shows how often ordinary good sense happens to match Maya's taste. A different list of preferences would give a different gap.
@@ -39,7 +54,7 @@ The gap is large partly because of what is being compared. Without Khudi the AI 
 There are a few more things worth knowing before you quote it:
 
 - **It doesn't compare Khudi with other ways of remembering.** For thirty short notes, pasting them into your app's own instructions file may well do as well. We haven't measured that, or any other memory tool.
-- **It doesn't test finding one memory among hundreds.** All twelve of the preferences it checks are short enough to be loaded at the start of every chat.
+- **The test with a real AI uses a short log.** All twelve of the preferences it checks are loaded at the start of every chat. The check with a long log has no AI in it.
 - **Twelve requests is a small set, and we wrote them.** Asking each one five times shows how steady the AI is. It doesn't make them sixty different situations.
 - **We fixed a problem along the way.** The requests stayed the same from the first run to the last, but two early runs with Claude Sonnet (50 and 31 out of 60) showed Khudi interrupting simple questions with a reminder of its own. The table shows the results after that was fixed, on the same requests.
 - **It covers two Claude models in Claude Code.** Claude Opus, other makers' models, and other apps are untested.
@@ -52,6 +67,10 @@ Every run is in [results.jsonl](results.jsonl), including the ones that went bad
 ```bash
 python3 benchmarks/memory.py                              # shows the requests, and spends nothing
 python3 benchmarks/memory.py --go --model haiku --runs 5  # roughly a dollar, on your own Claude account
+```
+
+```bash
+python3 benchmarks/scale.py                               # the long log. Uses no AI
 ```
 
 The preferences and the requests are at the top of [memory.py](memory.py). Swapping in your own is the most useful thing you can do with it.

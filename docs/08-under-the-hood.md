@@ -35,9 +35,21 @@ It replaces only what it put there itself. If you already have a skill with the 
 
 At the start of a session, and again after a long conversation is compacted: all Core Principles, then standing entries from the log (rules first, then tastes, then wisdoms, then decisions, newest first) up to about 8 KB, then the names of your topics. On each prompt after that, only matching entries it has not seen. If nothing matches, nothing is added.
 
-`khudi hydrate --task <topic>` prints everything settled on one topic. Search is SQLite's built-in full-text search. Entries from other projects count for less and are marked. Age never lowers a rule: only you retire it.
+`khudi hydrate --task <topic>` prints everything settled on one topic.
 
-There is no meaning-based (vector) search. Giving the AI the topic names and letting it choose has worked better in our tests than keyword search, and needs nothing installed. `BrainStore` in `khudilib/store.py` is the place to add one.
+### How search ranks
+
+Your Markdown files are the truth. `khudi.sqlite` is an index beside them that Khudi keeps in step and can rebuild at any time. It uses SQLite's FTS5 engine with stemming, so that "cooking" finds "cook", and scores each match in this order:
+
+1. **BM25,** weighted by where the words were found: the title counts most.
+2. **Tags and topics** that match your words, and a boost for the topic you asked about.
+3. **What kind of entry it is.** A rule or a correction outranks a taste.
+4. **Where it belongs.** An entry from this project gains, and one from another project counts for about half and is marked.
+5. **What was shown already.** In a long chat, entries you have just seen step back so that others can surface. Rules never do.
+
+Age is only a tiebreaker. An old rule counts as much as a new one until you retire it.
+
+There is no meaning-based (vector) search yet. Giving the AI the topic names and letting it choose covers most of what one would add, and needs nothing installed. `BrainStore` in `khudilib/store.py` is a small interface with three methods, made so that a vector backend can take its place or run beside it.
 
 ## Which skill wins
 

@@ -11,6 +11,8 @@ description: >-
 
 Real humans read briefings on phones between meetings, while walking out the door, or before sleep. A brief must make complete sense **cold**: what needs a decision, where to be, when to leave, and one tap-able link, with zero ID archaeology, zero markdown tables, and zero lore dumps.
 
+> **Whose system is this?** It is how one real person keeps their days in order, with the private parts taken out. The method works for anyone. The *labels* are theirs, so make them this user's: the first time, ask when they get up, what they want to know before they leave the house, and what they never want to hear about in the morning, and save the answers with `khudi remember`. From then on, use the user's words and leave these behind.
+
 > **Editable starter defaults:** All specific clock times (`07:00`, `~09:30`, `~18:00`, `22:00–07:00`) and thresholds (`UV >= 6`, `>10 min` drift) below are **editable starter examples**. Ask and adapt them to the user's real wake schedule, climate, and quiet hours (save their answer with `khudi remember`, or in `brain/skills/brief/SKILL.md`).
 
 ---

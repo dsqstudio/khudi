@@ -54,6 +54,20 @@ class Review(Isolated):
         conn.commit()
         conn.close()
 
+    def test_a_skill_made_from_two_old_ones_keeps_both_halves_safe(self) -> None:
+        from khudilib.migrate import _rename_overrides
+        from khudilib.names import MERGED_SKILLS, RENAMED_SKILLS
+
+        for new, olds in MERGED_SKILLS.items():
+            self.assertTrue(all(RENAMED_SKILLS[o] == new for o in olds))
+        brain = self.home / "somebrain"
+        own = brain / "skills/own-your-tech"
+        own.mkdir(parents=True)
+        (own / "SKILL.md").write_text("mine", encoding="utf-8")
+        self.assertIn("under its own name", " ".join(_rename_overrides(brain)))
+        self.assertTrue((own / "SKILL.md").is_file())
+        self.assertFalse((brain / "skills/upkeep").exists())  # it would have replaced the whole weekly check-up
+
     def test_an_old_setup_from_another_computer_upgrades_whole(self) -> None:
         self.old()
         text = config.config_path().read_text(encoding="utf-8").replace(str(self.brain), "/another-computer/.khudi/profiles/default/brain")

@@ -1,14 +1,18 @@
 ---
 name: upkeep
 description: >-
-  Use once a week, or when the user asks for a check-up. Merges and snapshots,
-  backs up, tests a restore, tidies open loops and stale contact claims,
-  confirms that the nightly Dreaming passes ran, runs the Sunday one, checks
-  links and leaks, and offers updates for approval.
+  Use once a week, when the user asks for a check-up, or when they want to back
+  up, restore, sync, leave a service, set up mail, calendar, storage, or a
+  domain they control, or keep their data on their own machines. Merges and
+  snapshots, backs up, tests a restore, tidies open loops and stale contact
+  claims, confirms that the nightly Dreaming passes ran, runs the Sunday one,
+  checks links and leaks, and offers updates for approval.
 ---
 # Weekly upkeep
 
 A local-first system stays trustworthy when maintenance is light, deterministic, and weekly. Run this seven-step Sunday routine (or trigger it anytime via *"Run weekly maintenance"*) so backups, snapshots, contact freshness, Dreaming, and AI app links never drift silently.
+
+**Not the weekly check-up?** For backing up for the first time, moving between computers, leaving a service, or choosing mail, storage, and a domain that the user controls, open [own-your-data.md](own-your-data.md).
 
 ---
 
@@ -27,7 +31,7 @@ khudi people snapshot
 ## 2. Weekly Backup & Tested-Restore Check
 Sync (Syncthing, Drive, Dropbox) is **not** a backup.
 
-1. Run your encrypted off-site or local archive backup, chaining `last-backup` with `&&` so failures never stamp falsely (`khudi-own-tech` skill):
+1. Run your encrypted off-site or local archive backup, chaining `last-backup` with `&&` so failures never stamp falsely ([own-your-data.md](own-your-data.md)):
    ```bash
    rclone copy --immutable ~/.khudi "crypt-remote:khudi-backup/$(date +%F)" && touch ~/.khudi/last-backup
    # Or: tar -czf "$HOME/Backups/khudi-$(date +%F).tar.gz" -C "$HOME" .khudi && touch ~/.khudi/last-backup

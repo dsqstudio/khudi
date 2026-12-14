@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 from .config import CONFIG_SCHEMA, brain_at, config_path, edit_config, khudi_home, load_config
-from .names import BUNDLED_LAYERS, RENAMED_SKILLS, SHIPPED_BEFORE_07, new_skill_name
+from .names import BUNDLED_LAYERS, MERGED_SKILLS, RENAMED_SKILLS, SHIPPED_BEFORE_07, new_skill_name
 
 OLD_DB, NEW_DB = "codex.sqlite", "people.sqlite"
 
@@ -162,6 +162,9 @@ def _rename_overrides(brain_dir: Path) -> list[str]:
         src, dst = root / old, root / new
         if not (src / "SKILL.md").is_file():
             continue
+        if old in MERGED_SKILLS.get(new, ()):
+            notes.append(f"kept your skill '{old}' under its own name: Khudi's '{new}' now does more than that one did")
+            continue
         if dst.exists():
             notes.append(f"kept your skill '{old}' under its old name, because you already have one called '{new}'")
             continue
@@ -244,9 +247,7 @@ def _migrate_locked(home: Path) -> list[str]:
     for name, p in profiles.items():
         was_off = [str(x).removeprefix("khudi-") for x in p.get("disabled_skills") or ()]
         off = list(dict.fromkeys(new_skill_name(x) for x in was_off))
-        # Two old skills share the name "setup". Keep it on unless both were off.
-        if "setup" in off and not {"starter-wisdoms", "onboarding"} <= set(was_off):
-            off.remove("setup")
+        off = [x for x in off if x not in MERGED_SKILLS or MERGED_SKILLS[x] <= set(was_off)]
         changes[("profiles", name)] = {"disabled_skills": off, "skill_packs": None, "focus": None}
         if dict(brains).get(name) == (home / "profiles" / name / "brain").resolve():
             changes[("profiles", name)]["brain_dir"] = None  # the usual place, so the file can move between computers

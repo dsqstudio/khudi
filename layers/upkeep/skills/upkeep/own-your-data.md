@@ -1,11 +1,3 @@
----
-name: own-tech
-description: >-
-  Use when the user wants to back up, sync, leave a service, set up mail,
-  calendar, storage, or a domain they control, or keep their data on their own
-  machines. Plain formats, shell-safe scripts, Unix pipelines, no lock-in, and
-  restores that have been tested.
----
 # Own your tech
 
 You should never have to ask permission from a SaaS vendor to read your own notes, export your own history, or switch AI models. Keep your memory, relationships, and workflows in open, local-first formats you can inspect, back up, and move between tools in minutes.
@@ -63,7 +55,7 @@ tar -czf "$HOME/Backups/khudi-$(date +%F).tar.gz" -C "$HOME" .khudi && touch ~/.
 
 > **A backup untested is not a backup.**
 
-Periodically (for example during `khudi-upkeep`):
+Periodically (the weekly check-up in [SKILL.md](SKILL.md) does this):
 1. Restore the latest `rclone` or `tar` archive into a **temporary directory** (`mktemp -d`).
 2. Verify SQLite integrity: `test -s <restore>/brain/people.sqlite && sqlite3 <restore>/brain/people.sqlite "PRAGMA quick_check;"`. Without `test -s`, `sqlite3` creates a missing file and calls it `ok`.
 3. Verify Markdown brain health: `khudi doctor --dir <restore>/brain`.

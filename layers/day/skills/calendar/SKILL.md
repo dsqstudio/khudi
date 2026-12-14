@@ -12,6 +12,12 @@ Calendars hold **time commitments**; `open-loops.md` holds **unfinished make-it-
 
 ---
 
+> **Whose system is this?** It is how one real person keeps their days in order, with the private parts taken out. The method works for anyone. The *labels* are theirs, so make them this user's: the first time, ask how they mark something as movable or only a maybe, and what they call the things they are chasing or still have to buy, and save the answers with `khudi remember`. From then on, use the user's words and leave these behind.
+>
+> The nine statuses in `open-loops.md` are the exception. Khudi reads them by name, so keep those and say them to the user in plain words.
+
+---
+
 ## 1. Calendar Title Prefixes (Editable Starter Examples)
 
 Use clean, consistent title prefixes so any scan reads accurately at a glance. Treat the exact labels below (such as `Hustle:` or legacy `DASH:`) as **editable starter examples**: ask and adapt to the user's real calendar conventions before renaming existing events:

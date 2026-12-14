@@ -6,10 +6,14 @@ Emails and letters in your voice, kept as drafts until you say send. It comes wi
 khudi layer add writing
 ```
 
-| Skill | What it does |
+| Part of `write` | What it is for |
 |---|---|
-| `write` | ASD-STE100 clarity with the empathy and strategy of DEAR and AAA: picks the right voice for a message, writes it the way you write, and invents nothing |
-| `outbox` | Works out what a message needs, and keeps it a draft until you approve that exact text |
+| **The front page** | Every message: your voice, ASD-STE100 clarity, what a message needs, when to stop and ask, and inventing nothing |
+| **Strategic** | When something is at stake: DEAR, negotiation, and a "no" that keeps the door open |
+| **Action** | One thing you need from someone, at the least possible effort for them. It can be signed by your agent |
+| **Pack** | Short decisions on top, and the evidence in tables below |
+
+For sending and following up, add the `day` layer, which has `outbox`.
 
 ## Does it help?
 

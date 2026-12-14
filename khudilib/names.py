@@ -5,11 +5,11 @@ CORE_SKILLS = ("setup", "recall", "remember", "dream", "distil", "improve", "mak
 
 BUNDLED_LAYERS: dict[str, tuple[str, ...]] = {
     "people": ("people", "social-loop"),
-    "day": ("inbox", "brief", "calendar"),
-    "writing": ("write", "outbox"),
+    "day": ("inbox", "outbox", "brief", "calendar"),
+    "writing": ("write",),
     "research": ("research", "verify"),
     "craft": ("make-tool", "test-tool", "dataviz", "delegate", "retro"),
-    "upkeep": ("own-tech", "upkeep"),
+    "upkeep": ("upkeep",),
 }
 
 RENAMED_SKILLS: dict[str, str] = {
@@ -35,12 +35,19 @@ RENAMED_SKILLS: dict[str, str] = {
     "hub-dataviz": "dataviz",
     "bench-collaboration": "delegate",
     "negative-space-and-retro": "retro",
-    "own-your-tech": "own-tech",
+    "own-your-tech": "upkeep",
     "weekly-maintenance": "upkeep",
     # These three shipped in 0.6.0 and were split up before 0.7.
     "dreaming": "dream",
     "pack-authoring": "make-layer",
     "calm-attention": "brief",
+}
+
+# Skills made from two old ones. The user's own version of one old half must not replace the whole, and switching one off
+# must not switch off both.
+MERGED_SKILLS: dict[str, frozenset[str]] = {
+    "setup": frozenset({"starter-wisdoms", "onboarding"}),
+    "upkeep": frozenset({"own-your-tech", "weekly-maintenance"}),
 }
 
 # Exactly what 0.6.0 and earlier put into AI apps, without any marker of their own.

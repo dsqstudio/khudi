@@ -151,6 +151,7 @@ class Evals(Isolated):
 
     def test_every_kind_of_skill_can_be_found(self) -> None:
         self.khudi("layer", "add", "writing")
+        self.khudi("layer", "add", "day")
         self.assertIn('Test whether my outbox skill helps', self.khudi("test", "outbox", ok=False).stderr)
         case = {"name": "a", "prompt": "Write it", "assertions": ["It is good"]}
         self.cases(case, file=self.brain / "skills/write/evals/evals.json", skill="write")  # private tests alone do not replace the skill
@@ -222,6 +223,10 @@ class Evals(Isolated):
         for words in ("name: counts", "Last tested on this computer", "Clearly better", "Count it again", "khudi test counts"):
             self.assertIn(words, text)
         self.assertIn("## The loop", call(skill="improve"))
+        self.khudi("layer", "add", "writing")
+        whole = call(skill="write")
+        for words in ("Ultimate Email slots", "**R, Reinforce.**", "last resort", "Detail is a gift", "Coercive close"):  # every file of a skill
+            self.assertIn(words, whole)
         self.assertIn("error", call(skill="nope"))
         self.assertIn("clearly better", self.khudi("layer", "list").stdout)
 

@@ -30,9 +30,9 @@
 
 You probably have a favourite AI at the moment, and next year it may well be a different one. Every time you switch, and often just when you open a new chat, you go back to explaining yourself: keep it shorter, stop sounding like a brochure, nothing before ten in the morning. Whatever the last one had picked up about you stays behind, in an account that was never really yours.
 
-Khudi moves that to your side. It keeps what you have taught your AI in plain text files on your own computer, and shares it with Claude Code, Cursor, Codex, Antigravity, or whatever you decide to try next. Correct one of them and the others can learn from it too.
+Khudi moves that to your side. It keeps what you have taught your AI in plain text files on your own computer, with a fast local search index beside them, and shares it with Claude Code, Cursor, Codex, Antigravity, or whatever you decide to try next. Correct one of them and the others can learn from it too.
 
-It does the same for what your AI can *do*. Skills in Khudi come as **layers**, an idea borrowed from [Spacemacs](https://www.spacemacs.org/): the instructions, the scripts, and the programs they need, packed together, with [Nix](https://nixos.org/) on hand to fetch whatever is missing. A workflow you are proud of keeps working on your next computer, and when you share it, it works on your friend's as well.
+It does the same for what your AI can *do*. Skills in Khudi come as **layers**, an idea borrowed from [Spacemacs](https://www.spacemacs.org/): the instructions, the scripts, and the programs they need, packed together and managed for you, with [Nix](https://nixos.org/) on hand to fetch whatever is missing. A workflow you are proud of keeps working on your next computer, and when you share it, it works on your friend's as well.
 
 **خودی (*khudi*)** is an Urdu and Persian word for selfhood. The poet Muhammad Iqbal used it for a self that you build by choosing, until you are no longer carried along by somebody else's current. We think AI should help with that, and leave you more yourself than it found you.
 
@@ -77,13 +77,21 @@ Every so often your AI goes over those corrections in a session of its own, whic
 
 That loop is what we mean by self-alignment. The AI keeps adjusting to you, and along the way you often find words for things you had only felt. The book has more on [how it remembers](https://dsqstudio.github.io/khudi/02-how-it-remembers.html) and on [Dreaming](https://dsqstudio.github.io/khudi/03-dreaming.html).
 
+### A memory that arrives before you ask
+
+A lot of AI memory works by searching. You ask what to cook tonight, the search looks for notes about cooking, and it misses the one that says "we don't eat meat in this house", because the two don't share a single word.
+
+Khudi doesn't leave the important things to a search. Your principles come first, then your standing rules and as many of your tastes as fit, and all of it is in front of the AI when a chat opens, together with the names of every topic you have settled something about, so that it knows where to look for more. Behind that sits a real search engine for everything else: SQLite with FTS5, ranked by BM25, with extra weight for rules, corrections, and the project you are in. It runs on your computer with nothing to install and no model to download, and there is a place ready for a vector search if you ever want to add one.
+
 <a id="layers"></a>
 
-## Layers: skills that bring their own tools
+## Layers: the package manager your skills were missing
+
+Programmers have had good package managers for decades. AI skills are still mostly passed around as loose files: you copy one into each app, an update overwrites what you changed, and nobody knows whether it works. Layers bring skills the things that code has long had. One name installs a whole way of working, and a lock file remembers exactly which version you have. Your changes survive updates, missing programs are fetched for you, and there is a test that anyone can repeat.
 
 A skill on its own is a page of instructions. It might tell your AI to convert a video or add up a budget, and then leave it to work out which program to use, whether you have it, and how to do the sums. That is usually where a shared skill falls over on somebody else's computer.
 
-A layer carries the whole workflow. The exact work happens in small tested scripts, and the layer lists the programs they need. If you have [Nix](https://nixos.org/), `khudi run` can borrow a missing program from its enormous library for that one run, without installing anything. You don't need NixOS, or to know anything about Nix, and without it Khudi simply tells you what to install.
+A layer carries the whole workflow, an idea that [Spacemacs](https://www.spacemacs.org/) proved years ago with text editors. The exact work happens in small tested scripts, and the layer lists the programs they need. If you have [Nix](https://nixos.org/), `khudi run` can borrow a missing program from its enormous library for that one run, without installing anything. You don't need NixOS, or to know anything about Nix, and without it Khudi simply tells you what to install.
 
 Memory is the only part of Khudi that is always on. These six layers come in the box, and you can use them, change them, or read them to see how one is made:
 

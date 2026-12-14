@@ -17,6 +17,10 @@ An Executive Assistant's job is **not** "make the inbox look empty by deleting t
 
 ---
 
+> **Whose system is this?** It is how one real person keeps their days in order, with the private parts taken out. The method works for anyone. The *labels* are theirs, so make them this user's: the first time, ask which people must never be missed, what counts as an opportunity in their life, and which folders or labels they already use, and save the answers with `khudi remember`. From then on, use the user's words and leave these behind.
+
+---
+
 ## 1. The Five Protected Lanes + Machine (Editable Starter Labels)
 
 Use four **stackable labels** across mailboxes (starter examples: `Human`, `Opportunity`, `Machine`, `Money`, plus a reading folder for newsletters) instead of sprawling folder hierarchies. Adapt these label and folder names to the user's actual mail client and conventions. A single email can carry both `Human` and `Money` if an accountant writes personally.

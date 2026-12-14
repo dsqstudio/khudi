@@ -1,73 +1,18 @@
 ---
 name: outbox
 description: >-
-  Use before any email or message goes out, and to track replies. Works out the
-  Ultimate Email slots, decides whether to draft or to stop and ask, checks
-  that it can stand alone for its reader, keeps it as a draft until the user
-  approves that exact text, and follows up on time.
+  Use before any email goes out, and to track replies. Keeps it a draft until
+  the user approves that exact text, checks that it can stand alone for its
+  reader, gives clean HTML, finds the follow-up work it creates, and follows up
+  on time without chasing.
 ---
 # Outbox: nothing leaves without a yes
 
 ## State of mind
 
-A sent message cannot be taken back, and it carries the user's name. So everything here is slow in one place only, the moment before sending, and quick everywhere else. Work out what you can. Ask only what would change the message. Use `khudi-write` for the wording.
+A sent message cannot be taken back, and it carries the user's name. So everything here is slow in one place only, the moment before sending, and quick everywhere else. Work out what you can. Ask only what would change the message. `khudi-write`, in the `writing` layer, is for the wording: it works out what the message needs, and when to stop and ask.
 
-## 1. What a message needs: the Ultimate Email slots
-
-Work these out from the thread, `khudi hydrate`, and their contacts. Never print them, and never show the user a form to fill in.
-
-### Required
-
-| Slot | Meaning | If you cannot tell |
-|---|---|---|
-| **Recipient** | The real **person** in the greeting, and their address. Never a company | Use the person they usually write to there. Ask only if two people are possible |
-| **Main purpose** | **One job:** the single unblocking move only they can make | Ask, and suggest one. Never bundle leftovers: they are another message |
-| **Closing sign-off** | How the user ends messages | Copy their earlier ones, or use their first name. `<User>'s AI Agent` when you write on their behalf |
-
-### Optional colour
-
-Use what is true here. Leave out the rest in silence, and never stall on it. The letter still holds together.
-
-| Slot | What it is |
-|---|---|
-| Project name | The named piece of work, if there is one |
-| The thread so far | From, to, copied in, subject, date, and content. Read it all. Do not reprint it |
-| Appreciation | Why the user trusts or thanks them, only if it is true here |
-| A change | A shift in scope or direction, acknowledged openly |
-| Their perspective | What they already believe, need, or worry about |
-| Alignment | The goal you share, in one clause |
-| Assurance | What the user *can* do. Never "we cannot" |
-| Invitation for input | "Let me know your thoughts". Part of the close, unless it *is* the one job |
-| Next step | What the user will do next, said once |
-| Closing statement | One courteous last line, or none if the ask already closes it |
-| Internal actions | Work this creates for the user or you. Find it even when nobody mentioned it. Never on the page (section 6) |
-| Signature | Once, the way they usually do it |
-
-### Only when interests conflict
-
-The user's own need or constraint, one proposal that holds both sides, the mutual benefit, and an invitation to make a counter-proposal.
-
-## 2. Draft, or stop and ask?
-
-**Draft straight away** if you know who, what, and how it ends. A missing compliment or project name is no reason to wait.
-
-**Stop and ask** when:
-1. Two people could be the one you are greeting.
-2. Two unrelated jobs compete and neither is clearly first.
-3. The two sides want different things, and you do not know what the user can accept.
-4. There is an earlier message or attachment you have not seen, and it would change the ask.
-
-If you are a subagent and cannot ask the user, do not draft. Give this back to the agent that called you, which asks once and then continues with you:
-
-```text
-GET-INFO NEEDED
-- Missing: <what you do not know>
-- Why it matters: <how the answer changes the message>
-- My suggestion: <the most likely answer>
-- Left out on purpose: <small things you can do without>
-```
-
-## 3. The gate
+## 1. The gate
 
 - **Draft only.** Never call a send, reply, or schedule action *as a way to draft*. A scheduled send is a send. Save a draft if the mail app can hold one, and otherwise show the full message in the chat. Naming the recipient is not permission to send. Permission is the user saying "send" after reading *this exact text*. If one word changes, ask again. Once they have said it, send that text unchanged.
 - **Direct messages are theirs to send.** Give them the link to the person, a line of context, and wording if they want it.
@@ -76,7 +21,7 @@ GET-INFO NEEDED
 - **A new version is a new draft,** beside the old one. Discard a draft only when the user names it.
 - **Attachments you cannot add:** say exactly where the file is, so that they can attach it.
 
-## 4. Two checks before you show it
+## 2. Two checks before you show it
 
 **Would a stranger understand it?** Read it as someone who knows nothing but this message. Every sentence has to make sense in *their* world. Watch for two opposite mistakes:
 - *Something leaked:* a private label, a file name, a comment such as "we are not mentioning the refund". Delete it.
@@ -84,7 +29,7 @@ GET-INFO NEEDED
 
 **Are these the reader's words?** An accountant, a lawyer, and an event host each have their own vocabulary. Use theirs, not yours.
 
-## 5. If it has to be HTML
+## 3. If it has to be HTML
 
 Use real paragraphs with space between them, real bold, and simple tables with borders. Link images over HTTPS, because mail apps strip pasted ones. Turn off the app's automatic signature if you wrote one. Keep the user's usual font. If you do not know it, use a plain one:
 
@@ -109,7 +54,7 @@ Use real paragraphs with space between them, real bold, and simple tables with b
 </div>
 ```
 
-## 6. After it is written
+## 4. After it is written
 
 **First, find the work it creates.** From the draft *and* the thread, list what is now the user's or yours to do: someone to brief, a file to prepare, a date to hold, a decision to make inside their own team. Show the list under the draft, so the user can correct it.
 

@@ -770,7 +770,9 @@ def skill_report(name: str, brain_dir: Path) -> str:
     folder = target.own.get(skill) or skills[skill]
     cases = [c for c in target_cases(target, brain_dir) if c.skill == skill]
     last = last_run(target.layer)
-    out = [f"# Skill: {skill}" + (" (the user's own version, which replaces the original)" if skill in target.own else ""), (folder / "SKILL.md").read_text(encoding="utf-8"), "# Does it help?"]
+    out = [f"# Skill: {skill}" + (" (the user's own version, which replaces the original)" if skill in target.own else ""), (folder / "SKILL.md").read_text(encoding="utf-8")]
+    out += [f"# {f.name} (part of this skill)\n\n{f.read_text(encoding='utf-8')}" for f in sorted(folder.glob("*.md")) if f.name not in ("SKILL.md", "README.md")]
+    out.append("# Does it help?")
     if found := tested(target.layer):
         out.append(f"It was {found}.")
     if last and "verdict" in last["record"]:

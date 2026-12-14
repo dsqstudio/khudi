@@ -20,6 +20,8 @@ meal-plan/
 
 The idea is borrowed with love from [Spacemacs](https://www.spacemacs.org/), a community that worked out years ago that people do not want a hundred settings. They want to type one name and have everything for that kind of work.
 
+Khudi is the package manager that goes with it. It installs from any Git repository, records the exact version in a lock file, keeps your own changes through every update, checks for conflicts and for files that reach where they shouldn't, fetches missing programs with Nix, and can test whether the skill is worth having at all.
+
 ## What you share, and what stays yours
 
 Any piece of work mixes three things together, and Khudi keeps them apart.
