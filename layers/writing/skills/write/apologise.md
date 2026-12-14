@@ -25,7 +25,7 @@ Somebody relied on the user. What they want to know is whether the user sees it,
 
 Use this when somebody was hurt or could have been, when a warning was ignored, when money or trust was lost, or when it spoilt a day that will not come again.
 
-**Write it as one person talking to another.** Let one thought lead to the next, with the user's natural contractions. Do not fill in a form: a letter that ticks off its points one paragraph at a time sounds like a company. This is the place to relax the short sentences of section 5.
+**Write it as one person talking to another.** Let one thought lead to the next, with the user's natural contractions. Do not fill in a form: a letter that ticks off its points one paragraph at a time sounds like a company. Each sentence answers the question that the one before it raises. *He is well.* How do you know? *I took him to the vet yesterday.* Why? *Because I missed three of his tablets.* What now? Tell it in the order it makes sense to somebody hearing it for the first time, with the joining words left in (*because*, *so*, *when*). Leave out what they already know, such as their own instructions, unless it is needed to own the mistake. This is the place to relax the short sentences of section 5.
 
 **Imagine them opening it.** What is the first thing they will fear? If somebody's health or safety is in it, the first sentence answers that, before the apology: "Milo is well. The vet saw him yesterday." Put it in the subject line too. Only then say what happened, and do not let the good news make the mistake look small. If the news is frightening and still uncertain, it should be a phone call. Tell the user so, and offer to write down what to say, with the letter to follow.
 
