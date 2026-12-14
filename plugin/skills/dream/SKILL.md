@@ -34,7 +34,7 @@ Khudi has no hidden background process. If the app can schedule tasks, offer onc
 
 ## The pass
 
-**1. See what is new.** `khudi dream --status` shows the last pass and how many entries came after it. On a computer that receives entries from others, run `khudi merge-inbox` first. If you can also read recent conversations, use `khudi-distil` on them.
+**1. See what is new.** `khudi dream --status` shows the last pass and how many entries came after it. It also shows whether the memory is settling: new entries month by month, how many are folded into a topic or a principle, pairs that are about the same thing, and the causes behind the corrections, side by side. On a computer that receives entries from others, run `khudi merge-inbox` first. If you can also read recent conversations, use `khudi-distil` on them.
 
 **2. Tidy.**
 - File every new active entry in `index.md`, by tag and by topic. `khudi dream --index` does it for you. An entry that is not in the index is an orphan: nobody will find it by browsing.
@@ -66,7 +66,9 @@ When a rule is now enforced somewhere, such as a skill, a script, or a check bef
 
 Success is not a longer log. Success is the user correcting their AI less.
 
-**4. Look sideways.** Link entries from different parts of life that share a root, in `index.md` under `## See also`, with one sentence on why they belong together. Ask what has gone quiet, and whether it was solved or given up on.
+**Read the close pairs.** `khudi dream --status` lists entries that are about the same thing. Read each pair. If they are one idea, keep the clearer one, mark the other superseded, and point its playbook line at the one that stays. If they contradict each other, rule on it with the table above. If they differ in a way that matters, say how in the playbook line.
+
+**4. Look sideways.** Read the `**Cause:**` lines together, across every part of life, and leave the topics aside for a moment. A newsletter that lost its names, a recipe that lost its story, and a calendar that lost its walks are three topics and one habit: *it cut things without showing them first.* That habit is the finding. Link entries from different parts of life that share a root, in `index.md` under `## See also`, with one sentence on why they belong together. Ask what has gone quiet, and whether it was solved or given up on.
 
 **5. Notice what wants to become a tool.** When three or more entries show the same manual chore, workaround, or silent failure, write a proposal in `dreams.md`. Tighten or merge first. Then build one small script (`khudi-make-tool`). When a subject has three or more related rules, two or more scripts in `brain/tools/`, or a playbook topic at its limit, propose that it **graduate** into a layer of its own (`khudi-make-layer`): skills, tools, and tests that a fresh agent can use without knowing the backstory.
 
@@ -104,6 +106,12 @@ Khudi reads these files by their shape. A line in another shape is kept, but no 
 | `index.md`, by tag or topic | `- **writing**: 2026-05-12-warm-pages, 2026-06-01-serif-titles` |
 | `index.md`, under `## See also` | `- **Calm over clever**: 2026-05-12-warm-pages, 2026-06-03-no-emoji. Why: both turn down noise.` |
 | `dreams.md` | A heading `## 2026-06-07 · Sunday`, then what you read, changed, skipped, and suggest |
+
+### Settle, do not pile up
+
+The log may grow for ever, because it is the evidence. What an AI reads at the start of a chat may not, and Khudi holds it under 8 KB. When there is more than fits, an entry that a principle or a playbook already speaks for gives up its place first. So folding entries in is what makes room for new ones.
+
+A good pass often leaves fewer active lines than it found. If nothing new was logged, change nothing: mark the pass done and stop. Writing the same insight again in other words is how a memory bloats. Once a month, compare the new entries with the months before. If corrections are not becoming rarer, say so in `dreams.md`, and look for the cause in what reaches the AI, not in how much is stored.
 
 ### Once a month, test the memory
 

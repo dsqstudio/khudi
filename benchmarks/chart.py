@@ -8,13 +8,13 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
-MODELS = {"claude-haiku-5-5": "Claude Haiku 5.5", "claude-sonnet-5-5": "Claude Sonnet 5.5"}
+MODELS = {"claude-haiku-5-5": "Claude Haiku 5.5", "claude-sonnet-5-5": "Claude Sonnet 5.5", "gpt-6.2-sol": "GPT-6.2 Sol"}
 
 
 def newest() -> list[dict]:
     """The newest result for each model that asked every request at least five times."""
     rows = [json.loads(x) for x in (HERE / "results.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()]
-    return list({r["model"]: r for r in rows if r["runs"] >= 5}.values())
+    return list({(r["app"].split(" ")[0], r["model"]): r for r in rows if r["runs"] >= 5}.values())
 
 
 def share(score: list[int]) -> float:
@@ -35,7 +35,8 @@ def draw(rows: list[dict]) -> str:
     head = base[: base.index('<text x="40" y="56"')]  # the same sky, sand, and type as the other pictures
     words = f"In a new chat, the AI did it the user's way {low:.0%} of the time without Khudi, and {high:.0%} with it"
     head = re.sub(r'aria-label="[^"]*"', f'aria-label="{words}"', head, count=1)
-    names = " and ".join(MODELS.get(r["model"], r["model"]) for r in rows)
+    names = [MODELS.get(r["model"], r["model"]) for r in rows]
+    names = ", ".join(names[:-1]) + " and " + names[-1]
     body = f"""<text x="40" y="56" class="title">A new chat. Does it still do things your way?</text>
   <text x="40" y="84">12 ordinary requests that never mention what you settled before.</text>
   <circle cx="650" cy="216" r="112" fill="url(#glow)"/>
@@ -58,8 +59,11 @@ def draw(rows: list[dict]) -> str:
 def headline(rows: list[dict]) -> str:
     total = {a: [sum(r[a][0] for r in rows), sum(r[a][1] for r in rows)] for a in ("without", "with")}
     low, high = share(total["without"]), share(total["with"])
+    count = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five"}
+    models, apps = len({r["model"] for r in rows}), len({r["app"].rsplit(" ", 1)[0] for r in rows})
+    where = f"with {count.get(models, models)} models in {count.get(apps, apps)} different AI apps"
     return (
-        f"We told Khudi thirty things about an invented user, then asked for twelve everyday things in new Claude Code chats. With Khudi, {high:.0%} of the answers respected "
+        f"We told Khudi thirty things about an invented user, then asked for twelve everyday things in new chats, {where}. With Khudi, {high:.0%} of the answers respected "
         f"what that person had already settled. An AI that was never told can only guess, and it guessed right {low:.0%} of the time. [How we measured it, and what it leaves out](benchmarks/README.md)"
     )
 

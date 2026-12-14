@@ -9,9 +9,9 @@ from unittest import mock
 
 from test_v07_setup_layers_migration import Isolated
 
+from khudilib.core import _active_log, build_core
 from khudilib import config, harnesses, people
 from khudilib.append import AppendError, remember
-from khudilib.core import build_core
 from khudilib.curate import curate
 from khudilib.doctor import _check_claude_hook
 from khudilib.layer_kit import check_layer, data_dir, files_to_share, new_layer
@@ -80,6 +80,60 @@ class FirstDay(Isolated):
         self.assertIn("Dreaming due", hook("UserPromptSubmit"))  # the chat has gone on for a while
         self.assertNotIn("Dreaming due", hook("UserPromptSubmit"))  # and once is enough
         self.assertNotIn("[khudi]", "".join(hook(e, "sdk-cli") for e in ("SessionStart", *["UserPromptSubmit"] * 4)))
+
+    def test_memory_is_there_when_a_chat_opens_in_every_app(self) -> None:
+        for folder in (".claude", ".cursor", ".codex", ".gemini/antigravity", ".hermes"):
+            (self.home / folder).mkdir(parents=True)
+        self.khudi("init")
+        rules = {spec.label: harnesses.resolve_harness_paths(spec)[2] for spec in harnesses.HARNESSES if harnesses.resolve_harness_paths(spec)[0]}
+        self.khudi("remember", "no exclamation marks", "--call", "Never use exclamation marks.", "--kind", "rule", "--topic", "writing")
+        for label, rule in rules.items():
+            text = rule.read_text(encoding="utf-8")
+            if label == "Claude Code":  # this one runs `khudi hook`, which brings the same memory
+                self.assertNotIn("Never use exclamation marks.", text)
+            else:
+                self.assertIn("Never use exclamation marks.", text, msg=label)
+                self.assertIn("Topics: writing", text)
+        # A rule file in somebody's dotfiles repository never carries their memory.
+        codex = self.home / ".codex"
+        self.git(codex, "init", "-q")
+        self.git(codex, "add", "AGENTS.md")
+        self.khudi("remember", "tabs are fine", "--call", "Tabs are fine.", "--topic", "code")
+        self.assertNotIn("<khudi-context>\n", (codex / "AGENTS.md").read_text(encoding="utf-8"))
+        self.assertIn("should not be published", self.khudi("doctor").stdout)
+        # Taken out by the user: it stays out.
+        rules["Cursor"].write_text("mine", encoding="utf-8")
+        self.khudi("remember", "x y", "--call", "Another thing.", "--topic", "code")
+        self.assertEqual(rules["Cursor"].read_text(encoding="utf-8"), "mine")
+
+    def test_a_correction_keeps_the_whole_episode(self) -> None:
+        self.khudi("init")
+        brain = self.home / ".khudi/profiles/default/brain"
+        self.khudi("remember", "where did everyone go?", "--call", "Keep the names in the newsletter.", "--topic", "writing", "--did", "Cut 31 names to 4.", "--cause", "Took length for the problem.", "--next", "Show what would go before cutting.")
+        log = (brain / "log.md").read_text(encoding="utf-8")
+        at = [log.index(x) for x in ("> \"where did", "**Call:**", "**Read:** *Agent's read", "**Did:** Cut", "**Cause:** Took", "**Next time:** Show")]
+        self.assertEqual(at, sorted(at))  # their side first, then the AI's
+        self.assertIn("tags: writing, correction", log)
+        self.assertIn("Next time: Show what would go before cutting.", self.khudi("hydrate", "--task", "writing", "a letter").stdout)
+        self.assertEqual(self.khudi("lint").returncode, 0)
+        again = self.khudi("remember", "you did it again", "--call", "Keep all the names in the newsletter.", "--topic", "writing")
+        self.assertIn("says nearly the same", again.stderr)
+        status = self.khudi("dream", "--status").stdout
+        self.assertIn("about the same thing", status)
+        self.assertIn("Took length for the problem.", status)
+
+    def test_dreaming_makes_room(self) -> None:
+        self.khudi("init")
+        brain = self.home / ".khudi/profiles/default/brain"
+        for n in range(90):
+            self.khudi("remember", f"words {n}", "--call", f"Entry number{n} about subject{n} with a fairly long explanation of what{n} to do from here on, every single time.", "--kind", "rule", "--topic", f"t{n % 9}")
+        ids = [o.id for o in _active_log(brain)]
+        self.assertNotIn(ids[0], build_core(brain)[1])  # more than fits: the oldest waits
+        book = brain / "playbooks.md"
+        book.write_text("# Playbooks\n\n## t1\n- All of this. (from: " + ", ".join(ids[20:]) + ")\n", encoding="utf-8")
+        block, shown = build_core(brain)
+        self.assertIn(ids[0], shown)
+        self.assertLess(len(block.encode()), 8100)
 
     def test_the_edge_of_a_principle_reaches_the_ai(self) -> None:
         self.khudi("init")

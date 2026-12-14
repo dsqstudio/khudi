@@ -25,6 +25,18 @@ Upgrade: `uv tool upgrade khudi && khudi sync`. Your setup moves over by itself,
 * **`khudi layer new`, `check`, and `find`** to make, test, and discover layers. `check` also looks for street addresses and the names of your contacts, and lists every file others would get. Settings live in `layer.toml`. Older `pack.toml` files still work.
 * **Safer:** a layer cannot replace Khudi's skills or yours, two layers with one name stay apart, links that lead out of a layer are refused, removed layers are kept in a backup folder, and layer pages in `khudi ui` cannot read your memory.
 
+### It learns from the whole episode, and it settles
+
+* **A correction keeps the AI's side too:** what it had done, why, and what it will do first next time (`khudi remember ... --did --cause --next`). Your words stay apart from it.
+* **Dreaming looks for the habit behind corrections in different parts of your life,** reads entries that are about the same thing side by side, and keeps one of two that say the same.
+* **`khudi dream --status` shows whether your memory is settling:** new entries month by month, how many are folded into a topic or principle, and the causes behind the corrections.
+* **Folding makes room.** At the start of a chat, entries that a principle or playbook already speaks for step back first, so there is space for what is new.
+
+### Any AI app
+
+* **Your memory is there when a chat opens in every app,** not only in those with hooks. Khudi writes it into the app's rule file, renews it as things are settled, and leaves it out if that file is in a git repository.
+* **`khudi test` and the benchmarks work with any AI app** that can answer from the command line: describe yours in `khudi.toml`. Khudi builds the closed test room itself on Linux, and tells you when it can't close one.
+
 ### Find out whether a skill helps, and make it better
 
 * **`khudi test <skill>`** asks your AI the same things with a skill and without it, several times, and says *clearly better*, *clearly worse*, or *no clear difference*. It works for any skill you have, for layers, and for your own version of someone else's. It shows what it would ask first, and runs only with `--go`.
@@ -37,7 +49,7 @@ Upgrade: `uv tool upgrade khudi && khudi sync`. Your setup moves over by itself,
 ### Works with every skill collection
 
 * **`khudi layer add owner/repo` takes any repository of Agent Skills,** including those made for `npx skills add`: in `skills/`, sorted into folders, in `.agents/skills/` or `.claude/skills/`, or a repository that is one skill. Layers can be installed with `npx skills add` too.
-* **Take only what you want:** `khudi layer add anthropics/skills@pdf,docx`, or paste a GitHub link to one skill. `--list` shows what is inside, and adds nothing.
+* **Take only what you want:** `khudi layer add anthropics/skills@pdf,docx`, or paste a GitHub link to one skill, or a whole `npx skills add` line. `--list` shows what is inside, and adds nothing. A misspelt name says so, and no longer asks for a password.
 * **`khudi run` also starts programs in a skill's own `scripts/` folder.**
 
 ### A number you can check
@@ -55,6 +67,7 @@ Upgrade: `uv tool upgrade khudi && khudi sync`. Your setup moves over by itself,
 * In plugin marketplaces, `khudi` is the memory, and each bundled layer is its own plugin, such as `khudi-writing`.
 
 ### Changed in the skills
+* `write` asks for whole sentences: fewer things, each said fully. It has a page each for strategic letters, quick requests, and decision packs. `outbox` is now in `day`, and `own-tech` is part of `upkeep`.
 * `write` and `outbox` start from your own voice, greeting, and sign-off. They no longer open with an AI introduction.
 * `research` also covers big questions that are not about science. `brief` knows when to interrupt, and how to ask you for something.
 * `dream` checks whether a correction had to be made twice, and tests your memory once a month.

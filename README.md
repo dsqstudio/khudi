@@ -41,7 +41,7 @@ It does the same for what your AI can *do*. Skills in Khudi come as **layers**, 
 </p>
 
 <!-- benchmark:start -->
-We told Khudi thirty things about an invented user, then asked for twelve everyday things in new Claude Code chats. With Khudi, 98% of the answers respected what that person had already settled. An AI that was never told can only guess, and it guessed right 31% of the time. [How we measured it, and what it leaves out](benchmarks/README.md)
+We told Khudi thirty things about an invented user, then asked for twelve everyday things in new chats, with three models in two different AI apps. With Khudi, 99% of the answers respected what that person had already settled. An AI that was never told can only guess, and it guessed right 32% of the time. [How we measured it, and what it leaves out](benchmarks/README.md)
 <!-- benchmark:end -->
 
 <a id="start"></a>
@@ -59,7 +59,7 @@ uv tool install khudi    # or: pip install khudi
 khudi init
 ```
 
-Then say *"Set up Khudi with me"* in your AI app. It asks three short questions, and offers to learn from your past chats if you would like a head start. Claude Code users can also install it with `/plugin install khudi --marketplace dsqstudio/khudi`.
+Then say *"Set up Khudi with me"* in your AI app. It asks three short questions, and offers to learn from your past chats if you would like a head start. If your app installs plugins, or only speaks MCP, there are [other ways in](https://dsqstudio.github.io/khudi/01-getting-started.html).
 
 After that you just carry on as normal. Correct your AI when it gets something wrong, say "remember this" when something matters, and run `khudi ui` whenever you are curious about what it has understood.
 
@@ -105,13 +105,20 @@ Memory is the only part of Khudi that is always on. These six layers come in the
 | `upkeep` | Weekly backups, tested restores, and updates |
 
 ```bash
-khudi layer add writing                       # one from the box
-khudi layer add dsqstudio/khudi-layer-example # one from GitHub
-khudi layer add anthropics/skills@pdf,docx    # two skills from somebody's collection
-khudi layer new meal-plan                     # one of your own
+# khudi layer add <name>                             a layer from the box
+# khudi layer add <owner>/<repo>                     a GitHub repository, with everything in it
+# khudi layer add <owner>/<repo>@<skill>,<skill>     only the skills you want from it
+# khudi layer new <name>                             one of your own
+
+khudi layer add writing
+khudi layer add dsqstudio/khudi-layer-example
+khudi layer add anthropics/skills@pdf,docx
+khudi layer new meal-plan
 ```
 
-If you already collect skills from [skills.sh](https://skills.sh), bring them along. The same GitHub repositories work here, and you gain a few things on the way: your own preferences take priority over whatever the author assumed, your edited version stays yours when the original is updated, and you can find out whether the skill is any good.
+Whatever you would give to `npx skills add` works here too, and so does a link copied from your browser.
+
+If you already collect skills from [skills.sh](https://skills.sh), bring them along. You gain a few things on the way: your own preferences take priority over whatever the author assumed, your edited version stays yours when the original is updated, and you can find out whether the skill is any good.
 
 When you have made something worth passing on, [sharing it](https://dsqstudio.github.io/khudi/06-layers.html) takes one line for your friend to install. They get the method, and your notes, preferences, and results stay at home with you. They will soon correct it into something of their own, which is rather the point.
 

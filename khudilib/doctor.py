@@ -14,7 +14,8 @@ from pathlib import Path
 
 from . import __version__
 from .config import REPO_ROOT, config_path, khudi_home, resolve_paths
-from .harnesses import HARNESSES, HOOK_EVENTS, khudi_hooks, resolve_harness_paths
+from .core import build_core
+from .harnesses import HARNESSES, HOOK_EVENTS, khudi_hooks, published, resolve_harness_paths
 from .layers import collect_skills, list_installed_layers
 from .migrate import NEW_DB, OLD_DB
 from .nudges import dreaming_status
@@ -195,7 +196,10 @@ def run_doctor(profile: str | None = None, dir_override: str | None = None) -> t
             has_rule = rule_file.is_file() and "# Khudi" in rule_file.read_text(encoding="utf-8", errors="replace")
             rule_flag = "+rule" if has_rule else ""
             hook_flag = ""
-            if spec.id == "claude":
+            if not spec.hook and has_rule and "</khudi-context>" not in rule_file.read_text(encoding="utf-8", errors="replace") and build_core(brain_dir)[0]:
+                why = "that file is in a git repository, and your memory should not be published with it" if published(rule_file) else "run `khudi sync`"
+                lines.append(f"[info] {spec.label} looks your memory up when it needs it, and does not start with it: {why}")
+            if spec.hook:
                 works, wrong = _check_claude_hook(rule_file.parent.parent / "settings.json")
                 hook_flag = "+hook" if works else ""
                 if not works:

@@ -40,3 +40,4 @@ leak-denylist.txt
 *.key
 cookies.txt
 .ruff_cache/
+benchmarks/dream-pass-*.md

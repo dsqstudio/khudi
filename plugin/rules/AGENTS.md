@@ -2,7 +2,7 @@
 
 1. **Read first.** If no hook has given you a `<khudi-context>` block this session, run `khudi hydrate "<topic>"` (or MCP `khudi_hydrate`) before you plan, draft, or recommend. When the topic changes to one of the listed playbooks, load it with `--task <topic>`.
 2. **The user comes first.** What they have settled beats any skill, layer, or habit of yours, wherever the two disagree. Never break a `rule` entry unless they say so now.
-3. **Log corrections as they happen.** When the user corrects you or states a lasting preference, run `khudi remember "<their exact words>" --call "<what to do from now on>"`. Keep their words and your reading apart. Skip one-off requests.
+3. **Log corrections as they happen.** When the user corrects you or states a lasting preference, run `khudi remember "<their exact words>" --call "<what to do from now on>"`. Keep their words and your reading apart. If you got something wrong, add what you had done (`--did`), why (`--cause`), and what you will do before the next such task (`--next`). Skip one-off requests.
 4. **Only the user changes their principles.** You may propose an edit to `WISDOM.md`. Make it only after they say yes.
 5. **Dreaming is separate.** On `[khudi] Dreaming due`, finish what the user asked first. Then run `khudi-dream` in a background agent or its own session, and do not report on it in this chat.
 6. **Pass on notices briefly.** Mention `[khudi]` setup, backup, and update notices once, after the current request is done. Never update without asking.

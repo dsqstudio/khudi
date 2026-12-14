@@ -29,3 +29,4 @@ Ban the whole class, not only the example. Read the draft against this list befo
 | 23 | **Side-issue stall** | No draft because the task app refused access | Draft anyway, and list the tasks in chat |
 | 24 | **Internal leak** | Private labels, scores, file names, or a comparison with someone who left | Delete them. Write in the reader's world |
 | 25 | **Hollow intro** | A label removed, and now a name with no role | Say who they are to this reader |
+| 26 | **Telegram** | "Deposit paid. Hall TBC. Numbers?" It looks quick, and the reader has to guess the rest | Whole sentences. Say fewer things, and say each one fully |

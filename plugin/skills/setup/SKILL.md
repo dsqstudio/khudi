@@ -80,7 +80,7 @@ by: agent · source: chat · supersedes: 2026-01-01-starter-answer-first (bullet
 ```bash
 khudi import --discover   # which apps have chats; reads no content
 khudi import --auto                           # every app it finds
-khudi import --auto --sources claude,cursor   # only these
+khudi import --auto --sources cursor,codex   # only these
 ```
 
 Then use `khudi-distil` on `import-staging.md` in their brain folder. Show the five strongest findings and keep the ones they confirm.

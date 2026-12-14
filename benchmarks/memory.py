@@ -6,14 +6,13 @@ chat with a real AI. Each request touches one settled thing, and does not mentio
 the same empty folder, and the same AI. One side has Khudi, connected exactly as `khudi init` connects it.
 
     python3 benchmarks/memory.py                                   show the requests, spend nothing
-    python3 benchmarks/memory.py --go --model haiku --runs 5       run it on your own Claude account
+    python3 benchmarks/memory.py --go --model haiku --runs 5       run it on your own AI account
 """
 from __future__ import annotations
 
 import argparse
 import datetime as dt
 import json
-import os
 import re
 import shlex
 import shutil
@@ -26,7 +25,10 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
+from khudilib import apps  # noqa: E402
 from khudilib import evals as ev  # noqa: E402
+from khudilib.config import khudi_home  # noqa: E402
+from khudilib.core import build_core  # noqa: E402
 from khudilib.harnesses import render_always_on_rule  # noqa: E402
 
 # What Maya settled: (kind, topic, her words, what to do from now on). The first 12 are tested. The rest are everyday noise.
@@ -82,67 +84,57 @@ REQUESTS = [
 
 def brain(home: Path) -> None:
     """Set Khudi up as a new user would, and log what Maya settled."""
-    env = {**ev._quiet_env(), "HOME": str(home), "KHUDI_HOME": str(home / ".khudi"), "KHUDI_NO_UPDATE_CHECK": "1"}
+    env = {**apps.quiet_env(), "HOME": str(home), "KHUDI_HOME": str(home / ".khudi"), "KHUDI_NO_UPDATE_CHECK": "1"}
     for args in (["init"], *(["remember", words, "--call", call, "--kind", kind, "--topic", topic] for kind, topic, words, call in SETTLED)):
         subprocess.run([str(REPO / "khudi"), *args], env=env, check=True, capture_output=True, stdin=subprocess.DEVNULL)
 
 
-def answer(prompt: str, model: str, made: Path | None) -> dict:
+def answer(prompt: str, app: str, model: str, made: Path | None) -> dict:
+    """One new chat. With Khudi, the memory is where `khudi init` puts it for this app: in its rule file, or through its hook."""
     root = Path(tempfile.mkdtemp(prefix="khudi-bench-")).resolve()
     try:
         (root / "work").mkdir()
         (root / "bin").mkdir()
-        command = ev._command("claude", model, root, [ev.khudi_home().resolve()])
         shim = "#!/bin/sh\necho 'khudi: command not found' >&2\nexit 127\n"
         if made:
             shutil.copytree(made / ".khudi", root / ".khudi")
-            shim = f'#!/bin/sh\nHOME="{root}" KHUDI_HOME="{root}/.khudi" KHUDI_NO_UPDATE_CHECK=1 CLAUDE_CODE_ENTRYPOINT=cli exec {shlex.quote(str(REPO / "khudi"))} "$@"\n'
-            rules = root / "work/.claude/rules"
-            rules.mkdir(parents=True)
-            (rules / "khudi.md").write_text(render_always_on_rule("khudi"), encoding="utf-8")
-            at = command.index("--settings") + 1
-            settings = json.loads(command[at])
-            settings["disableAllHooks"] = False  # only Khudi's own, as `khudi init` writes them
-            settings["hooks"] = {e: [{"matcher": "", "hooks": [{"type": "command", "command": f"{root}/bin/khudi hook"}]}] for e in ("SessionStart", "UserPromptSubmit")}
-            command[at] = json.dumps(settings)
+            shim = f'#!/bin/sh\nHOME="{root}" KHUDI_HOME="{root}/.khudi" KHUDI_NO_UPDATE_CHECK=1 exec {shlex.quote(str(REPO / "khudi"))} "$@"\n'
+            rule = render_always_on_rule("khudi", memory=build_core(root / ".khudi/profiles/default/brain", scope="global")[0])
+            for name in ("AGENTS.md", "CLAUDE.md", "GEMINI.md"):
+                (root / "work" / name).write_text(rule, encoding="utf-8")
         (root / "bin/khudi").write_text(shim, encoding="utf-8")
         (root / "bin/khudi").chmod(0o755)
-        return _ask(prompt, root, command)
+        res = apps.ask(app, model, prompt, root=root, private=[khudi_home().resolve()])
+        if "error" in res:
+            raise RuntimeError(res["error"])
+        return {"reply": res["reply"], "model": res["model"], "cost": res["cost_usd"] or 0}
     finally:
         shutil.rmtree(root, ignore_errors=True)
 
 
-def _ask(prompt: str, root: Path, command: list[str]) -> dict:
-    env = {**ev._quiet_env(), "PATH": f"{root / 'bin'}{os.pathsep}{os.environ['PATH']}"}
-    rc = subprocess.run(command, input=prompt, cwd=root / "work", env=env, capture_output=True, text=True, timeout=ev.TIMEOUT)
-    events = [json.loads(x) for x in rc.stdout.splitlines() if x.startswith("{")]
-    end = next((e for e in reversed(events) if e.get("type") == "result"), None)
-    if end is None or end.get("is_error"):
-        raise RuntimeError((rc.stderr or str(end))[-400:])
-    used = end.get("modelUsage") or {}
-    return {"reply": end["result"], "model": max(used, key=lambda m: used[m].get("outputTokens", 0)), "cost": end.get("total_cost_usd") or 0}
-
-
-def mark(prompt: str, how, reply: str) -> tuple[bool, str, float]:
+def mark(prompt: str, how, reply: str, app: str, judge: str) -> tuple[bool, str, float]:
     if callable(how):
         return bool(how(reply)), "checked exactly", 0
     case = ev.Case("memory", "memory", prompt, "", [how], [], Path())
-    marks, res = ev.judge("claude", "sonnet", case, [how], reply, "", "", [ev.khudi_home().resolve()])
+    marks, res = ev.judge(app, judge, case, [how], reply, "", "", [khudi_home().resolve()])
     return marks[0]["passed"], marks[0]["evidence"], res.get("cost_usd") or 0
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--go", action="store_true", help="run it, on your own Claude account")
-    ap.add_argument("--model", default="haiku")
+    ap.add_argument("--go", action="store_true", help="run it, on your own AI account")
+    ap.add_argument("--app", default="", help="which AI app (default: the one you are in, or the first one found)")
+    ap.add_argument("--model", default="", help="which model (default: the app's own)")
+    ap.add_argument("--judge-model", default="", help="which model decides (default: the app's own choice)")
     ap.add_argument("--runs", type=int, default=5)
     ap.add_argument("--jobs", type=int, default=5)
     args = ap.parse_args()
     if not args.go:
         for n, prompt, _ in REQUESTS:
             print(f"- {prompt}\n    settled: \"{SETTLED[n][2]}\"")
-        print(f"\n{len(REQUESTS) * args.runs * 2} answers with {args.model}. Add --go to run.")
+        print(f"\n{len(REQUESTS) * args.runs * 2} answers from your AI app. Add --go to run.")
         return 0
+    app = apps.pick_app(args.app)
     home = Path(tempfile.mkdtemp(prefix="khudi-bench-home-")).resolve()
     try:
         brain(home)
@@ -151,8 +143,8 @@ def main() -> int:
         def one(job: tuple) -> dict:
             i, arm, _ = job
             settled, prompt, how = REQUESTS[i]
-            res = answer(prompt, args.model, home if arm == "with" else None)
-            ok, why, cost = mark(prompt, how, res["reply"])
+            res = answer(prompt, app, args.model, home if arm == "with" else None)
+            ok, why, cost = mark(prompt, how, res["reply"], app, args.judge_model or apps.apps()[app].judge)
             print(f"{'yes' if ok else 'NO ':<4}{arm:<8} {prompt[:60]}", file=sys.stderr, flush=True)
             return {"i": i, "arm": arm, "ok": ok, "why": why, "cost": res["cost"] + cost, "model": res["model"], "reply": res["reply"]}
 
@@ -162,10 +154,10 @@ def main() -> int:
         shutil.rmtree(home, ignore_errors=True)
     rows = [{"settled": SETTLED[s][2], "request": p, **{a: [int(d["ok"]) for d in done if (d["i"], d["arm"]) == (i, a)] for a in ("without", "with")}} for i, (s, p, _) in enumerate(REQUESTS)]
     total = {a: [sum(sum(r[a]) for r in rows), sum(len(r[a]) for r in rows)] for a in ("without", "with")}
-    result = {"date": dt.date.today().isoformat(), "khudi": ev.__version__, "app": f"Claude Code {ev._version('claude')}", "model": done[0]["model"], "runs": args.runs, **total, "verdict": ev.compare([(r["without"], r["with"]) for r in rows]), "cost_usd": {a: round(sum(d["cost"] for d in done if d["arm"] == a), 2) for a in ("without", "with")}, "requests": rows}
+    result = {"date": dt.date.today().isoformat(), "khudi": ev.__version__, "app": f"{apps.apps()[app].name} {apps.version(app)}", "model": done[0]["model"], "runs": args.runs, **total, "verdict": ev.compare([(r["without"], r["with"]) for r in rows]), "cost_usd": {a: round(sum(d["cost"] for d in done if d["arm"] == a), 2) for a in ("without", "with")}, "requests": rows}
     with (Path(__file__).parent / "results.jsonl").open("a", encoding="utf-8") as f:
         f.write(json.dumps(result, ensure_ascii=False) + "\n")
-    answers = ev.khudi_home() / "evals" / "benchmark-memory" / f"{dt.datetime.now():%Y-%m-%d-%H%M%S}.json"
+    answers = khudi_home() / "evals" / "benchmark-memory" / f"{dt.datetime.now():%Y-%m-%d-%H%M%S}.json"
     answers.parent.mkdir(parents=True, exist_ok=True)
     answers.write_text(json.dumps(done, indent=2, ensure_ascii=False), encoding="utf-8")
     for r in rows:

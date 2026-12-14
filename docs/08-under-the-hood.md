@@ -19,7 +19,9 @@ flowchart TB
 
 ## How each app is connected
 
-`khudi sync` gives every AI app it finds three things: the skills that are on, one short rule ("read the user's memory first, and log corrections"), and, in Claude Code, two hooks.
+`khudi sync` gives every AI app it finds three things: the skills that are on, one short rule ("read the user's memory first, and log corrections"), and your memory.
+
+How the memory gets there depends on what the app offers. Where an app can run a command when a chat opens and when you send a message (a *hook*), Khudi uses that, and it can then also bring entries that match each message. Everywhere else, your principles, standing rules, and topic names are written into the app's rule file, and renewed each time something is settled. If that file is in a git repository, for example with your dotfiles, the memory is left out so that it can't be published by accident, and the AI looks it up instead. `khudi doctor` tells you which way each app works.
 
 | App | Skills | Rule |
 | :--- | :--- | :--- |
@@ -31,9 +33,25 @@ flowchart TB
 
 It replaces only what it put there itself. If you already have a skill with the same name, yours stays.
 
+### Any AI app
+
+Nothing in Khudi depends on one company's model. An app that isn't in the table can read your memory with `khudi hydrate` or over MCP (`khudi mcp`). To let `khudi test` and the benchmarks use it as well, say how it answers one request, in `khudi.toml`:
+
+```toml
+[apps.myapp]
+name = "My App"
+command = "myapp run --model {model} {prompt}"   # without {prompt}, the request goes in on stdin
+sign_in = ["~/.config/myapp/auth.json"]          # what it needs to know who you are, and nothing else
+
+[test]
+app = "myapp"                                     # use this one unless you say otherwise
+```
+
+Everything that differs between apps is in two small tables, `khudilib/harnesses.py` for memory and skills, and `khudilib/apps.py` for tests. Adding one is a welcome first contribution.
+
 ## What the AI is given
 
-At the start of a session, and again after a long conversation is compacted: all Core Principles, then standing entries from the log (rules first, then tastes, then wisdoms, then decisions, newest first) up to about 8 KB, then the names of your topics. On each prompt after that, only matching entries it has not seen. If nothing matches, nothing is added.
+At the start of a session, and again after a long conversation is compacted: all Core Principles, then standing entries from the log (rules first, then tastes, then wisdoms, then decisions, newest first) up to about 8 KB, then the names of your topics. When there is more than fits, entries that a principle or a playbook already speaks for step back first. On each prompt after that, only matching entries it has not seen. If nothing matches, nothing is added.
 
 `khudi hydrate --task <topic>` prints everything settled on one topic.
 

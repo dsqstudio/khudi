@@ -32,12 +32,20 @@ If you say yes, it becomes a Core Principle, with the evidence attached and a no
 
 Before you ever see a suggestion, a second AI has tried to argue against it, so that one bad day doesn't turn into a principle. And however good it sounds, your AI can only suggest. A self that somebody else writes for you would be the opposite of khudi.
 
+## Does it settle, or does it only pile up?
+
+A memory that only grows becomes a second inbox, so this is worth asking. The log does grow, because it is the evidence. What your AI reads at the start of a chat does not: it stays under 8 KB, however long you have used Khudi. When Dreaming folds an entry into a playbook or a principle, that entry gives up its place to something newer, and when two entries say the same thing, only one stays active.
+
+`khudi dream --status` shows how it is going. It counts new entries month by month, lists the pairs that are about the same thing, and puts the causes of your corrections side by side. The number to hope for is fewer corrections. If it isn't falling, Dreaming is asked to say so, and to look at why the lessons are not arriving.
+
+We also check this with an invented person called Robin. They correct a guest list, a recipe, and a gift, and never say that the same habit is behind all three: the AI filled a gap with a guess. A pass should notice that, retire a rule that Robin has replaced, leave two rules alone that only look like a contradiction, and change no principle without a yes. On a second evening, with nothing new to read, it should add nothing. [The test and its results](https://github.com/dsqstudio/khudi/tree/main/benchmarks#does-dreaming-understand-and-does-it-settle) are in the repository.
+
 ## When it runs
 
 Khudi has no hidden program running in the background. Dreaming is an ordinary session of your AI, and there are three ways it starts:
 
 - **On a schedule,** if your app has one. You can say: *"Schedule Khudi's Dreaming every evening, and the full pass on Sundays."* This is the best way, because you never have to think about it.
-- **By itself, when it is due.** In Claude Code, your AI sees a note after five new entries, once a chat has gone on for a while, and it starts when it has finished what you asked. In other apps the note comes after a week. It never interrupts a quick question.
+- **By itself, when it is due.** After a handful of new entries, or a week, your AI sees a note once a chat has gone on for a while, and it starts when it has finished what you asked. It never interrupts a quick question.
 - **When you ask,** for example with *"What patterns have you noticed about me?"*
 
 If a pass can't finish, it says so, and the next one covers the same ground.

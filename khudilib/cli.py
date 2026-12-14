@@ -45,7 +45,9 @@ from .core import STARTER_PREFIX, build_core, core_digest, topic_text
 from . import evals as ev
 from .curate import curate
 from .doctor import run_doctor
-from .harnesses import sync_skills_to_harnesses
+from .apps import APPS, apps, clean, closed, pick_app
+from .converge import converging, converging_lines
+from .harnesses import refresh_memory, sync_skills_to_harnesses
 from .importer import discover_local_histories, import_discovered_histories, import_history
 from .layer_kit import check_layer, data_dir, files_to_share, find_layers, new_layer, run_command
 from .layers import (
@@ -238,6 +240,9 @@ def cmd_remember(args: argparse.Namespace) -> int:
             dry_run=args.dry_run,
             inbox=args.inbox,
             money=args.money,
+            did=args.did,
+            cause=args.cause,
+            next_time=args.next_time,
         )
     except AppendError as e:
         print(f"refused: {e}", file=sys.stderr)
@@ -391,7 +396,7 @@ def cmd_hydrate(args: argparse.Namespace) -> int:
             core, _ = build_core(brain_dir, scope=scope)
             out = "\n\n".join(x for x in (core, topic_text(brain_dir, args.task), out) if x)
         if not args.no_nudges:
-            # In Claude Code the hook gives notices. An AI that looks something up must never be sent off to do something else.
+            # Where a hook is running, it gives the notices. An AI that looks something up must never be sent off to do something else.
             nudges = [] if os.environ.get("CLAUDECODE") else collect_nudges(brain_dir, allow_network=not args.offline, sparing=True, moment="start")
             if nudges:
                 out = out.rstrip() + "\n\n" + "\n".join(nudges) + "\n"
@@ -624,8 +629,8 @@ def _test(args: argparse.Namespace, target: ev.Target, brain_dir: Path) -> int:
 
     bench = None
     if args.go:
-        app = ev.pick_app(args.app)
-        print(f"Asking {ev.APPS[app].name}. This takes a few minutes.")
+        app = pick_app(args.app)
+        print(f"Asking {apps()[app].name}. This takes a few minutes.")
         side = {"without": f"without the {thing}", "with": f"with the {thing}", "mine": "with your version"}
         show = lambda r: print(f"  {r['case']}, {side[r['arm']]}, run {r['run']}: {r.get('error') or ev.of([r['passed'], r['total']])}", flush=True)  # noqa: E731
         bench = ev.run_evals(target.layer, cases, app=app, model=args.model, judge_model=args.judge_model, runs=args.runs, own=own, complete=len(cases) == every, jobs=args.jobs, brain_dir=brain_dir, progress=show)
@@ -641,7 +646,7 @@ def _test(args: argparse.Namespace, target: ev.Target, brain_dir: Path) -> int:
     elif bench and bench["complete"] and target.author:
         print(f"To show this result in the README: khudi test {args.target} --record")
     if not args.go and not args.record:
-        app = ev.pick_app(args.app)
+        app = pick_app(args.app)
         n = args.runs * (2 * len(cases) + sum(c.skill in own for c in cases))
         print(f"{len(cases)} request(s), {args.runs} time(s) each without the {thing} and with it{', and with your own version' if own else ''}:")
         for c in cases:
@@ -649,11 +654,13 @@ def _test(args: argparse.Namespace, target: ev.Target, brain_dir: Path) -> int:
         last = ev.last_run(target.layer)
         paid = [r for r in [*ev.load_results(target.layer), *([last["record"]] if last else [])] if r.get("cost_usd")]
         cost = f" The last run, with {paid[-1]['model']}, cost ${paid[-1]['cost_usd']:.2f} at list price." if paid else ""
-        print(f"\nThat is {n} answers, and up to {2 * n} short gradings, from {ev.APPS[app].name} on your own account.{cost}")
-        if app == "claude" and not args.model:
-            print("A smaller model costs less: --model haiku")
-        if not ev.APPS[app].clean:
-            print("This app also loads your own rules and skills, so the result will say so. It can also read other files on this computer, so only test skills you trust. Claude Code can do neither.")
+        print(f"\nThat is {n} answers, and up to {2 * n} short gradings, from {apps()[app].name} on your own account.{cost}")
+        if not args.model:
+            print("A smaller model costs less: --model <name>")
+        if not closed(app):
+            print("Khudi can't close the room on this computer, so the AI can see your own files, rules, and skills. Only test skills you trust. On Linux, bubblewrap or Nix makes it possible.")
+        elif not clean(app):
+            print("This app also brings rules from your online account, on both sides, so the result will say so.")
         print("The AI works in a temporary folder, and can run the programs this skill brings. Read them first if they are not yours.")
         print("Add --go to start, or --go --runs 1 for a quick look.")
     return 1 if bench and bench["errors"] else 0
@@ -703,6 +710,10 @@ def cmd_layer(args: argparse.Namespace) -> int:
     subcmd = args.layer_cmd
     try:
         if subcmd == "add":
+            words = [w for w in args.spec if w not in ("npx", "skills", "skills@latest", "add", "khudi", "layer")] if len(args.spec) > 1 else args.spec
+            if len(words) != 1:
+                raise LayerError(f"add one layer at a time. For several skills of one repository: khudi layer add {words[0] if words else 'owner/repo'}@skill,skill")
+            args.spec = words[0]
             spec = args.spec + (f"@{','.join(args.skill)}" if args.skill else "")
             if args.list:
                 for name, about in peek(spec).items():
@@ -871,6 +882,7 @@ def cmd_dream(args: argparse.Namespace) -> int:
             "new_entries": dr["new_entries"],
             "days_since": dr["days_since"],
             "uncovered_evenings": dr.get("uncovered_evenings", 0),
+            "converging": converging(brain_dir),
         }
         if args.json:
             print(json.dumps(payload, indent=2, sort_keys=True))
@@ -888,6 +900,8 @@ def cmd_dream(args: argparse.Namespace) -> int:
                 print(f"  handed_back:  {hb.get('at')} — {hb.get('reason')}")
             else:
                 print("  handed_back:  none")
+            for line in converging_lines(payload["converging"]):
+                print(line)
         return 0
     except (ValueError, AppendError, FileNotFoundError) as e:
         print(f"error: {e}", file=sys.stderr)
@@ -1116,7 +1130,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp_init = sub.add_parser("init", help="Create your memory and connect your AI apps")
     add_common(sp_init)
     sp_init.add_argument("--all-harnesses", action="store_true", help="Create skill/rule links for all 8 supported harnesses")
-    sp_init.add_argument("--no-hooks", action="store_true", help="Skip always-on rules and Claude Code hook installation")
+    sp_init.add_argument("--no-hooks", action="store_true", help="Skip the always-on rule and the hook")
     sp_init.add_argument("--with", dest="with_layers", metavar="LAYERS", help="Turn on these layers too, for example people,day")
     sp_init.add_argument("--all", action="store_true", help="Turn on every bundled layer")
     sp_init.add_argument("--starters", nargs="?", const="all", metavar="NAMES", help="Start with Khudi's eight suggested principles, or only the ones named")
@@ -1129,6 +1143,9 @@ def build_parser() -> argparse.ArgumentParser:
     sp_rem.add_argument("--kind", choices=KINDS, default="taste", help="rule = never break, taste = preference, decision = settled choice (default: taste)")
     sp_rem.add_argument("--topic", default="global", help="Topic, for example writing or money (comma-separated for several)")
     sp_rem.add_argument("--read", default="", help="Your interpretation, stored apart from their words")
+    sp_rem.add_argument("--did", default="", help="After a correction: what was asked, and what you handed over")
+    sp_rem.add_argument("--cause", default="", help="Why you did it that way: the habit, the skill, or the wrong guess")
+    sp_rem.add_argument("--next", dest="next_time", default="", help="What you will do before the next such task, so that it does not happen again")
     sp_rem.add_argument("--scope", default="global", help="Limit it to one project, for example repo/my-app")
     sp_rem.add_argument("--supersedes", default="", metavar="ID", help="Entry this replaces")
     sp_rem.add_argument("--money", default="", metavar="WHY", help="Allow an amount of money in this entry, and say why it matters")
@@ -1153,7 +1170,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp_sync = sub.add_parser("sync", help="Make every AI app match khudi.toml")
     add_common(sp_sync)
     sp_sync.add_argument("--all-harnesses", action="store_true", help="Create skill/rule links for all 8 supported harnesses")
-    sp_sync.add_argument("--no-hooks", action="store_true", help="Skip always-on rules and Claude Code hook installation")
+    sp_sync.add_argument("--no-hooks", action="store_true", help="Skip the always-on rule and the hook")
     sp_sync.set_defaults(func=cmd_sync)
 
     sp_app = sub.add_parser("append", help="Add a full log entry from a file. For everyday use, see remember")
@@ -1196,7 +1213,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp_hyd.add_argument("--offline", action="store_true", help="Do not fetch upstream updates on expired cache")
     sp_hyd.set_defaults(func=cmd_hydrate)
 
-    sp_hook = sub.add_parser("hook", help="Used by Claude Code")
+    sp_hook = sub.add_parser("hook", help="Used by AI apps that run a command when a chat opens")
     add_common(sp_hook)
     sp_hook.add_argument("query", nargs="*", help="Optional prompt text (otherwise read from stdin / JSON prompt)")
     sp_hook.add_argument("--scope", help="Workspace scope override")
@@ -1410,7 +1427,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     l_add = lay_sub.add_parser("add", help="Turn on a layer: a bundled name, owner/repo, git URL, or folder")
     add_layer_common(l_add)
-    l_add.add_argument("spec", help="people, owner/repo, a git URL, or ./folder")
+    l_add.add_argument("spec", nargs="+", metavar="layer", help="A bundled name, owner/repo, owner/repo@skill,skill, a web address, or ./folder. A whole `npx skills add ...` line works too")
     l_add.add_argument("--skill", action="append", default=[], metavar="NAME", help="Only this skill from a collection (can be repeated). The same as owner/repo@name")
     l_add.add_argument("--list", action="store_true", help="Show which skills are in it, and add nothing")
     l_add.add_argument("--override", action="store_true", help="Allow this layer to replace skills you already have")
@@ -1461,9 +1478,9 @@ def build_parser() -> argparse.ArgumentParser:
     sp_test.add_argument("--record", action="store_true", help="Show the last full run in your layer's README. Only scores are written")
     sp_test.add_argument("--case", action="append", default=[], metavar="NAME", help="Only this request (can be repeated)")
     sp_test.add_argument("--runs", type=_count, default=3, help="How often to ask each request (default: 3)")
-    sp_test.add_argument("--app", default="", help=f"Which AI app: {', '.join(ev.APPS)}")
+    sp_test.add_argument("--app", default="", help=f"Which AI app: {', '.join(APPS)}, or one you describe in khudi.toml")
     sp_test.add_argument("--model", default="", help="Model for the answers (default: the app's own)")
-    sp_test.add_argument("--judge-model", default="", help="Model for the grading (default: sonnet for Claude Code)")
+    sp_test.add_argument("--judge-model", default="", help="Model for the grading (default: the app's own choice)")
     sp_test.add_argument("--jobs", type=_count, default=3, help="How many to run at once (default: 3)")
     sp_test.set_defaults(func=cmd_test)
 
@@ -1502,10 +1519,24 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd not in safe:
             return 2
     try:
-        return int(args.func(args))
+        code = int(args.func(args))
+        if args.cmd in _TOUCHES_MEMORY:
+            _refresh_memory()
+        return code
     except (PeopleError, LayerError, ConfigError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
+
+
+_TOUCHES_MEMORY = {"remember", "append", "merge-inbox", "starters", "dream", "hydrate", "people", "codex"}
+
+
+def _refresh_memory() -> None:
+    """Every app that reads a rule file starts its next chat with what was just settled."""
+    if os.environ.get("KHUDI_DIR") or os.environ.get("WISDOMS_DIR"):
+        return  # a one-off look at another brain
+    with contextlib.suppress(Exception):  # the memory itself is saved, and the next command tries again
+        refresh_memory(resolve_paths(None, None)[1])
 
 
 def _upgrade_if_due(*, sync: bool) -> None:

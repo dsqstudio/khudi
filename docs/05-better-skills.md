@@ -81,10 +81,14 @@ It is easier than you might think to fool yourself with these, even when you mea
 - **The grader is an AI as well.** Every mark comes with its reason, so you can check the ones that surprise you.
 - **The best things can't be scored.** A test can tell you that a letter has the right date and invents nothing. It can't tell you that it is kind, or that it will get a yes. For writing, design, and advice, ask your AI to show you two versions without saying which is which, and pick the one you would use. Your reasons go into its memory, and those teach it more than a score could. If a skill works for you and a test sees no difference, believe yourself.
 
-The fairest results come from Claude Code, where Khudi can keep your own rules and skills out of the test. Codex and Cursor load them on both sides, and the result says so.
+The fairest result is one where nothing of yours is in the room, because your own rules would help the side that has no skill. Khudi keeps them out wherever it can, and says so in the result when it could not.
 
 ## Is it safe?
 
-With Claude Code, a test runs in its own temporary folder. It cannot read your home folder, your memory, or your contacts, though Claude Code does tell the AI your email address. The skill's programs can't write anywhere else or go online, and a skill that tries to change the app's settings is refused. Codex and Cursor have no way to close off your files as tightly, so with those, only test skills you trust. Whichever app you use, read a stranger's skill before you run it.
+A test runs in a room of its own: a temporary folder, with your home folder, your memory, and your contacts out of reach. The AI app gets its sign-in and nothing else of yours, and a skill that tries to change the app's settings is refused.
+
+How tightly the room closes depends on your computer and on the app. Khudi builds it with [bubblewrap](https://github.com/containers/bubblewrap) on Linux, or uses the app's own sandbox where that is strong enough. If it can't close the room, it tells you before anything starts, and then you should only test skills you trust. Some apps also tell the AI who you are, such as your name or email address, because that comes with your account. Wherever you run it, read a stranger's skill first.
+
+Any AI app that can answer one request from the command line will do, and you can [describe one that Khudi doesn't know](08-under-the-hood.md#any-ai-app) in three lines.
 
 Next: [pack it up and share it](06-layers.md).

@@ -21,10 +21,7 @@ import shlex
 import shutil
 import statistics
 import subprocess
-import sys
 import tempfile
-import threading
-import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -33,7 +30,9 @@ from math import comb
 from pathlib import Path
 
 from . import __version__
-from .config import REPO_ROOT, data_root, khudi_home
+from .apps import STOP, apps, ask, clean, closed, quiet_env
+from .apps import version as app_version
+from .config import data_root, khudi_home
 from .harnesses import HARNESSES, khudi_command, resolve_harness_paths
 from .layers import LayerError, _clean_slug, _skills_in, bundled_dir, layer_skill_root, layer_skills, list_installed_layers, parse_layer_toml, resolve_layer
 from .names import BUNDLED_LAYERS
@@ -42,24 +41,7 @@ ARMS = {"without": "without_skill", "with": "with_skill", "mine": "my_skill"}
 CHECKS = {"says": list, "never_says": list, "runs": list, "max_words": int, "unchanged": bool}
 BETTER, WORSE, SAME, FEW = "Clearly better", "Clearly worse", "No clear difference", "Too few answers to tell"
 START, END = "<!-- khudi:evals:start -->", "<!-- khudi:evals:end -->"
-TIMEOUT = 420
 STEERING = {"CLAUDE.MD", "CLAUDE.LOCAL.MD", "AGENTS.MD", "AGENTS.OVERRIDE.MD", "GEMINI.MD"}  # files an AI app obeys without being asked
-STOP = threading.Event()
-
-
-@dataclass(frozen=True)
-class App:
-    name: str
-    program: str
-    judge: str  # the model that grades, unless the user picks one
-    clean: bool  # True if the user's own rules, skills, and memory can be kept out of a run
-
-
-APPS = {
-    "claude": App("Claude Code", "claude", "sonnet", True),
-    "codex": App("Codex", "codex", "", False),
-    "cursor": App("Cursor", "cursor-agent", "", False),
-}
 
 
 @dataclass
@@ -176,13 +158,6 @@ def refuse_dangers(folder: Path) -> None:
                     raise LayerError(f"{f.relative_to(root)} sets hooks, which run programs outside the test's safe folder. Read them, and take them out before you test it")
 
 
-def _quiet_env() -> dict[str, str]:
-    """This environment without anything that leads to the user's real memory or a running Claude session."""
-    sign_in = ("CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY")
-    env = {k: v for k, v in os.environ.items() if k in sign_in or (not k.startswith(("CLAUDE", "KHUDI_", "GIT_")) and k != "WISDOMS_DIR")}
-    return {**env, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}  # the tester's name is not part of the test
-
-
 def _room(case: Case, layer_dir: Path, arm: str, own: Path | None) -> Path:
     """A fresh folder for one run: the case's files, the layer (or not), and a Khudi with an empty brain."""
     root = Path(tempfile.mkdtemp(prefix="khudi-eval-")).resolve()
@@ -208,7 +183,7 @@ def _room(case: Case, layer_dir: Path, arm: str, own: Path | None) -> Path:
             shutil.rmtree(skills[case.skill], ignore_errors=True)
             shutil.copytree(own, skills[case.skill], ignore=shutil.ignore_patterns("evals", ".git"))
         # HOME is the temporary folder here, so this turns the layer on for nobody else.
-        env = {**_quiet_env(), "HOME": str(root), "KHUDI_HOME": str(home), "KHUDI_NO_UPDATE_CHECK": "1"}
+        env = {**quiet_env(), "HOME": str(root), "KHUDI_HOME": str(home), "KHUDI_NO_UPDATE_CHECK": "1"}
         for args in (["init"], ["layer", "add", str(copy), "--override"]):
             rc = subprocess.run([*shlex.split(khudi_command()), *args], env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL)
             if rc.returncode != 0:
@@ -222,97 +197,16 @@ def _room(case: Case, layer_dir: Path, arm: str, own: Path | None) -> Path:
     (bin_dir / "khudi").chmod(0o755)
     if case.memory:
         note = "# What this user has settled\n\nThese beat any skill, and any habit of yours.\n\n" + "".join(f"- {m}\n" for m in case.memory)
-        for name in ("CLAUDE.md", "AGENTS.md"):
+        for name in ("CLAUDE.md", "AGENTS.md", "GEMINI.md"):
             (work / name).write_text(note, encoding="utf-8")
     return root
-
-
-def _command(app: str, model: str, root: Path | None, private: list[Path]) -> list[str]:
-    """The command that reads a prompt on stdin. Without a root there are no tools: that is the judge."""
-    pick = ["--model", model] if model else []
-    if app == "claude":
-        # The whole home folder is closed, because an AI that cannot find something goes looking for it. Only the
-        # programs themselves may be read there, so that commands and `khudi run` still work.
-        home = Path.home().resolve()
-        closed = [str(p) for p in (home, Path("/mnt"), Path("/media"), Path("/run/media"), *private) if p.exists()]
-        programs = [Path(x) for x in os.environ.get("PATH", "").split(os.pathsep) if x] + [Path(sys.prefix), Path(sys.base_prefix), data_root() / "khudilib", data_root() / "core", REPO_ROOT / "khudi"]
-        opened = sorted({str(q) for p in programs for q in (p.absolute(), p.resolve()) if q.exists() and q != home and home in q.parents})
-        rules: dict = {"disableAllHooks": True, "disableSkillShellExecution": True, "includeGitInstructions": False, "permissions": {"deny": [f"Read(/{p}/**)" for p in closed]}}
-        if root:
-            rules["sandbox"] = {
-                "enabled": True,
-                "failIfUnavailable": True,  # without this, commands are refused quietly and the skill looks useless
-                "autoAllowBashIfSandboxed": True,
-                "allowUnsandboxedCommands": False,
-                "filesystem": {"allowWrite": [str(root)], "denyRead": closed, "allowRead": [str(root), *opened]},
-            }
-            rules["permissions"]["allow"] = ["Edit", "Write", "Skill"]
-        tools = [] if root else ["--tools", ""]
-        return ["claude", "-p", "--output-format", "stream-json", "--verbose", "--no-session-persistence", "--setting-sources", "project", "--strict-mcp-config", "--settings", json.dumps(rules), *tools, *pick]
-    if app == "codex":
-        return ["codex", "exec", "--skip-git-repo-check", "--ephemeral", "-s", "workspace-write" if root else "read-only", *(["--add-dir", str(root)] if root else []), *pick, "-"]
-    return ["cursor-agent", "-p", "--trust", "--sandbox", "enabled", "--output-format", "text", *([] if root else ["--mode", "ask"]), *pick]
-
-
-def ask(app: str, model: str, prompt: str, *, root: Path | None, private: list[Path]) -> dict:
-    """Ask the app once. Returns {reply, model, cost_usd, seconds, tokens, opened} or {error}."""
-    if STOP.is_set():
-        return {"error": "stopped"}
-    env = _quiet_env()
-    with tempfile.TemporaryDirectory(prefix="khudi-judge-") as empty:
-        if root:
-            env["PATH"] = f"{root / 'bin'}{os.pathsep}{env.get('PATH', '')}"
-        t0 = time.monotonic()
-        try:
-            rc = subprocess.run(
-                _command(app, model, root, private), input=prompt, cwd=root / "work" if root else empty, env=env, capture_output=True, text=True, timeout=TIMEOUT
-            )
-        except subprocess.TimeoutExpired:
-            return {"error": f"no answer in {TIMEOUT} seconds"}
-        except OSError as exc:
-            return {"error": str(exc)}
-    out: dict = {"reply": rc.stdout.strip(), "model": model or "default", "cost_usd": None, "tokens": None, "seconds": round(time.monotonic() - t0, 1)}
-    if app == "claude":
-        events = []
-        for line in rc.stdout.splitlines():
-            try:
-                events.append(json.loads(line))
-            except ValueError:
-                continue
-        d = next((e for e in reversed(events) if isinstance(e, dict) and e.get("type") == "result"), None)
-        if d is None:
-            return {"error": (rc.stderr or rc.stdout).strip()[-300:] or "no answer"}
-        if d.get("is_error"):
-            return {"error": str(d.get("result") or d.get("errors") or d.get("subtype"))[:300]}
-        out["opened"] = _opened(events)
-        used = d.get("modelUsage") or {}
-        main = max(used, key=lambda m: used[m].get("outputTokens", 0), default=out["model"])
-        use = d.get("usage") or {}
-        out.update(reply=str(d.get("result") or ""), model=main, cost_usd=d.get("total_cost_usd"), tokens=sum(int(use.get(k) or 0) for k in ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")))
-    elif rc.returncode != 0:
-        return {"error": (rc.stderr or rc.stdout).strip()[-300:] or f"exit {rc.returncode}"}
-    return out if out["reply"] else {"error": "the answer was empty"}
-
-
-def _opened(events: list[dict]) -> set[str]:
-    """The skills this answer opened, through Claude Code's Skill tool or by reading the file."""
-    found: set[str] = set()
-    for e in events:
-        message = e.get("message") if isinstance(e, dict) else None
-        for block in (message.get("content") or []) if isinstance(message, dict) else []:
-            if isinstance(block, dict) and block.get("type") == "tool_use":
-                given = block.get("input") or {}
-                if block.get("name") == "Skill":
-                    found.add(str(given.get("skill") or given.get("command") or ""))
-                found.update(re.findall(r"skills/([\w.-]+)/SKILL\.md", json.dumps(given)))
-    return found
 
 
 # ---------------------------------------------------------------- grading
 
 
 def _snapshot(work: Path) -> dict[str, bytes]:
-    skip = {".claude", ".agents", ".cursor", "CLAUDE.md", "AGENTS.md"}
+    skip = {".claude", ".agents", ".cursor", "CLAUDE.md", "AGENTS.md", "GEMINI.md"}
     return {str(f.relative_to(work)): f.read_bytes() for f in sorted(work.rglob("*")) if f.is_file() and f.resolve() == f and f.relative_to(work).parts[0] not in skip}
 
 
@@ -458,19 +352,6 @@ def _run_one(job: tuple, *, app: str, model: str, judge_model: str, layer_dir: P
         shutil.rmtree(root, ignore_errors=True)
 
 
-def pick_app(wanted: str = "") -> str:
-    if wanted:
-        if wanted not in APPS:
-            raise LayerError(f"--app can be {', '.join(APPS)}")
-        if not shutil.which(APPS[wanted].program):
-            raise LayerError(f"{APPS[wanted].name} needs its command-line program '{APPS[wanted].program}'")
-        return wanted
-    found = [a for a in APPS if shutil.which(APPS[a].program)]
-    if not found:
-        raise LayerError(f"this needs the command-line program of one AI app: {', '.join(a.program for a in APPS.values())}")
-    return found[0]
-
-
 @dataclass
 class Target:
     """What `khudi test <name>` is about."""
@@ -610,29 +491,20 @@ def since(old: dict | None, new: dict) -> dict | None:
     return {"date": was["date"], "before": score(0), "now": score(1), "verdict": compare(pairs)}
 
 
-def _version(app: str) -> str:
-    try:
-        out = subprocess.run([APPS[app].program, "--version"], capture_output=True, text=True, timeout=20, stdin=subprocess.DEVNULL).stdout
-    except (OSError, subprocess.TimeoutExpired):
-        return ""
-    m = re.search(r"\d[\w.-]*", out)
-    return m.group(0)[:30] if m else ""
-
-
 def run_evals(layer_dir: Path, cases: list[Case], *, app: str, model: str = "", judge_model: str = "", runs: int = 3, own: dict[str, Path] | None = None, complete: bool = True, jobs: int = 3, brain_dir: Path | None = None, progress=lambda r: None) -> dict:
     """Run every case `runs` times in each arm. Returns the benchmark, which is also saved with every reply."""
     meta = parse_layer_toml(layer_dir)
     slug = _clean_slug(meta["name"])
     now = dt.datetime.now()
-    clash = [] if APPS[app].clean else installed_for(app, {c.skill for c in cases})
+    clash = [] if closed(app) else installed_for(app, {c.skill for c in cases})
     if clash:
-        raise LayerError(f"{APPS[app].name} already has this skill in {clash[0]}, and would use it in the runs that should be without it. Remove it there first (for a layer: khudi layer remove), or use --app claude")
+        raise LayerError(f"{apps()[app].name} already has this skill in {clash[0]}, and would use it in the runs that should be without it. Remove it there first (for a layer: khudi layer remove)")
     for folder in (layer_dir, *(own or {}).values(), *{c.root for c in cases}):
         refuse_dangers(folder)
     private = [khudi_home().resolve(), layer_dir, *([brain_dir.resolve()] if brain_dir else [])]
-    if app == "claude" and Path.home().resolve() in Path(tempfile.gettempdir()).resolve().parents:
+    if closed(app) and Path.home().resolve() in Path(tempfile.gettempdir()).resolve().parents:
         raise LayerError("the folder for temporary files is inside your home folder, which a test must not read. Set TMPDIR to a folder outside it, such as /tmp")
-    version = _version(app)
+    version = app_version(app)
     before = last_run(layer_dir)
     mark = fingerprint(layer_dir)  # taken first: someone may edit the layer while this runs
     out_dir = khudi_home() / "evals" / slug / now.strftime("%Y-%m-%d-%H%M%S-%f")
@@ -643,7 +515,7 @@ def run_evals(layer_dir: Path, cases: list[Case], *, app: str, model: str = "", 
     STOP.clear()
     with ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
         try:
-            for r in pool.map(lambda job: _run_one(job, app=app, model=model, judge_model=judge_model or APPS[app].judge, layer_dir=layer_dir, out_dir=out_dir, private=private), todo):
+            for r in pool.map(lambda job: _run_one(job, app=app, model=model, judge_model=judge_model or apps()[app].judge, layer_dir=layer_dir, out_dir=out_dir, private=private), todo):
                 results.append(r)
                 progress(r)
         except KeyboardInterrupt:
@@ -672,7 +544,7 @@ def run_evals(layer_dir: Path, cases: list[Case], *, app: str, model: str = "", 
         "run_summary": {ARMS[a]: v for a, v in summary.items()},
         "record": {
             "date": now.date().isoformat(), "layer": slug, "version": re.sub(r"[^\w.+-]", "", str(meta["version"]))[:20], "fingerprint": mark, "khudi": __version__,
-            "app": APPS[app].name, "app_version": version, "system": platform.system(), "model": ", ".join(sorted({r["model"] for r in good})), "judge": ", ".join(sorted({r["judge"] for r in good if r["judge"]})), "clean": APPS[app].clean, "grader": GRADER, "runs": runs,
+            "app": apps()[app].name, "app_version": version, "system": platform.system(), "model": ", ".join(sorted({r["model"] for r in good})), "judge": ", ".join(sorted({r["judge"] for r in good if r["judge"]})), "clean": clean(app), "grader": GRADER, "runs": runs,
             "cases": rows, **{a: score([r for r in good if r["arm"] == a]) for a in arms},
             "verdict": compare([(r["without"], r[main]) for r in rows]),
             "opened": [sum(told(main, "right_time")), len(told(main, "right_time"))], "rules": [sum(x) for x in zip(*told(main, "rules"))] or [0, 0],
@@ -792,7 +664,7 @@ def readme_block(records: list[dict], spec: str) -> str:
     lines = [START, "We gave an AI the same requests with this layer and without it, and checked every answer.", "", "| AI | Without this layer | With it | |", "|---|---|---|---|"]
     lines += [f"| {r['app']}, {r['model']}{'' if r['clean'] else ' ¹'} | {of(r['without'])} | {strong(r, of(r['with']))} | {strong(r, r['verdict'])} |" for r in rows]
     if not all(r["clean"] for r in rows):
-        lines += ["", "¹ This app also loaded the tester's own rules and skills, on both sides."]
+        lines += ["", "¹ This app also brought some of the tester's own rules, on both sides."]
     total = lambda c, arm: of([sum(c[arm]), c["checks"] * len(c[arm])])  # noqa: E731
     lines += ["", "<details><summary>Each request, and how this was tested</summary>", "", f"| Request, {top['model']} | Without | With |", "|---|---|---|"]
     lines += [f"| {c['name'].replace('-', ' ')} | {total(c, 'without')} | {total(c, 'with')} |" for c in top["cases"]]
@@ -808,7 +680,7 @@ def readme_block(records: list[dict], spec: str) -> str:
     if older:
         lines += ["- Earlier results with this AI: " + "; ".join(f"version {r['version']} on {r['date']}, {of(r['with'])} with the layer and {of(r['without'])} without" for r in older) + "."]
     lines += ["- The requests are in each skill's `evals/` folder under [skills](skills/), and every recorded result is in [evals/results.jsonl](evals/results.jsonl).", "", "</details>"]
-    pick = f" --app {next((k for k, v in APPS.items() if v.name == top['app']), 'claude')} --model {top['model']}" if re.fullmatch(r"[\w.:/-]+", top["model"]) else ""
+    pick = f" --app {next((k for k, v in apps().items() if v.name == top['app']), '<your app>')} --model {top['model']}" if re.fullmatch(r"[\w.:/-]+", top["model"]) else ""
     lines += ["", "Try it yourself, on your own AI account:", "", "```bash", f"khudi layer add {spec}", f"khudi test {spec} --go{pick}", "```", END]
     return "\n".join(lines)
 

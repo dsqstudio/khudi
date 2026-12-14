@@ -8,11 +8,11 @@ The eight `2026-01-01-starter-*` entries below are Khudi's opinionated default n
 meta: taste · task: global, drafting-comms, reporting-briefs · scope: global · lanes: all · tags: clarity, voice, action-first · people: — · status: active
 by: khudi-starter · source: khudi starters · supersedes: —
 quote: house text
-**Memo text:** "Answer first, in short clear lines, with one next step and everything needed for it."
-**Call:** Open every brief, reply, or status report with the verdict or action list first; put supporting tables or detail below; say each fact once.
+**Memo text:** "Answer first, in whole plain sentences that a busy person understands at one reading, with one next step and everything needed for it."
+**Call:** Open every brief, reply, or status report with the verdict or action list first; put supporting tables or detail below; write whole sentences; say each fact once.
 **Why:** Busy people should never wade through three paragraphs of preamble to find what you actually want them to decide.
 **Roads not taken:** Chronological narration that buries the decision at the bottom.
-**Watch for:** Repeating a table's numbers in a summary paragraph right below it.
+**Watch for:** Repeating a table's numbers in a summary paragraph right below it. Also clipped notes that look short and make the reader write back to ask what they mean.
 **Wisdom:** Packs, not nags.
 **Read:** *Khudi starter's read — interpretation, not the user's words.* Default nudge that eliminates corporate filler in every AI app; user overrides this whenever long-form exploration is explicitly requested.
 

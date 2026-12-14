@@ -50,7 +50,7 @@ A correction is where it surfaced. The cause is usually earlier, and often in so
 
 Then look across tasks. The same cause behind different corrections is the real finding, and it is what belongs in a playbook or a principle.
 
-**Keep the two voices apart here as well.** What the user said is the quote. This whole analysis is yours: it goes in `**Read:**`, labelled as interpretation, or in a brief when it is long. Own the miss in plain words, with no excuses and no drama. And finish with one change to what happens *before* the next piece of work, and where it now lives (`**Became:**`).
+**Keep the two voices apart here as well.** What the user said is the quote. This whole analysis is yours: it goes in `**Read:**`, `**Did:**`, `**Cause:**`, and `**Next time:**`, or in a brief when it is long. Own the miss in plain words, with no excuses and no drama. And finish with one change to what happens *before* the next piece of work, and where it now lives (`**Became:**`).
 
 ### Worked example
 
@@ -65,7 +65,10 @@ Jordan's community newsletter had grown over six years: warm, a little rambling,
   - *First sign, missed:* Jordan asked for the old one "just to compare".
   - *Good, and kept:* the new contents list, and the dates in one place.
 - **`Call:`** Tidy the structure, and keep the names, the small stories, and Jordan's way of opening. Before cutting anything from the newsletter, show a list of what would go.
-- **`Read:`** *Agent's read (interpretation, not the user's words).* The names are not clutter. They are the reason people open it. I took length for the problem because length is what I notice first.
+- **`Read:`** *Agent's read (interpretation, not the user's words).* The names are not clutter. They are the reason people open it.
+- **`Did`:** Asked for a tidy-up. Cut 31 names to 4, dropped the birthday corner, and opened every paragraph the same way.
+- **`Cause`:** Took length for the problem, because length is what I notice first.
+- **`Next time`:** Before cutting, show a list of what would go.
 - **`Became:`** `brain/skills/newsletter/SKILL.md`, step 1: open the last three issues, and write down what makes them Jordan's.
 
 ## Look back over many conversations

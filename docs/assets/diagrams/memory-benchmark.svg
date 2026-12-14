@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" width="960" height="470" role="img" aria-label="In a new chat, the AI did it the user's way 31% of the time without Khudi, and 98% with it">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" width="960" height="470" role="img" aria-label="In a new chat, the AI did it the user's way 32% of the time without Khudi, and 99% with it">
   <defs>
     <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B1320"/><stop offset="1" stop-color="#233A54"/></linearGradient>
     <linearGradient id="sand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E0C79D"/><stop offset="1" stop-color="#C6A576"/></linearGradient>
@@ -21,15 +21,15 @@
   <text x="40" y="56" class="title">A new chat. Does it still do things your way?</text>
   <text x="40" y="84">12 ordinary requests that never mention what you settled before.</text>
   <circle cx="650" cy="216" r="112" fill="url(#glow)"/>
-  <circle cx="150" cy="216" r="66" fill="#16233B" stroke="#F1E7D0" stroke-opacity=".35"/><path d="M150 150A66 66 0 0 1 150 282A25.3 66 0 0 0 150 150Z" fill="#F1E7D0"/>
-  <circle cx="650" cy="216" r="66" fill="#16233B" stroke="#F1E7D0" stroke-opacity=".35"/><path d="M650 150A66 66 0 0 1 650 282A63.8 66 0 0 1 650 150Z" fill="#F1E7D0"/>
-  <text x="240" y="236" style="font-family:Newsreader,Georgia,serif;font-size:74px;fill:#CBD4DF">31%</text>
+  <circle cx="150" cy="216" r="66" fill="#16233B" stroke="#F1E7D0" stroke-opacity=".35"/><path d="M150 150A66 66 0 0 1 150 282A23.5 66 0 0 0 150 150Z" fill="#F1E7D0"/>
+  <circle cx="650" cy="216" r="66" fill="#16233B" stroke="#F1E7D0" stroke-opacity=".35"/><path d="M650 150A66 66 0 0 1 650 282A64.5 66 0 0 1 650 150Z" fill="#F1E7D0"/>
+  <text x="240" y="236" style="font-family:Newsreader,Georgia,serif;font-size:74px;fill:#CBD4DF">32%</text>
   <text x="243" y="268">without Khudi</text>
-  <text x="740" y="236" style="font-family:Newsreader,Georgia,serif;font-size:74px;fill:#F4EDE0">98%</text>
+  <text x="740" y="236" style="font-family:Newsreader,Georgia,serif;font-size:74px;fill:#F4EDE0">99%</text>
   <text x="743" y="268" style="fill:#E3BC78">with Khudi</text>
-  <text x="480" y="340" class="mid">The same AI and the same requests: Claude Haiku 5.5 and Claude Sonnet 5.5, 5 tries each.</text>
+  <text x="480" y="340" class="mid">The same AI and the same requests: Claude Haiku 5.5, Claude Sonnet 5.5 and GPT-6.2 Sol, 5 tries each.</text>
   <path d="M0 392Q210 350 470 388T960 366V470H0Z" fill="#5A4A42"/>
   <path d="M0 418Q260 372 560 414T960 396V470H0Z" fill="url(#sand)"/>
-  <text x="480" y="447" class="mid dark">37 of 120, against 118 of 120. Run it yourself: benchmarks/memory.py</text>
+  <text x="480" y="447" class="mid dark">58 of 180, against 178 of 180. Run it yourself: benchmarks/memory.py</text>
   </g>
 </svg>

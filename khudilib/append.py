@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 
 from . import wisdoms as W
+from .converge import like
 from .people import PeopleError, find_dnc_hits
 
 
@@ -82,8 +83,15 @@ def remember(
     dry_run: bool = False,
     inbox: str | None = None,
     money: str = "",
+    did: str = "",
+    cause: str = "",
+    next_time: str = "",
 ) -> tuple[str, list[str], list[str]]:
-    """Build a Two-Voice entry from its parts and append it. Returns the same as append_entry."""
+    """Build a Two-Voice entry from its parts and append it. Returns the same as append_entry.
+
+    The user's side is the quote and the call. The AI's side comes after it: what it had done, why, how it reads the
+    words, and what it will do before the next such task.
+    """
 
     def flat(text: str) -> str:
         return " ".join(text.replace("·", "-").split())
@@ -94,6 +102,10 @@ def remember(
     if kind not in KINDS:
         raise AppendError(f"kind must be one of: {', '.join(KINDS)}")
     topics = [t for t in (re.sub(r"[^a-z0-9-]+", "-", x.strip().lower()).strip("-") for x in topic.split(",")) if t] or ["global"]
+    if flat(did) and "correction" not in topics:
+        tags = [*topics, "correction"]  # search gives these more weight
+    else:
+        tags = topics
     slug = "-".join(re.findall(r"[a-z0-9]+", call_line.lower())[:6]) or "note"
     base = f"{datetime.date.today().isoformat()}-{slug}"
     title = call_line if len(call_line) <= 70 else call_line[:67].rsplit(" ", 1)[0] + "..."
@@ -101,19 +113,24 @@ def remember(
         eid = base if n == 1 else f"{base}-{n}"
         lines = [
             f"### {eid} · {title}",
-            f"meta: {kind} · task: {', '.join(topics)} · scope: {flat(scope) or 'global'} · lanes: all · tags: {', '.join(topics)} · people: — · status: active{' · money: ' + flat(money) if money.strip() else ''}",
+            f"meta: {kind} · task: {', '.join(topics)} · scope: {flat(scope) or 'global'} · lanes: all · tags: {', '.join(tags)} · people: — · status: active{' · money: ' + flat(money) if money.strip() else ''}",
             f"by: {flat(by)} · source: {flat(source)} · supersedes: {supersedes.strip() or '—'}",
             f'> "{words}" — User',
             f"**Call:** {call_line}",
         ]
-        if read.strip():
-            lines.append(f"**Read:** *Agent's read — interpretation, not the user's words.* {flat(read)}")
+        if any(flat(x) for x in (read, did, cause, next_time)):
+            lines.append(f"**Read:** *Agent's read — interpretation, not the user's words.* {flat(read)}".rstrip())
+        lines += [f"**{name}:** {flat(x)}" for name, x in (("Did", did), ("Cause", cause), ("Next time", next_time)) if flat(x)]
         text = "\n".join(lines)
         try:
             if supersedes.strip() and not inbox:
                 res = supersede_entry(brain_dir, supersedes, replacement_entry=text, dry_run=dry_run)
                 return eid, res["warnings"], [res["superseded_id"]]
-            return append_entry(brain_dir, text, dry_run=dry_run, inbox=inbox)
+            near = like(brain_dir, call_line, flat(scope) or "global")
+            eid, warns, sups = append_entry(brain_dir, text, dry_run=dry_run, inbox=inbox)
+            if near:
+                warns = [*warns, f"{near} says nearly the same, and was not followed or not found. Keep one: if the new one covers it, change the old one to `status: superseded`. And ask why it did not reach you in time"]
+            return eid, warns, sups
         except AppendError as exc:
             if "already exists" not in str(exc):
                 raise

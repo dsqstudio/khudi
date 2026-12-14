@@ -124,6 +124,16 @@ Do all four for every letter that matters. Never print them.
 
 Simplified Technical English was made so that nobody could misread an aircraft manual. Short active sentences, concrete nouns, one idea in each, the same word for the same thing. It is the default for every operational page, and it is how the prose in every other message stays clear.
 
+**Complete before short.** The reader is busy, and that is the reason to write whole sentences. The standard itself says not to leave words out to make a sentence shorter. A note with its joining words removed looks quick, but the reader has to put them back, and sometimes has to write and ask. So shorten by saying *fewer things*, and say each one fully: who does what, by when, and why it matters.
+
+| | |
+|---|---|
+| **Too clipped** | "Deposit paid. Hall TBC. Thurs? Need numbers." |
+| **Too long** | "I just wanted to reach out and touch base regarding where we have landed on a few of the items relating to the hall." |
+| **Right** | "We've paid the deposit for the hall. They need the number of guests by Thursday so that they can hold the larger room. Could you send me yours by Wednesday?" |
+
+The test is simple: could they act on it after reading it once, without asking you anything?
+
 - The user's own spelling and punctuation habits. If you know nothing about them, use the spelling of the messages in the thread, and a serial comma where it helps.
 - Natural contractions. Prefer **could** or **would** to **should**.
 - **Cut weak filler:** *just*, overused *please*, *maybe*, *I think*, *should*, *if you don't mind*, *possibly*, *perhaps*, *somewhat*, *kind of*, *I was wondering if*, *it would be great if*.

@@ -268,9 +268,13 @@ def _clean_slug(raw: str) -> str:
 
 def _expand_source(spec: str) -> tuple[str, str, str]:
     """Return (kind, spec as recorded, git URL) for a bundled name, folder, owner/repo, or URL."""
-    s = spec.strip()
+    s = re.sub(r"^(?:https://)?(?:www\.)?github\.com/([\w.-]+/[\w.-]+)/?$", r"\1", spec.strip())
     if s in BUNDLED_LAYERS:
         return "bundled", s, ""
+    if s.startswith("http://"):
+        raise LayerError(f"{s} is not a safe address, because anyone on the way could change what you get. Use https://")
+    if "#" in s and not Path(s).expanduser().exists():
+        raise LayerError(f"Khudi follows a repository's main branch, and khudi.lock keeps the exact version. Leave out '#{s.split('#', 1)[1]}'")
     if m := re.fullmatch(r"https://github\.com/([\w.-]+/[\w.-]+)/(?:tree|blob)/[^/]+/(.+?)(?:/SKILL\.md)?/?", s):
         s = f"{m.group(1)}@{m.group(2).split('/')[-1]}"  # a link to one skill, copied from the browser
     base, only = split_choice(s)
@@ -288,9 +292,13 @@ def _expand_source(spec: str) -> tuple[str, str, str]:
         return "local", str(folder.resolve()), ""
     if folder.exists():
         raise LayerError(f"not a folder: {folder}")
+    if s.startswith((".", "/", "~")):
+        raise LayerError(f"there is no folder {folder}")
+    if m := re.fullmatch(r"([\w.-]+/[\w.-]+)/(?:[\w.-]+/)*([\w.-]+)", s.removeprefix("github.com/")):  # owner/repo/skills/pdf
+        return _expand_source(f"{m.group(1)}@{m.group(2)}")
     raise LayerError(
         f"no layer called '{spec}'. Bundled layers: {', '.join(BUNDLED_LAYERS)}. "
-        "For others, use owner/repo, a git URL, or a folder (start it with ./ or ~/)"
+        "For others, use owner/repo, owner/repo@skill, a web address, or a folder (start it with ./ or ~/)"
     )
 
 
@@ -302,7 +310,10 @@ def _git(dest: Path, *args: str) -> str:
 def _clone(url: str, dest: Path, rev: str = "") -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     depth = [] if rev else ["--depth", "1"]
-    rc = subprocess.run(["git", "clone", "-q", *depth, "--", url, str(dest)], capture_output=True, text=True)
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}  # a name with a typing mistake must not stop to ask for a password
+    rc = subprocess.run(["git", "clone", "-q", *depth, "--", url, str(dest)], capture_output=True, text=True, env=env)
+    if rc.returncode != 0 and "terminal prompts disabled" in rc.stderr:
+        raise LayerError(f"there is no public repository at {url}. Check the spelling. If it is a private one, sign in to git first (for GitHub: gh auth login)")
     if rc.returncode != 0:
         raise LayerError(f"could not fetch {url}: {(rc.stderr or rc.stdout).strip()}")
     if rev and _git(dest, "rev-parse", "HEAD") != rev:

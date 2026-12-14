@@ -20,6 +20,14 @@ _CITE_TAIL = re.compile(r"\s*\((?:from|overrules):[^)]*\)")
 _CALL = re.compile(r"^\*\*Call:\*\*\s*(.+)$", re.M)
 
 
+_ID = re.compile(r"\b\d{4}-\d{2}-\d{2}-[\w-]+")
+
+
+def cited(path: Path) -> set[str]:
+    """The entries that this file already speaks for."""
+    return set(_ID.findall(path.read_text(encoding="utf-8", errors="replace"))) if path.is_file() else set()
+
+
 def _clip(text: str, limit: int = 220) -> str:
     flat = " ".join(text.split())
     return flat if len(flat) <= limit else flat[: limit - 3].rstrip() + "..."
@@ -42,7 +50,11 @@ def edges(body: str) -> str:
 def build_core(
     brain_dir: Path, *, scope: str | None = None, budget_bytes: int = CORE_BUDGET_BYTES
 ) -> tuple[str, set[str]]:
-    """Return (block, ids it covers). Principles always fit; log entries fill the rest by type, newest first."""
+    """Return (block, ids it covers). Principles always fit; log entries fill the rest by type, newest first.
+
+    When there is more than fits, an entry that a principle already speaks for gives up its place first, and then one
+    that its topic's playbook holds, because the AI opens that topic when it needs it. So Dreaming makes room here.
+    """
     wisdom = _parse_wisdom_file(brain_dir / "WISDOM.md") if (brain_dir / "WISDOM.md").is_file() else []
     standing = [
         o
@@ -53,7 +65,8 @@ def build_core(
     ]
     standing.reverse()  # within one day, the later line in the log is the newer one
     standing.sort(key=lambda o: o.date, reverse=True)
-    standing.sort(key=lambda o: _PRIORITY[o.entry_type])
+    in_principle, in_topic = cited(brain_dir / "WISDOM.md"), cited(brain_dir / "playbooks.md")
+    standing.sort(key=lambda o: (o.id in in_principle, _PRIORITY[o.entry_type], o.id in in_topic))
     names = topics(brain_dir)
     if not wisdom and not standing:
         return "", set()
@@ -101,6 +114,15 @@ def _call_of(o: BrainObject) -> str:
     return m.group(1) if m else o.title
 
 
+_NEXT = re.compile(r"^\*\*Next time:\*\*\s*(.+)$", re.M)
+
+
+def _next_of(o: BrainObject) -> str:
+    """What the AI that was corrected decided to do before the next such task."""
+    m = _NEXT.search(o.body)
+    return f" Next time: {_clip(m.group(1).rstrip('.'), 160)}." if m else ""
+
+
 def topics(brain_dir: Path) -> list[str]:
     """Topics the user has settled something about: playbook headings first, then topics used in the log."""
     p = brain_dir / "playbooks.md"
@@ -119,7 +141,7 @@ def topic_text(brain_dir: Path, topic: str | None) -> str:
     out = [f"Playbook: {want}\n{book.body}"] if book else []
     loose = [o for o in _active_log(brain_dir) if want in o.tasks and not (book and o.id in book.body)]
     if loose:
-        out.append(f"In the log on {want}:\n" + "\n".join(f"- {o.entry_type}: {_clip(_call_of(o))}{edges(o.body)} [{o.id}]" for o in reversed(loose[-40:])))
+        out.append(f"In the log on {want}:\n" + "\n".join(f"- {o.entry_type}: {_clip(_call_of(o))}{_next_of(o)}{edges(o.body)} [{o.id}]" for o in reversed(loose[-40:])))
     return "\n\n".join(out)
 
 

@@ -25,7 +25,7 @@ The connection is often not in the words. "What should I cook tonight" depends o
 
 L0, L1, and L2 say how often something is loaded. They do not rank importance. The limit of 15 principles is a limit on attention, not on memory: everything that was decided is still in the log.
 
-In Claude Code a hook puts this in a `<khudi-context>` block for you. Anywhere else, or if you see no such block, run this first:
+Most apps put this in a `<khudi-context>` block before the chat starts. If you see no such block, or the request is about something it does not cover, run this first:
 
 ```bash
 khudi hydrate "reply to Sam about the late invoice"
@@ -41,7 +41,7 @@ Over MCP, call `khudi_hydrate` with `query`, and pass `session_id` on later turn
    - The details: `khudi hydrate --task writing "tables, sign-off, attachments"`
    - Checking it: `khudi hydrate "how they want finished work verified"`
 
-   Short replies such as "yes" or "fix that" carry no subject. In Claude Code the hook adds your last real questions to them, and holds back what it showed already. Anywhere else, search with the subject yourself.
+   Short replies such as "yes" or "fix that" carry no subject. Some apps have a hook that adds your last real questions to them, and holds back what it showed already. If nothing arrived, search with the subject yourself.
 3. **Read the edge, not only the rule.** A principle may have `Limits:` and a `Counterexample:`. Check them before you apply it.
 4. **Be quiet in chat, and precise on paper.** Do not announce that you looked. But name the entry IDs you relied on (`2026-05-12-warm-pages`) in plans, in handoffs to other agents, and whenever you depart from one, so that anyone can open what was really said. In chat, mention an entry when it changed your answer or the user would want to know why.
 

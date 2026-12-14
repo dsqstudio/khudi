@@ -27,7 +27,10 @@ Do not log one-off requests ("make this one blue"), facts you can look up, passi
 khudi remember "this looks like a bank app" \
   --call "Give pages warmth: a serif face for headings, muted colour, room to breathe." \
   --kind taste --topic design --source "chat 2026-05-12, landing page" \
-  --read "Reacting to coldness and generic layout, not to one font."
+  --read "Reacting to coldness and generic layout, not to one font." \
+  --did "Asked for a landing page. Made a grey grid in the default sans serif." \
+  --cause "Reached for the safe default, and never opened their other pages." \
+  --next "Before designing a page, open two they like and name what makes them warm."
 ```
 
 | Part | What goes in it |
@@ -36,7 +39,10 @@ khudi remember "this looks like a bank app" \
 | `--call` | What to do from now on, in one sentence a stranger could follow |
 | `--kind` | `rule`: never break it. `taste`: a preference. `decision`: a settled choice. `wisdom`: a belief that guides many choices |
 | `--topic` | One plain word they would use, such as `writing`, `money`, or `home`. Reuse topics that exist |
-| `--read` | Your interpretation: what it protects, and what you did that missed it. If you were following a skill, name it, so that Dreaming can see when a skill is the cause |
+| `--read` | Your interpretation: what they meant, and what it protects |
+| `--did` | After a correction: what they asked for, and what you handed over. Plain facts that a stranger could check |
+| `--cause` | Why you did it that way: the habit, the wrong guess, the rule you applied in the wrong place, or the skill you were following. Name the skill, so that Dreaming can see when a skill is the cause. Use the same few words for the same habit, so that it shows up when entries are read side by side |
+| `--next` | What you will do *before* the next such task. It is a step, such as "open the last three issues first", and never a promise to be more careful |
 | `--source` | Where it was said, exactly enough to open again: the chat and its date, a mail ID, or `notes/plan.md:12`. `khudi-recall` tells the next AI to open the source before anything costly, so "chat" alone helps nobody |
 | `--scope` | `repo/<name>` when it belongs to one project. Leave out when it is true everywhere |
 | `--supersedes` | The ID of the entry this replaces |
@@ -45,7 +51,11 @@ Over MCP, call `khudi_append` with the same parts. For an entry that needs more,
 
 ## When the correction is a sharp one
 
-Log it first, in their words. Then, when the work at hand is safe, read the whole task back before you fix anything: what they asked for, what you changed that they did not ask for, and which habit of yours did it. `khudi-distil` has the questions, under "Read the whole task". Put what you find in `--read`. A quick patch to the sentence they quoted, with the cause still in place, is how the same correction comes twice.
+Log it first, in their words. Then, when the work at hand is safe, read the whole task back before you fix anything: what they asked for, what you changed that they did not ask for, and which habit of yours did it. `khudi-distil` has the questions, under "Read the whole task". Put what you find in `--did`, `--cause`, and `--next`. A quick patch to the sentence they quoted, with the cause still in place, is how the same correction comes twice.
+
+The whole episode belongs together. Their words alone tell the next AI that something went wrong. What you did, why, and what comes first next time let it recognise the same moment while it can still choose differently.
+
+If Khudi says that an entry on file says nearly the same, you have found a repeat. Do not let both stand. Keep the clearer one, mark the other `status: superseded`, and find out why the first did not reach you.
 
 ## What must always hold
 
@@ -74,9 +84,12 @@ by: agent · source: chat 2026-05-12, landing page · supersedes: —
 **Counterexample:** A real case where the opposite was right.
 **Became:** The skill, script, or check that now enforces it.
 **Read:** *Agent's read — interpretation, not the user's words.* Reacting to coldness, not to one font.
+**Did:** Asked for a landing page. Made a grey grid in the default sans serif.
+**Cause:** Reached for the safe default, and never opened their other pages.
+**Next time:** Before designing a page, open two they like and name what makes them warm.
 ```
 
-Everything except **Read** is the user's voice: what they said, chose, or approved. Leave out any line you have nothing real for. The first lines must look exactly like this, because Khudi reads them by their shape.
+Everything above **Read** is the user's voice: what they said, chose, or approved. **Read** and the three lines after it are yours. Leave out any line you have nothing real for. The first lines must look exactly like this, because Khudi reads them by their shape.
 
 The quote line has three forms:
 

@@ -18,8 +18,9 @@ from . import doctor as doctor_mod
 from . import nudges as nudges_mod
 from . import wisdoms as wisdoms_mod
 from .append import KINDS, AppendError, append_entry, remember, supersede_entry
+from .converge import converging
 from .config import data_root, resolve_paths, save_profile_config
-from .harnesses import sync_skills_to_harnesses
+from .harnesses import refresh_memory, sync_skills_to_harnesses
 from .evals import skill_report, tested
 from .layers import LayerError, add_layer, collect_skills, layer_on, layer_tool_dirs, left_out, list_installed_layers, skill_roots
 from .migrate import needs_migration
@@ -249,8 +250,9 @@ TOOLS = [
         "description": (
             "Remember something the user just taught you: a correction, a lasting preference, a settled choice, or a line "
             "never to cross. Use it in the same turn, without being asked. Give their exact words in `quote`, what to do "
-            "from now on in `call`, and your own interpretation, if any, in `read`. The two are stored apart and never "
-            "mixed. Skip one-off requests and facts you can look up. Refuses passwords, card and account numbers, and "
+            "from now on in `call`, and your own interpretation, if any, in `read`. After a correction, also say what you had "
+            "done (`did`), why (`cause`), and what you will do before the next such task (`next`). Their side and yours are "
+            "stored apart and never mixed. Skip one-off requests and facts you can look up. Refuses passwords, card and account numbers, and "
             "people on the do-not-contact list, and says why. Returns the new entry's ID. If the user changed their mind "
             "about an earlier entry, use khudi_supersede."
         ),
@@ -274,6 +276,9 @@ TOOLS = [
                 },
                 "topic": {"type": "string", "description": "Topic such as writing or money, comma-separated for several (default: global)."},
                 "read": {"type": "string", "description": "Your interpretation, stored apart from the user's words."},
+                "did": {"type": "string", "description": "After a correction: what was asked, and what you handed over. Plain facts."},
+                "cause": {"type": "string", "description": "Why you did it that way: the habit, the skill, or the wrong guess."},
+                "next": {"type": "string", "description": "What you will do before the next such task, so that it does not happen again."},
                 "scope": {"type": "string", "description": "Limit the entry to one project, for example repo/my-app (default: global)."},
                 "entry": {
                     "type": "string",
@@ -1376,7 +1381,8 @@ def handle_tool_call(
             if entry:
                 eid, warns, sups = append_entry(brain_dir, entry, dry_run=dry_run)
             else:
-                given = {k: str(arguments[k]) for k in ("kind", "topic", "read", "scope") if arguments.get(k)}
+                given = {k: str(arguments[k]) for k in ("kind", "topic", "read", "did", "cause", "scope") if arguments.get(k)}
+                given["next_time"] = str(arguments.get("next") or "")
                 eid, warns, sups = remember(
                     brain_dir, str(arguments.get("quote") or ""), str(arguments.get("call") or ""), dry_run=dry_run, source="chat (MCP)", **given
                 )
@@ -1536,7 +1542,7 @@ def handle_tool_call(
         if action == "status":
             if not brain_dir.is_dir():
                 return f"Brain is not initialised at {brain_dir}. Call khudi_init first.", True
-            st = _dream_status_for_brain(brain_dir)
+            st = {**_dream_status_for_brain(brain_dir), "converging": converging(brain_dir)}
             return json.dumps(st, indent=2), False
         if action == "mark_done":
             cutoff = str(arguments.get("cutoff") or "").strip() or None
@@ -2015,6 +2021,9 @@ def handle_request(
                 prof_cfg=prof_cfg,
                 profile_name=profile_name,
             )
+            if not is_err and name.startswith(("khudi_append", "khudi_supersede", "khudi_curate", "khudi_hydrate", "khudi_people")):
+                with contextlib.suppress(Exception):
+                    refresh_memory(brain_dir)
         except Exception as exc:
             text = (
                 f"error in {name}: {exc}\n"

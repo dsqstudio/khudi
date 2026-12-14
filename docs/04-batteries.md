@@ -1,6 +1,6 @@
 # 4 · Batteries included
 
-Memory works perfectly well alone. Knowing how you like things is worth more when your AI can also *do* things, though, so six layers come in the box. They are useful as they are, and you are welcome to take them apart, because each one is also a working example of what you could build.
+After a few weeks your AI knows a good deal about you, and you may be happy to leave it there, because memory works perfectly well alone. Knowing how you like things is worth more when your AI can also *do* things, though, so six layers come in the box. They are useful as they are, and you are welcome to take them apart, because each one is also a working example of what you could build.
 
 ```bash
 khudi layer list --all      # what is on, and what else there is

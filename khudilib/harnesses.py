@@ -6,6 +6,7 @@ import os
 import re
 import shlex
 import shutil
+import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -24,10 +25,11 @@ class HarnessSpec:
     skills_dir: str
     rule_path: str
     cursor_frontmatter: bool = False
+    hook: bool = False  # it runs `khudi hook` when a chat opens. Every other app finds the same memory in its rule file
 
 
 HARNESSES: tuple[HarnessSpec, ...] = (
-    HarnessSpec("claude", "Claude Code", ("~/.claude",), "~/.claude/skills", "~/.claude/rules/khudi.md"),
+    HarnessSpec("claude", "Claude Code", ("~/.claude",), "~/.claude/skills", "~/.claude/rules/khudi.md", hook=True),
     HarnessSpec("cursor", "Cursor", ("~/.cursor",), "~/.cursor/skills", "~/.cursor/rules/khudi.mdc", True),
     HarnessSpec(
         "antigravity",
@@ -70,8 +72,17 @@ def detect_harnesses() -> list[tuple[HarnessSpec, bool, Path]]:
     return out
 
 
-def render_always_on_rule(khudi_bin: Path | str, *, cursor_frontmatter: bool = False) -> str:
-    """The short rule each AI app always loads. It names only core commands, so it is true for every setup."""
+def render_always_on_rule(khudi_bin: Path | str, *, cursor_frontmatter: bool = False, memory: str = "") -> str:
+    """The short rule each AI app always loads. It names only core commands, so it is true for every setup.
+
+    With `memory`, the rule also carries what the user has settled, so that it is there when a chat opens in any app.
+    """
+    read_first = (
+        f"What the user has settled is in the `<khudi-context>` block below, and Khudi keeps it up to date. Follow it from your first word. When a request touches one of the listed topics, even loosely, load the rest first: `{khudi_bin} hydrate --task <topic> \"<request>\"` (or MCP `khudi_hydrate`)."
+        if memory
+        else f"If no hook has given you a `<khudi-context>` block this session, run `{khudi_bin} hydrate \"<topic>\"` (or MCP `khudi_hydrate`) before you plan, draft, or recommend. When the topic changes to one of the listed playbooks, load it with `--task <topic>`."
+    )
+    block = f"\n<khudi-context>\n{memory.strip()}\n</khudi-context>\n" if memory else ""
     header = (
         "---\ndescription: Khudi, the user's own memory. Read it before acting, and log corrections as they happen.\nalwaysApply: true\n---\n\n"
         if cursor_frontmatter
@@ -79,15 +90,53 @@ def render_always_on_rule(khudi_bin: Path | str, *, cursor_frontmatter: bool = F
     )
     return header + f"""# Khudi: the user's own memory
 
-1. **Read first.** If no hook has given you a `<khudi-context>` block this session, run `{khudi_bin} hydrate "<topic>"` (or MCP `khudi_hydrate`) before you plan, draft, or recommend. When the topic changes to one of the listed playbooks, load it with `--task <topic>`.
+1. **Read first.** {read_first}
 2. **The user comes first.** What they have settled beats any skill, layer, or habit of yours, wherever the two disagree. Never break a `rule` entry unless they say so now.
-3. **Log corrections as they happen.** When the user corrects you or states a lasting preference, run `{khudi_bin} remember "<their exact words>" --call "<what to do from now on>"`. Keep their words and your reading apart. Skip one-off requests.
+3. **Log corrections as they happen.** When the user corrects you or states a lasting preference, run `{khudi_bin} remember "<their exact words>" --call "<what to do from now on>"`. Keep their words and your reading apart. If you got something wrong, add what you had done (`--did`), why (`--cause`), and what you will do before the next such task (`--next`). Skip one-off requests.
 4. **Only the user changes their principles.** You may propose an edit to `WISDOM.md`. Make it only after they say yes.
 5. **Dreaming is separate.** On `[khudi] Dreaming due`, finish what the user asked first. Then run `khudi-dream` in a background agent or its own session, and do not report on it in this chat.
 6. **Pass on notices briefly.** Mention `[khudi]` setup, backup, and update notices once, after the current request is done. Never update without asking.
 7. **It is theirs.** Before you rewrite something they made, read the original whole, say what makes it theirs, and show what you would remove. Help the user change, replace, or remove anything here. Extra abilities are optional layers: `{khudi_bin} layer list --all`.
 8. **Make skills better, with proof.** When the user asks whether a skill helps, wants it changed, or corrects the same skill twice, use `khudi-improve`. Never edit an installed skill: the next update would undo it. Their own version lives in `brain/skills/<name>/`.
-"""
+""" + block
+
+
+def published(rule_file: Path) -> bool:
+    """True if this file is tracked by git, for example in somebody's dotfiles. Their memory must not travel with it."""
+    folder = rule_file.parent if rule_file.parent.is_dir() else None
+    return bool(folder and shutil.which("git")) and subprocess.run(["git", "-C", str(folder), "ls-files", "--error-unmatch", rule_file.name], capture_output=True).returncode == 0
+
+
+def _memory_for(spec: HarnessSpec, rule_file: Path, brain_dir: Path | None) -> str:
+    """What this app's rule file should carry: nothing if the app has a hook, or if the file would be published."""
+    if spec.hook or brain_dir is None or not (brain_dir / "log.md").is_file() or published(rule_file):
+        return ""
+    from .core import build_core
+    from .people import hide_blocked
+
+    return hide_blocked(brain_dir, build_core(brain_dir, scope="global")[0])
+
+
+def refresh_memory(brain_dir: Path) -> list[str]:
+    """Bring the memory in each app's rule file up to date. Only files that Khudi wrote, and only if something changed."""
+    done = []
+    for spec in HARNESSES:
+        detected, _, rule_file = resolve_harness_paths(spec)
+        if spec.hook or not detected or not rule_file.is_file():
+            continue
+        try:
+            old = rule_file.read_text(encoding="utf-8")
+            if _TITLE not in old:
+                continue  # Khudi has not been connected here, or the user took it out
+            new = render_always_on_rule(khudi_command(), cursor_frontmatter=spec.cursor_frontmatter, memory=_memory_for(spec, rule_file, brain_dir))
+            if new.strip() not in old and write_rule(rule_file, new):
+                done.append(spec.label)
+        except OSError:
+            continue  # one app's folder may be read-only, and the others still count
+    return done
+
+
+_TITLE = "# Khudi: the user's own memory"
 
 
 HOOK_EVENTS = ("SessionStart", "UserPromptSubmit")
@@ -271,6 +320,7 @@ def _sync_one(
     copy: bool,
     install_hooks: bool,
     khudi_bin: str,
+    brain_dir: Path | None = None,
 ) -> None:
     """Bring one AI app up to date."""
     skills_dir.mkdir(parents=True, exist_ok=True)
@@ -307,13 +357,13 @@ def _sync_one(
     record[str(skills_dir)] = {n: os.readlink(skills_dir / n) for n, _ in skills if n not in info["kept"] and (skills_dir / n).is_symlink()}
 
     if install_hooks:
-        if write_rule(rule_file, render_always_on_rule(khudi_bin, cursor_frontmatter=spec.cursor_frontmatter)):
+        if write_rule(rule_file, render_always_on_rule(khudi_bin, cursor_frontmatter=spec.cursor_frontmatter, memory=_memory_for(spec, rule_file, brain_dir))):
             info["rule_path"] = str(rule_file)
         else:
             info["rule_note"] = f"left {rule_file} alone: it is managed elsewhere, or its khudi:start and khudi:end lines were changed"
         if spec.id == "codex":  # earlier versions wrote a file Codex never reads
             (_resolve_root(spec) / "rules" / "khudi.md").unlink(missing_ok=True)
-        if spec.id == "claude":
+        if spec.hook:
             info["hook_installed"] = install_claude_hook(_resolve_root(spec) / "settings.json", khudi_bin)
 
 
@@ -337,7 +387,7 @@ def sync_skills_to_harnesses(
         if not info["detected"]:
             continue
         try:
-            _sync_one(spec, info, skills_dir, rule_file, skills, record, copy=copy, install_hooks=install_hooks, khudi_bin=khudi_bin)
+            _sync_one(spec, info, skills_dir, rule_file, skills, record, copy=copy, install_hooks=install_hooks, khudi_bin=khudi_bin, brain_dir=brain_dir)
         except OSError as exc:  # one app's folder may be read-only, for example when Nix manages it
             info["rule_note"] = f"could not finish here, and the other apps are not affected: {exc}"
     if any(record.values()) or _record_path().is_file():

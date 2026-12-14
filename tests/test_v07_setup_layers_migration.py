@@ -20,7 +20,7 @@ sys.path.insert(0, str(REPO_ROOT))
 from khudilib import config, people  # noqa: E402
 from khudilib.append import AppendError, remember  # noqa: E402
 from khudilib.layer_kit import check_layer, new_layer, run_command  # noqa: E402
-from khudilib.layers import LayerError, add_layer, parse_layer_toml  # noqa: E402
+from khudilib.layers import LayerError, _expand_source, add_layer, parse_layer_toml  # noqa: E402
 from khudilib.mcp import PROMPTS, TOOLS, _offered, handle_tool_call  # noqa: E402
 from khudilib.migrate import MigrationError, migrate, migrate_people_db  # noqa: E402
 from khudilib.names import BUNDLED_LAYERS, CORE_SKILLS, RENAMED_SKILLS  # noqa: E402
@@ -207,6 +207,23 @@ class TestSetup(Isolated):
 
 
 class TestLayerKit(Isolated):
+    def test_what_you_can_type_after_layer_add(self) -> None:
+        good = {
+            "writing": ("bundled", "writing"),
+            "anthropics/skills": ("git", "anthropics/skills"),
+            "anthropics/skills@pdf,docx": ("git", "anthropics/skills@docx,pdf"),
+            "anthropics/skills/skills/pdf": ("git", "anthropics/skills@pdf"),
+            "github.com/anthropics/skills": ("git", "anthropics/skills"),
+            "https://github.com/anthropics/skills/": ("git", "anthropics/skills"),
+            "https://github.com/anthropics/skills/tree/main/skills/pdf": ("git", "anthropics/skills@pdf"),
+            "ssh://example.com/a/b.git": ("git", "ssh://example.com/a/b.git"),
+        }
+        for typed, want in good.items():
+            self.assertEqual(_expand_source(typed)[:2], want, msg=typed)
+        for typed, why in {"http://x/y": "not a safe address", "a/b#main": "main branch", "./nope": "there is no folder", "meal plan": "no layer called", "ext::sh -c x": "no layer called", "a/b; rm -rf ~": "no layer called"}.items():
+            with self.assertRaisesRegex(LayerError, why):
+                _expand_source(typed)
+
     def test_new_check_run(self) -> None:
         self.khudi("init")
         d = new_layer("meal-plan", self.home)

@@ -30,6 +30,18 @@ That matters now in a way he could not have known. The tools that write, decide,
 
 ## What it is, plainly
 
-Khudi is a small program that keeps a folder of text files and gives them to whichever AI app you are using. Memory is the heart of it, and the only part that is always on. Around it are optional **layers**, which are skills packed together with the tools they need, for writing, research, your inbox, the people you know, and whatever you or your friends invent.
+Khudi is a small program that keeps your memory in a folder of text files, with a search index beside it (SQLite's FTS5, ranked by BM25), and brings the right parts to whichever AI app you are using. Memory is the heart of it, and the only part that is always on. Around it are optional **layers**, which are skills packed together with the tools they need, for writing, research, your inbox, the people you know, and whatever you or your friends invent.
+
+## How it goes
+
+The book follows the order in which you will meet things.
+
+**On the first day** you set it up, answer three questions, and get back to work. Sooner or later you correct something, and Khudi writes down what you said.
+
+**By the end of the first week** there are a handful of corrections in your log. You open a new chat, perhaps in another app, and it already knows about the exclamation marks. That evening your AI reads the week together for the first time, and on Sunday it shows you something about yourself and asks whether it is true.
+
+**Over the first months** you stop repeating yourself, and begin to want more. You add a layer for your writing or your inbox, find that one skill doesn't quite suit you, and change it. One day you notice that a way of working is entirely your own, and you pack it up and give it to a friend.
+
+**In the long run** the apps and the models change around you, and this stays. You move to a new computer and everything comes along. Some of your old rules have been overruled by now, and you can still read what you used to think, and when you changed your mind.
 
 The whole book takes about half an hour. If you would rather begin with your hands, [start here](01-getting-started.md) and come back later.

@@ -19,6 +19,16 @@ by: agent · source: chat · supersedes: —
 
 The first voice is **yours**. It holds your words exactly as you said them, and what should happen from now on. The second is **the AI's**, and it is always labelled as an interpretation. A later and cleverer model can read that guess, disagree with it, and go back to what you really said.
 
+When you corrected something, the AI's side tells the rest of the story as well:
+
+```markdown
+**Did:** Asked for a short update to Sam. Wrote three paragraphs, a table, and "Exciting news!".
+**Cause:** Fell back on the usual style of a company newsletter.
+**Next time:** Before writing to someone, read the last two messages they got from you.
+```
+
+So the next AI learns what was asked, what was handed over, why it went wrong, and what to do first when the same moment comes round again. That is a good deal more useful than being told to "be warmer".
+
 An entry can also say why you chose this, which options you turned down, and where it stops applying. Those **limits** matter, because a good preference without an edge slowly hardens into a rule that gets followed in the wrong places. "Keep it short" is a fine thing to want from an email and a poor thing to want from a condolence letter.
 
 You never have to write any of this yourself, since your AI does it when you correct it. It is only a text file, though, so you can open it and change how it is put.
@@ -47,7 +57,7 @@ For that reason Khudi doesn't rely on search for the things that matter most. Ev
 
 That search is a proper one. Your text files are indexed in SQLite with its FTS5 engine and ranked by BM25, the same family of ranking that has driven search engines for decades. On top of that, rules and corrections count for more than passing tastes, entries from the project you are in come first, and nothing sinks because it is old. It all runs on your computer, and the index can be rebuilt from your text files at any time.
 
-In Claude Code all of this happens by itself. Other apps are told to look before they answer, and you can always remind them by saying *"check Khudi first"*.
+The opening part is there in every app, as soon as a chat starts. After that your AI looks things up as the work moves on, and you can always remind it by saying *"check Khudi first"*.
 
 ## Only here, or everywhere
 

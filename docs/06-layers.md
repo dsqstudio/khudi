@@ -133,6 +133,19 @@ khudi layer add anthropics/skills@pdf,docx        # only these two
 khudi layer add https://github.com/anthropics/skills/tree/main/skills/pdf    # a link from your browser
 ```
 
+In general, what comes after `add` can be any of these:
+
+| You type | You get |
+|---|---|
+| `<name>` | One of the layers in the box |
+| `<owner>/<repo>` | Everything in a GitHub repository |
+| `<owner>/<repo>@<skill>,<skill>` | Only the skills you name. `--skill <skill>` means the same |
+| `<owner>/<repo>/skills/<skill>` | That one skill, by its folder |
+| `https://…`, `git@…`, `ssh://…` | A repository anywhere else, or a link to a skill on GitHub |
+| `./folder` or `~/folder` | A folder on your computer, used where it is |
+
+You can also paste a whole `npx skills add …` line after it. Khudi checks what you typed before it fetches anything, and then checks what arrived before it turns anything on: the skills you named must be in there, no link may lead out of the folder, nothing may pose as Khudi's own skill or as your memory, and no skill may take the name of one you already have. If any of that is wrong, nothing is added, and it tells you why. It does not judge whether a skill is *good* or honest. That part is yours, and `khudi test` helps with it.
+
 | | `npx skills` | Khudi |
 |---|:---:|:---:|
 | Installs any Git repository of skills | ✓ | ✓ |

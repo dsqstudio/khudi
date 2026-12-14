@@ -10,6 +10,7 @@ from unittest import mock
 
 from test_v07_setup_layers_migration import Isolated
 
+from khudilib import apps as ap
 from khudilib import evals as ev
 from khudilib.curate import curate
 from khudilib.layer_kit import check_layer, new_layer
@@ -193,7 +194,31 @@ class Evals(Isolated):
     def test_an_app_that_would_load_the_skill_anyway_is_refused(self) -> None:
         self.two()
         self.skill(self.home / ".codex/skills/counts")
-        self.assertIn("already has this skill", self.khudi("test", "./counts", "--go", "--app", "codex", ok=False).stderr)
+        with mock.patch.object(ap, "_walls", return_value=()), self.assertRaisesRegex(LayerError, "already has this skill"):
+            ev.run_evals(self.layer, ev.layer_cases(self.layer), app="codex", runs=1)
+
+    def test_any_ai_app_can_be_described(self) -> None:
+        toml = self.home / ".khudi/khudi.toml"
+        toml.write_text(toml.read_text(encoding="utf-8") + '\n[test]\napp = "mine"\n\n[apps.mine]\nname = "My App"\ncommand = "claude run --model {model} {prompt}"\nsign_in = ["~/.mine/auth.json"]\n', encoding="utf-8")
+        self.assertEqual(ap.pick_app(), "mine")
+        self.assertEqual(ap.command("mine", "big", self.home, [], "hello there"), ["claude", "run", "--model", "big", "hello there"])
+        self.assertIn("from My App on your own account", self.khudi("test", "./counts").stdout)
+        self.assertIn("describe it in khudi.toml", self.khudi("test", "./counts", "--app", "nope", ok=False).stderr)
+
+    def test_the_room_is_the_same_for_every_app(self) -> None:
+        private = Path("/tmp/khudi-private-test")
+        private.mkdir(exist_ok=True)
+        self.addCleanup(private.rmdir)
+        (self.home / ".codex").mkdir(exist_ok=True)
+        (self.home / ".codex/auth.json").write_text("{}", encoding="utf-8")
+        for key, app in ap.APPS.items():
+            with mock.patch.object(ap, "_walls", return_value=("bwrap",)):
+                words = ap._build_room(app, self.home / "room", [private])
+            pairs = list(zip(words, words[1:]))
+            self.assertIn(("--tmpfs", str(Path.home().resolve())), pairs, msg=key)
+            self.assertIn(("--tmpfs", str(private)), pairs)
+            shown = [words[n + 1] for n, w in enumerate(words) if w in ("--bind", "--ro-bind") and words[n + 1] != "/"]
+            self.assertFalse([p for p in shown if p.endswith((".codex", ".claude", ".cursor", ".khudi"))], msg=key)  # sign-in only
 
     # ------------------------------------------------------------ the loop
 
@@ -256,7 +281,7 @@ class Evals(Isolated):
         self.assertFalse((self.brain / "data").exists())
         elsewhere = self.home / "elsewhere"
         elsewhere.mkdir()
-        settings = json.loads(ev._command("claude", "", self.home, [elsewhere])[ev._command("claude", "", self.home, [elsewhere]).index("--settings") + 1])
+        settings = json.loads(ap._settings(self.home, [elsewhere]))
         self.assertIn(str(elsewhere), settings["sandbox"]["filesystem"]["denyRead"])
         self.assertTrue(settings["sandbox"]["failIfUnavailable"] and settings["disableAllHooks"])
 
