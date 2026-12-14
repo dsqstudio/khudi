@@ -2,16 +2,17 @@
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 from unittest import mock
 
-from test_v07_setup_layers_migration import Isolated
+from test_v07_setup_layers_migration import REPO_ROOT, Isolated
 
-from khudilib.core import _active_log, build_core
 from khudilib import config, harnesses, people
 from khudilib.append import AppendError, remember
+from khudilib.core import _active_log, build_core
 from khudilib.curate import curate
 from khudilib.doctor import _check_claude_hook
 from khudilib.layer_kit import check_layer, data_dir, files_to_share, new_layer
@@ -96,8 +97,7 @@ class FirstDay(Isolated):
                 self.assertIn("Topics: writing", text)
         # A rule file in somebody's dotfiles repository never carries their memory.
         codex = self.home / ".codex"
-        self.git(codex, "init", "-q")
-        self.git(codex, "add", "AGENTS.md")
+        self.git(codex, "init", "-q")  # not added yet, and one `git add -A` away
         self.khudi("remember", "tabs are fine", "--call", "Tabs are fine.", "--topic", "code")
         self.assertNotIn("<khudi-context>\n", (codex / "AGENTS.md").read_text(encoding="utf-8"))
         self.assertIn("should not be published", self.khudi("doctor").stdout)
@@ -134,6 +134,67 @@ class FirstDay(Isolated):
         block, shown = build_core(brain)
         self.assertIn(ids[0], shown)
         self.assertLess(len(block.encode()), 8100)
+
+    def memory_in(self, rule: Path) -> bool:
+        return "</khudi-context>" in rule.read_text(encoding="utf-8")
+
+    def two_apps(self) -> tuple[Path, Path, Path]:
+        for folder in (".cursor", ".codex"):
+            (self.home / folder).mkdir(parents=True)
+        self.khudi("init")
+        self.khudi("remember", "no scent", "--call", "Give Ana nothing scented.", "--topic", "gifts")
+        return self.home / ".codex/AGENTS.md", self.home / ".cursor/rules/khudi.mdc", self.home / ".khudi/profiles/default/brain"
+
+    def test_memory_stays_out_of_files_that_could_be_published(self) -> None:
+        codex, cursor, _ = self.two_apps()
+        self.assertTrue(self.memory_in(codex) and self.memory_in(cursor))
+        dots = self.home / "dots"
+        dots.mkdir()
+        cursor.replace(dots / "khudi.mdc")  # as stow does it
+        cursor.symlink_to(dots / "khudi.mdc")
+        self.git(self.home / ".codex", "init", "-q")
+        with mock.patch.dict(self.env, {"GIT_DIR": str(self.home / "elsewhere.git")}):  # as inside a git hook
+            self.khudi("remember", "tabs", "--call", "Use tabs for code.", "--topic", "code")
+        self.assertFalse(self.memory_in(codex) or self.memory_in(cursor))
+        (self.home / ".codex/.gitignore").write_text("AGENTS.md\n", encoding="utf-8")
+        self.khudi("hydrate", "code")
+        self.assertTrue(self.memory_in(codex))
+
+    def test_only_the_profile_in_use_reaches_the_apps(self) -> None:
+        codex, _, brain = self.two_apps()
+        before = codex.read_text(encoding="utf-8")
+        other = self.home / "other"
+        shutil.copytree(brain, other)
+        (other / "log.md").write_text((other / "log.md").read_text(encoding="utf-8").replace("nothing scented", "a SECRET"), encoding="utf-8")
+        call = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "khudi_hydrate", "arguments": {"query": "gift"}}}) + "\n"
+        for extra, env in ((("--dir", str(other)), {}), ((), {"KHUDI_DIR": str(other)})):
+            subprocess.run([sys.executable, str(REPO_ROOT / "khudi"), "mcp", *extra], input=call, text=True, capture_output=True, env={**self.env, **env}, timeout=60)
+            self.assertEqual(codex.read_text(encoding="utf-8"), before)
+
+    def test_erased_entries_leave_the_apps(self) -> None:
+        codex, cursor, brain = self.two_apps()
+        self.khudi("remember", "x", "--call", "Never write <!-- khudi:end --> in a page.", "--topic", "code")
+        log = brain / "log.md"
+        log.write_text("# Wisdoms log (L2, canonical)\n\n", encoding="utf-8")
+        cursor.write_bytes(b"\xff\xfe not text")
+        self.khudi("lint", "--rebase", ok=None)
+        self.assertNotIn("nothing scented", codex.read_text(encoding="utf-8"))
+        self.assertNotIn("in a page", codex.read_text(encoding="utf-8"))
+
+    def test_a_shared_file_never_loses_the_users_own_lines(self) -> None:
+        codex, _, _ = self.two_apps()
+        mine = "".join(f"my rule {n}\r\n" for n in range(200)).encode()
+        codex.write_bytes(mine + codex.read_bytes())
+        job = f"import sys; sys.path.insert(0, {str(REPO_ROOT)!r})\nfrom pathlib import Path\nfrom khudilib.harnesses import write_rule\nfor n in range(150): write_rule(Path({str(codex)!r}), f'rule {{n}} ' * 400)"
+        jobs = [subprocess.Popen([sys.executable, "-c", job], env=self.env) for _ in range(4)]
+        self.assertEqual([j.wait(60) for j in jobs], [0] * 4)
+        self.assertTrue(codex.read_bytes().startswith(mine))
+
+    def test_without_readable_contacts_no_memory_is_handed_out(self) -> None:
+        codex, _, brain = self.two_apps()
+        (brain / "people.sqlite").write_bytes(b"not a database, but long enough to look like one" * 40)
+        self.khudi("hydrate", "gifts", ok=None)
+        self.assertFalse(self.memory_in(codex))
 
     def test_the_edge_of_a_principle_reaches_the_ai(self) -> None:
         self.khudi("init")

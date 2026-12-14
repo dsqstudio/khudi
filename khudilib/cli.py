@@ -40,7 +40,7 @@ from .people import (
     snapshot_people,
     verify_proof,
 )
-from .config import ConfigError, config_path, data_root, enabled_layers, resolve_paths, save_profile_config, split_choice
+from .config import ConfigError, active_brain, config_path, data_root, enabled_layers, resolve_paths, save_profile_config, split_choice
 from .core import STARTER_PREFIX, build_core, core_digest, topic_text
 from . import evals as ev
 from .curate import curate
@@ -465,6 +465,8 @@ def cmd_hook(args: argparse.Namespace) -> int:
     core, core_ids = build_core(brain_dir, scope=scope)
     digest = core_digest(core)
     starting = event == "SessionStart"  # also fires after compaction, when earlier context is gone
+    if starting:
+        _refresh_memory(quiet=True)  # an entry erased by hand, or another profile, reaches the apps without a hook too
     send_core = starting or sess.get("core") != digest
 
     hits = []
@@ -630,6 +632,8 @@ def _test(args: argparse.Namespace, target: ev.Target, brain_dir: Path) -> int:
     bench = None
     if args.go:
         app = pick_app(args.app)
+        if not closed(app) and not args.open:
+            raise LayerError(f"{OPEN_ROOM} To go ahead anyway, add --open")
         print(f"Asking {apps()[app].name}. This takes a few minutes.")
         side = {"without": f"without the {thing}", "with": f"with the {thing}", "mine": "with your version"}
         show = lambda r: print(f"  {r['case']}, {side[r['arm']]}, run {r['run']}: {r.get('error') or ev.of([r['passed'], r['total']])}", flush=True)  # noqa: E731
@@ -658,12 +662,15 @@ def _test(args: argparse.Namespace, target: ev.Target, brain_dir: Path) -> int:
         if not args.model:
             print("A smaller model costs less: --model <name>")
         if not closed(app):
-            print("Khudi can't close the room on this computer, so the AI can see your own files, rules, and skills. Only test skills you trust. On Linux, bubblewrap or Nix makes it possible.")
+            print(f"{OPEN_ROOM} If you trust this skill, add --open as well.")
         elif not clean(app):
             print("This app also brings rules from your online account, on both sides, so the result will say so.")
         print("The AI works in a temporary folder, and can run the programs this skill brings. Read them first if they are not yours.")
         print("Add --go to start, or --go --runs 1 for a quick look.")
     return 1 if bench and bench["errors"] else 0
+
+
+OPEN_ROOM = "Khudi can't close the room for this app on this computer, so the AI and the skill's programs could see your own files, rules, and skills."
 
 
 def _print_test(bench: dict, thing: str) -> None:
@@ -885,7 +892,7 @@ def cmd_dream(args: argparse.Namespace) -> int:
             "converging": converging(brain_dir),
         }
         if args.json:
-            print(json.dumps(payload, indent=2, sort_keys=True))
+            print(hide_blocked(brain_dir, json.dumps(payload, indent=2, sort_keys=True)))
         else:
             print(
                 f"Dreaming: {'due' if payload['due'] else 'clean'} "
@@ -901,7 +908,7 @@ def cmd_dream(args: argparse.Namespace) -> int:
             else:
                 print("  handed_back:  none")
             for line in converging_lines(payload["converging"]):
-                print(line)
+                print(hide_blocked(brain_dir, line))
         return 0
     except (ValueError, AppendError, FileNotFoundError) as e:
         print(f"error: {e}", file=sys.stderr)
@@ -1474,6 +1481,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp_test = sub.add_parser("test", help="Find out whether a skill really helps: ask an AI the same things with it and without it")
     add_common(sp_test)
     sp_test.add_argument("target", nargs="?", default=".", help="A skill or layer by name, or its folder (default: here)")
+    sp_test.add_argument("--open", action="store_true", help="Go ahead even if Khudi can't keep your own files out of reach. Only for skills you trust")
     sp_test.add_argument("--go", action="store_true", help="Run it, on your own AI account. Without this it only shows what it would ask")
     sp_test.add_argument("--record", action="store_true", help="Show the last full run in your layer's README. Only scores are written")
     sp_test.add_argument("--case", action="append", default=[], metavar="NAME", help="Only this request (can be repeated)")
@@ -1521,22 +1529,23 @@ def main(argv: list[str] | None = None) -> int:
     try:
         code = int(args.func(args))
         if args.cmd in _TOUCHES_MEMORY:
-            _refresh_memory()
+            _refresh_memory(quiet=args.cmd == "hydrate")
         return code
     except (PeopleError, LayerError, ConfigError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
 
 
-_TOUCHES_MEMORY = {"remember", "append", "merge-inbox", "starters", "dream", "hydrate", "people", "codex"}
+_TOUCHES_MEMORY = {"remember", "append", "merge-inbox", "starters", "dream", "hydrate", "people", "codex", "lint"}
 
 
-def _refresh_memory() -> None:
+def _refresh_memory(quiet: bool = False) -> None:
     """Every app that reads a rule file starts its next chat with what was just settled."""
-    if os.environ.get("KHUDI_DIR") or os.environ.get("WISDOMS_DIR"):
-        return  # a one-off look at another brain
     with contextlib.suppress(Exception):  # the memory itself is saved, and the next command tries again
-        refresh_memory(resolve_paths(None, None)[1])
+        brain = active_brain()
+        failed = refresh_memory(brain) if brain else []
+        if failed and not quiet:
+            print(f"WARN khudi: these still start with an older copy of your memory, because the file cannot be written: {', '.join(failed)}", file=sys.stderr)
 
 
 def _upgrade_if_due(*, sync: bool) -> None:

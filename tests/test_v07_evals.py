@@ -205,6 +205,20 @@ class Evals(Isolated):
         self.assertIn("from My App on your own account", self.khudi("test", "./counts").stdout)
         self.assertIn("describe it in khudi.toml", self.khudi("test", "./counts", "--app", "nope", ok=False).stderr)
 
+    def test_the_apps_get_no_other_keys(self) -> None:
+        with mock.patch.dict(os.environ, {"GITHUB_TOKEN": "x", "SSH_AUTH_SOCK": "x", "AWS_SECRET_ACCESS_KEY": "x", "CODEX_API_KEY": "mine"}):
+            env = ap.quiet_env("codex")
+            self.assertEqual({"GITHUB_TOKEN", "SSH_AUTH_SOCK", "AWS_SECRET_ACCESS_KEY"} & set(env), set())
+            self.assertEqual(env["CODEX_API_KEY"], "mine")
+            self.assertNotIn("CODEX_API_KEY", ap.quiet_env())
+
+    def test_an_open_room_needs_a_yes(self) -> None:
+        shutil.copy2(shutil.which("claude", path=self.env["PATH"]), self.home / "cursor-agent")  # this app can't be closed in
+        with mock.patch.dict(self.env, {"PATH": f"{self.home}{os.pathsep}{self.env['PATH']}"}):
+            self.assertIn("add --open", self.khudi("test", "./counts", "--go", "--runs", "1", "--app", "cursor", ok=False).stderr)
+            self.assertIn("could see your own files", self.khudi("test", "./counts", "--app", "cursor").stdout)
+            self.assertNotIn("add --open", self.khudi("test", "./counts", "--go", "--open", "--runs", "1", "--app", "cursor", ok=False).stderr)
+
     def test_the_room_is_the_same_for_every_app(self) -> None:
         private = Path("/tmp/khudi-private-test")
         private.mkdir(exist_ok=True)
@@ -218,6 +232,7 @@ class Evals(Isolated):
             self.assertIn(("--tmpfs", str(Path.home().resolve())), pairs, msg=key)
             self.assertIn(("--tmpfs", str(private)), pairs)
             shown = [words[n + 1] for n, w in enumerate(words) if w in ("--bind", "--ro-bind") and words[n + 1] != "/"]
+            self.assertIn(("--tmpfs", "/run"), pairs)  # the desktop session can start programs outside the room
             self.assertFalse([p for p in shown if p.endswith((".codex", ".claude", ".cursor", ".khudi"))], msg=key)  # sign-in only
 
     # ------------------------------------------------------------ the loop

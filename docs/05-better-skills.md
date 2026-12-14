@@ -85,9 +85,9 @@ The fairest result is one where nothing of yours is in the room, because your ow
 
 ## Is it safe?
 
-A test runs in a room of its own: a temporary folder, with your home folder, your memory, and your contacts out of reach. The AI app gets its sign-in and nothing else of yours, and a skill that tries to change the app's settings is refused.
+A test runs in a room of its own: a temporary folder, with your home folder, your memory, your contacts, and the other keys in your environment out of reach. The AI app gets its sign-in, and a skill that tries to change the app's settings is refused.
 
-How tightly the room closes depends on your computer and on the app. Khudi builds it with [bubblewrap](https://github.com/containers/bubblewrap) on Linux, or uses the app's own sandbox where that is strong enough. If it can't close the room, it tells you before anything starts, and then you should only test skills you trust. Some apps also tell the AI who you are, such as your name or email address, because that comes with your account. Wherever you run it, read a stranger's skill first.
+How tightly the room closes depends on your computer and on the app. Khudi builds it with [bubblewrap](https://github.com/containers/bubblewrap) on Linux, or uses the app's own sandbox where that is strong enough. If it can't close the room, it stops and tells you, and goes ahead only when you add `--open`. Do that for skills you trust. The room has no lock on the internet, because the AI has to reach its own service, so whether a skill's programs can go online is up to the app. Some apps also tell the AI who you are, such as your name or email address, because that comes with your account. Wherever you run it, read a stranger's skill first.
 
 Any AI app that can answer one request from the command line will do, and you can [describe one that Khudi doesn't know](08-under-the-hood.md#any-ai-app) in three lines.
 

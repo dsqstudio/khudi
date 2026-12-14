@@ -32,7 +32,7 @@ from pathlib import Path
 from . import __version__
 from .apps import STOP, apps, ask, clean, closed, quiet_env
 from .apps import version as app_version
-from .config import data_root, khudi_home
+from .config import data_root, kept_elsewhere, khudi_home
 from .harnesses import HARNESSES, khudi_command, resolve_harness_paths
 from .layers import LayerError, _clean_slug, _skills_in, bundled_dir, layer_skill_root, layer_skills, list_installed_layers, parse_layer_toml, resolve_layer
 from .names import BUNDLED_LAYERS
@@ -501,7 +501,7 @@ def run_evals(layer_dir: Path, cases: list[Case], *, app: str, model: str = "", 
         raise LayerError(f"{apps()[app].name} already has this skill in {clash[0]}, and would use it in the runs that should be without it. Remove it there first (for a layer: khudi layer remove)")
     for folder in (layer_dir, *(own or {}).values(), *{c.root for c in cases}):
         refuse_dangers(folder)
-    private = [khudi_home().resolve(), layer_dir, *([brain_dir.resolve()] if brain_dir else [])]
+    private = [khudi_home().resolve(), layer_dir, *([brain_dir.resolve()] if brain_dir else []), *kept_elsewhere()]
     if closed(app) and Path.home().resolve() in Path(tempfile.gettempdir()).resolve().parents:
         raise LayerError("the folder for temporary files is inside your home folder, which a test must not read. Set TMPDIR to a folder outside it, such as /tmp")
     version = app_version(app)

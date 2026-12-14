@@ -1543,7 +1543,7 @@ def handle_tool_call(
             if not brain_dir.is_dir():
                 return f"Brain is not initialised at {brain_dir}. Call khudi_init first.", True
             st = {**_dream_status_for_brain(brain_dir), "converging": converging(brain_dir)}
-            return json.dumps(st, indent=2), False
+            return people_mod.hide_blocked(brain_dir, json.dumps(st, indent=2)), False
         if action == "mark_done":
             cutoff = str(arguments.get("cutoff") or "").strip() or None
             raw_cutoffs = arguments.get("cutoffs")
@@ -2023,7 +2023,7 @@ def handle_request(
             )
             if not is_err and name.startswith(("khudi_append", "khudi_supersede", "khudi_curate", "khudi_hydrate", "khudi_people")):
                 with contextlib.suppress(Exception):
-                    refresh_memory(brain_dir)
+                    refresh_memory(brain_dir)  # does nothing unless this is the brain in use
         except Exception as exc:
             text = (
                 f"error in {name}: {exc}\n"

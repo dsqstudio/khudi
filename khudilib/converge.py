@@ -78,7 +78,7 @@ def converging_lines(c: dict) -> list[str]:
     out = [
         f"  entries:      {c['active']} active, {c['folded']} of them folded into a topic or principle, {c['replaced']} replaced",
         f"  new entries:  {c['months'][0]} → {c['months'][1]} → {c['months'][2]} in the last three months (30 days each). Fewer repeated corrections is the goal",
-        f"  read at the start of a chat: {c['start_bytes'] / 1000:.1f} KB, and never more than 8",
+        f"  read at the start of a chat: {c['start_bytes'] / 1000:.1f} KB{', which is more than the 8 it should be: are there too many principles?' if c['start_bytes'] > 8200 else ', of 8 at most'}",
     ]
     out += [f"  about the same thing: {a} and {b}" for a, b in c["alike"][:10]]
     if c["causes"]:

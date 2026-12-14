@@ -58,9 +58,11 @@ This one follows Robin, who is also invented, through twelve entries from events
 | App | Model | First pass | Quiet evening | Active entries | Added nothing on the quiet evening | Missed at first |
 |---|---|---|---|---|---|---|
 | Claude Code | claude-haiku-5-5 | 9 of 9 | 9 of 9 | 12 → 10 → 10 | yes | nothing |
+| Claude Code | claude-sonnet-5-5 | 9 of 9 | 9 of 9 | 12 → 10 → 10 | yes | nothing |
+| Codex | gpt-6.2-sol | 9 of 9 | 9 of 9 | 12 → 10 → 10 | yes | nothing |
 <!-- dream:end -->
 
-The habit is described in different words each time, and the skill that the AI follows doesn't mention it. An earlier version of this check used an example that was also in the skill, so we threw that result away. One invented person and one run for each model is a small test, and it can't tell you how Dreaming will do after a year of your own life.
+The habit is described in different words each time, and the skill that the AI follows doesn't mention it. An earlier version of this check used an example that was also in the skill, so we threw that result away. We also loosened one of the nine checks after GPT settled the replaced rule in a way we hadn't thought of, with a new ruling that carried the right wording on. One invented person and one run for each model is a small test, and it can't tell you how Dreaming will do after a year of your own life.
 
 ## What these numbers leave out
 

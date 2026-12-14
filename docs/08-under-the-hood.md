@@ -21,7 +21,7 @@ flowchart TB
 
 `khudi sync` gives every AI app it finds three things: the skills that are on, one short rule ("read the user's memory first, and log corrections"), and your memory.
 
-How the memory gets there depends on what the app offers. Where an app can run a command when a chat opens and when you send a message (a *hook*), Khudi uses that, and it can then also bring entries that match each message. Everywhere else, your principles, standing rules, and topic names are written into the app's rule file, and renewed each time something is settled. If that file is in a git repository, for example with your dotfiles, the memory is left out so that it can't be published by accident, and the AI looks it up instead. `khudi doctor` tells you which way each app works.
+How the memory gets there depends on what the app offers. Where an app can run a command when a chat opens and when you send a message (a *hook*), Khudi uses that, and it can then also bring entries that match each message. Everywhere else, your principles, standing rules, and topic names are written into the app's rule file, and renewed each time something is settled. If that file is a link, or sits in a git repository that doesn't ignore it, the memory is left out so that it can't be published by accident, and the AI looks it up instead. Some dotfile tools, such as yadm, keep their repository where Khudi can't see it. If you use one, don't add these rule files to it. Only the profile in use is written there, and `khudi doctor` tells you which way each app works.
 
 | App | Skills | Rule |
 | :--- | :--- | :--- |
@@ -42,6 +42,7 @@ Nothing in Khudi depends on one company's model. An app that isn't in the table 
 name = "My App"
 command = "myapp run --model {model} {prompt}"   # without {prompt}, the request goes in on stdin
 sign_in = ["~/.config/myapp/auth.json"]          # what it needs to know who you are, and nothing else
+keep = ["MYAPP_API_KEY"]                         # or the environment variable it signs in with
 
 [test]
 app = "myapp"                                     # use this one unless you say otherwise

@@ -1,6 +1,7 @@
 """Harness detection, skill projection, always-on rules, and hook wiring across 8 AI harnesses."""
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 import re
@@ -12,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import __version__
-from .config import REPO_ROOT, data_root, khudi_home
+from .config import REPO_ROOT, active_brain, data_root, khudi_home
 from .layers import collect_skills
 from .names import SHIPPED_BEFORE_07
 
@@ -82,6 +83,8 @@ def render_always_on_rule(khudi_bin: Path | str, *, cursor_frontmatter: bool = F
         if memory
         else f"If no hook has given you a `<khudi-context>` block this session, run `{khudi_bin} hydrate \"<topic>\"` (or MCP `khudi_hydrate`) before you plan, draft, or recommend. When the topic changes to one of the listed playbooks, load it with `--task <topic>`."
     )
+    for mark in ("<!-- khudi:", "</khudi-context>"):  # somebody may have logged a line about Khudi itself
+        memory = memory.replace(mark, mark.replace("<", "("))
     block = f"\n<khudi-context>\n{memory.strip()}\n</khudi-context>\n" if memory else ""
     header = (
         "---\ndescription: Khudi, the user's own memory. Read it before acting, and log corrections as they happen.\nalwaysApply: true\n---\n\n"
@@ -102,40 +105,67 @@ def render_always_on_rule(khudi_bin: Path | str, *, cursor_frontmatter: bool = F
 
 
 def published(rule_file: Path) -> bool:
-    """True if this file is tracked by git, for example in somebody's dotfiles. Their memory must not travel with it."""
-    folder = rule_file.parent if rule_file.parent.is_dir() else None
-    return bool(folder and shutil.which("git")) and subprocess.run(["git", "-C", str(folder), "ls-files", "--error-unmatch", rule_file.name], capture_output=True).returncode == 0
+    """True unless it is certain that no git repository will pick this file up. Their memory must not travel with one."""
+    if rule_file.is_symlink():  # somebody keeps it elsewhere, and that place may be shared
+        return True
+    folder = rule_file.parent.resolve()
+    if not any((p / ".git").is_file() or (p / ".git/HEAD").exists() for p in (folder, *folder.parents)):  # an empty .git is no repository
+        return False
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    try:
+        return subprocess.run(["git", "-C", str(folder), "check-ignore", "-q", rule_file.name], capture_output=True, env=env).returncode != 0
+    except OSError:
+        return True
 
 
 def _memory_for(spec: HarnessSpec, rule_file: Path, brain_dir: Path | None) -> str:
-    """What this app's rule file should carry: nothing if the app has a hook, or if the file would be published."""
-    if spec.hook or brain_dir is None or not (brain_dir / "log.md").is_file() or published(rule_file):
+    """What this app's rule file should carry.
+
+    Nothing if the app has a hook, if the file could be published, if this is not the brain in use, or if the contacts
+    cannot be read, because then nobody can tell who asked not to be mentioned.
+    """
+    if spec.hook or brain_dir is None or not (brain_dir / "log.md").is_file() or brain_dir.resolve() != active_brain() or published(rule_file):
         return ""
     from .core import build_core
-    from .people import hide_blocked
+    from .people import hide_blocked, people_problem
 
+    if people_problem(brain_dir):
+        return ""
     return hide_blocked(brain_dir, build_core(brain_dir, scope="global")[0])
 
 
-def refresh_memory(brain_dir: Path) -> list[str]:
-    """Bring the memory in each app's rule file up to date. Only files that Khudi wrote, and only if something changed."""
-    done = []
+def _rule_text(spec: HarnessSpec, rule_file: Path, brain_dir: Path) -> str:
+    return render_always_on_rule(khudi_command(), cursor_frontmatter=spec.cursor_frontmatter, memory=_memory_for(spec, rule_file, brain_dir))
+
+
+def outdated_rules(brain_dir: Path) -> list[tuple[HarnessSpec, Path]]:
+    """The apps whose rule file holds something other than the memory of today. Only files that `khudi sync` wrote."""
+    if active_brain() is None or brain_dir.resolve() != active_brain():
+        return []
+    ours, out = _read_record().get(_RULES) or {}, []
     for spec in HARNESSES:
         detected, _, rule_file = resolve_harness_paths(spec)
-        if spec.hook or not detected or not rule_file.is_file():
+        if spec.hook or not detected or str(rule_file) not in ours or not rule_file.is_file():
             continue
+        old = rule_file.read_bytes().decode("utf-8", errors="replace").replace("\r\n", "\n")
+        if _TITLE in old and _rule_text(spec, rule_file, brain_dir).strip() not in old:  # no title: the user took it out
+            out.append((spec, rule_file))
+    return out
+
+
+def refresh_memory(brain_dir: Path) -> list[str]:
+    """Bring the memory in each app's rule file up to date. Returns the apps where that did not work."""
+    failed = []
+    for spec, rule_file in outdated_rules(brain_dir):
         try:
-            old = rule_file.read_text(encoding="utf-8")
-            if _TITLE not in old:
-                continue  # Khudi has not been connected here, or the user took it out
-            new = render_always_on_rule(khudi_command(), cursor_frontmatter=spec.cursor_frontmatter, memory=_memory_for(spec, rule_file, brain_dir))
-            if new.strip() not in old and write_rule(rule_file, new):
-                done.append(spec.label)
-        except OSError:
-            continue  # one app's folder may be read-only, and the others still count
-    return done
+            if not write_rule(rule_file, _rule_text(spec, rule_file, brain_dir)):
+                failed.append(f"{spec.label} ({rule_file})")
+        except (OSError, ValueError):  # one app's file may be read-only, and the others still count
+            failed.append(f"{spec.label} ({rule_file})")
+    return failed
 
 
+_RULES = "rule files"  # in installed.json, beside the skills: the rule files this Khudi looks after
 _TITLE = "# Khudi: the user's own memory"
 
 
@@ -199,14 +229,37 @@ _BLOCK_END = "<!-- khudi:end -->"
 
 
 def write_rule(rule_file: Path, text: str) -> bool:
-    """Write Khudi's rule. A shared AGENTS.md only has Khudi's own marked block replaced."""
+    """Write Khudi's rule. A shared AGENTS.md only has Khudi's own marked block replaced. One writer at a time."""
+    khudi_home().mkdir(parents=True, exist_ok=True)
+    with open(khudi_home() / "rules.lock", "a", encoding="utf-8") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        return _write_rule(rule_file, text)
+
+
+def _put(rule_file: Path, text: str) -> None:
+    """Replace the file in one step, so that nobody ever reads half of it. A new one is for the user's eyes only."""
+    target = rule_file.resolve()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if target.exists() and not os.access(target, os.W_OK):
+        raise PermissionError(f"{target} is read-only")
+    tmp = target.with_name(f".{target.name}.khudi-{os.getpid()}")
+    try:
+        with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+        if target.exists():
+            shutil.copymode(target, tmp)
+        os.replace(tmp, target)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def _write_rule(rule_file: Path, text: str) -> bool:
     if rule_file.name != "AGENTS.md":
-        rule_file.parent.mkdir(parents=True, exist_ok=True)
-        rule_file.write_text(text, encoding="utf-8")
+        _put(rule_file, text)
         return True
     if rule_file.is_symlink():  # managed elsewhere (Nix, dotfiles): leave it to its owner
         return False
-    old = rule_file.read_text(encoding="utf-8") if rule_file.is_file() else ""
+    old = rule_file.read_bytes().decode("utf-8") if rule_file.is_file() else ""
     block = f"{_BLOCK_START}\n{text.strip()}\n{_BLOCK_END}"
     marks = (old.count(_BLOCK_START), old.count(_BLOCK_END))
     if marks not in ((0, 0), (1, 1)) or (marks == (1, 1) and old.index(_BLOCK_END) < old.index(_BLOCK_START)):
@@ -216,8 +269,7 @@ def write_rule(rule_file: Path, text: str) -> bool:
         new = head + block + rest.split(_BLOCK_END, 1)[1]
     else:
         new = f"{old.rstrip()}\n\n{block}\n" if old.strip() else f"{block}\n"
-    rule_file.parent.mkdir(parents=True, exist_ok=True)
-    rule_file.write_text(new, encoding="utf-8")
+    _put(rule_file, new)
     return True
 
 
@@ -359,6 +411,7 @@ def _sync_one(
     if install_hooks:
         if write_rule(rule_file, render_always_on_rule(khudi_bin, cursor_frontmatter=spec.cursor_frontmatter, memory=_memory_for(spec, rule_file, brain_dir))):
             info["rule_path"] = str(rule_file)
+            record.setdefault(_RULES, {})[str(rule_file)] = spec.id
         else:
             info["rule_note"] = f"left {rule_file} alone: it is managed elsewhere, or its khudi:start and khudi:end lines were changed"
         if spec.id == "codex":  # earlier versions wrote a file Codex never reads
@@ -388,7 +441,7 @@ def sync_skills_to_harnesses(
             continue
         try:
             _sync_one(spec, info, skills_dir, rule_file, skills, record, copy=copy, install_hooks=install_hooks, khudi_bin=khudi_bin, brain_dir=brain_dir)
-        except OSError as exc:  # one app's folder may be read-only, for example when Nix manages it
+        except (OSError, ValueError) as exc:  # one app's folder may be read-only, for example when Nix manages it
             info["rule_note"] = f"could not finish here, and the other apps are not affected: {exc}"
     if any(record.values()) or _record_path().is_file():
         _record_path().parent.mkdir(parents=True, exist_ok=True)

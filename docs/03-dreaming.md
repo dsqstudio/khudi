@@ -34,7 +34,7 @@ Before you ever see a suggestion, a second AI has tried to argue against it, so 
 
 ## Does it settle, or does it only pile up?
 
-A memory that only grows becomes a second inbox, so this is worth asking. The log does grow, because it is the evidence. What your AI reads at the start of a chat does not: it stays under 8 KB, however long you have used Khudi. When Dreaming folds an entry into a playbook or a principle, that entry gives up its place to something newer, and when two entries say the same thing, only one stays active.
+A memory that only grows becomes a second inbox, so this is worth asking. The log does grow, because it is the evidence. What your AI reads at the start of a chat does not: it stays around 8 KB or less, however long you have used Khudi. When Dreaming folds an entry into a playbook or a principle, that entry gives up its place to something newer, and when two entries say the same thing, only one stays active.
 
 `khudi dream --status` shows how it is going. It counts new entries month by month, lists the pairs that are about the same thing, and puts the causes of your corrections side by side. The number to hope for is fewer corrections. If it isn't falling, Dreaming is asked to say so, and to look at why the lessons are not arriving.
 

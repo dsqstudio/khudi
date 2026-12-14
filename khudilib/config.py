@@ -309,6 +309,19 @@ def save_profile_config(
     return update_config(f"profiles.{profile}", **prof)
 
 
+def active_brain() -> Path | None:
+    """The brain that khudi.toml says is in use. None while --dir-like settings in the environment point somewhere else."""
+    if any(os.environ.get(k) for k in ("KHUDI_DIR", "WISDOMS_DIR", "KHUDI_PROFILE")):
+        return None
+    return resolve_paths()[1]
+
+
+def kept_elsewhere() -> list[Path]:
+    """Brain folders that a profile keeps outside Khudi's own folder."""
+    rows = load_config().get("profiles", {}).items()
+    return [brain_at(name, str(row["brain_dir"])) for name, row in rows if isinstance(row, dict) and row.get("brain_dir")]
+
+
 def resolve_paths(profile: str | None = None, dir_override: str | Path | None = None) -> tuple[str, Path, Path, dict]:
     """Resolve (profile_name, brain_dir, db_path, profile_cfg).
 

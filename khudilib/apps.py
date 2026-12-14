@@ -6,6 +6,7 @@ skills are not there, whichever app it is. To use an app that is not listed, des
     [apps.myapp]
     command = "myapp run --model {model} {prompt}"   # without {prompt}, the request goes in on stdin
     sign_in = ["~/.config/myapp/auth.json"]          # what it needs to know who you are, and nothing else
+    keep = ["MYAPP_API_KEY"]                         # or the environment variable it signs in with
 """
 from __future__ import annotations
 
@@ -42,7 +43,8 @@ class App:
     keep: tuple[str, ...] = ()  # environment the app signs in with
     events: bool = False  # it reports what it did as JSON lines
     closes_itself: bool = False  # it can shut out the home folder by its own settings
-    nests: bool = True  # its own sandbox for commands still works inside Khudi's room
+    cloud: tuple[tuple[str, str], ...] = ()  # (if this is set, names that start with this are needed to sign in)
+    nests: bool = True  # it can sign in, and its own sandbox works, inside Khudi's room
     account_rules: bool = False  # it also fetches rules from the user's online account, which no local wall can stop
 
     @property
@@ -51,14 +53,15 @@ class App:
 
 
 APPS: dict[str, App] = {
-    "agy": App("Antigravity", ("agy", "--sandbox", "--print={prompt}")),
+    "agy": App("Antigravity", ("agy", "--sandbox", "--print={prompt}"), nests=False),
     "claude": App(
         "Claude Code",
         ("claude", "-p", "--output-format", "stream-json", "--verbose", "--no-session-persistence", "--setting-sources", "project", "--strict-mcp-config", "--settings", "{settings}"),
         ("claude", "-p", "--output-format", "stream-json", "--verbose", "--no-session-persistence", "--setting-sources", "project", "--strict-mcp-config", "--settings", "{settings}", "--tools", ""),
         judge="sonnet",
         inside="CLAUDECODE",
-        keep=("CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY"),
+        keep=("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY"),
+        cloud=(("CLAUDE_CODE_USE_BEDROCK", "AWS_"), ("CLAUDE_CODE_USE_VERTEX", "GOOGLE_"), ("CLAUDE_CODE_USE_FOUNDRY", "AZURE_")),
         events=True,
         closes_itself=True,
     ),
@@ -68,7 +71,7 @@ APPS: dict[str, App] = {
         ("codex", "exec", "--skip-git-repo-check", "--ephemeral", "-s", "read-only", "-"),
         sign_in=("~/.codex/auth.json",),
         inside="CODEX_THREAD_ID",
-        keep=("CODEX_API_KEY",),
+        keep=("CODEX_API_KEY", "OPENAI_API_KEY", "OPENAI_BASE_URL"),
     ),
     "cursor": App(
         "Cursor",
@@ -90,7 +93,7 @@ def apps() -> dict[str, App]:
         words = tuple(shlex.split(str(row.get("command") or ""))) if isinstance(row, dict) else ()
         if not words:
             raise LayerError(f'khudi.toml: [apps.{key}] needs command = "..."')
-        found[key] = App(str(row.get("name") or key), words, model=(), sign_in=tuple(str(x) for x in row.get("sign_in") or ()), judge=str(row.get("judge") or ""))
+        found[key] = App(str(row.get("name") or key), words, model=(), sign_in=tuple(str(x) for x in row.get("sign_in") or ()), keep=tuple(str(x) for x in row.get("keep") or ()), judge=str(row.get("judge") or ""))
     return found
 
 
@@ -151,7 +154,7 @@ def clean(app: str) -> bool:
 def _programs() -> list[str]:
     """Folders inside the home folder that hold programs, which must stay readable."""
     home = Path.home().resolve()
-    places = [Path(x) for x in os.environ.get("PATH", "").split(os.pathsep) if x] + [Path(sys.prefix), Path(sys.base_prefix), data_root() / "khudilib", data_root() / "core", REPO_ROOT / "khudi"]
+    places = [Path(x) for x in os.environ.get("PATH", "").split(os.pathsep) if os.path.isabs(x)] + [Path(sys.prefix), Path(sys.base_prefix), data_root() / "khudilib", data_root() / "core", REPO_ROOT / "khudi"]
     return sorted({str(q) for p in places for q in (p.absolute(), p.resolve()) if q.exists() and q != home and home in q.parents})
 
 
@@ -160,7 +163,11 @@ _OUTSIDE = ("/mnt", "/media", "/run/media")
 
 def _build_room(a: App, root: Path, private: list[Path]) -> list[str]:
     home = Path.home().resolve()
-    out = [*_walls(), "--die-with-parent", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp", "--tmpfs", str(home)]
+    out = [*_walls(), "--die-with-parent", "--unshare-pid", "--unshare-ipc", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp"]
+    out += ["--tmpfs", "/run"]  # the desktop, the keyring, and container services listen here, and would act outside the room
+    for p in ("/run/current-system", "/run/nscd", "/run/resolvconf", "/run/systemd/resolve"):  # programs, and looking up addresses
+        out += ["--ro-bind-try", p, p]
+    out += ["--tmpfs", str(home)]
     for p in [*(Path(x) for x in _OUTSIDE), *private]:
         if p.is_dir() and home not in p.parents and p != home:
             out += ["--tmpfs", str(p)]
@@ -202,12 +209,17 @@ def command(app: str, model: str, root: Path | None, private: list[Path], prompt
     return [functools.reduce(lambda w, kv: w.replace(*kv), put.items(), w) for w in words]
 
 
+_PLAIN = {"PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LANGUAGE", "TERM", "TZ", "TMPDIR", "LOCALE_ARCHIVE", "XDG_CONFIG_HOME", "XDG_DATA_HOME"}
+_PLAIN |= {"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "SSL_CERT_FILE", "SSL_CERT_DIR", "NIX_SSL_CERT_FILE", "CURL_CA_BUNDLE", "REQUESTS_CA_BUNDLE", "NODE_EXTRA_CA_CERTS"}
+
+
 def quiet_env(app: str = "") -> dict[str, str]:
-    """This environment without anything that leads to the user's real memory, or to the AI session Khudi was started from."""
-    known = [apps()[app]] if app else list(APPS.values())
-    keep = {k for a in known for k in a.keep}
-    drop = ("KHUDI_", "GIT_", "CLAUDE", "CODEX_", "CURSOR_")
-    env = {k: v for k, v in os.environ.items() if k in keep or (not k.startswith(drop) and k != "WISDOMS_DIR")}
+    """Only what a program needs to run, and what this app signs in with. The user's other keys stay outside."""
+    known = [apps()[app]] if app else []
+    keep = _PLAIN | {k for a in known for k in a.keep}
+    # NixOS shells replace PATH unless these two say that it is set, and then the skill's own programs are not found.
+    starts = ("LC_", "__NIXOS_", "__ETC_", *(prefix for a in known for flag, prefix in a.cloud if os.environ.get(flag)))
+    env = {k: v for k, v in os.environ.items() if k in keep or k.upper() in _PLAIN or k.startswith(starts)}
     return {**env, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}  # the tester's name is not part of the test
 
 

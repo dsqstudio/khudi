@@ -45,6 +45,7 @@ class Isolated(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
         self.brain = self.home / ".khudi/profiles/default/brain"
+        (self.home / ".gitignore").write_text("*\n", encoding="utf-8")  # the folder for temporary files may be inside a repository
 
     def khudi(self, *args: str, ok: bool = True, stdin: str = "") -> subprocess.CompletedProcess:
         r = subprocess.run(

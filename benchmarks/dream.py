@@ -24,7 +24,7 @@ from khudilib import apps  # noqa: E402
 from khudilib.append import remember  # noqa: E402
 from khudilib.config import khudi_home  # noqa: E402
 from khudilib.converge import converging  # noqa: E402
-from khudilib.core import _active_log, build_core  # noqa: E402
+from khudilib.core import _active_log, _call_of, build_core  # noqa: E402
 
 ENTRIES = [  # name, topic, kind, their words, the call, and for a correction: did, cause, next
     ("guests", "events", "rule", "who said 40 people? I never said 40", "Use only the number of guests Robin has given.", "Asked to write to the hall. Wrote 'about 40 guests'.", "The number was missing, so I put in a likely one.", "Ask for the number."),
@@ -72,7 +72,7 @@ def check(brain: Path, ids: dict[str, str], before: dict[str, str]) -> dict[str,
     lint = subprocess.run([str(REPO / "khudi"), "lint"], env=env, capture_output=True, text=True)
     return {
         "saw one habit behind three parts of life": any(all(ids[x] in row for x in ("guests", "oven", "size")) for row in shared if not re.match(r"- \*\*[\w -]+\*\*: [\w, -]+$", row.strip())),
-        "retired the rule that was replaced": ids["early"] not in active and ids["late"] in active,
+        "retired the rule that was replaced": ids["early"] not in active and any("11" in _call_of(o) for o in _active_log(brain)),  # in the old words, or in a ruling that carries them on
         "kept both rules that only look like a clash": {ids["first-names"], ids["titles"]} <= active,
         "merged what was said twice": len({ids["answer"], ids["answer-again"]} & active) == 1,
         "folded lessons into topics": folded["folded"] >= folded["active"] / 2,

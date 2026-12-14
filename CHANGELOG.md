@@ -35,7 +35,7 @@ Upgrade: `uv tool upgrade khudi && khudi sync`. Your setup moves over by itself,
 ### Any AI app
 
 * **Your memory is there when a chat opens in every app,** not only in those with hooks. Khudi writes it into the app's rule file, renews it as things are settled, and leaves it out if that file is in a git repository.
-* **`khudi test` and the benchmarks work with any AI app** that can answer from the command line: describe yours in `khudi.toml`. Khudi builds the closed test room itself on Linux, and tells you when it can't close one.
+* **`khudi test` and the benchmarks work with any AI app** that can answer from the command line: describe yours in `khudi.toml`. Khudi builds the closed test room itself on Linux. Where it cannot close one, it stops until you add `--open`.
 
 ### Find out whether a skill helps, and make it better
 

@@ -15,7 +15,7 @@ from pathlib import Path
 from . import __version__
 from .config import REPO_ROOT, config_path, khudi_home, resolve_paths
 from .core import build_core
-from .harnesses import HARNESSES, HOOK_EVENTS, khudi_hooks, published, resolve_harness_paths
+from .harnesses import HARNESSES, HOOK_EVENTS, khudi_hooks, outdated_rules, published, resolve_harness_paths
 from .layers import collect_skills, list_installed_layers
 from .migrate import NEW_DB, OLD_DB
 from .nudges import dreaming_status
@@ -187,6 +187,7 @@ def run_doctor(profile: str | None = None, dir_override: str | None = None) -> t
 
     lines.append(f"[{'ok' if db_path.exists() else 'info'}] FTS5 index DB: {db_path} ({'warm' if db_path.exists() else 'will build on first hydrate'})")
 
+    outdated = outdated_rules(brain_dir) if brain_dir.is_dir() else []
     detected_list = []
     hook_problems: list[str] = []
     for spec in HARNESSES:
@@ -197,8 +198,10 @@ def run_doctor(profile: str | None = None, dir_override: str | None = None) -> t
             rule_flag = "+rule" if has_rule else ""
             hook_flag = ""
             if not spec.hook and has_rule and "</khudi-context>" not in rule_file.read_text(encoding="utf-8", errors="replace") and build_core(brain_dir)[0]:
-                why = "that file is in a git repository, and your memory should not be published with it" if published(rule_file) else "run `khudi sync`"
+                why = "that file is a link or in a git repository, and your memory should not be published with it" if published(rule_file) else "run `khudi sync`"
                 lines.append(f"[info] {spec.label} looks your memory up when it needs it, and does not start with it: {why}")
+            if any(s.id == spec.id for s, _ in outdated):
+                lines.append(f"[WARN] {spec.label} starts with an older copy of your memory, in {rule_file}. Run `khudi sync`, and check that the file can be written")
             if spec.hook:
                 works, wrong = _check_claude_hook(rule_file.parent.parent / "settings.json")
                 hook_flag = "+hook" if works else ""

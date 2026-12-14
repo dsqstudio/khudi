@@ -67,7 +67,7 @@ def build_core(
     standing.sort(key=lambda o: o.date, reverse=True)
     in_principle, in_topic = cited(brain_dir / "WISDOM.md"), cited(brain_dir / "playbooks.md")
     standing.sort(key=lambda o: (o.id in in_principle, _PRIORITY[o.entry_type], o.id in in_topic))
-    names = topics(brain_dir)
+    names = topics(brain_dir, only=lambda o: _in_scope(o, scope))
     if not wisdom and not standing:
         return "", set()
 
@@ -123,11 +123,11 @@ def _next_of(o: BrainObject) -> str:
     return f" Next time: {_clip(m.group(1).rstrip('.'), 160)}." if m else ""
 
 
-def topics(brain_dir: Path) -> list[str]:
+def topics(brain_dir: Path, only=lambda o: True) -> list[str]:
     """Topics the user has settled something about: playbook headings first, then topics used in the log."""
     p = brain_dir / "playbooks.md"
     named = [o.tasks[0] for o in _parse_playbooks_file(p)] if p.is_file() else []
-    logged = [t for o in reversed(_active_log(brain_dir)) if not o.id.startswith(STARTER_PREFIX) for t in o.tasks]
+    logged = [t for o in reversed(_active_log(brain_dir)) if not o.id.startswith(STARTER_PREFIX) and only(o) for t in o.tasks]
     return [t for t in dict.fromkeys([*named, *logged]) if t != "global" and len(t) <= 40][:40]
 
 
