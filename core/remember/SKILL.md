@@ -43,6 +43,10 @@ khudi remember "this looks like a bank app" \
 
 Over MCP, call `khudi_append` with the same parts. For an entry that needs more, such as the options that were rejected, write the full form below and pass it to `khudi append`.
 
+## When the correction is a sharp one
+
+Log it first, in their words. Then, when the work at hand is safe, read the whole task back before you fix anything: what they asked for, what you changed that they did not ask for, and which habit of yours did it. `khudi-distil` has the questions, under "Read the whole task". Put what you find in `--read`. A quick patch to the sentence they quoted, with the cause still in place, is how the same correction comes twice.
+
 ## What must always hold
 
 - **Two voices, never blended.** If you did not hear it, it is not a quote.
@@ -101,5 +105,9 @@ Carry on with the work, now doing it their way. Do not announce the log entry un
 | `dreams.md` | What each Dreaming pass read, changed, and proposes | One dated block for each pass |
 
 **Choosing topics and tags.** A topic is where the user would look for it: `writing`, `home`, `money`, `outreach`, `events`, `research`, `building-tools`, or `global` when it holds everywhere. Tags say what it is *about*, in lowercase words joined with dashes: `clarity`, `consent`, `email`, `privacy`, `testing`, `tooling`, `verify`, `voice`. Reuse what is there before you invent one, because a tag used once helps nobody.
+
+**Corrections always go in.** They count for more than tastes, and they are never "too small". Everything else has to earn its place: more than about 20 entries a week is a sign that chatter is getting in.
+
+**If the user asks you to erase something, erase it.** That is the one exception to "only ever added to". Show them the exact entry, remove it and every line that cites it after they say yes, and then run `khudi lint --rebase` so that the change is not reported as damage. Remind them that backups may still hold a copy.
 
 **Do not interrupt for this.** Log it and carry on. And do not log chatter: an entry should change what an AI does next time.

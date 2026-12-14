@@ -36,6 +36,49 @@ Look through four lenses before you log anything:
   - `**Call:**` Trace downstream consumers before removing any queried folder, and pair every schedule or inventory list with a clear visual marker showing dependencies and blocking order.
   - `**Read:**` *Agent's read (interpretation, not the user's words).* Two habits caused friction here: literalism (treating a "why?" question as a delete command instead of investigating callers) and listing instead of explaining (listing six raw items without showing motion or priority). User values both tidy structure and effortless visual hierarchy; never purchase brevity by stripping the causal link.
 
+## Read the whole task, not only the correction
+
+A correction is where it surfaced. The cause is usually earlier, and often in something the user never mentioned, because they only saw the result. So for every sharp correction, every repeat, and every piece of work the user was unhappy with, go back to the beginning and read it through to the end. Judge the work from what is really there, the earlier version and the one that replaced it, never from your memory of it.
+
+1. **What was really asked,** and what did it serve? Say it in one sentence, as the user would.
+2. **What did you change that nobody asked for?** Compare before and after. What was removed, and what was it doing there? Detail that looks untidy has often been paid for with somebody's experience.
+3. **Where did your own default take over?** Your usual voice, a liking for short and tidy, a checklist, the safe answer, a score you could raise. Defaults feel like good judgement from the inside. That is why they are hard to see.
+4. **Which rule were you following?** A rule meant for one place (how to talk in chat) may have leaked into another (how to write for the public). A fair point from a reviewer may have been answered with far too big a change.
+5. **When did the first sign come,** and why was it missed? Was a rule on file that covered it? Then the lesson is about reading it in time, not about a new rule.
+6. **What would have shown it before the user did?** A look at the original, a comparison line by line, one question.
+7. **What was good,** in the old version and in the new one? A correction is seldom "undo everything". Keep both lists, so that the next pass does not swing too far.
+
+Then look across tasks. The same cause behind different corrections is the real finding, and it is what belongs in a playbook or a principle.
+
+**Keep the two voices apart here as well.** What the user said is the quote. This whole analysis is yours: it goes in `**Read:**`, labelled as interpretation, or in a brief when it is long. Own the miss in plain words, with no excuses and no drama. And finish with one change to what happens *before* the next piece of work, and where it now lives (`**Became:**`).
+
+### Worked example
+
+Jordan's community newsletter had grown over six years: warm, a little rambling, full of people's names. They asked for "a tidy-up, it's got long".
+
+- **User quote:** *"where did everyone go? this could be any newsletter"*
+- **Shallow, avoid:** `Call: Put names back in the newsletter.`
+- **The whole task:**
+  - *Asked:* make it easier to get through, without losing the people who read it.
+  - *Changed without asking:* 31 names cut to 4, the birthday corner removed, every paragraph opened the same way.
+  - *Default that took over:* shorter was treated as better, and the AI's own brisk voice replaced Jordan's. A reviewer had said "the opening is slow", and the whole letter was rewritten for it.
+  - *First sign, missed:* Jordan asked for the old one "just to compare".
+  - *Good, and kept:* the new contents list, and the dates in one place.
+- **`Call:`** Tidy the structure, and keep the names, the small stories, and Jordan's way of opening. Before cutting anything from the newsletter, show a list of what would go.
+- **`Read:`** *Agent's read (interpretation, not the user's words).* The names are not clutter. They are the reason people open it. I took length for the problem because length is what I notice first.
+- **`Became:`** `brain/skills/newsletter/SKILL.md`, step 1: open the last three issues, and write down what makes them Jordan's.
+
+## Look back over many conversations
+
+When the user asks how they have been steering their AIs, or once a month in a Sunday pass, write a **meta-analysis** in `brain/briefs/YYYY-MM-DD/`:
+
+- **Evidence:** how many of the user's own messages you read, from where, between which dates. What you could not open, and where you only sampled.
+- **How they steer:** the strongest patterns, each with a count by hand, two or three exact quotes, and the IDs of the entries they became.
+- **What they reward.** Praise is short and easy to miss, and it says what must not be lost.
+- **How trouble sounds:** their signs of a *repeat* miss, such as "once again", "???", or one dry word.
+- **The mistakes that keep coming back,** each with its **root** and its **fix**. Look for the cause behind several of them.
+- **What changed since the last one:** calls that were overruled, calls that now apply only in some places, and questions still open.
+
 ## Read only the person
 
 Before you look for patterns, set aside:

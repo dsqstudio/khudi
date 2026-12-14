@@ -12,7 +12,21 @@ Most skills are written once and believed for ever. Some help. Some do nothing. 
 
 You can compare. Give an AI the same request with the skill and without it, several times, and look at the answers. People call this an *eval*. Most users have never heard of it and do not need to. Say "let's test whether it helps", and do the work for them: you write the requests, run the test, and read the answers. They decide.
 
-## First: is it the skill at all?
+## First: can this be tested at all?
+
+A test sees only what it can check. That is fine for sums, dates, formats, and steps that must not be missed. It is blind to voice, warmth, persuasion, humour, and judgement. "When a measure becomes a target, it ceases to be a good measure": tune a letter until it passes every check, and you get a letter that passes checks.
+
+| The skill is about | How to find out whether it is good |
+|---|---|
+| **Exact work:** counting, formats, facts, steps | The test below |
+| **Craft:** writing, negotiation, design, advice | **The user's own eye.** Use the test only as a smoke alarm: nothing invented, nothing private, no step missed |
+| **Results in the world:** replies, bookings, a "yes" | What really happened. Ask the user, and log it |
+
+**For craft, let the user judge blind.** Take one real request. Get an answer from each version, remove anything that gives away which is which, and show them as A and B. Ask: "Which one would you send? What makes it better?" Do this for three or more requests before you believe it. Their reasons matter more than the count, so log them with `khudi remember`. That is how their taste gets into the next version.
+
+**"No clear difference" never means "this can go".** It means that the test did not see one. The user's experience of what works is evidence too, and better evidence than a small test.
+
+## Then: is it the skill?
 
 | What happened | What to do |
 |---|---|
@@ -63,7 +77,7 @@ You can compare. Give an AI the same request with the skill and without it, seve
 
 **4. Read the answers, not only the score.** They are in the folder it prints. Read the failures on both sides.
 - **No clear difference:** the request is too easy, or the AI never needed the skill. Try a harder, real one. If that changes nothing, say so: the user may not need this skill.
-- **Clearly worse:** believe it. The skill is in the way. Cut.
+- **Clearly worse:** believe it, if it is the kind of thing a test can see. Find the part that gets in the way and change that part.
 - **The skill was never opened:** its `description` does not say when to use it, in words a user would say. Fix that first. Nothing else matters until you do.
 - **The skill was opened and still fails:** the AI did not understand. Give the *reason* for the rule before you add another rule.
 - **Right on one run, wrong on the next:** counting, dates, and sums belong in a small program, not in an AI's head. That is when a skill should grow into a layer (`khudi-make-layer`).
@@ -71,7 +85,9 @@ You can compare. Give an AI the same request with the skill and without it, seve
 
 **5. Change one thing.** Never edit an installed skill, because an update would undo it. For a skill that came from Khudi or from someone else, copy its folder to `brain/skills/<name>/` and edit the copy. It wins from then on, and `khudi sync` puts it in every AI app. Keep the old text until the new one has proved itself.
 
-**6. Test again, with the same requests.** Khudi compares the two versions: yours with the original, and this run with the last. Keep the change only if it is clearly better, or no worse and simpler. Two or three rounds are usually enough.
+**Do not take detail out to make it tidy.** The reader has no context, so the thresholds, the names, the failure modes, and the examples *are* the skill. Before you remove anything, say what it was for, show the user the list, and wait for a yes. Compare the two versions line by line at the end, and not by length.
+
+**6. Test again, with the same requests.** Khudi compares the two versions: yours with the original, and this run with the last. Keep the change only if it is clearly better, or if it mends a fault you can point to and nothing was lost. Two or three rounds are usually enough.
 
 **7. One last, new request.** You improved the skill while looking at the same few requests, so it may only have learned those. Write a new one, run it once, and tell the user what it says, whatever it says.
 
@@ -85,5 +101,6 @@ Four lines: what went wrong, what you changed, the result in plain words, and wh
 
 - **Their corrections stay private.** A request made from something the user said lives only in `brain/skills/<name>/evals/`. Never copy that folder into a layer, or send it to anyone.
 - **Never spend their quota without a yes.** Not from a schedule, and not in a Dreaming session.
+- **Never bend the skill to fit the test.** If a change raises the score and the user likes the result less, the user is right.
 - **Never bend the test to fit the skill.** Do not drop a request because it fails, do not run the same version again until it wins, and do not call "no clear difference" a win.
 - **To give an improvement back to the author,** send only the changed skill. Rewrite any request with invented people and files, show the user the exact text, and wait for a yes.

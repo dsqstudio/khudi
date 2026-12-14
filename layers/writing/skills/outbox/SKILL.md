@@ -22,7 +22,7 @@ Work these out from the thread, `khudi hydrate`, and their contacts. Never print
 |---|---|---|
 | **Recipient** | The real **person** in the greeting, and their address. Never a company | Use the person they usually write to there. Ask only if two people are possible |
 | **Main purpose** | **One job:** the single unblocking move only they can make | Ask, and suggest one. Never bundle leftovers: they are another message |
-| **Closing sign-off** | How the user ends messages | Copy their earlier ones, or use their first name |
+| **Closing sign-off** | How the user ends messages | Copy their earlier ones, or use their first name. `<User>'s AI Agent` when you write on their behalf |
 
 ### Optional colour
 

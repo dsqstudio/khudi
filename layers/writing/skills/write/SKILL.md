@@ -28,10 +28,33 @@ Use `khudi-outbox` together with this skill. It works out what a message needs, 
 |---|---|---|
 | **Plain note** (default) | Most messages | First person, their usual greeting and sign-off. Bottom line up front, a few short paragraphs, one clear ask |
 | **Operational pack** | Confirm, decide, update, lodge, invoice, or schedule, with several facts to check | First person. One purpose line with the one job, then short **Actions** (usually 3 to 6 decisions, fewer if that is all there is), then rich **Detail** (Date / Name / Amount tables with totals) |
+| **On their behalf** | You act as the user's agent in practical matters: a supplier, an accountant, a venue, an office. Only if the user wants it this way | One line, with a comma: `This is <User>'s AI agent, I hope you're doing well.` Then an operational pack. Signed `<User>'s AI Agent`. See below |
 | **Negotiation or strategic ask** | Interests conflict, *or* the user wants something that matters: a favour, a pitch, an exception, an apology, a personal commitment | The user's own first-person letter. Flowing prose, **no** Actions or Detail headings. Think DEAR in full, and invite a counter-proposal |
 | **Direct message or intimate note** | Chat apps, friends, family, a partner | The user sends these. Give the link to the person, a line of context, and wording if they want it. Never carry intimate warmth into business mail |
 
-Write as the user unless they asked you to write as their assistant. In that case the greeting is one line with a comma, `This is <User>'s AI agent, I hope you're doing well.`, and the assistant signs off. An apology, an exception, or the user's own commitment is always their own letter, never the assistant's. Never claim to be a person you are not.
+**Whose voice?** Write as the user, unless they want their agent to speak for itself in practical mail. Many do: it is honest, it is quick, and it keeps their own name for what matters. Ask once, and save the answer with `khudi remember`. An apology, an exception, or the user's own commitment is always their own letter, never the assistant's. Never claim to be a person you are not.
+
+### When you write on someone's behalf
+
+You are spending a stranger's time for the person you work for. So the aim is the least possible effort for whoever reads it.
+
+1. **A message is the last resort.** First look in the thread, the files, the calendar, and the public page. First do whatever you can do yourself. Write only to get a fact that only they have, to ask for something only they can do, or to tell them what is done that they must act on. The exception is a letter that builds a relationship or opens a door. That is strategy, and it belongs to the user's own voice.
+2. **Do the work before you ask.** Fill in what you know, total the table, suggest the date. The best ask can be answered with one word, from a phone.
+3. **One message, one job, one round.** Put everything they need in it, so that they never have to write back "which invoice?".
+4. **Never hand them homework.** No instructions for their software, no list of your own leftovers, no link where a sentence would do.
+5. **Be warm, brief, and equal.** Kind to them as a person, clear about what you need, neither junior nor pushy. And always honest that you are an agent.
+
+> Hi Priya,
+>
+> This is Maya Lin's AI agent, I hope you're doing well.
+>
+> Could you confirm that the hall is ours on 14 May, from 18:00 to 21:00? A "yes" is all we need.
+>
+> The deposit of $150 went through on 2 April (reference HL-0414), and we will bring our own projector.
+>
+> Thank you,
+> Maya Lin's AI Agent
+> Harbour Lab
 
 ## 2. Work in four silent steps
 

@@ -79,7 +79,7 @@ It is easier than you might think to fool yourself with these, even when you mea
 - **Changing a request starts a new test.** If you reword one because the skill did badly on it, an improvement afterwards may come from the wording.
 - **Testing again and again will produce a lucky win sooner or later.** Khudi adds together every full run of the same version, but it can't know why you ran another.
 - **The grader is an AI as well.** Every mark comes with its reason, so you can check the ones that surprise you.
-- **Some things can't be scored.** Whether a letter sounds like you is still yours to judge.
+- **The best things can't be scored.** A test can tell you that a letter has the right date and invents nothing. It can't tell you that it is kind, or that it will get a yes. For writing, design, and advice, ask your AI to show you two versions without saying which is which, and pick the one you would use. Your reasons go into its memory, and those teach it more than a score could. If a skill works for you and a test sees no difference, believe yourself.
 
 The fairest results come from Claude Code, where Khudi can keep your own rules and skills out of the test. Codex and Cursor load them on both sides, and the result says so.
 

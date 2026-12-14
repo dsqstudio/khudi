@@ -24,7 +24,7 @@ Dreaming needs no prompting from the user, but it never runs in the middle of th
 | Pass | When | What it covers |
 |---|---|---|
 | **Nightly** | Early evening, around 18:10, if anything new was logged | New entries since the last verified cutoff, entries from other computers (`inbox-<host>.md`), and recent conversations |
-| **Sunday, in full** | Once a week | The whole of `log.md`, `index.md`, and `playbooks.md`: tensions, entries nobody can find, topics near their 20-line limit, proposed principles, links across lanes, and one pattern to show the user |
+| **Sunday, in full** | Once a week, and once a month with a meta-analysis (`khudi-distil`) | The whole of `log.md`, `index.md`, and `playbooks.md`: tensions, entries nobody can find, topics near their 20-line limit, proposed principles, links across lanes, and one pattern to show the user |
 | **Same day** | After a sharp or repeated correction | Only that correction: file it, check it against the others, and propose a principle if it is true everywhere |
 | **Seed** | After `khudi import` | The real decisions, tastes, corrections, and rules in `import-staging.md`, with `khudi-distil`. The user sees the findings before anything is logged |
 
@@ -47,6 +47,8 @@ Khudi has no hidden background process. If the app can schedule tasks, offer onc
 |---|---|---|
 | **Overruled** | The newer one replaced the older | The new entry says `supersedes: <old-id>`. The old one changes only `status: active` to `status: superseded`. If a playbook line mentions the old ID, it ends `(from: <new-id>) (overrules: <old-id>)` |
 | **Partly overruled** | Only one clause changed | `supersedes: <old-id> (tone clause only)`. The old entry stays active, and `index.md` says under `## Superseded` which clause fell and that the rest stands |
+| **Retired** | It no longer applies, and nothing replaced it | A new entry with their words, a `Call` that says it no longer applies, and `supersedes: <old-id>` |
+| **Read differently** | Two agents read the same call in two ways | Keep both `Read` lines. Name the difference in `dreams.md`. If it changes what anyone does, ask the user one question |
 | **Distinguished** | Both hold, in different places | Keep both active. Say where each applies, for example team chat against client letters, and link them with `distinguishes: <id>` |
 | **Unresolved** | You cannot tell | Leave both. Write the clash in `dreams.md`. If it changes what an AI would do today, ask the user one question, with a recommended answer |
 
@@ -57,6 +59,8 @@ Khudi has no hidden background process. If the app can schedule tasks, offer onc
 Either way, the rule was already in the log and did not work. The memory failed to arrive, so find out why. Was the topic name wrong? Was the rule too vague to act on? Was it buried under others? Fix that.
 
 Or did the rule arrive, and a *skill* got in its way? Then the skill should change, not the memory. Write it as one line under `## Suggestions` in `dreams.md`, starting with `skill` and its name: `- skill write: opens with a compliment, though the user has asked twice for none (from: 2026-05-02-no-praise, 2026-05-20-no-praise-again)`. A later session asks the user, and `khudi-improve` then tests the new version against the old one. Never change or test a skill in this session.
+
+**Then read the whole task behind it, not only the sentence.** What was asked, what was changed that nobody asked for, which default of the AI's took over, what the first sign was, and what would have shown it earlier. `khudi-distil` has the questions, under "Read the whole task". Do this for every sharp correction and every repeat, on the same day if you can, while the earlier version is still there to compare. The same cause behind different corrections is worth more than any single rule: look for it, and put it forward.
 
 When a rule is now enforced somewhere, such as a skill, a script, or a check before a commit, record it, so that the lesson stays tied to what keeps it: `**Became:** tools/check_links.py` on the entry if you are writing it now, and otherwise in `dreams.md`.
 

@@ -85,7 +85,7 @@ def render_always_on_rule(khudi_bin: Path | str, *, cursor_frontmatter: bool = F
 4. **Only the user changes their principles.** You may propose an edit to `WISDOM.md`. Make it only after they say yes.
 5. **Dreaming is separate.** On `[khudi] Dreaming due`, finish what the user asked first. Then run `khudi-dream` in a background agent or its own session, and do not report on it in this chat.
 6. **Pass on notices briefly.** Mention `[khudi]` setup, backup, and update notices once, after the current request is done. Never update without asking.
-7. **It is theirs.** Help the user change, replace, or remove anything here. Extra abilities are optional layers: `{khudi_bin} layer list --all`.
+7. **It is theirs.** Before you rewrite something they made, read the original whole, say what makes it theirs, and show what you would remove. Help the user change, replace, or remove anything here. Extra abilities are optional layers: `{khudi_bin} layer list --all`.
 8. **Make skills better, with proof.** When the user asks whether a skill helps, wants it changed, or corrects the same skill twice, use `khudi-improve`. Never edit an installed skill: the next update would undo it. Their own version lives in `brain/skills/<name>/`.
 """
 
