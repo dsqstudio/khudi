@@ -1,7 +1,7 @@
 [book]
 title = "خودی · Khudi"
 authors = ["dsq.studio"]
-description = "Your AI learns how you like things done, in your own words, and takes it to every AI app you use."
+description = "Make any AI yours, and take it with you. Khudi remembers how you like things done, in your own words, across Claude Code, Cursor, Codex and more, and gives you Spacemacs-inspired layers: skills you can carry, test, and share."
 language = "en"
 src = "docs"
 
