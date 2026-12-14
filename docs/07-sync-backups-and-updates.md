@@ -43,6 +43,6 @@ khudi update --check    # show upstream changes without modifying anything
 khudi update --apply    # update Shared skills + git-backed installed layers (never touches brain/)
 ```
 
-You can also update any individual layer directly with `khudi layer update <layer>`. When installed from PyPI (`uv tool install khudi` or `pip install khudi`), follow the upgrade hint printed by `khudi update` (`uv tool upgrade khudi && khudi sync`) to refresh the global binary and projected skills in one motion.
+You can also update any individual layer directly with `khudi layer update <layer>`. When installed from PyPI (`uv tool install khudi` or `pip install khudi`), `khudi update --apply` still updates git-backed installed layers and re-syncs your skills cleanly while printing the exact core package upgrade hint (`uv tool upgrade khudi && khudi sync`).
 
 With daily operation, syncing, backups, and updates handled cleanly, the final chapter steps back to share the philosophy behind Khudi's name and a complete tour of its internal architecture. Continue to [Chapter 08 · Philosophy & Architecture Under the Hood](08-philosophy-and-architecture.md).

@@ -46,7 +46,7 @@ Here is how a real week with Codex looks:
 1. **After meeting someone:** tell your AI *"Log that I met Maya Lin at Civic Meetup on 14 September, source: chat"* (`person-add`, `room-add`, `touch`, plus `proof-add` / `proof-verify` for photos or citations).
 2. **Before walking into a meeting:** ask *"Give me a one-page brief on Maya Lin"* (`khudi codex brief "Maya Lin"`).
 3. **When looking for a warm introduction:** ask *"Find my warmest intro path to Jordan Patel"* (`khudi codex intro "Jordan Patel"`).
-4. **When checking who drifted:** ask *"Show me gaps in my Codex"* (`khudi codex gaps`), or open the **6-tab Codex Explorer** (`/codex/`) and **Social Loop** view (`/social/`) in `khudi ui`.
+4. **When checking who drifted:** ask *"Show me gaps in my Codex"* (`khudi codex gaps`), or open the **3-pane Master-Detail Codex Workspace** (`/codex/`) and **Social Loop** view (`/social/`) in `khudi ui`.
 
 ## 2. Consensus Research & Primary Verification (`packs/consensus-research` + `agent/verify-first`)
 

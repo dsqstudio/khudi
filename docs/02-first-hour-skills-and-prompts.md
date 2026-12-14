@@ -1,6 +1,6 @@
 # 02 · Your First Hour: Skills, Slash Commands & Prompts
 
-Once Khudi is installed, most of its help arrives quietly in the background. When you start a conversation in Claude Code, Cursor, Antigravity, Codex, or another supported local harness, always-on alignment rules and hooks (installed by `khudi init`), or the **15-tool** stdio MCP server (`khudi mcp` with MCP Resources and Prompts for shell-less clients), retrieve your active rules before the AI plans or answers.
+Once Khudi is installed, most of its help arrives quietly in the background. When you start a conversation in Claude Code, Cursor, Antigravity, Codex, or another supported local AI app, always-on alignment rules and hooks (installed by `khudi init`), or the **15-tool** stdio MCP server (`khudi mcp` with MCP Resources and Prompts for shell-less clients), retrieve your active rules before the AI plans or answers.
 
 Even so, there are moments when you want to steer the AI deliberately. You might want to check peer-reviewed studies on a health claim, log someone you met at an event, draft a careful letter, migrate existing custom skills, or ask your AI to open the Web Hub. This chapter shows you how to check what is active, how to trigger any skill manually, and what to say to feel Khudi's superpowers during your very first hour.
 
@@ -20,7 +20,7 @@ You never need to wrestle with rigid syntax. In day-to-day work, any of these th
 
 1. **Ask in plain English (recommended):** mention what you want to do, such as *"Log this preference in Khudi"*, *"Check Consensus Research on X"*, or *"Draft this email with Clear Writing"*. Your AI automatically follows the matching `SKILL.md` guide.
 2. **Use a slash command (plugin installs):** if you installed Khudi through a Claude Code or Antigravity plugin marketplace, skills are namespaced as **`/khudi:<skill>`** (for example, `/khudi:clear-writing` or `/khudi:codex`).
-3. **Use a slash command (`khudi init` / `khudi sync`):** when Khudi projects skills into your local harness folders, each skill is named **`/khudi-<skill>`** (for example, `/khudi-clear-writing` or `/khudi-consensus-research`).
+3. **Use a slash command (`khudi init` / `khudi sync`):** when Khudi projects skills into your local AI tool folders, each skill is named **`/khudi-<skill>`** (for example, `/khudi-clear-writing` or `/khudi-consensus-research`).
 
 ## First-Hour Prompt Cookbook (All 24 Single-Job Skills)
 
@@ -32,7 +32,7 @@ The tables below cover every built-in single-job skill across `agent/` (12) and 
 | :--- | :--- | :--- | :--- | :--- |
 | `onboarding` | `packs/` | `/khudi-onboarding` | Guides setup, transcript import, 3 alignment questions, skill migration prompt, Web Hub launch, and weekly backups. | *"Walk me through Khudi onboarding and inspect what transcripts exist on my machine."* |
 | `starter-wisdoms` | `packs/` | `/khudi-starter-wisdoms` | Presents 8 inspectable, editable starter habits seeded on init (verify first, draft before send, tools on repeat tasks). | *"Show me Khudi's starter wisdoms and help me override any that do not fit me."* |
-| `migrate-my-skills` | `packs/` | `/khudi-migrate-my-skills` | Guides step-by-step migration of existing harness rules, prompts, MCP snippets, or scripts into a clean private Khudi layer. | *"Use `migrate-my-skills` to inspect my existing Cursor and Claude rules and pack them into a private Khudi layer."* |
+| `migrate-my-skills` | `packs/` | `/khudi-migrate-my-skills` | Guides step-by-step migration of existing AI tool rules, prompts, MCP snippets, or scripts into a clean private Khudi layer. | *"Use `migrate-my-skills` to inspect my existing Cursor and Claude rules and pack them into a private Khudi layer."* |
 
 ### Memory & Autonomous Dreaming
 

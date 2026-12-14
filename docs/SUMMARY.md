@@ -14,8 +14,8 @@
 
 # Living With Khudi
 
-- [05 · Everyday Superpowers: Codex, Research, Writing & Attention](05-everyday-superpowers.md)
-- [06 · Making It Yours: Profiles, Tools & Custom Packs](06-making-it-yours.md)
+- [05 · Everyday Superpowers: Codex, Research, Writing & Calm Briefs](05-everyday-superpowers.md)
+- [06 · Making It Yours: Layers, Tools & Skill Migration](06-making-it-yours.md)
 - [07 · Keeping It Safe: Syncing, Backups & Updates](07-sync-backups-and-updates.md)
 
 # Deeper Context

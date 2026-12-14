@@ -104,7 +104,7 @@ Browse all 24 skills and starter prompts in [Chapter 02 · Your First Hour](http
 
 Most skill installers drop static Markdown files into one app folder and overwrite your tweaks on the next update. Khudi keeps what belongs to the package (**Shared**) cleanly separated from what belongs to you (**Private** and **Live tasks**).
 
-A **Layer** is simply a self-contained folder or git repo (`skills/` plus optional `tools/`, `stubs/`, `ui/`, and `pack.toml`) that bundles **instructions + reliable small scripts** for one domain (client work, home admin, research, finance) so you can enable, move, or share it without touching your private memory.
+A **Layer** is a Spacemacs-inspired, Nix-friendly folder or git repo (`skills/` plus optional `tools/`, `stubs/`, `ui/`, and `pack.toml`) that bundles **instructions + reliable small scripts** for one domain (client work, home admin, research, finance) so you can enable, move, or share it without touching your private memory.
 
 ```text
 Core Khudi (Shared — safely updated via `khudi update`)
@@ -131,7 +131,7 @@ Core Khudi (Shared — safely updated via `khudi update`)
 └── tools/ + tests/           tested scripts, safe to hand to any teammate or fresh AI
 ```
 
-See [Chapter 06 · Making It Yours](docs/06-making-it-yours.md) for the full **Shared / Private / Live tasks** privacy breakdown, custom overrides, and optional binary checks (`[requires]`). Manage layers symmetrically in three commands (never touching `brain/`):
+See [Chapter 06 · Making It Yours](https://dsqstudio.github.io/khudi/06-making-it-yours.html) for the full **Shared / Private / Live tasks** privacy breakdown, custom overrides, and optional binary checks (`[requires]`). Manage layers symmetrically in three commands (never touching `brain/`):
 
 ```bash
 khudi layer add dsqstudio/khudi-layer-example      # install from GitHub or a local folder
@@ -149,10 +149,10 @@ Want a clean template to fork? See [**`dsqstudio/khudi-layer-example`**](https:/
 
 In Urdu and Persian poetry, **خودی (*Khudi*)** is Allama Muhammad Iqbal's word for **sovereign selfhood**: knowing your own mind instead of drifting on someone else's script. Khudi does not pretend to *be* you; it clears noise and preserves your standards so you stay free to create, choose, and think:
 
-1. **Two Voices, never blended:** Logs your exact words separately from the agent's labelled interpretation (`**Read:**`) so slow paraphrase drift never corrupts your standards (see the full worked example in [Chapter 03 · Two-Voice Memory](docs/03-two-voice-memory.md)).
-2. **Honest, tracked Dreaming:** Tracks per-profile cutoffs and uncovered evenings (`khudi dream --status`) and emits pull-based nudges during hydrated chats so reflection runs separately from live work; automated `~18:10` / Sunday scheduling uses your tool's own scheduler or cron ([Chapter 04 · Dreaming & Reflection](docs/04-dreaming-and-reflection.md)).
+1. **Two Voices, never blended:** Logs your exact words separately from the agent's labelled interpretation (`**Read:**`) so slow paraphrase drift never corrupts your standards (see the full worked example in [Chapter 03 · Two-Voice Memory](https://dsqstudio.github.io/khudi/03-two-voice-memory.html)).
+2. **Honest, tracked Dreaming:** Tracks per-profile cutoffs and uncovered evenings (`khudi dream --status`) and emits pull-based nudges during hydrated chats so reflection runs separately from live work; automated `~18:10` / Sunday scheduling uses your tool's own scheduler or cron ([Chapter 04 · Dreaming & Reflection](https://dsqstudio.github.io/khudi/04-dreaming-and-reflection.html)).
 3. **Proposes graduating repeating habits into portable Layers:** When a workflow settles into `2+` scripts or `3+` playbooks, Dreaming proposes promoting it into a clean zero-context layer via `khudi-layer-authoring` (a guided workflow, not a background auto-compiler).
-4. **Honest Codex, Research & Calm Attention:** Tracks real relationships (`Warmth`, `Proof`, `Bridge`, `Option`, `Win`) with unverified metrics left explicitly unknown rather than inflated to `0`, checks primary scholarly sources, keeps external messages as drafts until you approve, and protects quiet hours ([Chapter 05 · Everyday Superpowers](docs/05-everyday-superpowers.md)).
+4. **Honest Codex, Research & Calm Attention:** Tracks real relationships (`Warmth`, `Proof`, `Bridge`, `Option`, `Win`) with unverified metrics left explicitly unknown rather than inflated to `0`, checks primary scholarly sources, keeps external messages as drafts until you approve, and protects quiet hours ([Chapter 05 · Everyday Superpowers](https://dsqstudio.github.io/khudi/05-everyday-superpowers.html)).
 
 ---
 
@@ -194,7 +194,7 @@ flowchart LR
 * **Zero runtime dependencies:** Pure Python 3.9+ stdlib (`sqlite3` with FTS5, `flock` atomic writes, **15-tool** `khudi mcp` stdio JSON-RPC server with MCP Resources and Prompts for shell-less clients, and `khudi ui` local HTTP server).
 * **Privacy & network boundary:** Everything stays under `~/.khudi/` (`KHUDI_HOME`). Zero analytics, telemetry, or credential scanning (`~/.ssh`, `.env`, tokens untouched). Outbound calls happen only on PyPI `uvx` install, explicit `khudi layer add/update`, optional `khudi update` checks (`--offline` disables), or explicit `khudi codex enrich` fetches.
 * **Docker container note:** The root [`Dockerfile`](Dockerfile) exists strictly so the Glama MCP directory can build and grade `khudi mcp` in isolation; local desktop users install via `uv`, `pip`, or plugin marketplaces.
-* **Full CLI & 15-Tool MCP Reference:** Core commands include `khudi init`, `layer`, `sync`, `update`, `append`, `merge-inbox`, `dream`, `lint`, `hydrate`, `hook`, `codex` (including `proof-add`, `proof-verify`, `dnc-check`, `snapshot`), `mcp` (15 tools + Resources & Prompts covering Memory, Open Loops, Dreaming, Codex, Doctor, and Layers), `import`, `ui`, and `doctor`. See the complete command table in [Chapter 08 · Philosophy & Architecture](docs/08-philosophy-and-architecture.md).
+* **Full CLI & 15-Tool MCP Reference:** Core commands include `khudi init`, `layer`, `sync`, `update`, `append`, `merge-inbox`, `dream`, `lint`, `hydrate`, `hook`, `codex` (including `proof-add`, `proof-verify`, `dnc-check`, `snapshot`), `mcp` (15 tools + Resources & Prompts covering Memory, Open Loops, Dreaming, Codex, Doctor, and Layers), `import`, `ui`, and `doctor`. See the complete command table in [Chapter 08 · Philosophy & Architecture](https://dsqstudio.github.io/khudi/08-philosophy-and-architecture.html).
 
 </details>
 

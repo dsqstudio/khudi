@@ -6,7 +6,7 @@ Khudi is built to grow around you, not to box you inside someone else's template
 
 Conventional skill managers (`skills.sh` or single-app `.claude/` and `.cursor/` drops) act like static file copiers: they paste isolated `SKILL.md` files into one app and overwrite your edits whenever an author pushes an update.
 
-In Khudi, **Layer** means strictly one thing: a compartmentalised package folder or git repository (`skills/` plus optional `tools/`, `stubs/`, `ui/`, and `pack.toml`) that bundles **skills + tools** to isolate domains cleanly (for example work, client engagements, research, or home admin) and share across machines and AI harnesses.
+In Khudi, **Layer** means strictly one thing: a compartmentalised package folder or git repository (`skills/` plus optional `tools/`, `stubs/`, `ui/`, and `pack.toml`) that bundles **skills + tools** to isolate domains cleanly (for example work, client engagements, research, or home admin) and share across machines and AI apps.
 
 Meanwhile, all state lives across three explicit privacy and storage tiers:
 
@@ -78,18 +78,18 @@ Whenever `khudi layer add` or `khudi doctor` runs:
 
 ## Migrate Existing Skills Into Khudi (`migrate-my-skills`)
 
-If you already have custom prompts, `.cursor/rules`, Claude Code skills, MCP snippets, or helper scripts scattered across harnesses, use the `khudi-migrate-my-skills` skill:
+If you already have custom prompts, `.cursor/rules`, Claude Code skills, MCP snippets, or helper scripts scattered across AI tools, use the `khudi-migrate-my-skills` skill:
 
 1. Inventory existing rules, skills, and scripts in your current tools.
 2. Separate general domain workflows (into a clean layer with `skills/` + `tools/` + `pack.toml`) from personal rules (into `log.md` / `brain/skills/`).
-3. Run `khudi sync` to project them across all detected harnesses without duplicating copies, and run `khudi lint --leaks-only` to verify zero secrets or private contacts slipped in.
+3. Run `khudi sync` to project them across all detected AI tools without duplicating copies, and run `khudi lint --leaks-only` to verify zero secrets or private contacts slipped in.
 
 ## Override Any Built-In or Layer Skill (`brain/skills/`)
 
 Never edit files directly inside **Shared** folders (`agent/`, `packs/`, or `~/.khudi/layers/`), because updates can overwrite or conflict with them. Whenever you want to adapt a skill or keep a private domain skill:
 
 1. Write or ask your AI to save `~/.khudi/profiles/<name>/brain/skills/<skill-name>/SKILL.md`.
-2. Run `khudi sync` so Khudi projects your copy over **Shared** and community layers across every detected harness.
+2. Run `khudi sync` so Khudi projects your copy over **Shared** and community layers across every detected AI tool.
 3. Run `khudi update --apply` or `khudi layer update` anytime, knowing **Private** `brain/skills/` stays untouched.
 
 ## Isolate Work and Personal Contexts With Profiles

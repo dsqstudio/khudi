@@ -59,12 +59,12 @@ def sync_plugin_dir() -> Path:
 
     manifest = {
         "name": "khudi",
-        "displayName": "Khudi — Agnostic Recursive Self-Alignment Harness",
+        "displayName": "Khudi: Self-Aligning AI Memory & Portable Layers",
         "version": __version__,
         "description": (
             "Local Markdown-first memory (L0/L1/L2), SQLite FTS5 hydration, "
             "Dreaming self-reflection, Social Codex graph, Consensus research, "
-            "and weekly backup nudges across AI harnesses."
+            "portable layers, and weekly backup nudges across AI apps."
         ),
         "logo": "assets/khudi-icon.png",
         "author": {"name": "dsq.studio", "url": "https://dsq.studio"},
@@ -96,7 +96,7 @@ def sync_plugin_dir() -> Path:
 
     plugin_readme = (
         "# Khudi Plugin Bundle\n\n"
-        "Agnostic recursive self-alignment harness by dsq.studio (MPL-2.0).\n\n"
+        "Self-aligning, self-improving AI memory and portable skills by dsq.studio (MPL-2.0).\n\n"
         "- **Install on Claude Code 2.1.275+:** `/plugin install khudi --marketplace dsqstudio/khudi`\n"
         "- **MCP Server:** runs locally via `uvx khudi mcp` (15 tools across Memory, Open Loops, Dreaming, Social Codex, Doctor, and Layers, plus MCP Resources and Prompts).\n"
         "- **Storage:** plain Markdown and local SQLite in `~/.khudi/`.\n"

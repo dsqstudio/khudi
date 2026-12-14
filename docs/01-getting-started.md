@@ -4,7 +4,7 @@ Getting started with Khudi takes roughly two minutes. By the end of this chapter
 
 ## Before You Begin
 
-Khudi needs an **agentic environment with local file and terminal access** plus **Python 3.9 or newer**. It works seamlessly with Claude Code, Cursor, Antigravity, Codex, Claude Desktop (via local stdio MCP), and compatible local coding harnesses. Plain browser-only chat tabs that cannot read local files or execute commands cannot run Khudi directly.
+Khudi needs an **agentic environment with local file and terminal access** plus **Python 3.9 or newer**. It works seamlessly with Claude Code, Cursor, Antigravity, Codex, Claude Desktop (via local stdio MCP), and compatible local AI apps. Plain browser-only chat tabs that cannot read local files or execute commands cannot run Khudi directly.
 
 If you run a persistent Linux machine or workstation where you want a custom root directory, point Khudi at durable storage before installing:
 
@@ -72,7 +72,7 @@ Khudi separates privacy and storage into three clean tiers: **Shared** (built-in
 
 * Any matching name inside `brain/skills/` overrides the **Shared** built-in version across all synced AI tools.
 * Upstream updates via `khudi update` never touch `brain/skills/`, so your personalisations never cause merge conflicts or disappear.
-* During onboarding, your AI will also ask if you want to use `migrate-my-skills` to bring existing rules, prompts, or scripts from other harnesses into a clean private layer.
+* During onboarding, your AI will also ask if you want to use `migrate-my-skills` to bring existing rules, prompts, or scripts from other AI apps into a clean private layer.
 
 ## Verify Everything Works (`khudi doctor`)
 
@@ -82,7 +82,7 @@ Right after installation, run a quick health check:
 khudi doctor
 ```
 
-You should see clean `[ok]` checks for Python, SQLite FTS5, your active skill count (including any custom `brain/skills/` overrides), your synced harnesses, and core brain files. Whenever you are unsure which profile or skills are enabled on a machine, `khudi doctor` answers in one glance.
+You should see clean `[ok]` checks for Python, SQLite FTS5, your active skill count (including any custom `brain/skills/` overrides), your synced AI tools, and core brain files. Whenever you are unsure which profile or skills are enabled on a machine, `khudi doctor` answers in one glance.
 
 ## Optional: Liberate Your Past on Day 0 (`khudi import`)
 
@@ -133,11 +133,12 @@ To see everything visually in your browser (on your laptop or over your private 
 khudi ui
 ```
 
-Or simply ask your AI: *"Open my Khudi Web Hub."* Point your browser at `http://127.0.0.1:8420` to explore four built-in spaces (plus live cards for any installed layers that ship optional `ui/index.html` views):
+Or simply ask your AI: *"Open my Khudi Web Hub."* Point your browser at `http://127.0.0.1:8420` to explore five built-in views (plus a live layers strip and custom cards for any installed layers that ship optional `ui/index.html` views):
 
-* **`/` (Hub Launcher):** a quiet overview showing live health across Wisdoms, Codex, Social Loop, system diagnostics, and installed layers.
+* **`/` (Hub Launcher):** a quiet overview showing live health across Wisdoms, Codex, Social Loop, Live Tasks, system diagnostics, and installed layers (including non-UI layers in the layers strip).
 * **`/wisdoms/` (Two-Voice Wisdoms):** your verbatim decisions side by side with the agent's labelled reads, playbooks, dreams, and lint status.
-* **`/codex/` (6-Tab Codex Explorer):** People, Dijkstra Intro routes, Warmth, Pipeline, Rooms, and Privacy Checks (run `khudi codex init` first if you want to explore the relationship database).
+* **`/wisdoms/#open-loops` (Live Tasks):** your active errands, waits, and schedule holds rendered from `open-loops.md` with Codex person links where present.
+* **`/codex/` (Master-Detail Codex Workspace):** a 3-pane workspace across Contacts, Organisations, Rooms, Intros, Pipeline, and Hygiene (run `khudi codex init` first if you want to explore the relationship database).
 * **`/social/` (Social Capital Loop):** your platform-agnostic `Warmth -> Proof -> Bridge -> Option -> Win` summary.
 * **`/layers/<slug>/` (Layer Views):** optional read-only views provided by layers that include `ui/index.html`.
 

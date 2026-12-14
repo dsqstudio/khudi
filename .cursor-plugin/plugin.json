@@ -1,7 +1,7 @@
 {
   "name": "khudi",
   "version": "0.6.1",
-  "description": "Agnostic recursive self-alignment harness: Two-Voice Markdown memory, SQLite FTS5 hydration, Social Codex, Consensus research, and Pack/Tool craft.",
+  "description": "Self-aligning, self-improving AI memory and portable skills + tools layers: Two-Voice Markdown memory, SQLite FTS5 hydration, Social Codex, Consensus research, and layer craft.",
   "author": {
     "name": "dsq.studio",
     "url": "https://dsq.studio"

@@ -8,7 +8,7 @@ In Khudi, that reflection pass is called **Dreaming**, and it follows one strict
 
 Khudi itself stays a lightweight local tool rather than a hidden background daemon. Here is how the cadence works honestly:
 
-* **Built-in tracking & pull-based nudges:** Khudi tracks per-profile cutoffs and uncovered evenings in `~/.khudi/dream-state.json` (`khudi dream --status`). Whenever 7 or more days, 5 or more new entries, or uncovered evenings accumulate, `khudi hook` and `khudi hydrate` emit a pull-based footer nudge during hydrated chats so your AI triggers a separate Dreaming pass (`khudi-dreaming-autonomous`).
+* **Built-in tracking & pull-based nudges:** Khudi tracks per-profile cutoffs and uncovered evenings in `~/.khudi/profiles/<name>/dream-state.json` (`khudi dream --status`). Whenever 7 or more days, 5 or more new entries, or uncovered evenings accumulate, `khudi hook` and `khudi hydrate` emit a pull-based footer nudge during hydrated chats so your AI triggers a separate Dreaming pass (`khudi-dreaming-autonomous`).
 * **Optional automated scheduling:** If you want hands-free nightly (`~18:10` local) or Sunday full passes, wire them to your AI tool's own scheduler or system `cron`.
 * **Same-day correction passes:** When a sharp correction lands during live work, a separate reflection turn folds it in before it repeats.
 
