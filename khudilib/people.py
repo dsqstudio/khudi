@@ -14,6 +14,7 @@ import os
 import re
 import secrets
 import sqlite3
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -22,7 +23,7 @@ from pathlib import Path
 from typing import Callable, Iterator
 
 from .config import data_root
-from .migrate import MigrationError, migrate_people_db
+from .migrate import MigrationError, migrate_people_db, people_backup
 
 SCHEMA_PATH = data_root() / "layers" / "people" / "skills" / "people" / "schema.sql"
 CONFIDENCE_MULT = {"confirmed": 1.0, "inferred": 1.3, "candidate": 1.6}
@@ -197,7 +198,8 @@ def dnc_hash_key(kind: str, value: str, *, salt: str) -> str:
 
 def dnc_match_keys(kind: str, value: str, *, salt: str | None) -> set[str]:
     """Every stored form that blocks this value: salted, and the fixed prefix used by 0.6.0, which cannot be converted."""
-    return {dnc_hash_key(kind, value, salt=x) for x in (salt, "codex-dnc") if x}
+    forms = {value, unicodedata.normalize("NFC", value), unicodedata.normalize("NFD", value)}  # "é" can be one letter or two
+    return {dnc_hash_key(kind, v, salt=x) for v in forms for x in (salt, "codex-dnc") if x}
 
 
 def dnc_add(brain_dir: Path, *, kind: str, value: str, reason: str = "request") -> str:
@@ -239,7 +241,8 @@ def dnc_check(brain_dir: Path, *, name: str = "", email: str = "", profile_url: 
 
 _DNC_EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 _DNC_URL_RE = re.compile(r"https?://[^\s<>\"'\)\]]+")
-_DNC_CAP_RUN_RE = re.compile(r"\b[A-Z][A-Za-z'\-]+(?:\s+[A-Z][A-Za-z'\-]+){0,5}\b")
+# A word in any script. Scripts written without spaces, such as Chinese, are matched character by character.
+_DNC_WORD_RE = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]|[^\W_]+(?:['\u2019.-][^\W_]+)*")
 _DNC_PEOPLE_LINE_RE = re.compile(r"\bpeople:\s*([^\n·]+)", re.I)
 
 
@@ -271,16 +274,15 @@ def _extract_dnc_candidates(text: str) -> list[tuple[str, str]]:
             if name and name not in {"—", "-", "none"}:
                 _add("name", name)
 
-    for m in _DNC_CAP_RUN_RE.finditer(text):
-        words = m.group(0).split()
-        n = len(words)
-        for length in range(min(4, n), 0, -1):
-            for start in range(n - length + 1):
-                span = " ".join(words[start : start + length])
-                if length == 1 and len(span) < 3:
-                    continue
+    # Every run of up to six neighbouring words, in any case: names are not always capitalised, or two words, or Latin.
+    words = list(_DNC_WORD_RE.finditer(text))
+    for i, first in enumerate(words):
+        for last in words[i : i + 6]:
+            if "\n\n" in text[first.start() : last.end()]:
+                break
+            span = text[first.start() : last.end()]
+            if len(span) >= 2:
                 _add("name", span)
-
     return out
 
 
@@ -329,6 +331,14 @@ def scrub_dnc_text(brain_dir: Path, text: str) -> str:
     for hit in hits:
         out = re.sub(re.escape(hit), "[REDACTED-DNC]", out, flags=re.I)
     return out
+
+
+def hide_blocked(brain_dir: Path, text: str) -> str:
+    """Remove blocked people from what an AI is about to read, including entries logged before they were blocked."""
+    try:
+        return scrub_dnc_text(brain_dir, text)
+    except PeopleError:  # an old contacts file waits for repair; the user's memory still has to work
+        return text
 
 
 def _log_fact(
@@ -804,7 +814,7 @@ def confirm_stage(brain_dir: Path, hist_id: int, *, source: str, actor: str = "c
         return {"hist_id": hist_id, "entity_id": row["entity_id"], "stage": row["stage"], "status": "confirmed"}
 
 
-def forget_person(brain_dir: Path, query: str, *, reason: str = "request", actor: str = "cli") -> dict:
+def forget_person(brain_dir: Path, query: str, *, reason: str = "request", actor: str = "cli", index: Path | None = None) -> dict:
     """Hard-delete a person + merged duplicates + all plaintext facts/edges/touches/history and record salted DNC hashes."""
     with _write_conn(brain_dir) as conn:
         pid, _, pname = _resolve_entity_in_conn(conn, query, kind="person")
@@ -910,7 +920,14 @@ def forget_person(brain_dir: Path, query: str, *, reason: str = "request", actor
         conn2.execute("PRAGMA secure_delete = ON")
         conn2.execute("PRAGMA wal_checkpoint(TRUNCATE)")
 
-    return {"forgotten": pname, "tombstone": tombstone, "dnc_hashes": len(hashes), "purged_ids": len(victim_ids)}
+    # Copies Khudi itself keeps. Backups the user made elsewhere are theirs to clean.
+    copies = [people_backup(brain_dir), brain_dir / "snapshots" / "people-latest.sqlite", brain_dir / "snapshots" / "codex-latest.sqlite"]
+    db = index or brain_dir.parent / "khudi.sqlite"  # the search index rebuilds itself without them
+    copies += [db, db.with_name(db.name + "-wal"), db.with_name(db.name + "-shm")]
+    removed = [str(c) for c in copies if c.is_file()]
+    for c in copies:
+        c.unlink(missing_ok=True)
+    return {"forgotten": pname, "tombstone": tombstone, "dnc_hashes": len(hashes), "purged_ids": len(victim_ids), "copies_removed": removed}
 
 
 def _edge_base_weight(edge_type: str, default_weight: float, degree: int) -> float:

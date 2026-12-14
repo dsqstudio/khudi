@@ -9,7 +9,7 @@ from pathlib import Path
 
 from .config import REPO_ROOT, data_root, khudi_home
 from .layers import collect_skills
-from .names import BUNDLED_LAYERS, CORE_SKILLS, RENAMED_SKILLS
+from .names import RENAMED_SKILLS
 
 
 @dataclass(frozen=True)
@@ -139,7 +139,10 @@ def write_rule(rule_file: Path, text: str) -> bool:
         return False
     old = rule_file.read_text(encoding="utf-8") if rule_file.is_file() else ""
     block = f"{_BLOCK_START}\n{text.strip()}\n{_BLOCK_END}"
-    if _BLOCK_START in old and _BLOCK_END in old:
+    marks = (old.count(_BLOCK_START), old.count(_BLOCK_END))
+    if marks not in ((0, 0), (1, 1)) or (marks == (1, 1) and old.index(_BLOCK_END) < old.index(_BLOCK_START)):
+        return False  # the markers were edited, so there is no telling whose text is whose
+    if marks == (1, 1):
         head, rest = old.split(_BLOCK_START, 1)
         new = head + block + rest.split(_BLOCK_END, 1)[1]
     else:
@@ -176,7 +179,7 @@ def _read_record() -> dict[str, dict[str, str]]:
 
 
 def _is_ours(dst: Path, links: dict[str, str]) -> bool:
-    """True for a skill Khudi installed: its links, its marked copies, and shipped names from before 0.7."""
+    """True for a skill Khudi installed: its links, its marked copies, and names shipped before 0.7."""
     if dst.is_symlink():
         target = Path(os.path.realpath(dst))
         roots = (REPO_ROOT, data_root(), khudi_home())
@@ -184,9 +187,15 @@ def _is_ours(dst: Path, links: dict[str, str]) -> bool:
     return (dst / MARKER).is_file() or dst.name in _SHIPPED
 
 
-_SHIPPED = {
-    f"khudi-{n}" for n in (*CORE_SKILLS, *RENAMED_SKILLS, *(s for skills in BUNDLED_LAYERS.values() for s in skills))
-}
+_SHIPPED = {f"khudi-{n}" for n in RENAMED_SKILLS}  # names only Khudi used, and copied without a marker, before 0.7
+
+
+def _same_skill(dst: Path, src: Path) -> bool:
+    """True when an unmarked folder holds exactly what Khudi is about to install, so replacing it loses nothing."""
+    if dst.is_symlink() or not dst.is_dir():
+        return False
+    mine = {f.relative_to(dst): f.read_bytes() for f in dst.rglob("*") if f.is_file()}
+    return mine == {f.relative_to(src): f.read_bytes() for f in src.rglob("*") if f.is_file()}
 
 
 def _drop(dst: Path) -> None:
@@ -219,13 +228,14 @@ def sync_skills_to_harnesses(
 
         skills_dir.mkdir(parents=True, exist_ok=True)
         links = record.get(str(skills_dir)) or {}
+        sources = {f"khudi-{src.name}": src for _, src in skills}  # before 0.7, community skills had this prefix too
         for old in sorted(skills_dir.iterdir()):
-            if old.name not in active and (old.is_symlink() or old.is_dir()) and _is_ours(old, links):
+            if old.name not in active and (old.is_symlink() or old.is_dir()) and (_is_ours(old, links) or (old.name in sources and _same_skill(old, sources[old.name]))):
                 _drop(old)
         for name, src in skills:
             dst = skills_dir / name
             if dst.is_symlink() or dst.exists():
-                if not _is_ours(dst, links):
+                if not (_is_ours(dst, links) or _same_skill(dst, src)):
                     info["kept"].append(name)  # the user's own skill of that name stays
                     continue
                 if not copy and dst.is_symlink() and dst.resolve() == src.resolve():
@@ -245,6 +255,8 @@ def sync_skills_to_harnesses(
         if install_hooks:
             if write_rule(rule_file, render_always_on_rule(khudi_bin, cursor_frontmatter=spec.cursor_frontmatter)):
                 info["rule_path"] = str(rule_file)
+            else:
+                info["rule_note"] = f"left {rule_file} alone: it is managed elsewhere, or its khudi:start and khudi:end lines were changed"
             if spec.id == "codex":  # earlier versions wrote a file Codex never reads
                 (_resolve_root(spec) / "rules" / "khudi.md").unlink(missing_ok=True)
             if spec.id == "claude":

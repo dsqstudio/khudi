@@ -39,46 +39,113 @@ def config_path() -> Path:
     return khudi_home() / "khudi.toml"
 
 
-def _toml_items(body: str) -> list[str]:
-    return [m.group(1) if m.group(1) is not None else m.group(2) for m in re.finditer(r'"([^"]*)"|\'([^\']*)\'', body)]
+def _scan_value(text: str, i: int) -> tuple[object, int]:
+    """Read one TOML value starting at text[i]. Returns (value, index just after it)."""
+    c = text[i : i + 1]
+    if c in ('"', "'"):
+        if text.startswith(c * 3, i):
+            end = text.find(c * 3, i + 3)
+            if end < 0:
+                raise ValueError("a string is not closed")
+            return text[i + 3 : end].removeprefix("\n"), end + 3
+        j = i + 1
+        while j < len(text) and text[j] not in (c, "\n"):
+            j += 2 if c == '"' and text[j] == "\\" else 1
+        if text[j : j + 1] != c:
+            raise ValueError("a string is not closed")
+        raw = text[i + 1 : j]
+        return (json.loads(f'"{raw}"') if c == '"' else raw), j + 1
+    if c in ("[", "{"):
+        close, items, table, j = "]" if c == "[" else "}", [], {}, i + 1
+        while True:
+            m = re.compile(r"(?:[\s,]|#[^\n]*)*").match(text, j)
+            j = m.end()
+            if j >= len(text):
+                raise ValueError("a list or table is not closed")
+            if text[j] == close:
+                return (items if c == "[" else table), j + 1
+            if c == "{":
+                key, j = _scan_key(text, j)
+                value, j = _scan_value(text, j)
+                _put(table, key, value)
+            else:
+                value, j = _scan_value(text, j)
+                items.append(value)
+    m = re.compile(r"[^\s,#\]}]+").match(text, i)
+    if not m:
+        raise ValueError("a value is missing")
+    word = m.group(0)
+    if word in ("true", "false"):
+        return word == "true", m.end()
+    try:
+        return int(word.replace("_", "")), m.end()
+    except ValueError:
+        return word, m.end()
+
+
+_KEY = re.compile(r"""[ \t]*((?:[A-Za-z0-9_-]+|"[^"\n]*"|'[^'\n]*')(?:[ \t]*\.[ \t]*(?:[A-Za-z0-9_-]+|"[^"\n]*"|'[^'\n]*'))*)[ \t]*""")
+
+
+def _key_parts(raw: str) -> tuple[str, ...]:
+    return tuple(a or b or c for a, b, c in re.findall(r"""([A-Za-z0-9_-]+)|"([^"]*)"|'([^']*)'""", raw))
+
+
+def _scan_key(text: str, i: int) -> tuple[tuple[str, ...], int]:
+    m = _KEY.match(text, i)
+    if not m or text[m.end() : m.end() + 1] != "=":
+        raise ValueError(f"cannot read this line: {text[i:].splitlines()[0].strip()}")
+    eq = m.end() + 1
+    return _key_parts(m.group(1)), eq + len(text[eq:]) - len(text[eq:].lstrip(" \t"))
+
+
+def _put(table: dict, key: tuple[str, ...], value: object) -> None:
+    for part in key[:-1]:
+        table = table.setdefault(part, {})
+    if key[-1] in table:
+        raise ValueError(f"'{key[-1]}' is set twice")
+    table[key[-1]] = value
+
+
+def _scan_toml(text: str):
+    """Yield ("table", path, start, end) and ("key", path, start, end, value) for each item, with its place in the text."""
+    i, table = 0, ()
+    while i < len(text):
+        line_end = text.find("\n", i)
+        line_end = len(text) if line_end < 0 else line_end
+        line = text[i:line_end].strip()
+        if not line or line.startswith("#"):
+            i = line_end + 1
+        elif line.startswith("["):
+            if line.startswith("[["):
+                raise ValueError("lists of tables ([[...]]) are not supported here")
+            m = _KEY.match(text, text.index("[", i) + 1)
+            if not m or text[m.end() : m.end() + 1] != "]":
+                raise ValueError(f"cannot read this line: {line}")
+            table = _key_parts(m.group(1))
+            yield "table", table, i, line_end
+            i = line_end + 1
+        else:
+            key, at = _scan_key(text, i)
+            value, end = _scan_value(text, at)
+            rest = text[end : text.find("\n", end) if "\n" in text[end:] else len(text)]
+            if rest.strip() and not rest.strip().startswith("#"):
+                raise ValueError(f"cannot read this line: {line}")
+            yield "key", (*table, *key), i, end, value
+            i = end + len(rest) + 1
 
 
 def _parse_simple_toml(text: str) -> dict:
-    """Parse TOML, falling back to sections, scalars, and string lists on Python 3.9 and 3.10."""
+    """Parse TOML, with a small reader of our own on Python 3.9 and 3.10."""
     if tomllib is not None:
         return tomllib.loads(text)
     data: dict = {}
-    cur = data
-    lines = iter(text.splitlines())
-    for raw in lines:
-        line = raw.strip()
-        if not line or line.startswith("#"):
-            continue
-        sec = re.match(r"^\[([^\[\]]+)\]\s*(?:#.*)?$", line)
-        if sec:
+    for item in _scan_toml(text):
+        if item[0] == "table":
             cur = data
-            for part in sec.group(1).split("."):
-                cur = cur.setdefault(part.strip().strip("\"'"), {})
-            continue
-        if "=" not in line:
-            raise ValueError(f"cannot read line: {line}")
-        k, _, v = line.partition("=")
-        k, v = k.strip().strip("\"'"), v.strip()
-        if v.startswith("["):
-            while "]" not in re.sub(r'"[^"]*"|\'[^\']*\'', "", v):
-                try:
-                    v += " " + re.sub(r"^\s*#.*$", "", next(lines))
-                except StopIteration:
-                    raise ValueError(f"unterminated list: {k}") from None
-            cur[k] = _toml_items(v)
-        elif v[:1] in ("\"", "'"):
-            end = v.find(v[0], 1)
-            if end < 0:
-                raise ValueError(f"unterminated string: {k}")
-            cur[k] = v[1:end]
+            for part in item[1]:
+                cur = cur.setdefault(part, {})
         else:
-            v = v.split("#", 1)[0].strip()
-            cur[k] = v == "true" if v in ("true", "false") else int(v) if v.isdigit() else v
+            _put(data, item[1], item[4])
     return data
 
 
@@ -87,7 +154,10 @@ def load_config() -> dict:
     p = config_path()
     if not p.exists():
         return {}
-    return _parse_simple_toml(p.read_text(encoding="utf-8"))
+    try:
+        return _parse_simple_toml(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ConfigError(f"cannot read {p}: {exc}") from exc
 
 
 def _toml_value(v: object) -> str:
@@ -98,31 +168,37 @@ def _toml_value(v: object) -> str:
     return str(v) if isinstance(v, int) else json.dumps(str(v), ensure_ascii=False)
 
 
-def _edit_section(text: str, section: str, values: dict[str, object]) -> str:
-    """Set (or with None, drop) keys in one [section], leaving every other line and comment as written."""
-    head = re.search(rf"^\[{re.escape(section)}\][^\n]*\n?", text, re.M)
-    if not head:
-        new = "".join(f"{k} = {_toml_value(v)}\n" for k, v in values.items() if v is not None)
-        return f"{text.rstrip()}\n\n[{section}]\n{new}" if text.strip() else f"[{section}]\n{new}"
-    start = head.end()
-    nxt = re.search(r"^\[", text[start:], re.M)
-    end = start + nxt.start() if nxt else len(text)
-    body = text[start:end]
-    if body and not body.endswith("\n"):
-        body += "\n"
-    for k, v in values.items():
-        pat = re.compile(rf"^{re.escape(k)}[ \t]*=[ \t]*(?:\[[^\]]*\]|\"[^\"\n]*\"|'[^'\n]*'|[^\n#]*)", re.M)
-        found = pat.search(body)
-        if v is None:
-            body = re.sub(rf"^{re.escape(k)}[ \t]*=[^\n]*\n", "", body, flags=re.M)
-        elif found:
-            tail = " " if body[found.end() : found.end() + 1] == "#" else ""
-            body = f"{body[: found.start()]}{k} = {_toml_value(v)}{tail}{body[found.end():]}"
+def _edit(text: str, section: tuple[str, ...], values: dict[str, object]) -> str:
+    """Set (or with None, drop) keys in one table, leaving every other line and comment as written."""
+    for key, value in values.items():
+        items = list(_scan_toml(text))
+        hit = next((x for x in items if x[0] == "key" and x[1] == (*section, key)), None)
+        if hit:
+            _, _, start, end, _ = hit
+            if value is None:
+                nl = text.find("\n", end)
+                text = text[:start] + (text[nl + 1 :] if nl >= 0 else "")
+            else:
+                _, at = _scan_key(text, start)
+                text = text[:at] + _toml_value(value) + text[end:]
+            continue
+        if value is None:
+            continue
+        line = f"{key} = {_toml_value(value)}\n"
+        mine = [x for x in items if x[0] == "key" and x[1][: len(section)] == section and len(x[1]) == len(section) + 1]
+        head = next((x for x in items if x[0] == "table" and x[1] == section), None)
+        after = mine[-1] if mine and head and mine[-1][2] > head[2] else head
+        if after:
+            nl = text.find("\n", after[3])
+            text = f"{text}\n{line}" if nl < 0 else text[: nl + 1] + line + text[nl + 1 :]
         else:
-            keep = body.rstrip("\n")
-            gap = body[len(keep) :][1:] if keep else body
-            body = (f"{keep}\n" if keep else "") + f"{k} = {_toml_value(v)}\n" + gap
-    return text[:start] + body + text[end:]
+            name = ".".join(x if re.fullmatch(r"[A-Za-z0-9_-]+", x) else json.dumps(x) for x in section)
+            text = f"{text.rstrip()}\n\n[{name}]\n{line}" if text.strip() else f"[{name}]\n{line}"
+    return text
+
+
+class ConfigError(ValueError):
+    """khudi.toml could not be read or changed. The message says what to do."""
 
 
 NEW_CONFIG = """# Your Khudi setup. This file is yours: edit it, then run `khudi sync`.
@@ -130,20 +206,34 @@ NEW_CONFIG = """# Your Khudi setup. This file is yours: edit it, then run `khudi
 """
 
 
-def update_config(section: str, **values: object) -> Path:
-    """Change keys in khudi.toml without touching anything else the user wrote there."""
+def edit_config(changes: dict[tuple[str, ...], dict[str, object]]) -> Path:
+    """Change keys in khudi.toml in one step, without touching anything else the user wrote there."""
     cp = config_path()
     text = cp.read_text(encoding="utf-8") if cp.is_file() else NEW_CONFIG
-    new = _edit_section(text, section, values)
-    _parse_simple_toml(new)  # never replace a readable file with one that does not parse
-    if cp.is_file() and new == text:
-        return cp
-    cp.parent.mkdir(parents=True, exist_ok=True)
-    target = cp.resolve()  # keep a dotfiles symlink pointing where it did
-    tmp = target.with_suffix(".toml.tmp")
-    tmp.write_text(new, encoding="utf-8")
-    os.replace(tmp, target)
+    new = text
+    try:
+        for section, values in changes.items():
+            new = _edit(new, section, values)
+        _parse_simple_toml(new)  # never replace a readable file with one that does not parse
+        if cp.is_file() and new == text:
+            return cp
+        cp.parent.mkdir(parents=True, exist_ok=True)
+        target = cp.resolve()  # keep a dotfiles symlink pointing where it did
+        tmp = target.with_name(target.name + ".tmp")
+        tmp.write_text(new, encoding="utf-8")
+        os.replace(tmp, target)
+    except (OSError, ValueError) as exc:
+        want = "\n".join(
+            f"  [{'.'.join(sec)}]\n" + "\n".join(f"  {k} = {_toml_value(v)}" if v is not None else f"  (remove {k})" for k, v in vals.items())
+            for sec, vals in changes.items()
+        )
+        raise ConfigError(f"cannot change {cp} ({exc}). Make this change yourself, then run `khudi sync`:\n{want}") from exc
     return cp
+
+
+def update_config(section: str, **values: object) -> Path:
+    """Change keys in one table, named with dots."""
+    return edit_config({tuple(section.split(".", 1)): values})
 
 
 def layer_lines() -> list[str]:

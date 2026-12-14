@@ -20,7 +20,7 @@ sys.path.insert(0, str(REPO_ROOT))
 from khudilib import config, people  # noqa: E402
 from khudilib.append import AppendError, remember  # noqa: E402
 from khudilib.layer_kit import check_layer, new_layer, run_command  # noqa: E402
-from khudilib.layers import LayerError, add_layer, list_installed_layers, parse_layer_toml  # noqa: E402
+from khudilib.layers import LayerError, add_layer, parse_layer_toml  # noqa: E402
 from khudilib.mcp import PROMPTS, TOOLS, _offered, handle_tool_call  # noqa: E402
 from khudilib.migrate import MigrationError, migrate, migrate_people_db  # noqa: E402
 from khudilib.names import BUNDLED_LAYERS, CORE_SKILLS, RENAMED_SKILLS  # noqa: E402
@@ -219,6 +219,7 @@ class TestMigration(Isolated):
         (self.home / ".claude/skills/khudi-codex").mkdir(parents=True)
         (self.home / ".claude/skills/khudi-calm-attention").mkdir()
         (self.home / ".claude/skills/khudi-house").mkdir()
+        (self.home / ".claude/skills/khudi-house/SKILL.md").write_text("---\nname: house\n---\n", encoding="utf-8")
         self.brain.mkdir(parents=True)
         for f in (REPO_ROOT / "stubs").glob("*.md"):
             shutil.copy2(f, self.brain / f.name)

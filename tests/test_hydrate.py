@@ -1,7 +1,6 @@
 """Unit tests for BrainStore, SQLiteFTSStore, khudi hydrate, and khudi mcp."""
 from __future__ import annotations
 
-import json
 import sys
 import tempfile
 import unittest

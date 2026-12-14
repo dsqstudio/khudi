@@ -7,7 +7,7 @@ import mimetypes
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import unquote, urlsplit
 
 from . import people as people_mod
 from .people import PeopleError, export_people, export_social_loop
@@ -221,6 +221,13 @@ class KhudiUIHandler(BaseHTTPRequestHandler):
         host = (self.headers.get("Host") or "").strip().lower()
         return host.rsplit(":", 1)[0].strip("[]") in loopback or host in loopback
 
+    def _from_this_hub(self) -> bool:
+        """Layer files may be read across origins (their pages are sandboxed), so turn away requests other websites make."""
+        if (self.headers.get("Sec-Fetch-Site") or "").lower() != "cross-site":
+            return True
+        ref = urlsplit(self.headers.get("Referer") or "")
+        return ref.netloc.lower() == (self.headers.get("Host") or "").lower()
+
     def do_GET(self) -> None:  # noqa: N802
         if not self._host_allowed():
             self._send_bytes(b"Forbidden host\n", "text/plain; charset=utf-8", HTTPStatus.FORBIDDEN)
@@ -292,6 +299,9 @@ class KhudiUIHandler(BaseHTTPRequestHandler):
             rest = path[len("/layers/"):]
             parts = rest.split("/", 1)
             slug = parts[0]
+            if not self._from_this_hub():
+                self._send_bytes(b"Forbidden\n", "text/plain; charset=utf-8", HTTPStatus.FORBIDDEN)
+                return
             subpath = parts[1] if len(parts) > 1 else ""
             layer = next((l for l in list_installed_layers() if l.get("slug") == slug and l.get("ui_dir")), None)
             if layer is None:

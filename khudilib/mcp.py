@@ -20,6 +20,7 @@ from .append import KINDS, AppendError, append_entry, remember, supersede_entry
 from .config import data_root, resolve_paths, save_profile_config
 from .harnesses import sync_skills_to_harnesses
 from .layers import LayerError, add_layer, collect_skills, layer_on, layer_tool_dirs, list_installed_layers, skill_roots
+from .migrate import needs_migration
 from .names import BUNDLED_LAYERS
 from .nudges import backup_status, collect_nudges, dreaming_status, onboarding_status
 from .session import build_turn_query, load_session, record_turn
@@ -1252,6 +1253,9 @@ def handle_tool_call(
     if layer and not layer_on(layer):
         return f"error: '{name}' belongs to the '{layer}' layer, which is off. Ask the user, then run `khudi layer add {layer}`.", True
 
+    if name == "khudi_init" and needs_migration():
+        return "error: an upgrade from an earlier version is waiting. Ask the user to run `khudi sync` in a terminal and follow what it says.", True
+
     if name == "khudi_init":
         prof_arg = str(arguments.get("profile") or "").strip() or None
         sync_h = bool(arguments.get("sync_harnesses", True))
@@ -1332,7 +1336,7 @@ def handle_tool_call(
             nudges = collect_nudges(brain_dir, allow_network=False)
             if nudges:
                 out = out.rstrip() + "\n\n" + "\n".join(nudges) + "\n"
-            return out, False
+            return people_mod.hide_blocked(brain_dir, out), False
         finally:
             store.close()
 
@@ -1691,7 +1695,7 @@ def handle_tool_call(
                 if not target:
                     return "error: 'target' is required for forget", True
                 reason = str(arguments.get("reason") or "request").strip() or "request"
-                res = people_mod.forget_person(brain_dir, target, reason=reason, actor="mcp")
+                res = people_mod.forget_person(brain_dir, target, reason=reason, actor="mcp", index=db_path)
                 return json.dumps(res, indent=2), False
             if action == "merge":
                 keep = str(arguments.get("keep") or "").strip()

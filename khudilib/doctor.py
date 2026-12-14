@@ -159,13 +159,13 @@ def run_doctor(profile: str | None = None, dir_override: str | None = None) -> t
     lines.append(f"[ok] Skills: {len(active_skills)} active{extra_note}")
     for layer in installed_layers:
         missing_bins = layer.get("deps", {}).get("missing") or []
-        if not layer.get("exists"):
-            lines.append(f"[WARN] Layer '{layer['slug']}': directory missing ({layer.get('path')})")
+        if layer["error"]:
+            lines.append(f"[WARN] Layer '{layer['slug']}': {layer['error']} (`khudi layer update` or `remove` it)")
         elif missing_bins:
             for m in missing_bins:
                 lines.append(f"[WARN] Layer '{layer['slug']}' missing bin '{m['bin']}' (install: {m['hint']})")
         else:
-            over = f", replaces {', '.join(layer['overrides'])}" if layer.get("overrides") else ""
+            over = f", replaces {', '.join(layer['overrides'])}" if layer.get("overrides") not in (None, [], ["*"]) else ""
             lines.append(f"[ok] Layer '{layer['slug']}': {len(layer['skills'])} skill(s) ({layer.get('kind', 'git')}{over})")
     if not brain_dir.is_dir():
         failed = True
@@ -221,7 +221,11 @@ def run_doctor(profile: str | None = None, dir_override: str | None = None) -> t
             lines.append(f"[WARN] Weekly log spike: author '{author}' logged {cnt} entries in the last 7 days (>20/wk)")
 
         if (brain_dir / OLD_DB).is_file():
-            what = "could not be upgraded, so contacts are unavailable" if not (brain_dir / NEW_DB).exists() else f"is an old copy, {NEW_DB} is in use"
+            what = (
+                "could not be upgraded, so contacts are unavailable"
+                if not (brain_dir / NEW_DB).exists()
+                else f"was made by an older Khudi after the upgrade. {NEW_DB} is the one in use. Upgrade Khudi everywhere, then add anything new from the old file again"
+            )
             lines.append(f"[WARN] {brain_dir / OLD_DB} {what}")
         cx_snap = _people_snapshot_status(brain_dir)
         if cx_snap is not None:

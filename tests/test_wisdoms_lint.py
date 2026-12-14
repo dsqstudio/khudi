@@ -1,7 +1,6 @@
 """Unit tests for khudilib.wisdoms and khudilib.append (Layer 0/1 pure)."""
 from __future__ import annotations
 
-import os
 import subprocess
 import sys
 import tempfile

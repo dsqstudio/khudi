@@ -11,10 +11,11 @@ import os
 import re
 import shutil
 import sqlite3
+import subprocess
 import sys
 from pathlib import Path
 
-from .config import CONFIG_SCHEMA, config_path, khudi_home, load_config, update_config
+from .config import CONFIG_SCHEMA, config_path, edit_config, khudi_home, load_config
 from .names import BUNDLED_LAYERS, RENAMED_SKILLS, new_skill_name
 
 OLD_DB, NEW_DB = "codex.sqlite", "people.sqlite"
@@ -46,44 +47,68 @@ def _tables(conn: sqlite3.Connection) -> dict[str, int]:
     return {n: conn.execute(f'SELECT count(*) FROM "{n}"').fetchone()[0] for n in names}
 
 
-def _guard_ignore_files(brain_dir: Path) -> None:
-    """Where a .gitignore or .stignore hides the old database, hide the new one too: it holds private contacts."""
-    stop = Path.home().resolve()
+def _ignored_by_git(path: Path) -> bool:
+    try:
+        rc = subprocess.run(["git", "-C", str(path.parent), "check-ignore", "-q", path.name], capture_output=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return rc.returncode == 0
+
+
+def guard_ignore_files(brain_dir: Path) -> list[str]:
+    """Wherever the old contacts database is hidden from git or Syncthing, hide the new one too. Returns warnings."""
+    warnings: list[str] = []
     folder = brain_dir.resolve()
+    home = Path.home().resolve()
     for d in (folder, *folder.parents):
         for name in (".gitignore", ".stignore"):
             f = d / name
             if not f.is_file():
                 continue
-            text = f.read_text(encoding="utf-8", errors="replace")
-            lines = text.splitlines()
-            extra = [
-                new
-                for line in lines
-                if "codex" in line and not line.lstrip().startswith(("//", "#"))
-                for new in [line.replace("codex.", "people.").replace("codex-latest", "people-latest")]
-                if new not in lines and new != line
-            ]
+            lines = f.read_text(encoding="utf-8", errors="replace").splitlines()
+            extra: list[str] = []
+            for line in lines:
+                if "codex" not in line or line.lstrip().startswith(("//", "#")):
+                    continue
+                # "codex*", "codex.sqlite-wal", "brain/codex.*" and so on all become "people.sqlite*" in the same place
+                new = re.sub(r"codex-latest[^/]*$", "people-latest.sqlite*", line) if "codex-latest" in line else re.sub(r"codex[^/]*$", "people.sqlite*", line)
+                if new != line and new not in lines and new not in extra:
+                    extra.append(new)
             if extra:
-                f.write_text(text.rstrip("\n") + "\n" + "\n".join(extra) + "\n", encoding="utf-8")
-        if d == stop or (d / ".git").exists():
+                try:
+                    with f.open("a", encoding="utf-8") as fh:
+                        fh.write(("" if not lines or f.read_bytes().endswith(b"\n") else "\n") + "\n".join(extra) + "\n")
+                except OSError:
+                    warnings.append(f"add this to {f} yourself, so your contacts stay private: {' '.join(extra)}")
+        if d == home or (d / ".git").exists():
             break
+    # Rules kept elsewhere, such as .git/info/exclude or a global ignore file.
+    if _ignored_by_git(brain_dir / OLD_DB) and not _ignored_by_git(brain_dir / NEW_DB):
+        try:
+            with (brain_dir / ".gitignore").open("a", encoding="utf-8") as fh:
+                fh.write(f"{NEW_DB}*\n")
+        except OSError:
+            warnings.append(f"git can now see {brain_dir / NEW_DB}: add {NEW_DB}* to your ignore rules")
+    return warnings
 
 
 def migrate_people_db(brain_dir: Path) -> bool:
     """Move codex.sqlite to people.sqlite: copy, check, then retire the original. Returns True if it moved."""
-    old, new = brain_dir / OLD_DB, brain_dir / NEW_DB
-    if not old.is_file() or new.exists():
+    link, new_link = brain_dir / OLD_DB, brain_dir / NEW_DB
+    if not link.is_file() or new_link.exists():
         return False
     with (brain_dir / "codex.write.lock").open("a+", encoding="utf-8") as lock:
         fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
-        if not old.is_file() or new.exists():  # another process finished it while this one waited
+        if not link.is_file() or new_link.exists():  # another process finished it while this one waited
             return False
-        _guard_ignore_files(brain_dir)
-        tmp = brain_dir / f"{NEW_DB}.incoming"
+        guard_ignore_files(brain_dir)
+        old = link.resolve()  # a symlinked database stays where the user put it
+        new = old.with_name(NEW_DB)
+        tmp = old.with_name(f"{NEW_DB}.incoming")
         tmp.unlink(missing_ok=True)
-        label = _label(brain_dir)
         try:
+            if new.exists():
+                raise MigrationError(f"{new} already exists")
             with contextlib.closing(sqlite3.connect(str(old), timeout=15.0, isolation_level=None)) as src:
                 src.execute("BEGIN IMMEDIATE")  # no one can write to the original while it is copied
                 want = _tables(src)
@@ -95,13 +120,15 @@ def migrate_people_db(brain_dir: Path) -> bool:
                 if healthy != "ok" or got != want or not want:
                     raise MigrationError(f"the copy does not match ({healthy}; {len(got)} of {len(want)} tables)")
                 # The checked copy is also the backup: unlike the bare file, it includes unflushed writes.
-                keep = backup_root() / label / OLD_DB
+                keep = people_backup(brain_dir)
                 keep.parent.mkdir(parents=True, exist_ok=True)
                 os.chmod(backup_root(), 0o700)
                 if not keep.exists():
                     shutil.copy2(tmp, keep)
                 os.chmod(tmp, old.stat().st_mode & 0o777)
                 os.replace(tmp, new)
+                if link.is_symlink():
+                    new_link.symlink_to(new)
                 src.execute("ROLLBACK")
         except (sqlite3.Error, OSError, MigrationError) as exc:
             tmp.unlink(missing_ok=True)
@@ -109,13 +136,18 @@ def migrate_people_db(brain_dir: Path) -> bool:
                 f"contacts were not upgraded, and {old} was left exactly as it was: it could not be copied ({exc}). "
                 "Restore it from a backup or move it aside, then run `khudi sync`"
             ) from exc
-        for leftover in (old, brain_dir / f"{OLD_DB}-wal", brain_dir / f"{OLD_DB}-shm"):
+        for leftover in {link, old, *(old.with_name(f"{OLD_DB}{x}") for x in ("-wal", "-shm"))}:
             leftover.unlink(missing_ok=True)
         snap = brain_dir / "snapshots" / "codex-latest.sqlite"
         if snap.is_file() and not (snap.parent / "people-latest.sqlite").exists():
             snap.rename(snap.parent / "people-latest.sqlite")
     (brain_dir / "codex.write.lock").unlink(missing_ok=True)
     return True
+
+
+def people_backup(brain_dir: Path) -> Path:
+    """Where the pre-0.7 copy of this brain's contacts is kept."""
+    return backup_root() / _label(brain_dir) / OLD_DB
 
 
 def _rename_overrides(brain_dir: Path) -> list[str]:
@@ -164,11 +196,11 @@ def migrate() -> list[str]:
 
 
 def _migrate_locked(home: Path) -> list[str]:
-    from .harnesses import HARNESSES, resolve_harness_paths
-    from .layers import _load_manifest, _save_manifest, add_layer, bundled_dir, layer_skill_root, seed_stubs
+    from .layers import _load_manifest, _save_manifest, bundled_dir, seed_stubs
 
     cfg = load_config()
     profiles: dict[str, dict] = cfg.get("profiles") or {}
+    old_lock = _load_manifest()
     _keep(config_path())
     _keep(home / "layers.json")
     notes = [f"Khudi 0.7: your setup was upgraded. The originals are in {backup_root()}"]
@@ -177,6 +209,7 @@ def _migrate_locked(home: Path) -> list[str]:
     for name, brain in brains:
         if not brain.is_dir():
             continue
+        notes += guard_ignore_files(brain)
         try:
             if migrate_people_db(brain):
                 notes.append(f"contacts in '{name}' moved from {OLD_DB} to {NEW_DB}, checked table by table")
@@ -184,39 +217,25 @@ def _migrate_locked(home: Path) -> list[str]:
             notes.append(str(exc))
         notes += _rename_overrides(brain)
 
-    active = profiles.get(str(cfg.get("khudi", {}).get("active_profile") or "default"), {})
-    layers = _layers_for(active)
-    old_lock = _load_manifest()
-    _save_manifest([{"rev": "", "overrides": [], **x} for x in old_lock if x.get("spec")])
+    # Everything any profile offered stays on. Custom packs become layers, which `khudi sync` then installs.
+    wanted = [x for p in (profiles.values() or [{}]) for x in _layers_for(p)]
+    layers = [x for x in BUNDLED_LAYERS if x in wanted]
+    layers += [x for x in dict.fromkeys(wanted) if x not in BUNDLED_LAYERS]
     layers += [str(x["spec"]) for x in old_lock if x.get("spec") and str(x["spec"]) not in layers]
+    # 0.6 let layers replace skills without asking, so what they replace today is already the user's setup.
+    _save_manifest([{"rev": "", "overrides": ["*"], **x} for x in old_lock if x.get("spec")])
 
-    # Copies of community and private skills used to carry a khudi- prefix and no marker.
-    stale: set[str] = set()
-    for entry in old_lock:
-        stale |= {p.parent.name for p in layer_skill_root(Path(str(entry.get("path") or ""))).glob("*/SKILL.md")}
-    for _, brain in brains:
-        stale |= {p.parent.name for p in (brain / "skills").glob("*/SKILL.md")}
-    for spec in HARNESSES:
-        found, skills_dir, _ = resolve_harness_paths(spec)
-        for s in stale if found else ():
-            dst = skills_dir / f"khudi-{s}"
-            if dst.is_symlink():
-                dst.unlink()
-            elif dst.is_dir():
-                shutil.rmtree(dst)
-
+    changes: dict[tuple[str, ...], dict[str, object]] = {("khudi",): {"layers": layers, "schema": CONFIG_SCHEMA}}
     for name, p in profiles.items():
-        off = list(dict.fromkeys(new_skill_name(str(x)) for x in p.get("disabled_skills") or ()))
-        # Two old skills can share one new name. Keep it on unless every old one was off.
-        was_off = {str(x).removeprefix("khudi-") for x in p.get("disabled_skills") or ()}
-        shipped = {"starter-wisdoms", "onboarding"}
-        if "setup" in off and not shipped <= was_off:
+        was_off = [str(x).removeprefix("khudi-") for x in p.get("disabled_skills") or ()]
+        off = list(dict.fromkeys(new_skill_name(x) for x in was_off))
+        # Two old skills share the name "setup". Keep it on unless both were off.
+        if "setup" in off and not {"starter-wisdoms", "onboarding"} <= set(was_off):
             off.remove("setup")
-        update_config(f"profiles.{name}", disabled_skills=off, skill_packs=None, focus=None)
-    update_config("khudi", layers=layers, schema=CONFIG_SCHEMA)
+        changes[("profiles", name)] = {"disabled_skills": off, "skill_packs": None, "focus": None}
+    edit_config(changes)  # one write: before it, the next run starts over, and after it, the upgrade is complete
+
     (home / "layers.json").unlink(missing_ok=True)
-    for path in [x for x in layers if Path(x).is_absolute() and x not in {str(e.get("spec")) for e in old_lock}]:
-        add_layer(path, None, allow_override=True)
     for _, brain in brains:
         for x in layers:
             if x in BUNDLED_LAYERS and brain.is_dir():
@@ -231,16 +250,18 @@ def _migrate_locked(home: Path) -> list[str]:
     return notes
 
 
+class UpgradePending(RuntimeError):
+    """The upgrade could not finish. Nothing may change the setup until it does."""
+
+
 def migrate_or_explain() -> bool:
     """Run the upgrade from any command. Returns True if it ran. Notes go to stderr so command output stays clean."""
+    from .layers import LayerError
+
     try:
         notes = migrate()
-    except (MigrationError, OSError, ValueError) as exc:
-        print(f"khudi: upgrade to 0.7 stopped, nothing was lost: {exc}", file=sys.stderr)
-        return False
+    except (MigrationError, LayerError, OSError, ValueError) as exc:
+        raise UpgradePending(f"the upgrade to 0.7 is waiting, and nothing was changed: {exc}") from exc
     for n in notes:
         print(f"khudi: {n}", file=sys.stderr)
     return bool(notes)
-
-
-__all__ = ["MigrationError", "backup_root", "migrate", "migrate_or_explain", "migrate_people_db", "needs_migration"]

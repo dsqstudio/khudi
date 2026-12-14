@@ -13,7 +13,7 @@ import urllib.request
 from pathlib import Path
 
 from .config import data_root
-from .layers import LayerError, _clean_slug, layer_skill_root, parse_layer_toml, resolve_layer, skill_clashes
+from .layers import LayerError, _clean_slug, layer_dangers, layer_skill_root, parse_layer_toml, resolve_layer, skill_clashes
 from .wisdoms import check_leaks_tree
 
 TOOL_SUFFIXES = {".py", ".sh"}
@@ -106,6 +106,8 @@ def check_layer(layer_dir: Path, *, run_tests: bool = True) -> list[tuple[bool, 
 
     leaks = check_leaks_tree(d)
     out.append((not leaks, "no secrets or personal contacts" + "".join(f"\n      {x}" for x in leaks[:5])))
+    dangers = layer_dangers(d)
+    out.append((not dangers, "it stays inside its own folder" + "".join(f"\n      {x}" for x in dangers)))
     clashes = skill_clashes(d, str(d))
     out.append((not clashes, "skill names are free" + (f": {', '.join(f'{k} is taken by {v}' for k, v in clashes.items())}" if clashes else "")))
 

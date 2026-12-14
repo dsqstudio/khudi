@@ -38,7 +38,6 @@ from khudilib.people import (  # noqa: E402
     person_brief,
     set_stage,
     shortest_paths,
-    snapshot_people,
     verify_proof,
 )
 from khudilib.server import KhudiUIHandler  # noqa: E402

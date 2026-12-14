@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import shutil
 import subprocess
@@ -11,6 +12,7 @@ from pathlib import Path
 from . import __version__
 from .append import KINDS, AppendError, append_entry, merge_inboxes, remember
 from .people import (
+    hide_blocked,
     PeopleError,
     add_edge,
     add_org,
@@ -34,7 +36,7 @@ from .people import (
     snapshot_people,
     verify_proof,
 )
-from .config import config_path, data_root, enabled_layers, resolve_paths, save_profile_config
+from .config import ConfigError, config_path, data_root, enabled_layers, resolve_paths, save_profile_config
 from .core import STARTER_PREFIX, build_core, core_digest, topic_text
 from .doctor import run_doctor
 from .harnesses import sync_skills_to_harnesses
@@ -56,7 +58,7 @@ from .layers import (
     update_layers,
 )
 from .mcp import serve_stdio
-from .migrate import migrate_or_explain
+from .migrate import UpgradePending, migrate_or_explain
 from .names import BUNDLED_LAYERS
 from .nudges import (
     collect_nudges,
@@ -120,6 +122,8 @@ def _print_sync(report: dict[str, dict]) -> None:
     for info in found:
         extras = " + ".join(x for x, on in (("rule", info["rule_path"]), ("hooks", info["hook_installed"])) if on)
         print(f"  {info['label']}: {info['synced']} skills{' + ' + extras if extras else ''}")
+        if info.get("rule_note"):
+            print(f"    {info['rule_note']}")
         for name in info["kept"]:
             print(f"    kept your own skill '{name}' and left the layer's out")
     if not found:
@@ -381,7 +385,7 @@ def cmd_hydrate(args: argparse.Namespace) -> int:
             nudges = collect_nudges(brain_dir, allow_network=not args.offline)
             if nudges:
                 out = out.rstrip() + "\n\n" + "\n".join(nudges) + "\n"
-        print(out, end="")
+        print(hide_blocked(brain_dir, out), end="")
     return 0
 
 
@@ -461,8 +465,8 @@ def cmd_hook(args: argparse.Namespace) -> int:
     record_turn(session_key, raw_prompt, [h.obj.id for h in hits], core=digest)
     _print_hook_context(
         [
-            core if send_core else "",
-            format_context(hits, query=raw_prompt[:120], scope=scope) if hits else "",
+            hide_blocked(brain_dir, core) if send_core else "",
+            hide_blocked(brain_dir, format_context(hits, query=raw_prompt[:120], scope=scope)) if hits else "",
             "\n".join(collect_nudges(brain_dir, allow_network=not args.offline)) if send_core else "",
         ],
         args.json,
@@ -579,7 +583,7 @@ def cmd_layer(args: argparse.Namespace) -> int:
                 print(json.dumps([{k: str(v) if isinstance(v, Path) else v for k, v in l.items()} for l in layers], indent=2))
                 return 0
             for l in layers:
-                notes = [f"needs {m['bin']}" for m in l["deps"]["missing"]] + ([] if l["exists"] else ["folder missing, run `khudi sync`"])
+                notes = [f"needs {m['bin']}" for m in l["deps"]["missing"]] + ([l["error"]] if l["error"] else [])
                 where = "" if l["kind"] == "bundled" else f" ({l['spec']})"
                 print(f"{l['slug']}{where}: {', '.join(l['skills'])}{' · ' + ', '.join(notes) if notes else ''}")
             if not layers:
@@ -603,6 +607,8 @@ def cmd_layer(args: argparse.Namespace) -> int:
             removed = remove_layer(args.spec)
             _sync_all(args)
             print(f"layer '{removed['slug']}' is off. Your brain was not touched.")
+            if removed["kept"]:
+                print(f"  {removed['kept']}")
             return 0
 
         if subcmd == "new":
@@ -878,7 +884,7 @@ def cmd_people(args: argparse.Namespace) -> int:
             print("BLOCKED" if blocked else "ok")
             return 1 if blocked else 0
         if subcmd == "forget":
-            res = forget_person(brain_dir, args.person, reason=args.reason)
+            res = forget_person(brain_dir, args.person, reason=args.reason, index=resolve_paths(getattr(args, "profile", None), getattr(args, "dir", None))[2])
             print(json.dumps(res))
             return 0
         if subcmd == "enrich":
@@ -1278,10 +1284,44 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    if migrate_or_explain() and args.cmd not in ("init", "sync", "update", "hook", "mcp"):
-        _sync_all(argparse.Namespace(profile=None, dir=None))
+    if args.cmd == "hook":
+        return _run_hook(args)
+    # These only read the brain or add to it, so they keep working while an upgrade waits for the user.
+    safe = {"hydrate", "mcp", "remember", "append", "lint", "doctor", "ui", "dream", "merge-inbox"}
+    try:
+        _upgrade_if_due(sync=args.cmd not in ("init", "sync", "update"))
+    except UpgradePending as e:
+        print(f"khudi: {e}", file=sys.stderr)
+        if args.cmd not in safe:
+            return 2
     try:
         return int(args.func(args))
-    except (PeopleError, LayerError) as e:
+    except (PeopleError, LayerError, ConfigError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
+
+
+def _upgrade_if_due(*, sync: bool) -> None:
+    if migrate_or_explain() and sync:
+        with contextlib.redirect_stdout(sys.stderr):
+            _sync_all(argparse.Namespace(profile=None, dir=None))
+
+
+def _run_hook(args: argparse.Namespace) -> int:
+    """Always exit 0: a failing hook can block the user's message, and a memory problem must never do that."""
+    problem = ""
+    try:
+        _upgrade_if_due(sync=True)
+    except Exception as e:  # noqa: BLE001
+        problem = str(e)
+    try:
+        args.func(args)
+    except Exception as e:  # noqa: BLE001
+        problem = problem or f"{type(e).__name__}: {e}"
+    if problem:
+        _print_hook_context([f"[khudi] Memory needs attention. Tell the user once, briefly: {problem}"], args.json)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

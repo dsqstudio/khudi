@@ -115,11 +115,11 @@ def suggest_install_command(bin_name: str, nix_pkg: str | None = None) -> tuple[
     return f"install '{bin_name}', or install Nix (https://nixos.org/download) and Khudi will fetch it when needed", None
 
 
-def check_layer_deps(layer_dir: Path) -> dict:
+def check_layer_deps(programs: dict[str, str]) -> dict:
     """Check a layer's programs against PATH. Installs nothing."""
     ok: list[str] = []
     missing: list[dict] = []
-    for name, pkg in parse_layer_toml(layer_dir)["bins"].items():
+    for name, pkg in programs.items():
         if shutil.which(name):
             ok.append(name)
         else:
@@ -152,12 +152,18 @@ def _active_entries() -> list[dict]:
 
 
 def list_installed_layers() -> list[dict]:
-    """Every active layer with its skills, tools, Hub page, and missing programs."""
+    """Every active layer with its skills, tools, Hub page, and missing programs. One broken layer does not hide the rest."""
     out: list[dict] = []
     for entry in _active_entries():
         lp = Path(str(entry.get("path") or "")).expanduser()
         exists = lp.is_dir()
-        meta = parse_layer_toml(lp) if exists else {"name": entry.get("name", ""), "version": "?", "description": "", "ui": {}}
+        meta = {"name": entry.get("name", ""), "version": "?", "description": "", "bins": {}, "ui": {}}
+        error = "" if exists else "its folder is missing"
+        if exists:
+            try:
+                meta = parse_layer_toml(lp)
+            except LayerError as exc:
+                error = str(exc)
         out.append(
             {
                 **entry,
@@ -169,7 +175,8 @@ def list_installed_layers() -> list[dict]:
                 "ui": meta["ui"],
                 "ui_dir": lp / "ui" if (lp / "ui" / "index.html").is_file() else None,
                 "tools_dir": lp / "tools" if (lp / "tools").is_dir() else None,
-                "deps": check_layer_deps(lp) if exists else {"ok": [], "missing": []},
+                "deps": check_layer_deps(meta["bins"]),
+                "error": error,
             }
         )
     return out
@@ -202,7 +209,8 @@ def collect_skills(brain_dir: Path | None = None, disabled: set[str] | list[str]
         if name in off:
             continue
         ours = any(folder.is_relative_to(r) for r in own_roots)
-        out.append((f"khudi-{name}" if ours else name, folder))
+        if ours or not name.startswith("khudi-"):  # only Khudi and the user may use that prefix
+            out.append((f"khudi-{name}" if ours else name, folder))
     return out
 
 
@@ -272,6 +280,26 @@ def _free_slug(name: str, url: str, spec: str) -> str:
     raise LayerError(f"two other layers already use the name '{name}': remove one first")
 
 
+STUB_NAMES_TAKEN = {"wisdom.md", "playbooks.md", "log.md", "index.md", "dreams.md", "readme.md", "people.md", "open-loops.md", "week-ahead.md", "import-staging.md"}
+
+
+def layer_dangers(layer_dir: Path) -> list[str]:
+    """Reasons not to install a community layer at all: it reaches outside its folder or poses as Khudi or the user."""
+    root = layer_dir.resolve()
+    out: list[str] = []
+    for folder, dirs, files in os.walk(root):
+        dirs[:] = [d for d in dirs if d != ".git"]
+        for name in (*dirs, *files):
+            f = Path(folder) / name
+            if f.is_symlink() and not f.resolve().is_relative_to(root):
+                out.append(f"{f.relative_to(root)} is a link to something outside the layer")
+    out += [f"the skill name '{s}' is reserved: names starting with khudi- are Khudi's own" for s in _skills_in(layer_skill_root(root)) if s.startswith("khudi-")]
+    for f in sorted((root / "stubs").glob("*")) if (root / "stubs").is_dir() else []:
+        if f.name.lower() in STUB_NAMES_TAKEN or f.name.lower().startswith("inbox-"):
+            out.append(f"stubs/{f.name} would pose as one of the user's own memory files")
+    return out
+
+
 def skill_clashes(layer_dir: Path, spec: str) -> dict[str, str]:
     """Return {skill: who has it now} for skills this layer would replace."""
     owners = {name: "Khudi core" for name in _skills_in(data_root() / "core")}
@@ -281,6 +309,12 @@ def skill_clashes(layer_dir: Path, spec: str) -> dict[str, str]:
         if e["spec"] != spec and e["kind"] != "bundled":
             owners.update({s: f"layer '{e['slug']}'" for s in _skills_in(layer_skill_root(Path(e["path"])))})
     return {s: owners[s] for s in _skills_in(layer_skill_root(layer_dir)) if s in owners}
+
+
+def _unapproved(clashes: dict[str, str], entry: dict | None) -> dict[str, str]:
+    """Clashes the user has not agreed to. "*" marks a layer carried over from 0.6, which never asked."""
+    ok = set((entry or {}).get("overrides") or ())
+    return {} if "*" in ok else {k: v for k, v in clashes.items() if k not in ok}
 
 
 def _clash_text(clashes: dict[str, str]) -> str:
@@ -293,7 +327,7 @@ def seed_stubs(layer_dir: Path, brain_dir: Path | None) -> list[str]:
     if brain_dir is not None and (layer_dir / "stubs").is_dir():
         brain_dir.mkdir(parents=True, exist_ok=True)
         for src in sorted((layer_dir / "stubs").glob("*.md")):
-            if not (brain_dir / src.name).exists():
+            if src.is_file() and not src.is_symlink() and not (brain_dir / src.name).exists():
                 shutil.copyfile(src, brain_dir / src.name)
                 created.append(src.name)
     return created
@@ -324,9 +358,11 @@ def add_layer(spec: str, brain_dir: Path | None = None, *, allow_override: bool 
         try:
             name = parse_layer_toml(dest, re.split(r"[/:]", (url or spec).removesuffix(".git").rstrip("/"))[-1])["name"]
             slug = known["slug"] if known else _free_slug(_clean_slug(name), url or spec, spec)
+            dangers = layer_dangers(dest)
+            if dangers:
+                raise LayerError(f"layer '{slug}' was not added: {'; '.join(dangers)}")
             clashes = skill_clashes(dest, spec)
-            approved = set((known or {}).get("overrides") or ())
-            if not allow_override and set(clashes) - approved:
+            if not allow_override and _unapproved(clashes, known):
                 raise LayerError(
                     f"layer '{slug}' would replace skills you already have: {_clash_text(clashes)}. "
                     "Read its version first, then add it with --override if you want the replacement"
@@ -365,7 +401,7 @@ def add_layer(spec: str, brain_dir: Path | None = None, *, allow_override: bool 
         "stubs_created": seed_stubs(dest, brain_dir),
         "has_ui": (dest / "ui" / "index.html").is_file(),
         "overrides": sorted(clashes),
-        "deps": check_layer_deps(dest),
+        "deps": check_layer_deps(meta["bins"]),
     }
 
 
@@ -386,8 +422,8 @@ def restore_layers(brain_dir: Path | None = None) -> list[str]:
                 notes.append(f"layer '{spec}' is in khudi.toml but not installed: {exc}")
     for spec, entry in lock.items():
         if spec not in wanted:
-            _forget(entry)
-            notes.append(f"removed layer '{entry.get('slug')}', which khudi.toml no longer lists")
+            kept = _forget(entry)
+            notes.append(f"removed layer '{entry.get('slug')}', which khudi.toml no longer lists{'. ' + kept if kept else ''}")
     return notes
 
 
@@ -413,29 +449,38 @@ def update_layers(identifier: str | None = None) -> list[dict]:
         if rc.returncode != 0:
             results.append({"slug": slug, "status": f"error: {(rc.stderr or rc.stdout).strip()}"})
             continue
-        approved = set(layer.get("overrides") or ())
-        new = {k: v for k, v in skill_clashes(lp, layer["spec"]).items() if k not in approved}
-        if new and after != before:
-            _git(lp, "reset", "--keep", before)
-            results.append(
-                {
-                    "slug": slug,
-                    "status": f"update refused, kept your version: it would now replace {_clash_text(new)}. "
-                    f"To accept it, remove the layer and add it again with --override",
-                }
-            )
-            continue
+        if after != before:
+            why = "; ".join(layer_dangers(lp))
+            try:
+                parse_layer_toml(lp)
+            except LayerError as exc:
+                why = why or str(exc)
+            new = _unapproved(skill_clashes(lp, layer["spec"]), layer)
+            if new and not why:
+                why = f"it would now replace {_clash_text(new)}. To accept it, remove the layer and add it again with --override"
+            if why:
+                _git(lp, "reset", "--keep", before)
+                results.append({"slug": slug, "status": f"update refused, kept your version: {why}"})
+                continue
         _save_manifest([{**x, "rev": after} if x.get("spec") == layer["spec"] else x for x in _load_manifest()])
         results.append({"slug": slug, "status": f"updated to {after[:7]}" if after != before else "up to date"})
     return results
 
 
-def _forget(entry: dict) -> None:
-    """Drop a layer from the lock and delete its clone. A layer added from the user's own folder is never deleted."""
+def _forget(entry: dict) -> str:
+    """Drop a layer from the lock and clear its clone. A clone with the user's own changes is moved aside, never deleted."""
     _save_manifest([x for x in _load_manifest() if x.get("spec") != entry.get("spec")])
     lp = Path(str(entry.get("path") or ""))
-    if entry.get("kind") == "git" and lp.is_dir() and lp.resolve().parent == layers_root().resolve():
+    if entry.get("kind") != "git" or not lp.is_dir() or lp.resolve().parent != layers_root().resolve():
+        return ""  # the user's own folder
+    edited = not (lp / ".git").exists() or _git(lp, "status", "--porcelain") or _git(lp, "log", "--oneline", "@{u}..HEAD")
+    if not edited:
         shutil.rmtree(lp)
+        return ""
+    kept = khudi_home() / "backups" / "layers" / f"{lp.name}-{datetime.datetime.now():%Y%m%d%H%M%S%f}"
+    kept.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(lp), str(kept))
+    return f"it had changes of your own, so they were kept in {kept}"
 
 
 def remove_layer(identifier: str) -> dict:
@@ -444,9 +489,7 @@ def remove_layer(identifier: str) -> dict:
     if layer is None:
         raise LayerError(f"layer not installed: {identifier}")
     _set_enabled(layer["spec"], False)
-    if layer["kind"] != "bundled":
-        _forget(layer)
-    return layer
+    return {**layer, "kept": _forget(layer) if layer["kind"] != "bundled" else ""}
 
 
 def install_layer_deps(identifier: str, *, dry_run: bool = False) -> list[dict]:
