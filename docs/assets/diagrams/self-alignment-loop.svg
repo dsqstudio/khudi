@@ -1,114 +1,58 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 460" width="960" height="460" role="img" aria-label="How Khudi self-aligns across Case Law (L2), Topic Playbooks (L1), and Core Principles (L0)">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" width="960" height="470" role="img" aria-label="How your corrections compound: you push back, Case Law keeps your exact words, Dreaming finds the pattern, and Topic Playbooks and Core Principles carry it into your next chat">
   <defs>
-    <linearGradient id="bg-sea" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#0B1320"/>
-      <stop offset="55%" stop-color="#101B2D"/>
-      <stop offset="100%" stop-color="#162338"/>
-    </linearGradient>
-    <radialGradient id="moon-glow" cx="82%" cy="16%" r="36%">
-      <stop offset="0%" stop-color="#D9AD63" stop-opacity="0.16"/>
-      <stop offset="60%" stop-color="#6BB8B3" stop-opacity="0.05"/>
-      <stop offset="100%" stop-color="#0B1320" stop-opacity="0"/>
-    </radialGradient>
-    <marker id="arr-gold" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 1 1 L 9 5 L 1 9 z" fill="#D9AD63"/>
-    </marker>
-    <marker id="arr-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 1 1 L 9 5 L 1 9 z" fill="#6BB8B3"/>
-    </marker>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B1320"/><stop offset="1" stop-color="#233A54"/></linearGradient>
+    <linearGradient id="sand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E0C79D"/><stop offset="1" stop-color="#C6A576"/></linearGradient>
+    <radialGradient id="glow"><stop offset="0" stop-color="#F2E6C9" stop-opacity=".38"/><stop offset="1" stop-color="#F2E6C9" stop-opacity="0"/></radialGradient>
+    <clipPath id="frame"><rect width="960" height="470" rx="8"/></clipPath>
+    <marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1 9 5 1 9" fill="none" stroke="#8CCFC9" stroke-width="1.6"/></marker>
     <style>
-      .kicker { font: 600 10.5px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; letter-spacing: 0.11em; fill: #D9AD63; }
-      .sub-kicker { font: 500 10px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; letter-spacing: 0.09em; fill: #6BB8B3; }
-      .serif { font: 400 17px Georgia, "Times New Roman", serif; fill: #F2ECE1; }
-      .title { font: 400 20px Georgia, "Times New Roman", serif; fill: #F2ECE1; }
-      .body { font: 400 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #C8D0DC; }
-      .mute { font: 400 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #8FA0B5; }
-      .mono { font: 500 11px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #D9AD63; }
-      .card { fill: #0E1726; fill-opacity: 0.92; stroke: #25364E; stroke-width: 1; rx: 3; }
-      .bedrock { fill: #121D2E; fill-opacity: 0.96; stroke: #C86446; stroke-width: 1.25; rx: 3; }
+      text { font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 15.5px; fill: #CBD4DF; }
+      .title { font-family: Newsreader, Georgia, 'Times New Roman', serif; font-size: 30px; fill: #F4EDE0; }
+      .name { font-family: Newsreader, Georgia, 'Times New Roman', serif; font-size: 22px; fill: #F4EDE0; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13.5px; fill: #E3BC78; }
+      .mid { text-anchor: middle; }
+      .end { text-anchor: end; }
+      .dark { fill: #2A211B; font-weight: 600; }
     </style>
   </defs>
-
-  <rect width="960" height="460" fill="url(#bg-sea)" rx="6"/>
-  <rect width="960" height="460" fill="url(#moon-glow)" rx="6"/>
-  <!-- Subtle dune horizon line echoing khudi hero -->
-  <path d="M0 398 Q 240 374 490 396 T 960 384 L 960 460 L 0 460 Z" fill="#080E18" fill-opacity="0.55"/>
-  <path d="M0 398 Q 240 374 490 396 T 960 384" fill="none" stroke="#25364E" stroke-width="1"/>
-  <circle cx="888" cy="40" r="14" fill="#D9AD63" fill-opacity="0.18" stroke="#D9AD63" stroke-opacity="0.45" stroke-width="1"/>
-
-  <!-- Header -->
-  <text x="36" y="34" class="kicker">SELF-ALIGNMENT ARCHITECTURE · TWO VOICES, NEVER BLENDED</text>
-  <text x="36" y="58" class="title">How Your Corrections Compound Across Sessions</text>
-
-  <!-- Step 1: Live Work -->
-  <rect x="36" y="84" width="166" height="114" class="card"/>
-  <line x1="36" y1="85" x2="202" y2="85" stroke="#6BB8B3" stroke-width="2"/>
-  <text x="50" y="106" class="sub-kicker">01 · LIVE WORK</text>
-  <text x="50" y="130" class="serif">Chat &amp; Friction</text>
-  <text x="50" y="152" class="body">You push back, praise,</text>
-  <text x="50" y="169" class="body">or lock a preference</text>
-  <text x="50" y="186" class="mute">in any AI app</text>
-
-  <line x1="202" y1="141" x2="236" y2="141" stroke="#D9AD63" stroke-width="1.5" marker-end="url(#arr-gold)"/>
-  <text x="205" y="131" class="mono" style="font-size:9.5px">append</text>
-
-  <!-- Step 2: Case Law L2 (Bedrock) -->
-  <rect x="242" y="84" width="232" height="114" class="bedrock"/>
-  <line x1="242" y1="85" x2="474" y2="85" stroke="#C86446" stroke-width="2.5"/>
-  <text x="256" y="106" class="kicker" style="fill:#E58667">02 · CASE LAW (L2 · BEDROCK)</text>
-  <text x="256" y="130" class="serif">log.md · Source of Truth</text>
-  <text x="256" y="152" class="body">Your verbatim quote stays</text>
-  <text x="256" y="169" class="body">distinct from Agent's Read</text>
-  <text x="256" y="186" class="mute">Loaded on demand (khudi hydrate)</text>
-
-  <line x1="474" y1="141" x2="508" y2="141" stroke="#D9AD63" stroke-width="1.5" marker-end="url(#arr-gold)"/>
-  <text x="477" y="131" class="mono" style="font-size:9.5px">dream</text>
-
-  <!-- Step 3: Dreaming -->
-  <rect x="514" y="84" width="160" height="114" class="card"/>
-  <line x1="514" y1="85" x2="674" y2="85" stroke="#D9AD63" stroke-width="2"/>
-  <text x="528" y="106" class="kicker">03 · DREAMING</text>
-  <text x="528" y="130" class="serif">Separate Pass</text>
-  <text x="528" y="152" class="body">Reads qualia, failure</text>
-  <text x="528" y="169" class="body">reflexes &amp; repeats</text>
-  <text x="528" y="186" class="mute">Tracked via khudi dream</text>
-
-  <!-- Split Connectors 3 -> 4a / 4b -->
-  <path d="M 674 124 L 694 124 L 694 106 L 712 106" fill="none" stroke="#D9AD63" stroke-width="1.4" marker-end="url(#arr-gold)"/>
-  <path d="M 674 156 L 694 156 L 694 174 L 712 174" fill="none" stroke="#D9AD63" stroke-width="1.4" marker-end="url(#arr-gold)"/>
-
-  <!-- Step 4a: Topic Playbooks L1 -->
-  <rect x="718" y="76" width="206" height="58" class="card"/>
-  <line x1="718" y1="77" x2="924" y2="77" stroke="#6BB8B3" stroke-width="2"/>
-  <text x="732" y="96" class="sub-kicker">04A · TOPIC PLAYBOOKS (L1)</text>
-  <text x="732" y="116" class="body"><tspan class="mono">playbooks.md</tspan> · By topic (&lt;=20/topic)</text>
-
-  <!-- Step 4b: Core Principles L0 -->
-  <rect x="718" y="146" width="206" height="58" class="card"/>
-  <line x1="718" y1="147" x2="924" y2="147" stroke="#D9AD63" stroke-width="2"/>
-  <text x="732" y="166" class="kicker">04B · CORE PRINCIPLES (L0)</text>
-  <text x="732" y="186" class="body"><tspan class="mono">WISDOM.md</tspan> · Always in prompt (&lt;=15)</text>
-
-  <!-- Return loop: Smart Hydration back to Live Work -->
-  <path d="M 821 204 L 821 242 Q 821 254 809 254 L 131 254 Q 119 254 119 242 L 119 206" fill="none" stroke="#6BB8B3" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arr-teal)"/>
-  <rect x="276" y="239" width="408" height="28" fill="#0B1320" stroke="#25364E" stroke-width="1" rx="14"/>
-  <text x="480" y="257" text-anchor="middle" class="sub-kicker">05 · KHUDI HYDRATE · SCOPED FTS5 RECALL + TURN ROTATION</text>
-
-  <!-- Bottom 2 Contrast Cards: Private Playbooks vs Shareable Skills/Layers -->
-  <rect x="36" y="288" width="432" height="114" class="card"/>
-  <text x="54" y="311" class="kicker" style="fill:#E58667">PRIVATE · PERSONAL SETTLED RULINGS (BRAIN/)</text>
-  <text x="54" y="335" class="serif">Topic Playbooks (L1) &amp; Case Law (L2)</text>
-  <text x="54" y="357" class="body">Holds your personal choices per area (quiet hours, outreach limits,</text>
-  <text x="54" y="374" class="body">buy pauses). Every line cites Case Law IDs. Never leaves your machine.</text>
-  <text x="54" y="391" class="mute">Private skills &amp; tools in brain/ override everything else.</text>
-
-  <rect x="492" y="288" width="432" height="114" class="card"/>
-  <text x="510" y="311" class="sub-kicker">SHAREABLE · PORTABLE KHUDI LAYERS (SKILL.MD + TOOLS/)</text>
-  <text x="510" y="335" class="serif">Universal Craft + Tested Tooling</text>
-  <text x="510" y="357" class="body">Packages zero-context skills, deterministic scripts &amp; optional</text>
-  <text x="510" y="374" class="body">nixpkgs / CLI binaries. Zero private history so friends can install.</text>
-  <text x="510" y="391" class="mute">Dreaming proposes graduating mature habits into new Layers.</text>
-
-  <!-- Footer Note -->
-  <text x="36" y="438" class="mono" style="fill:#8FA0B5;font-size:10.5px">Note: L0 / L1 / L2 describes prompt-loading frequency (always / by topic / on demand), never importance or recency.</text>
+  <g clip-path="url(#frame)">
+  <rect width="960" height="470" fill="url(#sky)"/>
+  <g fill="#E9E2D3"><circle cx="561" cy="102" r="1" opacity="0.45"/><circle cx="858" cy="37" r="1" opacity="0.45"/><circle cx="38" cy="174" r="1" opacity="0.6"/><circle cx="887" cy="105" r="0.7" opacity="0.6"/><circle cx="699" cy="109" r="0.8" opacity="0.45"/><circle cx="872" cy="86" r="0.7" opacity="0.6"/><circle cx="915" cy="89" r="0.8" opacity="0.8"/><circle cx="307" cy="120" r="1.3" opacity="0.45"/><circle cx="701" cy="60" r="0.7" opacity="0.8"/><circle cx="947" cy="61" r="1.3" opacity="0.6"/><circle cx="200" cy="101" r="1.3" opacity="0.6"/><circle cx="737" cy="68" r="1" opacity="0.45"/><circle cx="55" cy="101" r="0.7" opacity="0.6"/><circle cx="346" cy="14" r="1" opacity="0.6"/><circle cx="708" cy="29" r="1" opacity="0.45"/><circle cx="927" cy="123" r="1" opacity="0.45"/><circle cx="268" cy="107" r="0.8" opacity="0.6"/><circle cx="598" cy="12" r="1" opacity="0.3"/><circle cx="385" cy="102" r="1" opacity="0.3"/><circle cx="766" cy="53" r="0.8" opacity="0.3"/><circle cx="311" cy="114" r="0.8" opacity="0.8"/><circle cx="461" cy="115" r="1.3" opacity="0.3"/><circle cx="236" cy="117" r="1.3" opacity="0.45"/><circle cx="674" cy="119" r="0.8" opacity="0.8"/><circle cx="802" cy="69" r="1.3" opacity="0.6"/><circle cx="595" cy="113" r="0.7" opacity="0.8"/><circle cx="906" cy="156" r="0.8" opacity="0.6"/><circle cx="334" cy="117" r="0.8" opacity="0.6"/><circle cx="358" cy="110" r="1.3" opacity="0.3"/><circle cx="891" cy="81" r="0.8" opacity="0.3"/><circle cx="902" cy="52" r="1.3" opacity="0.8"/><circle cx="776" cy="113" r="1.3" opacity="0.45"/><circle cx="829" cy="10" r="0.8" opacity="0.45"/><circle cx="25" cy="166" r="1" opacity="0.3"/><circle cx="417" cy="107" r="0.8" opacity="0.3"/><circle cx="911" cy="61" r="0.8" opacity="0.6"/><circle cx="551" cy="122" r="0.7" opacity="0.3"/><circle cx="47" cy="188" r="0.7" opacity="0.8"/><circle cx="54" cy="102" r="0.7" opacity="0.3"/><circle cx="316" cy="98" r="0.7" opacity="0.3"/><circle cx="818" cy="89" r="1.3" opacity="0.45"/><circle cx="888" cy="112" r="0.7" opacity="0.3"/><circle cx="829" cy="103" r="1.3" opacity="0.8"/><circle cx="807" cy="123" r="0.7" opacity="0.45"/><circle cx="183" cy="105" r="0.8" opacity="0.45"/><circle cx="735" cy="48" r="1" opacity="0.8"/><circle cx="892" cy="96" r="1" opacity="0.3"/><circle cx="739" cy="53" r="0.7" opacity="0.6"/></g>
+  <text x="40" y="56" class="title">How your corrections compound</text>
+  <text x="40" y="84">Your words and the AI’s reading of them are always kept apart.</text>
+  <path d="M112 172H848" stroke="#E3BC78" stroke-opacity=".45" stroke-width="1.2" stroke-dasharray="2 6"/>
+  <circle cx="112" cy="172" r="30" fill="#15243A" stroke="#E9DFC8" stroke-opacity=".45"/>
+  <text x="112" y="242" class="name mid">You push back</text>
+  <text x="112" y="265" class="mono mid">any AI app</text>
+  <text x="112" y="293" class="mid">“Not like that,</text>
+  <text x="112" y="314" class="mid">do it this way.”</text>
+  <circle cx="296" cy="172" r="30" fill="#15243A" stroke="#E9DFC8" stroke-opacity=".45"/>
+  <path d="M296 142A30 30 0 0 1 296 202A15.0 30 0 0 0 296 142Z" fill="#F1E7D0"/>
+  <text x="296" y="242" class="name mid">Case Law</text>
+  <text x="296" y="265" class="mono mid">log.md · L2</text>
+  <text x="296" y="293" class="mid">Your exact words,</text>
+  <text x="296" y="314" class="mid">found when needed.</text>
+  <circle cx="480" cy="172" r="30" fill="#15243A" stroke="#E9DFC8" stroke-opacity=".45"/>
+  <path d="M480 142A30 30 0 0 1 480 202A0.0 30 0 0 1 480 142Z" fill="#F1E7D0"/>
+  <text x="480" y="242" class="name mid">Dreaming</text>
+  <text x="480" y="265" class="mono mid">khudi dream</text>
+  <text x="480" y="293" class="mid">A separate pass</text>
+  <text x="480" y="314" class="mid">finds the pattern.</text>
+  <circle cx="664" cy="172" r="30" fill="#15243A" stroke="#E9DFC8" stroke-opacity=".45"/>
+  <path d="M664 142A30 30 0 0 1 664 202A16.2 30 0 0 1 664 142Z" fill="#F1E7D0"/>
+  <text x="664" y="242" class="name mid">Topic Playbooks</text>
+  <text x="664" y="265" class="mono mid">playbooks.md · L1</text>
+  <text x="664" y="293" class="mid">Settled rulings,</text>
+  <text x="664" y="314" class="mid">loaded by topic.</text>
+  <circle cx="848" cy="172" r="63" fill="url(#glow)"/>
+  <circle cx="848" cy="172" r="30" fill="#F1E7D0"/>
+  <text x="848" y="242" class="name mid">Core Principles</text>
+  <text x="848" y="265" class="mono mid">WISDOM.md · L0</text>
+  <text x="848" y="293" class="mid">The few that go in</text>
+  <text x="848" y="314" class="mid">every prompt.</text>
+  <path d="M0 392Q210 350 470 388T960 366V470H0Z" fill="#5A4A42"/>
+  <path d="M0 418Q260 372 560 414T960 396V470H0Z" fill="url(#sand)"/>
+  <path d="M848 330V346Q848 358 836 358H124Q112 358 112 346V332" fill="none" stroke="#8CCFC9" stroke-width="1.6" stroke-dasharray="5 5" marker-end="url(#tip)"/>
+  <text x="480" y="447" class="mid dark">Your next chat starts with the right ones already in mind.</text>
+  </g>
 </svg>
