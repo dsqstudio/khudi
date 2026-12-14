@@ -35,11 +35,11 @@ Look closely at the boundary inside that entry:
 * **The agent's voice (`Read:`):** is explicitly italicised and tagged as an interpretation. If a future model misreads the nuance, your verbatim quote and reasoning sit right above it to correct the record.
 * **Guardrails (`Limits:` and `Counterexample:`):** stop a useful preference from hardening into mindless dogma by stating where the rule ends and naming a real exception.
 
-## How Three Tiers Keep Your Prompt Sharp
+## How Three Memory Tiers Keep Your Prompt Sharp
 
-If every memory file were stuffed straight into every prompt, your AI would drown in noise by Month 2. Instead, Khudi organises your brain into three calm Markdown tiers inside `~/.khudi/profiles/<name>/brain/`:
+If every memory file were stuffed straight into every prompt, your AI would drown in noise by Month 2. Instead, Khudi organises your **Private** brain inside `~/.khudi/profiles/<name>/brain/` into three calm Markdown memory tiers:
 
-| Tier | File | Size Limit | When loaded | Purpose |
+| Memory Tier | File | Size Limit | When loaded | Purpose |
 | :--- | :--- | :--- | :--- | :--- |
 | **L2** | `log.md` | Unbounded | Retrieved on demand via `khudi hydrate` | Append-only record of every decision, correction, taste, and locked rule (`meta: rule`). |
 | **L1** | `playbooks.md` | Up to 20 lines per task | Before acting inside that task | Crisp task-level guidance for `drafting-comms`, `building-tools`, `money-purchases`, and more. |
@@ -63,9 +63,9 @@ When `khudi hydrate` retrieves results across workspaces, matching-repo entries 
 People grow, and a good rule this autumn might become too rigid next spring. In Khudi, you never silently delete or rewrite an entry inside `log.md`. Instead:
 
 1. `khudi append` writes every new entry atomically under exclusive file locking (`flock`) so parallel chats never corrupt the file.
-2. When you overrule an earlier preference, your AI appends a fresh entry with `supersedes: <old-id>` and flips *only* the old entry's `status: active` line to `status: superseded`.
+2. When you overrule an earlier preference, your AI appends a fresh entry with `supersedes: <old-id>` and flips *only* the old entry's `status: active` line to `status: superseded` (or marks a partial supersession such as `supersedes: <old-id> (X clause only)` while keeping the rest active).
 3. SQLite FTS5 indexing automatically drops superseded entries from active recall while preserving the full paper trail on disk, and `khudi lint` verifies a SHA-256 baseline so earlier entries stay intact.
 
 To see your own Two-Voice entries rendered side by side, run `khudi ui` and open `http://127.0.0.1:8420/wisdoms/`. You will see your words in one column, the agent's read next to them, and the current lint health in one place.
 
-By the end of your first week, `log.md` will hold half a dozen small calls and corrections. Turning those scattered notes into concise, reliable habits is the job of Dreaming, covered next in [Chapter 04 · End of Week 1: Dreaming & Self-Correction](04-dreaming-and-reflection.md).
+By the end of your first week, `log.md` will hold half a dozen small calls and corrections. Turning those scattered notes into concise, reliable habits is the job of Autonomous Dreaming, covered next in [Chapter 04 · End of Week 1: Dreaming & Self-Correction](04-dreaming-and-reflection.md).

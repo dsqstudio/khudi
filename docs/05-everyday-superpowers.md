@@ -1,10 +1,10 @@
-# 05 · Everyday Superpowers: Codex, Research, Writing & Attention
+# 05 · Everyday Superpowers: Codex, Research, Writing & Calm Briefs
 
-Memory and Dreaming make an AI know you better over time, yet most people fall in love with Khudi because of what it unlocks in everyday life. Four built-in packs handle areas where ordinary chatbots either bluff, waste hours, or steal your calm: keeping real relationships warm, checking science properly, writing clear human emails, and protecting your attention.
+Memory and Autonomous Dreaming make an AI know you better over time, yet most people fall in love with Khudi because of what it unlocks in everyday life. Built-in domain packs handle the areas where ordinary chatbots either bluff, waste hours, or steal your calm: keeping real relationships warm, checking science properly, writing clear human emails, triaging inboxes, and protecting your schedule.
 
-## 1. Social Codex & the Social Loop (`packs/codex`)
+## 1. Social Codex & the 5-Stage Social Capital Loop (`packs/codex` + `packs/social-capital-loop`)
 
-Important introductions and thoughtful follow-ups rarely fall apart because you stopped caring. They slip because contacts live scattered across LinkedIn tabs, email threads, event flyers, and phone notes.
+Important introductions and thoughtful follow-ups rarely fall apart because you stopped caring. They slip because contacts live scattered across browser tabs, email threads, event flyers, and phone notes.
 
 Khudi ships a private SQLite relationship graph (`codex.sqlite`) that keeps your social memory calm, cited, and strictly under your control. Start by initialising it once:
 
@@ -12,18 +12,24 @@ Khudi ships a private SQLite relationship graph (`codex.sqlite`) that keeps your
 khudi codex init
 ```
 
-Every write in Codex carries two built-in guardrails:
+Every write in Codex and the Social Capital Loop follows strict integrity rules:
 
-* **Provenance on every record (`--source`):** whether you add a person, an organisation, an event room, a weighted connection edge, or a catch-up note, Khudi requires where the fact came from (`chat`, an event note, or a URL) so your notes never fill with unverified folklore.
-* **Candidate-vs-confirmed stages (`stage-set` / `stage-confirm`):** when an agent proposes moving someone from `met` to `active` or logging an `outcome`, the change stays a **candidate** until you inspect and confirm it.
+* **Provenance on every record (`--source`):** whether you add a person, an organisation, an event room, a weighted connection edge, or a catch-up note, Khudi requires where the fact came from (`chat`, an event note, or a URL). Re-adding an existing person or room never clobbers `VERIFIED` state or existing fields.
+* **Five explicit loop stages (`Warmth`, `Proof`, `Bridge`, `Option`, `Win`):**
+  * **Warmth** separates one-way `engaged` signals from two-way `warmth` (`warmth >= 2` requires sourced evidence, never an unsourced guess).
+  * **Proof** is its own verified gate backed by links, screenshots, or citations.
+  * **Bridge** separates raw `exposure`, `potential_warm_routes`, and actual `intros_made` (never counting shared attendance alone as a warm intro).
+  * **Option** and **Win** distinguish confirmed opportunities and landed outcomes from raw rooms or unconfirmed pipeline noise.
+* **Honest unknowns (`—`):** unverified or unknown metrics render explicitly as `—` with a reason, never as a misleading `0`.
+* **Candidate-vs-confirmed stages (`stage-set` / `stage-confirm`):** agent proposals stay candidates until you confirm them.
+* **Dijkstra warm routes & privacy (`intro`, `forget`, `snapshot`):** `khudi codex intro` computes shortest weighted `knows` paths (depth-1 weight `1.0`, depth-2 weight `3.0`, excluding `member_of` edges). `khudi codex forget` hard-deletes the person (including merged duplicates and `history` PII under `PRAGMA secure_delete = ON`) and stores a per-DB salted hash in `dnc_hash`. When syncing across devices with Syncthing, `khudi codex snapshot` creates a verified atomic copy in `snapshots/codex-latest.sqlite`.
 
-Here is how a real week with Codex looks using plain requests (or running `khudi codex` directly):
+Here is how a real week with Codex looks:
 
 1. **After meeting someone:** tell your AI *"Log that I met Maya Lin at Civic Meetup on 14 September, source: chat"* (`person-add`, `room-add`, `touch`).
-2. **Before walking into an event:** ask *"Give me a pre-room brief on who will be at Founders Breakfast and who I already know there"* (`khudi codex brief`).
-3. **When looking for a warm introduction:** ask *"Find my warmest intro path from me to Jordan Patel"* (`khudi codex intro`), which computes shortest weighted routes across your real ties using Dijkstra's algorithm.
-4. **When checking who drifted:** ask *"Show me gaps in my Codex"* (`khudi codex gaps`) to see contacts with no warm route yet, or open the **6-tab Codex Explorer** (`http://127.0.0.1:8420/codex/`) and **Social Loop** view (`/social/`) in `khudi ui`.
-5. **Privacy and Do-Not-Contact (`dnc-add`, `forget`):** if you ever want someone erased cleanly without accidentally re-importing them later, `khudi codex forget` deletes their record and stores a one-way salted hash in `dnc_hash` so future bulk CSV/JSONL imports fail closed and skip them automatically.
+2. **Before walking into an event:** ask *"Give me a pre-room brief on Harbour Lab"* (`khudi codex brief`).
+3. **When looking for a warm introduction:** ask *"Find my warmest intro path to Jordan Patel"* (`khudi codex intro`).
+4. **When checking who drifted:** ask *"Show me gaps in my Codex"* (`khudi codex gaps`), or open the **6-tab Codex Explorer** (`/codex/`) and **Social Loop** view (`/social/`) in `khudi ui`.
 
 ## 2. Consensus Research & Primary Verification (`packs/consensus-research` + `agent/verify-first`)
 
@@ -33,23 +39,21 @@ Pairing **`consensus-research`** with **`verify-first`** stops that habit:
 
 * On empirical questions across medicine, nutrition, psychology, sleep, fitness, climate, or economics, Consensus Research steers your AI toward **Consensus (`consensus.app`)** and primary scholarly indexes (OpenAlex, PubMed, Semantic Scholar, Cochrane, Crossref) using neutral, non-leading queries.
 * It ranks **systematic reviews and human randomised controlled trials** above mouse studies, anecdotes, or blog posts, notes approximate sample size and study limits, and always names the strongest null or dissenting finding.
-* `verify-first` reinforces the same discipline outside science: open primary documents before summarising, date volatile facts, and verify clickable URLs rather than guessing from compressed notes.
+* `verify-first` reinforces the same discipline in engineering and daily research: trace end-to-end before claiming, run real code and tests after the final edit, check positive controls, date volatile facts, and verify primary URLs.
 
-## 3. Clear Writing (`agent/clear-writing`)
+## 3. Clear Writing & Outbox Gates (`agent/clear-writing` + `agent/outbox-and-gates`)
 
 Good writing outward needs two qualities that rarely live in the same prompt: crisp **ASD-STE100 clarity** (short sentences, active voice, concrete nouns, zero filler) paired with **DEAR/AAA narrative and empathy** when human stakes or disagreements are involved.
 
-Inside `agent/clear-writing/`:
+* **`clear-writing`:** routes between three clean voice lanes, applies recipient overlays when appropriate, uses **Operational Pack** format for schedules and invoices, and uses **DEAR/AAA** prose in your natural voice for negotiations or boundaries.
+* **`outbox-and-gates`:** enforces material send gates (draft-only until you approve the exact text, never sending DMs in your name), tracks dual task clocks (`Wait:` and `Follow-up:`), checks blind-reader hygiene so internal memory jargon never leaks outward, and formats clean HTML wrappers when composing mail.
 
-* **Operational Pack mode** handles schedules, invoices, confirmations, and structured updates with a clear headline ask, short actions, and clean chronological detail.
-* **Negotiation / Strategic Ask mode** drops internal headings and writes in your natural first-person voice, calmly holding both sides (Describe, Express, Assert one clear path, Reinforce mutual benefit) and framing constraints with Acknowledge, Align, and Assure (AAA).
-* **Hard outbound safety:** your AI never hits send behind your back, never sends DMs in your name, strips internal memory jargon (`blind-reader` hygiene), and waits until you read and approve the exact final draft.
+## 4. Inbox Triage, Morning Brief & Calendar Loops (`packs/inbox-triage`, `packs/morning-brief`, `packs/calendar-and-loops`)
 
-## 4. Calm Attention & Protecting Your Day (`packs/calm-attention`)
+Your attention is finite, so Khudi splits daily operations into three focused packs:
 
-Your attention is finite, so Khudi treats every chat message and briefing like precious real estate:
+* **`inbox-triage`:** asks *"room, person, body, bill, or mill?"*, protects five human lanes, enforces the unread doctrine (`Protect != leave unread`), checks false-zero queries (*"200 is not proof"*), and uses clean RFC 8058 POST-then-GET unsubscribes (`mailto:` stays a draft/send, never scraping HTML bodies).
+* **`morning-brief`:** delivers a crisp 5-line brief (`Need you / Opportunity / Relationship / Events / Parked`, using `none` if empty), respects quiet hours (`21:30-05:05`), and keeps scheduled pulses strictly delta-only.
+* **`calendar-and-loops`:** applies clear clash verdicts and manages `brain/open-loops.md` (**Live tasks** tier) using explicit state statuses (`TICKETS`, `HUNT`, `SHOOT`, `BUY`, `DIARY`, `SEND`, `WAIT`, `DONE`, `QUALIFIED OUT`), keeping personal domain routines cleanly inside your **Private** `brain/skills/` folder rather than polluting **Shared** defaults.
 
-* **Readable on a phone (`calm-attention`):** chat briefings skip wide Markdown tables in favour of crisp labelled bullets, lead with what changed today (`deltas only`), ground schedules in a ±4 day horizon, and treat social feeds or connected inboxes strictly **eyes-only** unless you ask to draft a reply.
-* **Personal routines live in your own Layer 2:** rather than forcing one person's diet, fitness, or purchasing rules onto everyone in Layer 1, teach Khudi your own household preferences in `WISDOM.md` or ask it to generate dedicated personal skills inside `brain/skills/`.
-
-Once you feel how these built-in packs save time and noise, the natural next step is reshaping Khudi around your exact projects and workflows. That is the subject of [Chapter 06 · Making It Yours: Profiles, Tools & Custom Packs](06-making-it-yours.md).
+Once you feel how these built-in packs save time and noise, the natural next step is shaping Khudi around your exact projects and workflows. That is the subject of [Chapter 06 · Making It Yours: Layers, Tools & Skill Migration](06-making-it-yours.md).

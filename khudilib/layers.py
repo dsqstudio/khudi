@@ -1,6 +1,7 @@
 """Spacemacs-inspired, Nix-empowered Layer Manager for Khudi (stdlib only)."""
 from __future__ import annotations
 
+import datetime
 import json
 import os
 import re
@@ -32,11 +33,11 @@ def _load_manifest() -> list[dict]:
         return []
     try:
         data = json.loads(p.read_text(encoding="utf-8"))
-        if isinstance(data, dict) and isinstance(data.get("layers"), list):
-            return [x for x in data["layers"] if isinstance(x, dict)]
-    except (OSError, ValueError):
-        pass
-    return []
+    except (OSError, ValueError) as exc:
+        raise LayerError(f"failed reading layers manifest {p}: {exc}") from exc
+    if not isinstance(data, dict) or not isinstance(data.get("layers"), list):
+        raise LayerError(f"invalid layers manifest in {p}: expected object with 'layers' list")
+    return [x for x in data["layers"] if isinstance(x, dict)]
 
 
 def _save_manifest(layers: list[dict]) -> Path:
@@ -55,8 +56,10 @@ def parse_pack_toml(layer_dir: Path) -> dict:
     if toml_file.is_file():
         try:
             raw = _parse_simple_toml(toml_file.read_text(encoding="utf-8"))
-        except OSError:
-            raw = {}
+        except (OSError, ValueError) as exc:
+            raise LayerError(f"failed parsing {toml_file}: {exc}") from exc
+        if not isinstance(raw, dict):
+            raise LayerError(f"invalid pack.toml structure in {toml_file}")
     layer_sec = raw.get("layer") if isinstance(raw.get("layer"), dict) else {}
     req_sec = raw.get("requires") if isinstance(raw.get("requires"), dict) else {}
     ui_sec = raw.get("ui") if isinstance(raw.get("ui"), dict) else {}
@@ -231,7 +234,13 @@ def add_layer(spec: str, brain_dir: Path | None = None) -> dict:
                 raise LayerError(f"failed updating existing layer clone at {dest}: {(rc.stderr or rc.stdout).strip()}")
         else:
             if dest.exists():
-                shutil.rmtree(dest)
+                stamp = datetime.datetime.now().strftime("%Y%m%d%H%M%S")
+                backup_dest = dest.with_name(f"{dest.name}.bak-{stamp}")
+                idx = 1
+                while backup_dest.exists():
+                    backup_dest = dest.with_name(f"{dest.name}.bak-{stamp}-{idx}")
+                    idx += 1
+                shutil.move(str(dest), str(backup_dest))
             rc = subprocess.run(["git", "clone", "--depth", "1", url, str(dest)], capture_output=True, text=True)
             if rc.returncode != 0:
                 raise LayerError(f"git clone failed for {url}: {(rc.stderr or rc.stdout).strip()}")

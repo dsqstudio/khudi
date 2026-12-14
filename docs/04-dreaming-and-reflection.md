@@ -2,48 +2,54 @@
 
 By Friday of your first week, you have corrected your AI four or five times, made a couple of design decisions, and logged a handful of preferences in `log.md`. Leaving those entries scattered forever in a raw log works up to a point, yet the real leap in quality happens when your AI steps back and reflects on the pattern across them.
 
-In Khudi, that reflection pass is called **Dreaming**, and it follows one strict rule: **Dreaming always runs separately from live task work.** When you are trying to ship code or send an important reply, your AI should stay fast and focused on the task in front of it rather than reorganising its own memory mid-turn.
+In Khudi, that reflection pass is called **Autonomous Dreaming**, and it follows one strict rule: **Dreaming always runs separately from live task work.** When you are trying to ship code or send an important reply, your AI should stay fast and focused on the task in front of it rather than reorganising its own memory mid-turn.
 
-## How Cron-Free Nudges Tell You When Dreaming Is Due
+## Autonomous Cadence & State Tracking (`khudi dream`)
 
-You do not need background daemons or `crontab` jobs to keep reflection running on schedule. Every time `khudi hook`, `khudi hydrate`, or MCP `khudi_hydrate` runs, Khudi compares the active entries in `log.md` against the most recent `## YYYY-MM-DD` heading in `dreams.md`.
+Dreaming runs autonomously without waiting for manual prompting:
 
-Once **7 or more days** pass with unread entries, or **5 or more new entries** accumulate since the last pass, Khudi quietly adds a footer nudge:
+* **Nightly pass (~18:10 local):** processes new `log.md` entries, session corrections, and fresh friction signals accumulated since the last cutoff.
+* **Sunday full pass:** runs a broader consolidation across L1 `playbooks.md`, `index.md`, and cross-lane patterns, plus a weekly FYI summary to you.
+* **Same-day correction passes:** when a sharp correction lands during live work, a separate reflection turn folds it in before it repeats.
 
-```text
-[khudi] Dreaming due (6 new entries since last pass)
+Khudi tracks every pass in `~/.khudi/dream-state.json` (`last_attempt`, `last_success`, `cutoffs`, `handed_back`) via the `khudi dream` subcommand:
+
+```bash
+khudi dream --status                  # inspect last attempt, last success, cutoffs, and uncovered evenings
+khudi dream --mark-done               # advance cutoffs only after a verified, clean pass
+khudi dream --handback "<reason>"     # hand back cleanly (for example if a cron runner lacks transcript access)
 ```
 
-Your always-on rule tells your AI to pause, mention that a Dreaming pass is ready, and run it cleanly as a dedicated reflection turn (`agent/dreaming/SKILL.md`) whenever you say yes.
+One strict safety invariant governs `khudi dream`: **failed or handed-back runs never advance cutoffs.** If an automated runner lacks access to transcripts, it hands back cleanly (`N evenings uncovered`) rather than pretending the night was processed.
 
-## Inside a Dreaming Pass
+Between scheduled runs, `khudi hook` and `khudi hydrate` also monitor `dreams.md` and `log.md` and inject a footer signal when 7 or more days or 5 or more new entries accumulate, triggering a separate Dreaming pass (`agent/dreaming-autonomous/SKILL.md`).
 
-Each reflection pass moves through two calm phases, documented in `dreams.md` so you can audit every change.
+## Inside an Autonomous Dreaming Pass
 
-### 1. NREM Consolidation (Turning Raw Notes Into Judgement)
+Each reflection pass moves through calm, auditable phases documented in `dreams.md`, backed by `agent/wisdom-distillation/SKILL.md` and `agent/negative-space-and-retro/SKILL.md`.
 
-NREM reads everything that arrived since the previous pass (new `log.md` entries, friction points, and recent session corrections) and cleans up the structure:
+### 1. Human-Only Distillation & NREM Consolidation
+
+The distillation pass filters strictly for real user and workspace behaviour (skipping bot chatter, one-offs, and thin notes), tracks hand-coded counts with verbatim examples, and records `**Became:**` outcome markers:
 
 1. **Index every orphan:** tags and cross-links every unindexed active entry inside `index.md` so search never misses it.
 2. **Fold repeated patterns into `playbooks.md` (L1):** once two or more entries point the same way, or you explicitly lock a `meta: rule`, Dreaming writes a concise playbook line citing `(from: id1, id2)` while keeping each task section at or below 20 lines.
-3. **Resolve contradictions like case law:** when two decisions appear to clash, your AI chooses one of three honest paths instead of quietly picking a favourite:
-   * **Overruled:** marks the old entry `status: superseded` and records `(overrules: old-id)` on the updated playbook line.
-   * **Distinguished:** keeps both active and clarifies the boundary (for instance, casual team Slack notes versus external client letters).
-   * **Unresolved:** flags the open tension in `dreams.md` and asks you **one** direct question so you decide.
-4. **Propose updates to `WISDOM.md` (L0):** drafts tight merges when two principles overlap so `WISDOM.md` stays at or below 15 cross-cutting principles.
-5. **Meta-analyse steering signals:** looks between the lines of recent corrections to catch *"why does this keep failing?"* generalisations, repeat-miss escalations, quiet praise worth preserving, and sudden swings where a rule swung too far.
+3. **Resolve contradictions like case law:** when two decisions appear to clash, the pass chooses one of three honest paths:
+   * **Overruled:** marks the old entry `status: superseded` (or `supersedes: <id> (X clause only)` for a partial update) and records `(overrules: old-id)` on the updated playbook line.
+   * **Distinguished:** keeps both active and clarifies the boundary (for instance, casual team chat notes versus external client letters).
+   * **Unresolved:** flags the open tension in `dreams.md` and pings you **only** when a single unresolved contradiction genuinely needs your decision.
+4. **Separate L0 Approver / Contrarian pass:** rather than letting the same turn quietly rewrite `WISDOM.md`, a separate L0 Approver/Contrarian pass reviews proposed L0 edits (`widen > add`, keeping `WISDOM.md` at or below 15 principles, backing up before any edit, and running a negative-space check for blind spots or over-corrections).
 
-### 2. REM Creative Synthesis (Looking Sideways)
+### 2. REM Synthesis & Negative-Space Auditing
 
-Once NREM leaves your rules tidy, REM asks a more interesting question: *what connects across different parts of your life?*
+Once NREM leaves your rules tidy, REM and `negative-space-and-retro` look sideways across lanes:
 
-* **Zettelkasten `"see also"` links:** pairs entries from unrelated lanes (for example, how a 48-hour cooling rule in personal purchasing mirrors avoiding premature dependencies in code) with one clear sentence explaining why.
-* **Friction hunting:** notices chores you complained about twice in different chats and suggests one concrete `make-the-tool` script or simplification.
-* **Proposals only:** REM writes ideas under `### Proposals` in `dreams.md`. It never silently rewrites `WISDOM.md` or edits your skills behind your back.
+* **Zettelkasten `"see also"` links:** pairs entries from unrelated lanes (for example, how a 48-hour cooling rule in personal purchasing mirrors avoiding premature dependencies in code) with one clear sentence explaining *why*.
+* **Silent-zero & friction checks:** audits what went quiet or stalled (`"0 items = verify emitter and probe"`), catches chores repeated twice across chats, and suggests widening existing rules before adding new ones or retiring obsolete tools.
 
 ### 3. Seed Dreaming (On Day 0)
 
-When you run `khudi import` on existing ChatGPT, Claude, or local harness transcripts, **Seed Dreaming** runs that same careful lens over `import-staging.md`. It filters out one-off chit-chat and turns genuine recurring standards into cited `log.md` entries so Week 1 feels like Month 2 from the start.
+When you run `khudi import` on existing transcripts, **Seed Dreaming** applies `wisdom-distillation` over `import-staging.md`. It drops bot chatter and one-off chit-chat and turns genuine recurring standards into cited `log.md` entries so Week 1 feels like Month 2 from the start.
 
 ## Where These Ideas Come From
 
@@ -58,4 +64,4 @@ Although Dreaming stays light enough to run on plain Markdown files, its design 
 * **MemGPT:** keeping always-loaded core wisdom compact while paging deep memory on demand through `khudi hydrate`.
 * **Architecture Decision Records (ADRs):** immutable, numbered decisions whose reversals point explicitly back to what changed.
 
-With memory and reflection working smoothly underneath, you are ready to put Khudi's everyday packs to work across relationships, research, writing, and calm attention in [Chapter 05 · Everyday Superpowers](05-everyday-superpowers.md).
+With memory and autonomous reflection working smoothly underneath, you are ready to put Khudi's everyday packs to work across relationships, research, writing, inbox triage, and calm briefings in [Chapter 05 · Everyday Superpowers](05-everyday-superpowers.md).

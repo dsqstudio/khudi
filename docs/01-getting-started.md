@@ -4,9 +4,9 @@ Getting started with Khudi takes roughly two minutes. By the end of this chapter
 
 ## Before You Begin
 
-Khudi needs an **agentic environment with local file and terminal access** plus **Python 3.9 or newer**. It works seamlessly with Claude Code, Cursor, Antigravity, Codex, T3 Code, Hermes, OpenClaw, Rakazo, and Claude Desktop (via MCP). Plain browser-only chat tabs that cannot read local files or execute commands cannot host Khudi directly.
+Khudi needs an **agentic environment with local file and terminal access** plus **Python 3.9 or newer**. It works seamlessly with Claude Code, Cursor, Antigravity, Codex, Claude Desktop (via local stdio MCP), and compatible local coding harnesses. Plain browser-only chat tabs that cannot read local files or execute commands cannot run Khudi directly.
 
-If you run a persistent Linux container or cloud VM where your home folder resets between rebuilds, point Khudi at durable storage before installing:
+If you run a persistent Linux machine or workstation where you want a custom root directory, point Khudi at durable storage before installing:
 
 ```bash
 export KHUDI_HOME=/workspace/.khudi
@@ -14,7 +14,7 @@ export KHUDI_HOME=/workspace/.khudi
 
 ## Choose How You Want to Install
 
-Pick whichever route feels easiest for your setup. All four routes end up storing your private files cleanly in `~/.khudi/`.
+Pick whichever route feels easiest for your setup. All four routes end up storing your **Private** files cleanly in `~/.khudi/`.
 
 ### Route A: Let Your AI Inspect and Install It
 
@@ -22,7 +22,7 @@ If you are already sitting inside Claude Code, Cursor, Antigravity, Codex, or a 
 
 > **Clone `https://github.com/dsqstudio/khudi`, inspect it carefully and see how it will work for me. If it works for my environment and will help, set it up for me.**
 
-Your agent reads the repository instructions (`AGENTS.md`), checks Python and SQLite FTS5, runs the initialiser, verifies health, asks if you want any personal domain skills added to `brain/skills/`, and guides you through a 60-second first chat.
+Your agent reads the repository instructions (`AGENTS.md`), checks Python and SQLite FTS5, runs the initialiser, verifies health, asks if you want to migrate existing skills or add custom ones in `brain/skills/`, and guides you through a 60-second onboarding chat.
 
 ### Route B: Install Globally With `uv tool` or `pip`
 
@@ -61,15 +61,15 @@ git clone https://github.com/dsqstudio/khudi.git && cd khudi
 ./khudi init
 ```
 
-## Starting Universal & Adding Personal Skills (`brain/skills/`)
+## Starting Universal & Keeping Private Skills (`brain/skills/`)
 
-Out of the box, Khudi ships **15 universal skills** (memory, dreaming, verification, writing, Consensus research, Social Codex, Calm Attention, and tool/pack authoring) plus 8 editable starter defaults in `WISDOM.md`. Every built-in skill and starter rule is simply a clean launchpad meant to adapt to you.
+Out of the box, Khudi ships **24 single-job built-in skills** (12 under `agent/` and 12 under `packs/`) plus 8 editable starter defaults in `WISDOM.md`. Every built-in skill and starter rule is simply an inspectable baseline meant to adapt to you.
 
-When you want to bend a built-in skill to match your style, or add purely personal domain skills (such as cooking, fitness, budgeting, or routines unique to your job), put them inside your private Layer 2 directory at `~/.khudi/profiles/<name>/brain/skills/<skill-name>/SKILL.md` and run `khudi sync`:
+Khudi separates privacy and storage into three clean tiers: **Shared** (built-in skills and installed layers), **Private** (`~/.khudi/profiles/<name>/brain/`), and **Live tasks** (`brain/open-loops.md`). When you want to bend a built-in skill to match your style, or add purely personal domain skills (cooking, fitness, budgeting, or routines unique to your job), put them inside your **Private** folder at `~/.khudi/profiles/<name>/brain/skills/<skill-name>/SKILL.md` and run `khudi sync`:
 
-* Any matching name inside `brain/skills/` overrides the Layer 1 built-in version across all 8 synced AI tools.
+* Any matching name inside `brain/skills/` overrides the **Shared** built-in version across all synced AI tools.
 * Upstream updates via `khudi update` never touch `brain/skills/`, so your personalisations never cause merge conflicts or disappear.
-* During first-run onboarding, your AI will also ask directly whether you want to scaffold any personal skills there right away.
+* During onboarding, your AI will also ask if you want to use `migrate-my-skills` to bring existing rules, prompts, or scripts from other harnesses into a clean private layer.
 
 ## Verify Everything Works (`khudi doctor`)
 
@@ -105,9 +105,9 @@ Everything happens strictly on your own machine, and Khudi automatically scrubs 
 
 Your AI reads that staging file, extracts genuine tastes and hard boundaries using `khudi append`, and builds your starter index and playbooks straight away.
 
-## Optional: Connect MCP (`khudi mcp`)
+## Optional: Connect Local Stdio MCP (`khudi mcp`)
 
-If you use Claude Desktop or another client that prefers connecting via stdio MCP instead of shell commands, add this block to your MCP configuration:
+If you use Claude Desktop or another local client that prefers connecting via stdio MCP instead of shell commands, add this block to your MCP configuration:
 
 ```json
 {
@@ -124,18 +124,18 @@ If you installed Khudi globally with `uv tool install khudi` or `pip install khu
 
 ## Open Your Local Web Hub (`khudi ui`)
 
-To see everything visually in your browser (on your laptop or over your private Tailscale network on your phone), start the read-only local hub:
+To see everything visually in your browser (on your laptop or over your private network on your phone), start the read-only local hub:
 
 ```bash
 khudi ui
 ```
 
-Or simply ask your AI: *"Open my Khudi Web Hub."* Point your browser at `http://127.0.0.1:8420` to explore four built-in spaces (plus live cards for any community layers you add that ship `ui/index.html`):
+Or simply ask your AI: *"Open my Khudi Web Hub."* Point your browser at `http://127.0.0.1:8420` to explore four built-in spaces (plus live cards for any installed layers that ship optional `ui/index.html` views):
 
 * **`/` (Hub Launcher):** a quiet overview showing live health across Wisdoms, Codex, Social Loop, system diagnostics, and installed layers.
 * **`/wisdoms/` (Two-Voice Wisdoms):** your verbatim decisions side by side with the agent's labelled reads, playbooks, dreams, and lint status.
 * **`/codex/` (6-Tab Codex Explorer):** People, Dijkstra Intro routes, Warmth, Pipeline, Rooms, and Privacy Checks (run `khudi codex init` first if you want to explore the relationship database).
 * **`/social/` (Social Capital Loop):** your platform-agnostic `Warmth -> Proof -> Bridge -> Option -> Win` summary.
-* **`/layers/<slug>/` (Layer Views):** optional read-only views added by community layers (try `khudi layer add dsqstudio/khudi-layer-example`).
+* **`/layers/<slug>/` (Layer Views):** optional read-only views provided by layers that include `ui/index.html`.
 
-Now that Khudi is running and visible, [Chapter 02 · Your First Hour: Skills, Slash Commands & Prompts](02-first-hour-skills-and-prompts.md) gives you the complete map of every command, skill, and copy-paste prompt so you can feel it working right away.
+Now that Khudi is running and visible, [Chapter 02 · Your First Hour: Skills, Slash Commands & Prompts](02-first-hour-skills-and-prompts.md) gives you the complete map of all 24 single-job skills, commands, and copy-paste prompts so you can feel it working right away.

@@ -57,7 +57,8 @@ function render() {
   const q = (document.getElementById("codex-q").value || "").trim().toLowerCase();
   const match = (...vals) => !q || vals.some(v => String(v || "").toLowerCase().includes(q));
   const c = SNAP.counts || {};
-  const summary = `<p class="hl-answer" style="margin-bottom:1rem">${c.people || 0} people · ${c.orgs || 0} orgs · ${c.rooms || 0} rooms · ${c.intros || 0} bridged intros · ${c.gaps || 0} gaps · ${c.pending_stages || 0} pending stages</p>`;
+  const fmt = v => (v === null || v === undefined) ? "—" : esc(v);
+  const summary = `<p class="hl-answer" style="margin-bottom:1rem">${fmt(c.people)} people · ${fmt(c.orgs)} orgs · ${fmt(c.rooms)} rooms · ${fmt(c.intros)} graph paths · ${fmt(c.gaps)} gaps · ${fmt(c.pending_stages)} pending stages</p>`;
 
   if (tab === "people") {
     const rows = (SNAP.people || []).filter(p => match(p.name, p.headline, p.location, p.stage)).map(p =>
@@ -73,12 +74,13 @@ function render() {
   if (tab === "intro") {
     const blocks = (SNAP.intros || []).filter(i => match(i.name, i.headline, JSON.stringify(i.paths))).map(i => {
       const lines = (i.paths || []).map((p, idx) => {
-        const hops = (p.hops || []).map(h => `${esc(h.from_name)} <span class="px-mute">[${esc(h.edge_type)}]</span> → ${esc(h.to_name)}`).join(" → ");
+        const hops = (p.hops || []).map(h => `${esc(h.from_name)} <span class="px-mute">[${esc(h.edge_type)} · ${esc(h.confidence)}]</span> → ${esc(h.to_name)}`).join(" → ");
         return `<li><strong>Path ${idx + 1}</strong> (cost ${esc(p.cost)}): ${hops}</li>`;
       }).join("");
-      return `<tr><td data-label="Target"><strong>${esc(i.name)}</strong><div class="px-mute">${esc(i.headline)}</div></td><td data-label="Routes"><ul>${lines}</ul></td></tr>`;
+      const badge = i.has_warm_bridge ? "" : ` <span class="hl-note">(exposure only — no warm interpersonal hop)</span>`;
+      return `<tr><td data-label="Target"><strong>${esc(i.name)}</strong><div class="px-mute">${esc(i.headline)}${badge}</div></td><td data-label="Routes"><ul>${lines}</ul></td></tr>`;
     }).join("");
-    el.innerHTML = summary + `<section class="hl-sec"><h2>Warm-Intro Paths (Dijkstra from Self)</h2>${blocks ? `<table class="hl-table"><thead><tr><th>Target</th><th>Shortest Verified Routes</th></tr></thead><tbody>${blocks}</tbody></table>` : `<p class="px-mute">No intro paths recorded yet. Add edges with <code>./khudi codex edge-add</code>.</p>`}</section>`;
+    el.innerHTML = summary + `<section class="hl-sec"><h2>Weighted Graph Routes (Dijkstra from Self)</h2><p class="hl-note">Routes reflect recorded edge weights and confidence labels; verify sources and distinguish warm interpersonal hops from exposure-only org/room hops.</p>${blocks ? `<table class="hl-table"><thead><tr><th>Target</th><th>Weighted Routes (by Edge Confidence)</th></tr></thead><tbody>${blocks}</tbody></table>` : `<p class="px-mute">No graph routes recorded yet. Add edges with <code>./khudi codex edge-add</code>.</p>`}</section>`;
     return;
   }
 
@@ -105,10 +107,10 @@ function render() {
   }
 
   if (tab === "rooms") {
-    const roomRows = (SNAP.rooms || []).filter(r => match(r.name, r.location, r.room_kind)).map(r =>
-      `<tr><td data-label="Room"><strong>${esc(r.name)}</strong></td><td data-label="When">${esc(r.starts_at || "—")}</td><td data-label="Location">${esc(r.location || "—")}</td><td data-label="Kind">${esc(r.room_kind || "—")}</td><td data-label="Link">${r.url ? `<a href="${esc(r.url)}">link</a>` : "—"}</td></tr>`
+    const roomRows = (SNAP.rooms || []).filter(r => match(r.name, r.location, r.room_kind, r.door_status)).map(r =>
+      `<tr><td data-label="Room"><strong>${esc(r.name)}</strong></td><td data-label="Door">${esc(r.door_status || "spotted")}</td><td data-label="When">${esc(r.starts_at || "—")}</td><td data-label="Location">${esc(r.location || "—")}</td><td data-label="Kind">${esc(r.room_kind || "—")}</td><td data-label="Link">${r.url ? `<a href="${esc(r.url)}">link</a>` : "—"}</td></tr>`
     ).join("");
-    el.innerHTML = summary + `<section class="hl-sec"><h2>Rooms &amp; Events (${c.rooms || 0})</h2>${roomRows ? `<table class="hl-table"><thead><tr><th>Room</th><th>When</th><th>Location</th><th>Kind</th><th>Link</th></tr></thead><tbody>${roomRows}</tbody></table>` : `<p class="px-mute">No rooms logged yet. Add with <code>./khudi codex room-add</code>.</p>`}</section>`;
+    el.innerHTML = summary + `<section class="hl-sec"><h2>Rooms &amp; Events (${fmt(c.rooms)})</h2>${roomRows ? `<table class="hl-table"><thead><tr><th>Room</th><th>Door</th><th>When</th><th>Location</th><th>Kind</th><th>Link</th></tr></thead><tbody>${roomRows}</tbody></table>` : `<p class="px-mute">No rooms logged yet. Add with <code>./khudi codex room-add</code>.</p>`}</section>`;
     return;
   }
 
@@ -118,7 +120,7 @@ function render() {
   const mqRows = (SNAP.merge_queue || []).filter(m => match(m.left_name, m.right_name, m.reason)).map(m =>
     `<tr><td data-label="ID"><code>${esc(m.id)}</code></td><td data-label="Left">${esc(m.left_name)} (<code>${esc(m.left_id)}</code>)</td><td data-label="Right">${esc(m.right_name)} (<code>${esc(m.right_id)}</code>)</td><td data-label="Score">${esc(m.score)}</td></tr>`
   ).join("");
-  el.innerHTML = summary + `<section class="hl-sec"><h2>Intro Gaps (${c.gaps || 0})</h2><p class="px-mute">People in your Codex with no warm path within 4 hops yet. Run <code>./khudi codex gaps</code> anytime.</p>${gapRows ? `<table class="hl-table"><thead><tr><th>Person</th><th>Headline</th><th>Warmth</th><th>Gap</th></tr></thead><tbody>${gapRows}</tbody></table>` : `<p class="px-mute">Zero gaps — every tracked contact has a warm route.</p>`}</section><section class="hl-sec"><h2>Merge Queue (${c.merge_queue || 0})</h2>${mqRows ? `<p class="px-mute">Possible duplicates awaiting explicit review (<code>./khudi codex merge KEEP DROP --source user-said</code>).</p><table class="hl-table"><thead><tr><th>ID</th><th>Candidate A</th><th>Candidate B</th><th>Score</th></tr></thead><tbody>${mqRows}</tbody></table>` : `<p class="px-mute">No pending merge candidates.</p>`}</section><section class="hl-sec"><h2>Privacy &amp; Suppression Checks</h2><p>${c.dnc_hashes || 0} fail-closed SHA-256 do-not-contact hashes stored in <code>dnc_hash</code>. Emails and hashes are stripped from UI exports.</p></section>`;
+  el.innerHTML = summary + `<section class="hl-sec"><h2>Intro Gaps (${fmt(c.gaps)})</h2><p class="px-mute">People in your Codex with no graph route within 4 hops yet. Run <code>./khudi codex gaps</code> anytime.</p>${gapRows ? `<table class="hl-table"><thead><tr><th>Person</th><th>Headline</th><th>Warmth</th><th>Gap</th></tr></thead><tbody>${gapRows}</tbody></table>` : `<p class="px-mute">No graph-isolated contacts within 4 hops (verify edge sources and confidence before assuming warm access).</p>`}</section><section class="hl-sec"><h2>Merge Queue (${fmt(c.merge_queue)})</h2>${mqRows ? `<p class="px-mute">Possible duplicates awaiting explicit review (<code>./khudi codex merge KEEP DROP --source user-said</code>).</p><table class="hl-table"><thead><tr><th>ID</th><th>Candidate A</th><th>Candidate B</th><th>Score</th></tr></thead><tbody>${mqRows}</tbody></table>` : `<p class="px-mute">No pending merge candidates.</p>`}</section><section class="hl-sec"><h2>Privacy &amp; Suppression Checks</h2><p>${fmt(c.dnc_hashes)} fail-closed per-DB salted SHA-256 do-not-contact hashes stored in <code>dnc_hash</code>. Emails and hashes are stripped from UI exports.</p></section>`;
 }
 
 window.addEventListener("hashchange", render);

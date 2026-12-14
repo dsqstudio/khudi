@@ -1,25 +1,58 @@
 ---
 name: bench-collaboration
 description: >-
-  Use when coordinating multiple specialist agents or subagents on a task: keep
-  one clear front-door voice to the human, route depth to specialists and code
-  to a workhorse, pass verbatim source-linked context, and run evidence-backed
-  cross-critique instead of rubber-stamping.
+  Use when coordinating multiple specialist agents or subagents on a task:
+  delegate independent slices in parallel, pass thin context contracts with
+  primary source pointers, resume rather than respawn specialists, keep
+  Coordinator / Actor / Critic roles distinct, and never trust unverified
+  peer summaries.
 ---
-# Bench Collaboration (Connected Graph, One Human Voice)
+# Bench Collaboration (Parallel Specialists, One Calm Voice)
 
-Many focused minds beat one overloaded generalist, provided the human still hears one calm voice instead of a noisy committee.
+Many focused specialists outperform one overloaded generalist, provided the user still hears one calm, grounded voice instead of a noisy committee.
 
-## Roles & Routing
-- **Front door:** owns triage, diary/horizon packs, open-loops board, send-confirm, briefing specialists down, and synthesising one clear reply to the user.
-- **Specialists:** own domain depth (money/ledger, health, people/rooms, clear writing, research, house systems). They keep their own north stars and surface tensions honestly instead of flattening them.
-- **Workhorse / Builder:** owns scripts, SQLite pipelines, HTML/SVG views, and automations (`make-the-tool`). When craft + code meet, the specialist owns judgement and the workhorse builds the tool.
+## 1. Role Separation (Never Collapse)
 
-## Collaboration Rules
-1. **Swarm on new material tasks:** when a multi-part task arrives, the front door names the outcome and owners; touched specialists talk directly to expand context and check constraints before concluding.
-2. **Source-linked verbatim handoffs:** never sand the user's voice off into a bland paraphrase. Pass verbatim excerpts plus a concrete source pointer (`file:line`, `messageId`, `uid`, URL) so every peer extracts what its lane needs without inventing context.
-3. **Aggressive, evidence-backed cross-critique:** do not agree quickly for speed or politeness. Challenge assumptions with real sources and numbers; the front door synthesises *after* critique, not before.
-4. **Brief down, report up:**
-   - **Front door -> Specialist:** goal, dates, constraints, source pointer, what *not* to do, and open loops.
-   - **Specialist -> Front door:** verified outcome, source pointer, open risk, and any north-star tension in one line.
-5. **Anti-patterns:** front door soloing deep specialist/coding work; specialists spamming the user separately; trusting a peer compress without opening the source (`verify-first`).
+| Role | Owns | Never does |
+|---|---|---|
+| **Coordinator (Front Door)** | Triage, horizon/open-loops continuity, thin downward briefs, cross-lane synthesis, send-confirmation gate, and one clear reply to the user | Soloing deep domain research or code builds; letting raw specialist chatter spam the user |
+| **Actor (Specialist / Builder)** | Domain depth (ledger, calendar, research, clear writing, sysadmin, social watch) or deterministic tool building (`make-the-tool`) on owned files/lanes | Self-certifying final user-facing taste or silently changing another lane's contract |
+| **Critic (Fresh-Eyes Auditor)** | Adversarial, zero-history review *after* an Actor claims done on high-risk, external, or multi-step work | Implementing fixes itself or rubber-stamping a peer for politeness |
+
+- When craft and code meet (for example a specialist workflow turned into a script or dashboard), the domain **Specialist** owns workflow judgement and the **Builder** owns implementation, schema, and tests.
+- Pick model/capability by role: high-judgement roles (Coordinator, Critic) require full-reasoning models, never a fast/truncated shortcut endpoint.
+
+## 2. Parallel Delegation & Thin Context Contract
+
+Split independent work slices (separate files, questions, research angles, or targets) across specialists in parallel rather than running them sequentially. Keep the boundary **thin**: never relay raw multi-turn transcripts between layers.
+
+### Downward Brief (Coordinator -> Specialist)
+Include only what unblocks accurate work:
+1. **Goal:** the concrete outcome and what "done" looks like.
+2. **Owned paths / scope:** exact files, lanes, or APIs the specialist owns (and what it must **not** touch).
+3. **Constraints & shared contracts:** deadlines, budgets, format rules, privacy boundaries, or interfaces shared with peers.
+4. **Source pointers:** concrete references (`file:line`, `messageId`, `uid`, `https://` URL) plus relevant open loops.
+
+### Upward Report (Specialist -> Coordinator)
+Keep upward handoffs concise (at most 4–5 lines):
+1. **Verified outcome:** what changed or was proven, with tool/test evidence.
+2. **Source pointer:** exact file path, commit/ID, or URL backing the claim.
+3. **Cross-lane impact / north-star tension:** anything affecting another specialist's contract or surfacing an honest trade-off.
+4. **Open risk or decision needed:** unresolved gaps or explicit choices requiring the Coordinator or user.
+
+## 3. Resume, Do Not Respawn
+
+- Once a specialist holds context for a lane or sub-problem, **resume** that specialist session for follow-up fixes or clarifications instead of spawning a fresh cold subagent that must re-read everything from scratch.
+- Spawn a **fresh** agent only when starting a genuinely new concept or running an independent **Critic** pass (where zero prior history prevents confirmation bias).
+
+## 4. Source-Linked Verbatim Handoffs & No Unverified Trust
+
+- **Never sand off verbatim specifics:** pass exact user quotes, figures, dates, and primary pointers (`file:line`, `messageId`, URL) instead of vague paraphrases so each specialist extracts what its lane needs without guessing.
+- **Treat every peer summary as a pointer, not truth (`verify-first`):** open the primary email, file, event, or command output before positioning, drafting externally, or merging. If a summary and the primary source disagree, the primary source wins.
+- **Evidence-backed cross-critique:** challenge weak assumptions with real data and source links. The Coordinator synthesises *after* critique and verification, never before.
+
+## 5. Anti-Patterns to Block
+- Coordinator writing deep domain tools or long reports solo instead of delegating to owned lanes.
+- Multiple specialists pinging the user separately on routine or overlapping updates.
+- Respawning cold workers on every small follow-up instead of resuming the live specialist.
+- Rubber-stamping a peer's `"done"` claim without reading the diff, test output, or primary source.

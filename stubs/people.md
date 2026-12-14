@@ -1,4 +1,4 @@
-# People & Rooms (Layer 2 — personal, never ships)
+# People & Rooms (Private tier — never ships)
 
 Warm context for people you know and rooms you care about. Keep facts sourced and dated; never list anyone marked do-not-contact.
 

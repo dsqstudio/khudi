@@ -17,6 +17,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
+from khudilib.harnesses import collect_skill_folders  # noqa: E402
+from khudilib.layers import LayerError, _load_manifest, add_layer, parse_pack_toml  # noqa: E402
 from khudilib.mcp import handle_request  # noqa: E402
 from khudilib.server import KhudiUIHandler  # noqa: E402
 
@@ -102,7 +104,8 @@ class TestLayersAndMCPv06(unittest.TestCase):
                 text=True,
                 timeout=20,
             )
-            self.assertIn("Skills: 16 active", r_doc.stdout)
+            base_count = len(collect_skill_folders(["agent", "packs"]))
+            self.assertIn(f"Skills: {base_count + 1} active", r_doc.stdout)
             self.assertIn("missing bin 'khudi-nonexistent-test-bin-xyz'", r_doc.stdout)
 
             # Verify live Hub UI exposes /api/hub.json card + /layers/sample-layer/ + blocks path traversal
@@ -277,6 +280,50 @@ class TestLayersAndMCPv06(unittest.TestCase):
                     os.environ.pop("KHUDI_STATE", None)
                 else:
                     os.environ["KHUDI_STATE"] = prev_state
+
+    def test_layers_hardening_errors_and_backup_non_git_dir(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="khudi-layh-") as tmp:
+            t = Path(tmp)
+            khome = t / ".khudi"
+            khome.mkdir()
+            prev_kh = os.environ.get("KHUDI_HOME")
+            os.environ["KHUDI_HOME"] = str(khome)
+            try:
+                # Corrupt layers.json raises LayerError rather than silently returning []
+                (khome / "layers.json").write_text("{corrupt json", encoding="utf-8")
+                with self.assertRaises(LayerError):
+                    _load_manifest()
+                (khome / "layers.json").unlink()
+
+                # Corrupt pack.toml raises LayerError rather than silently returning defaults
+                bad_layer = t / "bad-layer"
+                bad_layer.mkdir()
+                (bad_layer / "pack.toml").write_text("not = [unterminated", encoding="utf-8")
+                with self.assertRaises(LayerError):
+                    parse_pack_toml(bad_layer)
+
+                # Non-git directory at layers_root() / slug is backed up to .bak-<ts> on add_layer
+                seed_repo = _make_sample_layer(t)
+                subprocess.run(["git", "init", "-b", "main", str(seed_repo)], check=True, capture_output=True)
+                subprocess.run(["git", "-C", str(seed_repo), "config", "user.email", "test@example.com"], check=True)
+                subprocess.run(["git", "-C", str(seed_repo), "config", "user.name", "Tester"], check=True)
+                subprocess.run(["git", "-C", str(seed_repo), "add", "."], check=True)
+                subprocess.run(["git", "-C", str(seed_repo), "commit", "-m", "init"], check=True, capture_output=True)
+
+                existing_dest = khome / "layers" / "sample-layer"
+                existing_dest.mkdir(parents=True)
+                (existing_dest / "user-keep.txt").write_text("do not delete me\n", encoding="utf-8")
+
+                add_layer(f"file://{seed_repo}")
+                backups = list((khome / "layers").glob("sample-layer.bak-*"))
+                self.assertEqual(len(backups), 1)
+                self.assertEqual((backups[0] / "user-keep.txt").read_text(encoding="utf-8"), "do not delete me\n")
+                self.assertTrue((existing_dest / ".git").is_dir())
+            finally:
+                if prev_kh is None:
+                    os.environ.pop("KHUDI_HOME", None)
+                else:
+                    os.environ["KHUDI_HOME"] = prev_kh
 
 
 if __name__ == "__main__":

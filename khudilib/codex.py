@@ -10,7 +10,9 @@ import hashlib
 import heapq
 import html.parser
 import json
+import os
 import re
+import secrets
 import sqlite3
 import urllib.error
 import urllib.parse
@@ -25,6 +27,11 @@ SCHEMA_PATH = data_root() / "packs" / "codex" / "schema.sql"
 CONFIDENCE_MULT = {"confirmed": 1.0, "inferred": 1.3, "candidate": 1.6}
 VALID_STAGES = {"catalogued", "warm", "met", "active", "paused", "outcome"}
 DIRECT_STAGES = {"catalogued", "warm", "paused"}
+VALID_DOOR_STATUSES = {"spotted", "invited", "tentative", "booked", "passed", "declined", "done"}
+OPEN_OPTION_DOOR_STATUSES = {"invited", "tentative", "booked"}
+VALID_PROOF_KINDS = {"link", "screenshot", "citation", "artifact"}
+WARM_INTERPERSONAL_EDGES = {"knows", "intro_path", "colleague", "mutual"}
+EXPOSURE_ONLY_EDGES = {"attended", "hosted_by", "spoke_at", "engaged", "role_at"}
 BLOCKED_ENRICH_HOSTS = ("linkedin.com", "facebook.com", "instagram.com", "x.com", "twitter.com")
 POLITE_UA = "KhudiCodex/0.3 (+https://github.com/dsqstudio/khudi)"
 
@@ -53,6 +60,61 @@ def _require_source(source: str) -> str:
     return s
 
 
+def _ensure_schema_migrations(conn: sqlite3.Connection) -> None:
+    """Idempotently bring older codex.sqlite databases up to the current schema."""
+    conn.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS codex_meta (
+            key   TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS proof (
+            id           INTEGER PRIMARY KEY AUTOINCREMENT,
+            entity_id    TEXT REFERENCES entity(id) ON DELETE CASCADE,
+            title        TEXT NOT NULL,
+            proof_kind   TEXT NOT NULL DEFAULT 'link' CHECK (proof_kind IN ('link', 'screenshot', 'citation', 'artifact')),
+            evidence_ref TEXT NOT NULL,
+            verified     INTEGER NOT NULL DEFAULT 0 CHECK (verified IN (0, 1)),
+            verified_by  TEXT,
+            source_url   TEXT NOT NULL,
+            notes        TEXT,
+            created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+        CREATE INDEX IF NOT EXISTS ix_proof_entity ON proof(entity_id, verified DESC);
+        """
+    )
+    pcols = {r[1] for r in conn.execute("PRAGMA table_info(person)").fetchall()}
+    if "warmth_source" not in pcols:
+        conn.execute("ALTER TABLE person ADD COLUMN warmth_source TEXT")
+    rcols = {r[1] for r in conn.execute("PRAGMA table_info(event_room)").fetchall()}
+    if "door_status" not in rcols:
+        conn.execute("ALTER TABLE event_room ADD COLUMN door_status TEXT NOT NULL DEFAULT 'spotted'")
+    if "source_url" not in rcols:
+        conn.execute("ALTER TABLE event_room ADD COLUMN source_url TEXT")
+    tcols = {r[1] for r in conn.execute("PRAGMA table_info(touch)").fetchall()}
+    if "direction" not in tcols:
+        conn.execute("ALTER TABLE touch ADD COLUMN direction TEXT NOT NULL DEFAULT 'two_way'")
+
+
+def _get_or_create_dnc_salt(conn: sqlite3.Connection) -> str:
+    """Return the per-DB random DNC salt from codex_meta, generating one if absent."""
+    row = conn.execute("SELECT value FROM codex_meta WHERE key = 'dnc_salt'").fetchone()
+    if row and str(row["value"]).strip():
+        return str(row["value"]).strip()
+    salt = secrets.token_hex(32)
+    conn.execute("INSERT OR IGNORE INTO codex_meta (key, value) VALUES ('dnc_salt', ?)", (salt,))
+    row2 = conn.execute("SELECT value FROM codex_meta WHERE key = 'dnc_salt'").fetchone()
+    return str(row2["value"]).strip() if row2 else salt
+
+
+def _read_dnc_salt(conn: sqlite3.Connection) -> str | None:
+    try:
+        row = conn.execute("SELECT value FROM codex_meta WHERE key = 'dnc_salt'").fetchone()
+        return str(row["value"]).strip() if row and str(row["value"]).strip() else None
+    except sqlite3.OperationalError:
+        return None
+
+
 @contextlib.contextmanager
 def _write_conn(brain_dir: Path) -> Iterator[sqlite3.Connection]:
     """Acquire exclusive flock and yield an initialised WAL SQLite connection."""
@@ -69,6 +131,7 @@ def _write_conn(brain_dir: Path) -> Iterator[sqlite3.Connection]:
         conn.execute("PRAGMA journal_mode = WAL")
         conn.execute("PRAGMA busy_timeout = 15000")
         conn.execute("PRAGMA synchronous = NORMAL")
+        _ensure_schema_migrations(conn)
         try:
             yield conn
             conn.commit()
@@ -99,8 +162,11 @@ def init_codex(brain_dir: Path) -> Path:
     with lock_path.open("a+", encoding="utf-8") as lockf:
         fcntl.flock(lockf.fileno(), fcntl.LOCK_EX)
         conn = sqlite3.connect(str(db), timeout=15.0)
+        conn.row_factory = sqlite3.Row
         try:
             conn.executescript(schema_sql)
+            _ensure_schema_migrations(conn)
+            _get_or_create_dnc_salt(conn)
             conn.commit()
         finally:
             conn.close()
@@ -108,7 +174,10 @@ def init_codex(brain_dir: Path) -> Path:
     return db
 
 
-def dnc_hash_key(kind: str, value: str) -> str:
+def dnc_hash_key(kind: str, value: str, *, salt: str) -> str:
+    """Compute per-DB salted SHA-256 suppression key (never uses a fixed prefix)."""
+    if not salt:
+        raise CodexError("per-DB dnc_salt is required")
     k = kind.strip().lower()
     raw = value.strip()
     if k == "name":
@@ -117,15 +186,16 @@ def dnc_hash_key(kind: str, value: str) -> str:
         norm = raw.rstrip("/").lower()
     else:
         norm = raw.lower()
-    return hashlib.sha256(f"codex-dnc:{k}:{norm}".encode("utf-8")).hexdigest()
+    return hashlib.sha256(f"{salt}:{k}:{norm}".encode("utf-8")).hexdigest()
 
 
 def dnc_add(brain_dir: Path, *, kind: str, value: str, reason: str = "request") -> str:
-    """Record a fail-closed hashed suppression token in dnc_hash."""
+    """Record a fail-closed per-DB salted hashed suppression token in dnc_hash."""
     if not value.strip():
         raise CodexError("dnc value must not be empty")
-    h = dnc_hash_key(kind, value)
     with _write_conn(brain_dir) as conn:
+        salt = _get_or_create_dnc_salt(conn)
+        h = dnc_hash_key(kind, value, salt=salt)
         conn.execute(
             "INSERT OR IGNORE INTO dnc_hash (key_sha256, reason_code) VALUES (?, ?)",
             (h, reason),
@@ -134,20 +204,23 @@ def dnc_add(brain_dir: Path, *, kind: str, value: str, reason: str = "request") 
 
 
 def dnc_check(brain_dir: Path, *, name: str = "", email: str = "", profile_url: str = "") -> bool:
-    """Return True if any non-empty identifier matches dnc_hash."""
-    checks: list[str] = []
-    if name.strip():
-        checks.append(dnc_hash_key("name", name))
-    if email.strip():
-        checks.append(dnc_hash_key("email", email))
-    if profile_url.strip():
-        checks.append(dnc_hash_key("profile_url", profile_url))
-    if not checks:
+    """Return True if any non-empty identifier matches dnc_hash under this DB's salt."""
+    if not (name.strip() or email.strip() or profile_url.strip()):
         return False
     conn = _read_conn(brain_dir)
     if conn is None:
         return False
     try:
+        salt = _read_dnc_salt(conn)
+        if not salt:
+            return False
+        checks: list[str] = []
+        if name.strip():
+            checks.append(dnc_hash_key("name", name, salt=salt))
+        if email.strip():
+            checks.append(dnc_hash_key("email", email, salt=salt))
+        if profile_url.strip():
+            checks.append(dnc_hash_key("profile_url", profile_url, salt=salt))
         placeholders = ",".join("?" for _ in checks)
         row = conn.execute(
             f"SELECT 1 FROM dnc_hash WHERE key_sha256 IN ({placeholders}) LIMIT 1",
@@ -271,8 +344,9 @@ def add_person(
     title: str = "",
     tier: str = "",
     warmth: int = 0,
+    warmth_evidence: str = "",
     approachability: str | None = None,
-    verify_status: str = "UNVERIFIED",
+    verify_status: str | None = None,
     profile_url: str = "",
     email: str = "",
     notes: str = "",
@@ -282,38 +356,53 @@ def add_person(
     clean_name = name.strip()
     if not clean_name:
         raise CodexError("person name is required")
-    if verify_status not in {"VERIFIED", "UNVERIFIED", "STALE"}:
+    if verify_status is not None and verify_status not in {"VERIFIED", "UNVERIFIED", "STALE"}:
         raise CodexError(f"invalid verify_status: {verify_status}")
     if approachability is not None and approachability not in {"high", "med", "low"}:
         raise CodexError(f"invalid approachability: {approachability}")
+    if warmth < 0 or warmth > 3:
+        raise CodexError(f"invalid warmth {warmth}; expected 0..3")
     if dnc_check(brain_dir, name=clean_name, email=email, profile_url=profile_url):
         raise CodexError(f"refused: '{clean_name}' matches dnc_hash suppression registry")
 
+    w_src = (warmth_evidence.strip() or src) if warmth >= 2 else ""
     slug = _slugify(clean_name)
     key = profile_url.strip() or clean_name
     pid = _stable_id("p_", key)
 
     with _write_conn(brain_dir) as conn:
         existing = conn.execute(
-            "SELECT id FROM person WHERE id = ? OR (profile_url IS NOT NULL AND profile_url = ?) OR lower(name) = lower(?)",
+            "SELECT id, verify_status FROM person "
+            "WHERE (id = ? OR (profile_url IS NOT NULL AND profile_url = ?) OR lower(name) = lower(?)) "
+            "AND merged_into IS NULL",
             (pid, profile_url.strip() or "__none__", clean_name),
         ).fetchone()
         if existing:
             pid = existing["id"]
+            cur_verify = existing["verify_status"] or "UNVERIFIED"
+            if verify_status is None:
+                eff_verify = cur_verify
+            elif cur_verify == "VERIFIED" and verify_status == "UNVERIFIED":
+                # Non-clobbering: re-adding an existing VERIFIED person never resets to UNVERIFIED
+                eff_verify = "VERIFIED"
+            else:
+                eff_verify = verify_status
             conn.execute(
                 "UPDATE person SET headline = COALESCE(NULLIF(?, ''), headline), "
                 "location = COALESCE(NULLIF(?, ''), location), tier = COALESCE(NULLIF(?, ''), tier), "
-                "warmth = MAX(warmth, ?), approachability = COALESCE(?, approachability), "
+                "warmth = MAX(warmth, ?), warmth_source = COALESCE(NULLIF(?, ''), warmth_source), "
+                "approachability = COALESCE(?, approachability), "
                 "verify_status = ?, profile_url = COALESCE(NULLIF(?, ''), profile_url), "
                 "email = COALESCE(NULLIF(?, ''), email), notes = COALESCE(NULLIF(?, ''), notes), "
                 "source_url = ?, deleted_at = NULL, updated_at = datetime('now') WHERE id = ?",
-                (headline, location, tier, warmth, approachability, verify_status, profile_url, email, notes, src, pid),
+                (headline, location, tier, warmth, w_src, approachability, eff_verify, profile_url, email, notes, src, pid),
             )
             op = "update"
         else:
+            eff_verify = verify_status or "UNVERIFIED"
             conn.execute(
-                "INSERT INTO person (id, name, slug, profile_url, headline, location, tier, approachability, verify_status, warmth, email, notes, source_url) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO person (id, name, slug, profile_url, headline, location, tier, approachability, verify_status, warmth, warmth_source, email, notes, source_url) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     pid,
                     clean_name,
@@ -323,8 +412,9 @@ def add_person(
                     location or None,
                     tier or None,
                     approachability,
-                    verify_status,
+                    eff_verify,
                     warmth,
+                    w_src or None,
                     email or None,
                     notes or None,
                     src,
@@ -333,6 +423,8 @@ def add_person(
             op = "insert"
 
         _log_fact(conn, pid, "person", clean_name, src)
+        if warmth >= 2:
+            _log_fact(conn, pid, "warmth", f"{warmth}/3", w_src)
         if org.strip():
             oid = _stable_id("o_", org.strip())
             org_row = conn.execute("SELECT id FROM org WHERE id = ? OR lower(name) = lower(?)", (oid, org.strip())).fetchone()
@@ -360,25 +452,56 @@ def add_room(
     source: str,
     starts_at: str = "",
     location: str = "",
-    room_kind: str = "professional",
+    room_kind: str | None = None,
+    door_status: str | None = None,
     url: str = "",
     notes: str = "",
     actor: str = "cli",
 ) -> str:
     src = _require_source(source)
-    if room_kind not in {"professional", "culture", "social", "academic"}:
+    if room_kind is not None and room_kind not in {"professional", "culture", "social", "academic"}:
         raise CodexError(f"invalid room_kind: {room_kind}")
+    if door_status is not None and door_status not in VALID_DOOR_STATUSES:
+        raise CodexError(f"invalid door_status: {door_status}")
     clean_name = name.strip()
     if not clean_name:
         raise CodexError("room name is required")
     rid = _stable_id("r_", f"{clean_name}|{starts_at.strip()}")
     with _write_conn(brain_dir) as conn:
-        conn.execute(
-            "INSERT OR REPLACE INTO event_room (id, name, starts_at, location, room_kind, url, notes) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (rid, clean_name, starts_at or None, location or None, room_kind, url or None, notes or None),
-        )
+        existing = conn.execute("SELECT id FROM event_room WHERE id = ?", (rid,)).fetchone()
+        if existing:
+            conn.execute(
+                "UPDATE event_room SET "
+                "starts_at = COALESCE(NULLIF(?, ''), starts_at), "
+                "location = COALESCE(NULLIF(?, ''), location), "
+                "room_kind = COALESCE(?, room_kind), "
+                "door_status = COALESCE(?, door_status), "
+                "url = COALESCE(NULLIF(?, ''), url), "
+                "notes = COALESCE(NULLIF(?, ''), notes), "
+                "source_url = COALESCE(NULLIF(?, ''), source_url) "
+                "WHERE id = ?",
+                (starts_at, location, room_kind, door_status, url, notes, src, rid),
+            )
+            op = "update"
+        else:
+            conn.execute(
+                "INSERT INTO event_room (id, name, starts_at, location, room_kind, door_status, url, notes, source_url) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    rid,
+                    clean_name,
+                    starts_at or None,
+                    location or None,
+                    room_kind or "professional",
+                    door_status or "spotted",
+                    url or None,
+                    notes or None,
+                    src,
+                ),
+            )
+            op = "insert"
         _log_fact(conn, rid, "event_room", clean_name, src)
-        _log_history(conn, "event_room", rid, "upsert", None, {"name": clean_name, "starts_at": starts_at}, actor)
+        _log_history(conn, "event_room", rid, op, None, {"name": clean_name, "starts_at": starts_at}, actor)
     return rid
 
 
@@ -419,24 +542,102 @@ def log_touch(
     channel: str,
     summary: str,
     source: str,
+    direction: str = "two_way",
     touched_at: str | None = None,
     next_step: str = "",
     actor: str = "cli",
 ) -> int:
     src_ref = _require_source(source)
+    if direction not in {"one_way", "two_way"}:
+        raise CodexError(f"invalid touch direction '{direction}'; expected one_way or two_way")
     when = touched_at or datetime.date.today().isoformat()
     with _write_conn(brain_dir) as conn:
         pid, kind, _ = _resolve_entity_in_conn(conn, person, kind="person")
         if pid == "e_self" or kind != "person":
             raise CodexError("touch target must be a person")
         cur = conn.execute(
-            "INSERT INTO touch (person_id, touched_at, channel, summary, next_step, source_ref) VALUES (?, ?, ?, ?, ?, ?)",
-            (pid, when, channel.strip(), summary.strip(), next_step or None, src_ref),
+            "INSERT INTO touch (person_id, touched_at, channel, direction, summary, next_step, source_ref) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (pid, when, channel.strip(), direction, summary.strip(), next_step or None, src_ref),
         )
-        conn.execute("UPDATE person SET warmth = MAX(warmth, 1), updated_at = datetime('now') WHERE id = ?", (pid,))
-        _log_fact(conn, pid, "touch", f"{channel}: {summary.strip()}", src_ref)
-        _log_history(conn, "touch", str(cur.lastrowid), "insert", None, {"person_id": pid, "channel": channel}, actor)
+        if direction == "two_way":
+            conn.execute(
+                "UPDATE person SET warmth = MAX(warmth, 1), warmth_source = COALESCE(NULLIF(warmth_source, ''), ?), "
+                "updated_at = datetime('now') WHERE id = ?",
+                (src_ref, pid),
+            )
+        else:
+            conn.execute(
+                "INSERT OR IGNORE INTO edge (src_id, dst_id, edge_type, degree, confidence, source_url) "
+                "VALUES ('e_self', ?, 'engaged', 1, 'confirmed', ?)",
+                (pid, src_ref),
+            )
+        _log_fact(conn, pid, "touch", f"{direction} {channel}: {summary.strip()}", src_ref)
+        _log_history(conn, "touch", str(cur.lastrowid), "insert", None, {"person_id": pid, "channel": channel, "direction": direction}, actor)
         return int(cur.lastrowid)
+
+
+def add_proof(
+    brain_dir: Path,
+    *,
+    title: str,
+    evidence_ref: str,
+    source: str,
+    proof_kind: str = "link",
+    entity: str = "",
+    verified: bool = False,
+    verified_by: str = "",
+    notes: str = "",
+    actor: str = "cli",
+) -> int:
+    """Record a Proof artifact (link, screenshot, citation, or artifact) for the Proof stage gate."""
+    src = _require_source(source)
+    clean_title = title.strip()
+    clean_ref = evidence_ref.strip()
+    if not clean_title:
+        raise CodexError("proof title is required")
+    if not clean_ref:
+        raise CodexError("proof evidence_ref (link, screenshot path, or citation) is required")
+    if proof_kind not in VALID_PROOF_KINDS:
+        raise CodexError(f"invalid proof_kind '{proof_kind}'; expected one of {sorted(VALID_PROOF_KINDS)}")
+    with _write_conn(brain_dir) as conn:
+        eid: str | None = None
+        if entity.strip():
+            eid, _, _ = _resolve_entity_in_conn(conn, entity)
+        cur = conn.execute(
+            "INSERT INTO proof (entity_id, title, proof_kind, evidence_ref, verified, verified_by, source_url, notes) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (eid, clean_title, proof_kind, clean_ref, 1 if verified else 0, verified_by.strip() or None, src, notes.strip() or None),
+        )
+        pid = int(cur.lastrowid)
+        if eid:
+            _log_fact(conn, eid, f"proof:{proof_kind}", f"{clean_title} ({clean_ref})", src)
+        _log_history(conn, "proof", str(pid), "insert", None, {"title": clean_title, "verified": bool(verified)}, actor)
+        return pid
+
+
+def verify_proof(
+    brain_dir: Path,
+    proof_id: int,
+    *,
+    source: str,
+    verified_by: str = "user",
+    actor: str = "cli",
+) -> dict:
+    """Verify an existing Proof artifact so it passes the Proof gate."""
+    src = _require_source(source)
+    with _write_conn(brain_dir) as conn:
+        row = conn.execute("SELECT id, title, evidence_ref FROM proof WHERE id = ?", (proof_id,)).fetchone()
+        if not row:
+            raise CodexError(f"proof {proof_id} not found")
+        if not str(row["evidence_ref"] or "").strip():
+            raise CodexError(f"proof {proof_id} has empty evidence_ref; cannot verify")
+        verifier = verified_by.strip() or "user"
+        conn.execute(
+            "UPDATE proof SET verified = 1, verified_by = ?, source_url = ? WHERE id = ?",
+            (verifier, src, proof_id),
+        )
+        _log_history(conn, "proof", str(proof_id), "verify", None, {"verified_by": verifier}, actor)
+        return {"id": proof_id, "title": row["title"], "verified": True, "verified_by": verifier}
 
 
 def set_stage(
@@ -499,39 +700,123 @@ def confirm_stage(brain_dir: Path, hist_id: int, *, source: str, actor: str = "c
 
 
 def forget_person(brain_dir: Path, query: str, *, reason: str = "request", actor: str = "cli") -> dict:
-    """Hard-delete a person + all plaintext facts/edges/touches and record fail-closed DNC hashes."""
+    """Hard-delete a person + merged duplicates + all plaintext facts/edges/touches/history and record salted DNC hashes."""
     with _write_conn(brain_dir) as conn:
         pid, _, pname = _resolve_entity_in_conn(conn, query, kind="person")
         if pid == "e_self":
             raise CodexError("refused: cannot forget e_self")
-        prow = conn.execute("SELECT name, email, profile_url FROM person WHERE id = ?", (pid,)).fetchone()
+
+        # Collect primary person + any merged duplicate rows transitively
+        victim_ids: list[str] = [pid]
+        seen_victims: set[str] = {pid}
+        queue = [pid]
+        while queue:
+            cur_id = queue.pop(0)
+            dups = conn.execute("SELECT id FROM person WHERE merged_into = ?", (cur_id,)).fetchall()
+            for d in dups:
+                did = d["id"]
+                if did not in seen_victims:
+                    seen_victims.add(did)
+                    victim_ids.append(did)
+                    queue.append(did)
+
+        salt = _get_or_create_dnc_salt(conn)
+        ph_marks = ",".join("?" for _ in victim_ids)
+        prows = conn.execute(
+            f"SELECT id, name, email, profile_url FROM person WHERE id IN ({ph_marks})",
+            victim_ids,
+        ).fetchall()
+        arows = conn.execute(
+            f"SELECT alias_key FROM alias WHERE entity_id IN ({ph_marks})",
+            victim_ids,
+        ).fetchall()
+
         hashes: list[str] = []
-        if prow:
+        pii_needles: set[str] = {vid.lower() for vid in victim_ids}
+        for prow in prows:
             for k, v in (("name", prow["name"] or ""), ("email", prow["email"] or ""), ("profile_url", prow["profile_url"] or "")):
-                if v.strip():
-                    h = dnc_hash_key(k, v)
-                    hashes.append(h)
+                clean_v = v.strip()
+                if clean_v:
+                    pii_needles.add(clean_v.lower())
+                    h = dnc_hash_key(k, clean_v, salt=salt)
+                    if h not in hashes:
+                        hashes.append(h)
                     conn.execute("INSERT OR IGNORE INTO dnc_hash (key_sha256, reason_code) VALUES (?, ?)", (h, reason))
+        for arow in arows:
+            ak = (arow["alias_key"] or "").strip()
+            if ak and ak.lower() not in seen_victims:
+                pii_needles.add(ak.lower())
+                h = dnc_hash_key("name", ak, salt=salt)
+                if h not in hashes:
+                    hashes.append(h)
+                conn.execute("INSERT OR IGNORE INTO dnc_hash (key_sha256, reason_code) VALUES (?, ?)", (h, reason))
+
+        touch_ids = {
+            str(r["id"])
+            for r in conn.execute(f"SELECT id FROM touch WHERE person_id IN ({ph_marks})", victim_ids).fetchall()
+        }
+        hist_rows = conn.execute("SELECT id, entity_kind, entity_id, before_json, after_json FROM history").fetchall()
+        hist_del_ids: list[int] = []
+        for hr in hist_rows:
+            eid_val = str(hr["entity_id"] or "")
+            if eid_val in seen_victims:
+                hist_del_ids.append(hr["id"])
+                continue
+            if hr["entity_kind"] == "touch" and eid_val in touch_ids:
+                hist_del_ids.append(hr["id"])
+                continue
+            if hr["entity_kind"] == "edge" and any(
+                eid_val.startswith(f"{vid}->") or eid_val.endswith(f"->{vid}") for vid in seen_victims
+            ):
+                hist_del_ids.append(hr["id"])
+                continue
+            blob = f"{eid_val}\n{hr['before_json'] or ''}\n{hr['after_json'] or ''}".lower()
+            if any(needle in blob for needle in pii_needles):
+                hist_del_ids.append(hr["id"])
 
         conn.execute("PRAGMA secure_delete = ON")
+        if hist_del_ids:
+            conn.execute(
+                f"DELETE FROM history WHERE id IN ({','.join('?' for _ in hist_del_ids)})",
+                hist_del_ids,
+            )
         for sql in (
-            "DELETE FROM touch WHERE person_id = ?",
-            "DELETE FROM role WHERE person_id = ?",
-            "DELETE FROM signal WHERE entity_id = ?",
-            "DELETE FROM fact WHERE entity_id = ?",
-            "DELETE FROM pipeline WHERE entity_id = ?",
-            "DELETE FROM pipeline_history WHERE entity_id = ?",
-            "DELETE FROM merge_queue WHERE left_id = ? OR right_id = ?",
-            "DELETE FROM alias WHERE entity_id = ?",
-            "DELETE FROM edge WHERE src_id = ? OR dst_id = ?",
-            "DELETE FROM person WHERE id = ?",
-            "DELETE FROM entity WHERE id = ?",
+            f"DELETE FROM touch WHERE person_id IN ({ph_marks})",
+            f"DELETE FROM role WHERE person_id IN ({ph_marks})",
+            f"DELETE FROM signal WHERE entity_id IN ({ph_marks})",
+            f"DELETE FROM fact WHERE entity_id IN ({ph_marks})",
+            f"DELETE FROM proof WHERE entity_id IN ({ph_marks})",
+            f"DELETE FROM pipeline WHERE entity_id IN ({ph_marks})",
+            f"DELETE FROM pipeline_history WHERE entity_id IN ({ph_marks})",
+            f"DELETE FROM merge_queue WHERE left_id IN ({ph_marks}) OR right_id IN ({ph_marks})",
+            f"DELETE FROM alias WHERE entity_id IN ({ph_marks})",
+            f"DELETE FROM edge WHERE src_id IN ({ph_marks}) OR dst_id IN ({ph_marks})",
+            f"DELETE FROM person WHERE id IN ({ph_marks})",
+            f"DELETE FROM entity WHERE id IN ({ph_marks})",
         ):
-            params = (pid, pid) if sql.count("?") == 2 else (pid,)
+            params = tuple(victim_ids) * 2 if sql.count(f"({ph_marks})") == 2 else tuple(victim_ids)
             conn.execute(sql, params)
-        tombstone = hashlib.sha256(f"forget:{pid}:{pname}".encode("utf-8")).hexdigest()[:16]
+
+        tombstone = hashlib.sha256(f"{salt}:forget:{pid}:{pname}".encode("utf-8")).hexdigest()[:16]
         _log_history(conn, "person", f"tombstone:{tombstone}", "forget", None, {"reason": reason, "dnc_count": len(hashes)}, actor)
-        return {"forgotten": pname, "tombstone": tombstone, "dnc_hashes": len(hashes)}
+
+    # Flush and truncate WAL so overwritten/deleted PII pages do not linger in -wal
+    with _write_conn(brain_dir) as conn2:
+        conn2.execute("PRAGMA secure_delete = ON")
+        conn2.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+
+    return {"forgotten": pname, "tombstone": tombstone, "dnc_hashes": len(hashes), "purged_ids": len(victim_ids)}
+
+
+def _edge_base_weight(edge_type: str, default_weight: float, degree: int) -> float:
+    deg = max(1, int(degree or 1))
+    if edge_type == "knows":
+        if deg == 1:
+            return 1.0
+        if deg == 2:
+            return 3.0
+        return 1.0 + 2.0 * (deg - 1)
+    return float(default_weight) * deg
 
 
 def _build_adj(conn: sqlite3.Connection) -> tuple[dict[str, str], dict[str, list[dict]]]:
@@ -546,9 +831,12 @@ def _build_adj(conn: sqlite3.Connection) -> tuple[dict[str, str], dict[str, list
         "WHERE e.deleted_at IS NULL AND e.edge_type != 'member_of'"
     ).fetchall()
     for r in rows:
+        if r["edge_type"] == "member_of":
+            continue
         if r["src_id"] not in nodes or r["dst_id"] not in nodes:
             continue
-        cost = float(r["base_w"]) * max(1, int(r["degree"] or 1)) * CONFIDENCE_MULT.get(r["confidence"], 1.3)
+        base_cost = _edge_base_weight(r["edge_type"], float(r["base_w"]), r["degree"])
+        cost = base_cost * CONFIDENCE_MULT.get(r["confidence"], 1.3)
         info = {
             "edge_type": r["edge_type"],
             "confidence": r["confidence"],
@@ -659,6 +947,15 @@ def find_gaps(brain_dir: Path, *, max_depth: int = 4) -> list[dict]:
         conn.close()
 
 
+def _table_cols(conn: sqlite3.Connection, table: str) -> set[str]:
+    return {r[1] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+
+
+def _table_exists(conn: sqlite3.Connection, table: str) -> bool:
+    row = conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (table,)).fetchone()
+    return row is not None
+
+
 def person_brief(brain_dir: Path, query: str) -> dict:
     """Return a source-cited one-page brief for a person."""
     conn = _read_conn(brain_dir)
@@ -668,15 +965,19 @@ def person_brief(brain_dir: Path, query: str) -> dict:
         pid, kind, _ = _resolve_entity_in_conn(conn, query, kind="person")
         if pid == "e_self" or kind != "person":
             raise CodexError(f"not a person card: {query}")
+        pcols = _table_cols(conn, "person")
+        ws_expr = "warmth_source" if "warmth_source" in pcols else "NULL AS warmth_source"
         prow = dict(
             conn.execute(
-                "SELECT id, name, slug, profile_url, headline, location, tier, approachability, verify_status, warmth, notes, source_url "
+                f"SELECT id, name, slug, profile_url, headline, location, tier, approachability, verify_status, warmth, {ws_expr}, notes, source_url "
                 "FROM person WHERE id = ? AND deleted_at IS NULL",
                 (pid,),
             ).fetchone()
         )
         roles = [dict(r) for r in conn.execute("SELECT org_name, title, is_current, source_url FROM role WHERE person_id = ? ORDER BY is_current DESC, id DESC", (pid,)).fetchall()]
-        touches = [dict(r) for r in conn.execute("SELECT touched_at, channel, summary, next_step, source_ref FROM touch WHERE person_id = ? ORDER BY touched_at DESC, id DESC LIMIT 10", (pid,)).fetchall()]
+        tcols = _table_cols(conn, "touch")
+        dir_expr = "direction" if "direction" in tcols else "'two_way' AS direction"
+        touches = [dict(r) for r in conn.execute(f"SELECT touched_at, channel, {dir_expr}, summary, next_step, source_ref FROM touch WHERE person_id = ? ORDER BY touched_at DESC, id DESC LIMIT 10", (pid,)).fetchall()]
         signals = [dict(r) for r in conn.execute("SELECT kind, summary, source_url, observed_at FROM signal WHERE entity_id = ? ORDER BY observed_at DESC LIMIT 10", (pid,)).fetchall()]
         pip_row = conn.execute("SELECT stage, next_step, due_date, updated_at FROM pipeline WHERE entity_id = ?", (pid,)).fetchone()
         nodes, adj = _build_adj(conn)
@@ -693,6 +994,14 @@ def person_brief(brain_dir: Path, query: str) -> dict:
         conn.close()
 
 
+def _classify_path(path: dict) -> str:
+    """Return 'warm' if path has at least one interpersonal warm edge, else 'exposure'."""
+    etypes = {h.get("edge_type") for h in path.get("hops", ())}
+    if etypes & WARM_INTERPERSONAL_EDGES:
+        return "warm"
+    return "exposure"
+
+
 def export_codex_snapshot(brain_dir: Path) -> dict:
     """Read brain/codex.sqlite in read-only mode for the 6-tab Codex Web UI (never exposes emails or DNC)."""
     conn = _read_conn(brain_dir)
@@ -706,27 +1015,42 @@ def export_codex_snapshot(brain_dir: Path) -> dict:
             "touches": [],
             "pipeline": [],
             "pending_stages": [],
+            "merge_queue": [],
             "intros": [],
             "gaps": [],
         }
     try:
         nodes, adj = _build_adj(conn)
-        people_rows = conn.execute(
-            "SELECT p.id, p.name, p.headline, p.location, p.tier, p.approachability, p.warmth, p.verify_status, "
+        pcols = _table_cols(conn, "person")
+        ws_expr = "p.warmth_source" if "warmth_source" in pcols else "NULL AS warmth_source"
+        all_people_rows = conn.execute(
+            f"SELECT p.id, p.name, p.headline, p.location, p.tier, p.approachability, p.warmth, {ws_expr}, p.verify_status, "
             "p.source_url, COALESCE(pl.stage, 'catalogued') AS stage, pl.next_step, pl.due_date "
             "FROM person p LEFT JOIN pipeline pl ON pl.entity_id = p.id "
-            "WHERE p.deleted_at IS NULL ORDER BY p.warmth DESC, p.name ASC LIMIT 250"
+            "WHERE p.deleted_at IS NULL ORDER BY p.warmth DESC, p.name ASC"
         ).fetchall()
+
         people: list[dict] = []
         intros: list[dict] = []
         gaps: list[dict] = []
-        for r in people_rows:
-            item = dict(r)
+        for idx, r in enumerate(all_people_rows):
             paths = _dijkstra_paths(nodes, adj, "e_self", r["id"], max_depth=4, max_paths=2)
-            item["best_path"] = paths[0] if paths else None
-            people.append(item)
+            warm_paths = [p for p in paths if _classify_path(p) == "warm"]
+            if idx < 250:
+                item = dict(r)
+                item["best_path"] = paths[0] if paths else None
+                item["best_warm_path"] = warm_paths[0] if warm_paths else None
+                people.append(item)
             if paths:
-                intros.append({"id": r["id"], "name": r["name"], "headline": r["headline"] or "", "paths": paths})
+                intros.append(
+                    {
+                        "id": r["id"],
+                        "name": r["name"],
+                        "headline": r["headline"] or "",
+                        "paths": paths,
+                        "has_warm_bridge": bool(warm_paths),
+                    }
+                )
             else:
                 gaps.append({"id": r["id"], "name": r["name"], "headline": r["headline"] or "", "warmth": r["warmth"]})
 
@@ -736,17 +1060,22 @@ def export_codex_snapshot(brain_dir: Path) -> dict:
                 "SELECT id, name, sector, website, source_url FROM org WHERE deleted_at IS NULL ORDER BY name ASC LIMIT 200"
             ).fetchall()
         ]
+        rcols = _table_cols(conn, "event_room")
+        ds_expr = "door_status" if "door_status" in rcols else "'spotted' AS door_status"
+        rsrc_expr = "source_url" if "source_url" in rcols else "NULL AS source_url"
         rooms = [
             dict(r)
             for r in conn.execute(
-                "SELECT id, name, starts_at, location, room_kind, url FROM event_room "
+                f"SELECT id, name, starts_at, location, room_kind, {ds_expr}, url, {rsrc_expr} FROM event_room "
                 "ORDER BY COALESCE(starts_at, '') DESC, name ASC LIMIT 150"
             ).fetchall()
         ]
+        tcols = _table_cols(conn, "touch")
+        tdir_expr = "t.direction" if "direction" in tcols else "'two_way' AS direction"
         touches = [
             dict(r)
             for r in conn.execute(
-                "SELECT t.touched_at, p.name AS person_name, t.channel, t.summary, t.next_step, t.source_ref "
+                f"SELECT t.touched_at, p.name AS person_name, t.channel, {tdir_expr}, t.summary, t.next_step, t.source_ref "
                 "FROM touch t JOIN person p ON p.id = t.person_id "
                 "WHERE p.deleted_at IS NULL ORDER BY t.touched_at DESC, t.id DESC LIMIT 150"
             ).fetchall()
@@ -777,19 +1106,42 @@ def export_codex_snapshot(brain_dir: Path) -> dict:
                 "WHERE e.deleted_at IS NULL ORDER BY COALESCE(pl.due_date, '9999-99-99') ASC, e.name ASC LIMIT 200"
             ).fetchall()
         ]
+
+        # Exact SELECT COUNT(*) totals (never lie via LIMIT caps)
+        people_count = conn.execute("SELECT COUNT(*) FROM person WHERE deleted_at IS NULL").fetchone()[0]
+        orgs_count = conn.execute("SELECT COUNT(*) FROM org WHERE deleted_at IS NULL").fetchone()[0]
+        rooms_count = conn.execute("SELECT COUNT(*) FROM event_room").fetchone()[0]
+        touches_count = conn.execute(
+            "SELECT COUNT(*) FROM touch t JOIN person p ON p.id = t.person_id WHERE p.deleted_at IS NULL"
+        ).fetchone()[0]
+        pending_stages_count = conn.execute(
+            "SELECT COUNT(*) FROM pipeline_history ph JOIN entity e ON e.id = ph.entity_id "
+            "WHERE ph.status = 'candidate' AND e.deleted_at IS NULL"
+        ).fetchone()[0]
+        merge_queue_count = conn.execute(
+            "SELECT COUNT(*) FROM merge_queue mq JOIN entity el ON el.id = mq.left_id JOIN entity er ON er.id = mq.right_id "
+            "WHERE mq.status = 'open' AND el.deleted_at IS NULL AND er.deleted_at IS NULL"
+        ).fetchone()[0]
         edge_count = conn.execute("SELECT COUNT(*) FROM edge WHERE deleted_at IS NULL").fetchone()[0]
         dnc_count = conn.execute("SELECT COUNT(*) FROM dnc_hash").fetchone()[0]
+        proof_verified = (
+            conn.execute("SELECT COUNT(*) FROM proof WHERE verified = 1 AND COALESCE(TRIM(evidence_ref), '') != ''").fetchone()[0]
+            if _table_exists(conn, "proof")
+            else 0
+        )
+
         counts = {
-            "people": len(people),
-            "orgs": len(orgs),
-            "rooms": len(rooms),
+            "people": people_count,
+            "orgs": orgs_count,
+            "rooms": rooms_count,
             "edges": edge_count,
-            "touches": len(touches),
+            "touches": touches_count,
             "intros": len(intros),
             "gaps": len(gaps),
-            "pending_stages": len(pending_stages),
-            "merge_queue": len(merge_q),
+            "pending_stages": pending_stages_count,
+            "merge_queue": merge_queue_count,
             "dnc_hashes": dnc_count,
+            "proofs_verified": proof_verified,
         }
         return {
             "present": True,
@@ -801,8 +1153,8 @@ def export_codex_snapshot(brain_dir: Path) -> dict:
             "pipeline": pipeline,
             "pending_stages": pending_stages,
             "merge_queue": merge_q,
-            "intros": intros,
-            "gaps": gaps,
+            "intros": intros[:250],
+            "gaps": gaps[:250],
         }
     finally:
         conn.close()
@@ -810,28 +1162,320 @@ def export_codex_snapshot(brain_dir: Path) -> dict:
 
 def export_social_loop(brain_dir: Path) -> dict:
     """Summarise Warmth -> Proof -> Bridge -> Option -> Win across the local Codex graph."""
-    snap = export_codex_snapshot(brain_dir)
-    if not snap.get("present"):
-        return {"present": False, "stages": {}, "warming": [], "bridges": [], "options": [], "wins": []}
-    people = snap["people"]
-    warming = [p for p in people if int(p.get("warmth") or 0) >= 2]
-    bridges = snap["intros"]
-    options = snap["rooms"]
-    wins = [p for p in snap["pipeline"] if p.get("stage") in {"active", "outcome"}]
+    conn = _read_conn(brain_dir)
+    if conn is None:
+        return {
+            "present": False,
+            "stages": {"warmth": None, "proof": None, "bridge": None, "option": None, "win": None},
+            "stage_reasons": {
+                "warmth": "Codex not initialised yet",
+                "proof": "Codex not initialised yet",
+                "bridge": "Codex not initialised yet",
+                "option": "Codex not initialised yet",
+                "win": "Codex not initialised yet",
+            },
+            "warming": [],
+            "engaged": [],
+            "unverified_warmth": [],
+            "proofs": [],
+            "pending_proofs": [],
+            "bridges": [],
+            "bridge_breakdown": {"intros_made": [], "potential_warm_routes": [], "exposure": []},
+            "options": [],
+            "raw_rooms": [],
+            "wins": [],
+            "active_pipeline": [],
+            "recent_touches": [],
+        }
+    try:
+        pcols = _table_cols(conn, "person")
+        ws_expr = "p.warmth_source" if "warmth_source" in pcols else "NULL AS warmth_source"
+        tcols = _table_cols(conn, "touch")
+        tdir_expr = "direction" if "direction" in tcols else "'two_way' AS direction"
+
+        # 1. Warmth (two-way, sourced) vs Engaged (one-way)
+        two_way_touch_pids = {
+            r["person_id"]
+            for r in conn.execute(
+                f"SELECT DISTINCT person_id FROM touch WHERE COALESCE(TRIM(source_ref), '') != '' "
+                + ("AND direction = 'two_way'" if "direction" in tcols else "")
+            ).fetchall()
+        }
+        warmth_fact_pids = {
+            r["entity_id"]
+            for r in conn.execute(
+                "SELECT DISTINCT entity_id FROM fact WHERE field = 'warmth' AND COALESCE(TRIM(source_url), '') != ''"
+            ).fetchall()
+        }
+
+        people_rows = conn.execute(
+            f"SELECT p.id, p.name, p.headline, p.warmth, {ws_expr}, p.verify_status "
+            "FROM person p WHERE p.deleted_at IS NULL ORDER BY p.warmth DESC, p.name ASC"
+        ).fetchall()
+        warming: list[dict] = []
+        unverified_warmth: list[dict] = []
+        for r in people_rows:
+            item = dict(r)
+            w = int(item.get("warmth") or 0)
+            has_evidence = bool((item.get("warmth_source") or "").strip()) or (item["id"] in two_way_touch_pids) or (item["id"] in warmth_fact_pids)
+            if w >= 2:
+                if has_evidence:
+                    warming.append(item)
+                else:
+                    unverified_warmth.append(
+                        {**item, "reason": "warmth >= 2 lacks sourced two-way evidence (touch or warmth_source)"}
+                    )
+
+        engaged_by_id: dict[str, dict] = {}
+        for r in conn.execute(
+            "SELECT p.id, p.name, p.headline, e.source_url AS source_ref, 'engaged_edge' AS kind "
+            "FROM edge e JOIN person p ON p.id = e.dst_id "
+            "WHERE e.edge_type = 'engaged' AND e.deleted_at IS NULL AND p.deleted_at IS NULL"
+        ).fetchall():
+            engaged_by_id[r["id"]] = dict(r)
+        if "direction" in tcols:
+            for r in conn.execute(
+                "SELECT p.id, p.name, p.headline, t.source_ref, t.channel AS kind "
+                "FROM touch t JOIN person p ON p.id = t.person_id "
+                "WHERE t.direction = 'one_way' AND p.deleted_at IS NULL ORDER BY t.touched_at DESC, t.id DESC"
+            ).fetchall():
+                engaged_by_id.setdefault(r["id"], dict(r))
+        engaged = list(engaged_by_id.values())
+
+        # 2. Proof (verified links/screenshots/citations gate)
+        proofs: list[dict] = []
+        pending_proofs: list[dict] = []
+        if _table_exists(conn, "proof"):
+            for r in conn.execute(
+                "SELECT pr.id, pr.entity_id, e.name AS entity_name, pr.title, pr.proof_kind, pr.evidence_ref, "
+                "pr.verified, pr.verified_by, pr.source_url, pr.created_at "
+                "FROM proof pr LEFT JOIN entity e ON e.id = pr.entity_id "
+                "ORDER BY pr.verified DESC, pr.id DESC"
+            ).fetchall():
+                pitem = dict(r)
+                if pitem["verified"] == 1 and str(pitem["evidence_ref"] or "").strip():
+                    proofs.append(pitem)
+                else:
+                    pending_proofs.append(pitem)
+
+        # 3. Bridge: separate intros_made, potential_warm_routes, and exposure
+        intros_made: list[dict] = []
+        seen_intro_keys: set[tuple[str, str]] = set()
+        for r in conn.execute(
+            "SELECT e.src_id, es.name AS src_name, e.dst_id, ed.name AS dst_name, e.source_url, 'intro_path' AS kind "
+            "FROM edge e JOIN entity es ON es.id = e.src_id JOIN entity ed ON ed.id = e.dst_id "
+            "WHERE e.edge_type = 'intro_path' AND e.deleted_at IS NULL AND es.deleted_at IS NULL AND ed.deleted_at IS NULL"
+        ).fetchall():
+            key = (r["src_id"], r["dst_id"])
+            if key not in seen_intro_keys:
+                seen_intro_keys.add(key)
+                intros_made.append(dict(r))
+        for r in conn.execute(
+            "SELECT 'e_self' AS src_id, 'Self' AS src_name, p.id AS dst_id, p.name AS dst_name, t.source_ref AS source_url, 'intro_touch' AS kind "
+            "FROM touch t JOIN person p ON p.id = t.person_id "
+            "WHERE lower(t.channel) = 'intro' AND COALESCE(TRIM(t.source_ref), '') != '' AND p.deleted_at IS NULL"
+        ).fetchall():
+            key = (r["src_id"], r["dst_id"])
+            if key not in seen_intro_keys:
+                seen_intro_keys.add(key)
+                intros_made.append(dict(r))
+
+        nodes, adj = _build_adj(conn)
+        potential_warm_routes: list[dict] = []
+        exposure: list[dict] = []
+        for r in people_rows:
+            paths = _dijkstra_paths(nodes, adj, "e_self", r["id"], max_depth=4, max_paths=2)
+            if not paths:
+                continue
+            warm_paths = [p for p in paths if _classify_path(p) == "warm"]
+            if warm_paths:
+                uses_shared_org = any(any(h.get("edge_type") == "role_at" for h in p.get("hops", ())) for p in warm_paths)
+                potential_warm_routes.append(
+                    {
+                        "id": r["id"],
+                        "name": r["name"],
+                        "headline": r["headline"] or "",
+                        "paths": warm_paths,
+                        "uses_shared_org": uses_shared_org,
+                    }
+                )
+            else:
+                exposure.append(
+                    {
+                        "id": r["id"],
+                        "name": r["name"],
+                        "headline": r["headline"] or "",
+                        "paths": paths,
+                        "reason": "attended or shared org alone (not a warm Bridge)",
+                    }
+                )
+
+        # 4. Option: qualified doors/opportunities (never raw spotted rooms)
+        rcols = _table_cols(conn, "event_room")
+        ds_expr = "door_status" if "door_status" in rcols else "'spotted' AS door_status"
+        rsrc_expr = "source_url" if "source_url" in rcols else "NULL AS source_url"
+        room_rows = [
+            dict(r)
+            for r in conn.execute(
+                f"SELECT id, name, starts_at, location, room_kind, {ds_expr}, url, {rsrc_expr} FROM event_room "
+                "ORDER BY COALESCE(starts_at, '') DESC, name ASC"
+            ).fetchall()
+        ]
+        options: list[dict] = [r for r in room_rows if r.get("door_status") in OPEN_OPTION_DOOR_STATUSES]
+        raw_rooms: list[dict] = [r for r in room_rows if r.get("door_status") not in OPEN_OPTION_DOOR_STATUSES]
+        for op_row in conn.execute(
+            "SELECT id, name, attrs_json FROM entity WHERE kind = 'opportunity' AND deleted_at IS NULL ORDER BY name ASC"
+        ).fetchall():
+            options.append({"id": op_row["id"], "name": op_row["name"], "starts_at": None, "room_kind": "opportunity", "door_status": "opportunity"})
+
+        # 5. Win: confirmed outcomes ONLY (never active pipeline or unconfirmed outcomes)
+        wins = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT pl.entity_id, e.name, pl.stage, pl.next_step, pl.due_date, ph.source_ref "
+                "FROM pipeline pl JOIN entity e ON e.id = pl.entity_id "
+                "JOIN pipeline_history ph ON ph.entity_id = pl.entity_id "
+                "WHERE e.deleted_at IS NULL AND pl.stage = 'outcome' "
+                "AND ph.stage = 'outcome' AND ph.status = 'confirmed' AND COALESCE(TRIM(ph.source_ref), '') != '' "
+                "GROUP BY pl.entity_id ORDER BY pl.updated_at DESC, e.name ASC"
+            ).fetchall()
+        ]
+        win_ids = {w["entity_id"] for w in wins}
+        active_pipeline = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT pl.entity_id, e.name, pl.stage, pl.next_step, pl.due_date, pl.updated_at "
+                "FROM pipeline pl JOIN entity e ON e.id = pl.entity_id "
+                "WHERE e.deleted_at IS NULL ORDER BY COALESCE(pl.due_date, '9999-99-99') ASC, e.name ASC"
+            ).fetchall()
+            if r["entity_id"] not in win_ids
+        ]
+
+        touches_count = conn.execute(
+            "SELECT COUNT(*) FROM touch t JOIN person p ON p.id = t.person_id WHERE p.deleted_at IS NULL"
+        ).fetchone()[0]
+        recent_touches = [
+            dict(r)
+            for r in conn.execute(
+                f"SELECT t.touched_at, p.name AS person_name, t.channel, {tdir_expr}, t.summary, t.next_step, t.source_ref "
+                "FROM touch t JOIN person p ON p.id = t.person_id "
+                "WHERE p.deleted_at IS NULL ORDER BY t.touched_at DESC, t.id DESC LIMIT 30"
+            ).fetchall()
+        ]
+
+        bridge_total = len(intros_made) + len(potential_warm_routes)
+        stages = {
+            "warmth": len(warming) if warming else None,
+            "touches": touches_count,
+            "proof": len(proofs) if proofs else None,
+            "bridge": bridge_total if bridge_total > 0 else None,
+            "option": len(options) if options else None,
+            "win": len(wins) if wins else None,
+        }
+        stage_reasons = {
+            "warmth": (
+                f"{len(warming)} verified two-way warm contact(s)"
+                if warming
+                else (
+                    f"{len(unverified_warmth)} warmth record(s) lack sourced two-way evidence"
+                    if unverified_warmth
+                    else "No sourced two-way warmth (>=2) recorded yet"
+                )
+            ),
+            "proof": (
+                f"{len(proofs)} verified proof artifact(s)"
+                if proofs
+                else (
+                    f"{len(pending_proofs)} proof candidate(s) awaiting verification"
+                    if pending_proofs
+                    else "No verified proof artifacts (links, screenshots, or citations) recorded yet"
+                )
+            ),
+            "bridge": (
+                f"{len(intros_made)} intro(s) made · {len(potential_warm_routes)} potential warm route(s)"
+                if bridge_total > 0
+                else (
+                    f"{len(exposure)} exposure-only contact(s) — attended or shared org alone is not a warm Bridge"
+                    if exposure
+                    else "No intros made or warm interpersonal routes recorded yet"
+                )
+            ),
+            "option": (
+                f"{len(options)} qualified option(s) (invited/tentative/booked)"
+                if options
+                else (
+                    f"{len(raw_rooms)} raw room(s) spotted — raw rooms are not Options until invited/tentative/booked"
+                    if raw_rooms
+                    else "No qualified options or doors recorded yet"
+                )
+            ),
+            "win": (
+                f"{len(wins)} confirmed outcome(s)"
+                if wins
+                else (
+                    f"{len(active_pipeline)} active/pending pipeline item(s) — active pipeline is not a Win"
+                    if active_pipeline
+                    else "No confirmed outcomes recorded yet"
+                )
+            ),
+        }
+
+        return {
+            "present": True,
+            "stages": stages,
+            "stage_reasons": stage_reasons,
+            "warming": warming[:40],
+            "engaged": engaged[:40],
+            "unverified_warmth": unverified_warmth[:40],
+            "proofs": proofs[:40],
+            "pending_proofs": pending_proofs[:40],
+            "bridges": potential_warm_routes[:40],
+            "bridge_breakdown": {
+                "intros_made": intros_made[:40],
+                "potential_warm_routes": potential_warm_routes[:40],
+                "exposure": exposure[:40],
+            },
+            "options": options[:40],
+            "raw_rooms": raw_rooms[:40],
+            "wins": wins[:40],
+            "active_pipeline": active_pipeline[:40],
+            "recent_touches": recent_touches,
+        }
+    finally:
+        conn.close()
+
+
+def snapshot_codex(brain_dir: Path, *, out_path: Path | None = None) -> dict:
+    """Create a verified atomic SQLite backup snapshot for safe Syncthing syncing."""
+    db = codex_db_path(brain_dir)
+    if not db.is_file():
+        raise CodexError("codex.sqlite not initialised yet")
+    dest = Path(out_path).expanduser() if out_path else (brain_dir / "snapshots" / "codex-latest.sqlite")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_name(dest.name + ".tmp")
+    if tmp.exists():
+        tmp.unlink()
+
+    src_conn = sqlite3.connect(f"file:{db.resolve()}?mode=ro", uri=True, timeout=15.0)
+    dst_conn = sqlite3.connect(str(tmp), timeout=15.0)
+    try:
+        src_conn.backup(dst_conn)
+        qc = dst_conn.execute("PRAGMA quick_check").fetchone()
+        if not qc or str(qc[0]).lower() != "ok":
+            raise CodexError(f"snapshot failed PRAGMA quick_check: {qc[0] if qc else 'no result'}")
+    except Exception:
+        dst_conn.close()
+        if tmp.exists():
+            tmp.unlink()
+        raise
+    finally:
+        src_conn.close()
+    dst_conn.close()
+    os.replace(tmp, dest)
     return {
-        "present": True,
-        "stages": {
-            "warmth": len(warming),
-            "touches": snap["counts"].get("touches", 0),
-            "bridge": len(bridges),
-            "option": len(options),
-            "win": len(wins),
-        },
-        "warming": warming[:40],
-        "bridges": bridges[:40],
-        "options": options[:40],
-        "wins": wins[:40],
-        "recent_touches": snap["touches"][:30],
+        "snapshot": str(dest),
+        "size_bytes": dest.stat().st_size,
+        "quick_check": "ok",
     }
 
 

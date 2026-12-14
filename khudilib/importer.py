@@ -235,7 +235,7 @@ def _render_staging_markdown(
         "# Khudi Import Staging (ready for Seed Dreaming)",
         "",
         f"Imported on {datetime.date.today().isoformat()} from {origin_desc}.",
-        "Run your agent's **Seed Dreaming** pass (`agent/dreaming/SKILL.md`) over this file to promote "
+        "Run your agent's **Seed Dreaming** pass (`agent/dreaming-autonomous/SKILL.md`) over this file to promote "
         "verified decisions, tastes, corrections, and rules into `log.md` via `khudi append`.",
         "Secrets, emails, and card-like numbers were automatically scrubbed during import.",
         "",

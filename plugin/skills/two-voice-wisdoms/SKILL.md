@@ -1,56 +1,64 @@
 ---
 name: two-voice-wisdoms
 description: >-
-  Use before planning or acting in any lane, and whenever the user decides,
-  corrects, locks a rule, or states a taste: read global wisdom plus your task
-  playbook, retrieve past context of any age, and log new calls in two voices
-  (user verbatim + labelled agent read) via khudi append.
+  Use whenever reading, appending, or maintaining WISDOM.md (L0 <=15),
+  playbooks.md (L1 <=20/section), log.md (L2), or index.md: enforce the
+  Two-Voice separation (user verbatim vs labelled agent read), exact meta/by/
+  supersedes/status fields, workspace scope metadata, tag taxonomy, and atomic
+  khudi append writes.
 ---
-# Two-Voice Wisdoms
+# Two-Voice Wisdoms (L0 / L1 / L2 & Index Contract)
 
-Shared memory of how the user decides. The user's brain folder lives in Layer 2 (personal, never ships). Never hardcode a user's personal path inside a skill; resolve it via `khudi` (`~/.khudi/khudi.toml` or `KHUDI_DIR`).
+Shared memory of how the user decides. Personal brain files live in the **Private** tier (`~/.khudi/profiles/<name>/brain/`) and never ship in shared skills or layers. Resolve paths via `khudi` (`KHUDI_HOME`, `KHUDI_DIR`, or `khudi.toml`) — never hardcode a user's home path inside a skill.
 
-## Layers
-- `WISDOM.md` (**L0**): global wisdom, at most 15 principles, always loaded before planning. The cap is a context-budget limit; nothing is ever deleted to meet it. Overflow moves down to `playbooks.md`.
-- `playbooks.md` (**L1**): task-specific wisdom, one `## <task>` section of 20 lines or fewer per task type.
-- `index.md`: tag, task, and cross-lane cluster map to IDs.
-- `log.md` (**L2**): canonical, append-only, unbounded log of individual calls.
-- `dreams.md`: consolidation and creative synthesis changelog.
+## 1. File Architecture & Hard Caps
 
-Every L0, L1, and `index.md` line must cite at least one ID that exists in `log.md`.
+| Tier | File | Cap / Rule |
+|---|---|---|
+| **L0 (Global)** | `WISDOM.md` | **At most 15 principles.** Always loaded. Every item starts `N. ` and cites `(from: YYYY-MM-DD-slug)` plus `Limits:` and `Counterexample:`. Overflow moves down to `playbooks.md` — never deleted. |
+| **L1 (Task)** | `playbooks.md` | **At most 20 non-empty lines per `## <task-slug>` section.** Every `- ` bullet ends `(from: id1, id2)` (and `(overrules: old-id)` if naming a superseded ID). |
+| **Map** | `index.md` | Tag vocabulary, tag families, `## By tag`, `## By task`, `## People`, `## Superseded`, and `## See also` clusters (every `- ` bullet cites real `log.md` IDs; every active `log.md` ID must appear in `index.md`). |
+| **L2 (Canonical)** | `log.md` | **Unbounded, append-only.** Earlier lines are protected by a SHA-256 baseline (`khudi lint`); the **only** permitted edit to an existing line is flipping `status: active` -> `status: superseded`. |
+| **Changelog** | `dreams.md` | One `## YYYY-MM-DD ...` block per Dreaming pass. |
 
-## Precedent, not dogma
-Principles in `WISDOM.md` are precedent, not blind law. Every L0 principle carries:
-- **From:** the `log.md` IDs that support it (at least two entries, or one entry plus the user saying "yes, that's a rule").
-- **Limits:** where the principle stops applying.
-- **Counterexample:** a real case where breaking it was right (or "none recorded yet" — writing counterexamples keeps wisdom honest instead of dogmatic).
+## 2. Canonical `log.md` Entry Schema (Exact Fields)
 
-When you lean on a principle, cite its IDs. When a genuinely better option breaks a principle, bring that option and say why. Hard rules (`meta: rule`) live in their enforcing memo as well as `log.md` and are never broken without the user's explicit word.
-
-## Write (same turn, the agent that heard it)
-Capture an entry whenever the user makes an explicit **decision**, **corrects** you (corrections are the highest-value entries), states a **taste** or general **wisdom**, or **locks** a rule ("always", "never", "from now on"). Skip one-off errands and routine task status. One call per entry.
+Append one entry per call the **same turn** the user decides, corrects you, states a taste/wisdom, or locks a rule (*"always"*, *"never"*, *"from now on"*). Skip one-off errands and routine status.
 
 ```markdown
-### YYYY-MM-DD-slug · Headline            (on an id clash, add -2, -3)
-meta: <decision|taste|rule|wisdom> · task: <global|task-types> · scope: <global|repo/name> · lanes: <lane, all> · tags: <t1, t2> · people: <names|—> · status: active
-by: <agent> · source: <chat turn / mail id / file:line> · supersedes: <id|—>
-via: inbox-<host> merged <time>          (added on merge from a secondary host only)
-> "Exact user quote, typos kept" — User  (or: quote: house text + **Memo text:** … / quote: none on file)
-**Context:** What repo, project, or situation this arose in so another workspace does not adopt it blindly (omit if truly global).
-**Call:** What was decided, in 1–2 clear lines.
-**Why:** The reason the user gave (omit if none).
-**Roads not taken:** Losing options kept alive so context isn't flattened (omit if none).
-**Watch for:** Edge cases or triggers (omit if none).
+### YYYY-MM-DD-slug · Short headline
+meta: <decision|taste|rule|wisdom> · task: <global|task-slugs> · scope: <global|repo/name> · lanes: <lane, all> · tags: <t1, t2> · people: <names|—> · status: <active|superseded>
+by: <agent> · source: <chat turn / mail id / file:line> · supersedes: <id|id (clause only)|—>
+via: inbox-<host> merged <YYYY-MM-DDTHH:MM>
+> "Exact user quote, typos kept" — User
+**Context:** Repo, project, or situation bounds so other workspaces do not adopt blindly (omit if truly global).
+**Call:** What was decided, in 1–2 crisp lines.
+**Why:** Reason the user gave (omit if none).
+**Roads not taken:** Rejected options kept alive so trade-offs stay visible (omit if none).
+**Watch for:** Edge cases, triggers, or failure modes (omit if none).
 **Wisdom:** Generalisable principle if one emerged (omit if none).
+**Became:** Enforcing skill, script, or pre-commit check (omit if none).
 **Read:** *<Agent>'s read — interpretation, not the user's words.* Pattern observed across calls, never a personal judgement.
 ```
 
-### Two-Voice discipline
-- **User's voice:** Quote, Call, Why, Roads not taken, Watch for, and Wisdom come strictly from what the user said or chose. Never invent or tidy up a user quote.
-- **Workspace scope (`scope:` + `**Context:**`):** Set `scope: global` for habits that apply everywhere, or `scope: repo/<name>` (plus a short `**Context:**` line) when a call came from a specific repo or workspace so it never poisons other projects — while still allowing thoughtful cross-pollination when relevant.
-- **Agent's voice:** `**Read:**` is always labelled as interpretation (`*<Agent>'s read — interpretation, not the user's words.*`). Leave out any optional field you have no material for.
-- **Strip before writing:** dollar amounts and balances (unless the amount *is* the decision, marked `meta: … · money: <why>`), card or account digits, API secrets, and any do-not-contact names.
-- **Supersede, never edit:** newer user words win. Append a new entry with `supersedes: <old-id>`, then change *only* the old entry's `status: active` line to `status: superseded`. Never delete or rewrite history (except an explicit deletion request from the user).
-- **Single write path:** always append with `khudi append` (which locks and validates the entry safely). Secondary hosts without direct sync write access append to `inbox-<host>.md` via `khudi append --inbox <host>`.
-- **Built-in memory vs the log:** built-in agent memory holds only a one-line pointer plus the entry ID; `log.md` wins on any conflict.
-- **No spam:** avoid logging more than ~5 routine entries a week per agent unless a real seed/correction wave is underway, and never notify the user just to announce a log write.
+- **ID clashes:** append `-2`, `-3` on same-day slug collisions.
+- **Quote line:** must match one of three exact forms: `> "…" — User` (verbatim, never tidied), `quote: house text` followed by `**Memo text:** …`, or `quote: none on file`.
+- **`via:` line:** added only by the inbox-merge routine when folding `inbox-<host>.md` from a secondary machine.
+
+## 3. Two Voices Never Blended
+
+- **User's voice:** Quote, Context, Call, Why, Roads not taken, Watch for, Wisdom, and Became come strictly from what the user said, chose, or approved. Never invent or polish a user quote.
+- **Agent's voice:** `**Read:**` is strictly labelled (`interpretation, not the user's words.`) and describes system patterns only, never personal character judgements. Omit any optional field with no real material.
+
+## 4. Workspace Scope & Tag Taxonomy
+
+- **`scope:` field:** set `scope: global` for habits that apply everywhere, or `scope: repo/<name>` (plus `**Context:**`) for repo-specific rules so FTS5 hydration boosts them locally and damps them in unrelated repos (`smart-recall`).
+- **Tag taxonomy (`index.md`):** keep tags lowercase kebab-case (`actions`, `clarity`, `cli`, `consensus`, `consent`, `dataviz`, `dreaming`, `email`, `kiss`, `privacy`, `proof`, `recall`, `rules`, `safety`, `sources`, `testing`, `tooling`, `verify`, `voice`). Group related tags into named **Tag families** at the top of `index.md` so searching any member surfaces sibling tags.
+- **Standard task slugs:** `global`, `drafting-comms`, `outreach-intros`, `reporting-briefs`, `research-intel`, `building-tools`, `money-purchases`, `events-rooms`, `home-health`.
+
+## 5. Privacy Strip, Superseding & Single Write Path
+
+- **Strip before writing:** remove money amounts/balances (unless the amount *is* the decision, marked `meta: … · money: <why>`), card/account digits, API secrets, addresses, and any do-not-contact (DNC) names.
+- **Supersede, never rewrite:** write the new entry with `supersedes: <old-id>`, then flip only the old entry's `status: active` -> `status: superseded`. For partial overrides, use `supersedes: <old-id> (<X> clause only)` so `<old-id>` stays active.
+- **Single write path:** always write via `khudi append` (which acquires `flock` and validates all fields), or `khudi append --inbox <host>` on secondary devices. Built-in agent memory holds only a one-line pointer + ID; `log.md` wins on any conflict.
+- **Anti-spam:** avoid logging trivial routine chatter; never interrupt the user just to announce a log write.

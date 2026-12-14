@@ -75,9 +75,38 @@ class TestMarketplaceAndFocus(unittest.TestCase):
         self.assertTrue((REPO_ROOT / "plugin" / agy_m["logo"]).is_file())
         self.assertTrue((REPO_ROOT / "plugin" / "rules" / "AGENTS.md").is_file())
 
-        # Every skill in plugin/skills/<name>/SKILL.md matches agent/ + packs/ byte-for-byte (15 built-in skills)
+        # Every skill in plugin/skills/<name>/SKILL.md matches agent/ + packs/ byte-for-byte (24 built-in skills)
+        expected_24 = {
+            # 12 agent/
+            "bench-collaboration",
+            "clear-writing",
+            "cli-and-tool-testing",
+            "dreaming-autonomous",
+            "hub-dataviz",
+            "make-the-tool",
+            "negative-space-and-retro",
+            "outbox-and-gates",
+            "smart-recall",
+            "two-voice-wisdoms",
+            "verify-first",
+            "wisdom-distillation",
+            # 12 packs/
+            "calendar-and-loops",
+            "codex",
+            "consensus-research",
+            "inbox-triage",
+            "layer-authoring",
+            "migrate-my-skills",
+            "morning-brief",
+            "onboarding",
+            "own-your-tech",
+            "social-capital-loop",
+            "starter-wisdoms",
+            "weekly-maintenance",
+        }
         src_skills = {src.name: src for _, src in collect_skill_folders(["agent", "packs"])}
-        self.assertEqual(len(src_skills), 15)
+        self.assertEqual(set(src_skills.keys()), expected_24)
+        self.assertEqual(len(src_skills), 24)
         bundle_skills = sorted((REPO_ROOT / "plugin" / "skills").glob("*/SKILL.md"))
         self.assertEqual({p.parent.name for p in bundle_skills}, set(src_skills.keys()))
         for bmd in bundle_skills:

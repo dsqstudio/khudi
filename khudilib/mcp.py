@@ -418,7 +418,7 @@ def handle_tool_call(
             f"- initialised: {initialised} (brain: {bdir})",
             f"- skills active: {len(active_skills)} (layers: {len(layers)})",
             f"- onboarding: {onb['stage']} ({'due' if onb['due'] else 'complete'})",
-            f"- dreaming: {'due' if dream['due'] else 'clean'} (last: {dream['last_dream'] or 'none'}, new: {dream['new_entries']})",
+            f"- dreaming: {'due' if dream['due'] else 'clean'} (last: {dream['last_dream'] or 'none'}, new: {dream['new_entries']}, handback: {dream['handed_back']['reason'] if isinstance(dream.get('handed_back'), dict) else 'none'})",
             f"- backup: {bk['detail']}",
             "- web hub: run `khudi ui` -> http://127.0.0.1:8420/",
         ]

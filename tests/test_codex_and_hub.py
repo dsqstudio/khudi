@@ -4,6 +4,7 @@ from __future__ import annotations
 import functools
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -16,7 +17,30 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from khudilib.codex import CodexError, add_org, add_person, dnc_add, enrich_entity, import_people_file, list_merge_queue, log_touch, merge_people, person_brief  # noqa: E402
+from khudilib.codex import (  # noqa: E402
+    CodexError,
+    add_edge,
+    add_org,
+    add_person,
+    add_proof,
+    add_room,
+    confirm_stage,
+    dnc_add,
+    dnc_check,
+    enrich_entity,
+    export_codex_snapshot,
+    export_social_loop,
+    forget_person,
+    import_people_file,
+    list_merge_queue,
+    log_touch,
+    merge_people,
+    person_brief,
+    set_stage,
+    shortest_paths,
+    snapshot_codex,
+    verify_proof,
+)
 from khudilib.server import KhudiUIHandler  # noqa: E402
 
 
@@ -235,6 +259,115 @@ class TestCodexAndHub(unittest.TestCase):
 
             with self.assertRaises(CodexError):
                 enrich_entity(brain, "River Lab", adapter="webfetch", url="https://www.linkedin.com/in/example", fetcher=fake_fetch)
+
+    def test_social_loop_fidelity_dijkstra_non_clobber_and_forget_purge(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="khudi-fid-") as tmp:
+            t = Path(tmp)
+            brain = t / "brain"
+            brain.mkdir()
+
+            # 1. Non-clobbering add_person (VERIFIED stays VERIFIED) & add_room (no NULLing omitted fields)
+            add_person(brain, name="Maya Lin", verify_status="VERIFIED", headline="Systems Lead", source="user-said")
+            add_person(brain, name="Maya Lin", location="Melbourne", source="https://example.org/maya")
+            brief = person_brief(brain, "Maya Lin")
+            self.assertEqual(brief["person"]["verify_status"], "VERIFIED")
+            self.assertEqual(brief["person"]["headline"], "Systems Lead")
+            self.assertEqual(brief["person"]["location"], "Melbourne")
+
+            add_room(brain, name="Builder Dinner", starts_at="2026-11-20", location="Town Hall", url="https://example.org/dinner", notes="Private table", source="user-said")
+            add_room(brain, name="Builder Dinner", starts_at="2026-11-20", source="https://example.org/dinner-2")
+            snap_r = export_codex_snapshot(brain)
+            self.assertEqual(snap_r["rooms"][0]["location"], "Town Hall")
+            self.assertEqual(snap_r["rooms"][0]["url"], "https://example.org/dinner")
+
+            # 2. Dijkstra weights: knows degree-1 = 1.0, degree-2 = 3.0, member_of excluded
+            add_person(brain, name="Alex Depth1", source="user-said")
+            add_person(brain, name="Blair Depth2", source="user-said")
+            add_person(brain, name="Target List Only", source="user-said")
+            add_edge(brain, src="self", dst="Alex Depth1", edge_type="knows", degree=1, source="user-said")
+            add_edge(brain, src="self", dst="Blair Depth2", edge_type="knows", degree=2, source="user-said")
+            add_edge(brain, src="self", dst="Target List Only", edge_type="member_of", degree=1, source="user-said")
+            self.assertEqual(shortest_paths(brain, "Alex Depth1")[0]["cost"], 1.0)
+            self.assertEqual(shortest_paths(brain, "Blair Depth2")[0]["cost"], 3.0)
+            self.assertEqual(shortest_paths(brain, "Target List Only"), [])
+
+            # 3. Social Capital Loop 5-stage fidelity & honesty
+            # One-way engagement does NOT elevate warmth; raw spotted rooms are NOT Options; active pipeline is NOT Win
+            add_person(brain, name="One Way Contact", source="user-said")
+            log_touch(brain, person="One Way Contact", channel="email", direction="one_way", summary="Sent cold note", source="user-said")
+            add_person(brain, name="Room Only Contact", source="user-said")
+            add_edge(brain, src="self", dst="Builder Dinner", edge_type="attended", source="user-said")
+            add_edge(brain, src="Room Only Contact", dst="Builder Dinner", edge_type="attended", source="user-said")
+            set_stage(brain, person="Maya Lin", stage="active", confirm=True, source="user-said")
+
+            soc0 = export_social_loop(brain)
+            self.assertIsNone(soc0["stages"]["warmth"])
+            self.assertIsNone(soc0["stages"]["proof"])
+            self.assertIsNone(soc0["stages"]["option"])
+            self.assertIsNone(soc0["stages"]["win"])
+            self.assertEqual(len(soc0["engaged"]), 1)
+            self.assertEqual(len(soc0["raw_rooms"]), 1)
+            self.assertEqual(len(soc0["active_pipeline"]), 1)
+            exposure_names = {e["name"] for e in soc0["bridge_breakdown"]["exposure"]}
+            warm_route_names = {b["name"] for b in soc0["bridge_breakdown"]["potential_warm_routes"]}
+            self.assertIn("Room Only Contact", exposure_names)
+            self.assertNotIn("Room Only Contact", warm_route_names)
+
+            # Adding verified Proof, qualified Option (invited/booked), confirmed Win, and sourced Warmth populates all 5 stages
+            add_person(brain, name="Maya Lin", warmth=2, warmth_evidence="https://example.org/coffee-notes", source="user-said")
+            pr_id = add_proof(brain, title="Published benchmark", proof_kind="link", evidence_ref="https://example.org/bench", entity="Maya Lin", source="user-said")
+            self.assertIsNone(export_social_loop(brain)["stages"]["proof"])  # unverified proof stays gated
+            verify_proof(brain, pr_id, verified_by="tester", source="user-said")
+            add_room(brain, name="Builder Dinner", starts_at="2026-11-20", door_status="booked", source="user-said")
+            add_edge(brain, src="self", dst="Maya Lin", edge_type="intro_path", source="user-said")
+            st_out = set_stage(brain, person="Maya Lin", stage="outcome", source="user-said")
+            confirm_stage(brain, st_out["hist_id"], source="user-said")
+
+            soc1 = export_social_loop(brain)
+            self.assertEqual(soc1["stages"]["warmth"], 1)
+            self.assertEqual(soc1["stages"]["proof"], 1)
+            self.assertGreaterEqual(soc1["stages"]["bridge"], 1)
+            self.assertEqual(soc1["stages"]["option"], 1)
+            self.assertEqual(soc1["stages"]["win"], 1)
+
+            # 4. forget_person scrubs merged duplicates, history JSON, raw sqlite bytes, and uses per-DB salt
+            add_person(brain, name="Secret Person", email="secret@example.com", profile_url="https://example.org/secret", source="user-said")
+            add_person(brain, name="Secret Alias", email="alias@example.com", profile_url="https://example.org/alias", source="user-said")
+            merge_people(brain, "Secret Person", "Secret Alias", source="user-said")
+            log_touch(brain, person="Secret Person", channel="call", summary="Confidential note", source="user-said")
+            forget_person(brain, "Secret Person", reason="gdpr")
+
+            self.assertTrue(dnc_check(brain, email="secret@example.com"))
+            self.assertTrue(dnc_check(brain, email="alias@example.com"))
+            raw_bytes = (brain / "codex.sqlite").read_bytes()
+            for needle in (b"Secret Person", b"Secret Alias", b"secret@example.com", b"alias@example.com", b"https://example.org/secret"):
+                self.assertNotIn(needle, raw_bytes)
+            conn = sqlite3.connect(brain / "codex.sqlite")
+            salt_row = conn.execute("SELECT value FROM codex_meta WHERE key = 'dnc_salt'").fetchone()
+            self.assertIsNotNone(salt_row)
+            self.assertGreaterEqual(len(salt_row[0]), 32)
+            hist_leaks = conn.execute(
+                "SELECT COUNT(*) FROM history WHERE COALESCE(before_json, '') || COALESCE(after_json, '') LIKE '%Secret%'"
+            ).fetchone()[0]
+            self.assertEqual(hist_leaks, 0)
+            conn.close()
+
+            # 5. Atomic snapshot via CLI + exact COUNT(*) beyond 250 limit
+            for i in range(255):
+                add_person(brain, name=f"Batch Contact {i:03d}", source="https://example.org/batch")
+            snap_big = export_codex_snapshot(brain)
+            self.assertGreaterEqual(snap_big["counts"]["people"], 258)
+
+            env = {**os.environ, "KHUDI_NO_UPDATE_CHECK": "1"}
+            r_snap = self._cli(env, "codex", "snapshot", "--dir", str(brain), "--json")
+            sdata = json.loads(r_snap.stdout)
+            self.assertEqual(sdata["quick_check"], "ok")
+            snap_file = brain / "snapshots" / "codex-latest.sqlite"
+            self.assertTrue(snap_file.is_file())
+            self.assertFalse((brain / "snapshots" / "codex-latest.sqlite.tmp").exists())
+            sconn = sqlite3.connect(snap_file)
+            self.assertEqual(sconn.execute("PRAGMA quick_check").fetchone()[0], "ok")
+            sconn.close()
 
 
 if __name__ == "__main__":

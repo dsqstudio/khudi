@@ -70,10 +70,13 @@ def _export_hub_json(brain_dir: Path, prof_cfg: dict) -> dict:
             "name": "Social Loop",
             "badge": "Warmth → Win",
             "health": "up" if soc.get("present") else "warn",
-            "description": "Platform-agnostic Social Capital Loop tracking endogenous presence vs exogenous warmth, bridges, rooms, and outcomes.",
+            "description": "Platform-agnostic Social Capital Loop tracking Warmth, Proof, Bridge, Option, and Win without false claims.",
             "summary": (
-                f"{soc['stages'].get('warmth', 0)} warming · {soc['stages'].get('bridge', 0)} bridges · "
-                f"{soc['stages'].get('option', 0)} rooms · {soc['stages'].get('win', 0)} wins"
+                f"{soc['stages'].get('warmth') if soc['stages'].get('warmth') is not None else '—'} warmth · "
+                f"{soc['stages'].get('proof') if soc['stages'].get('proof') is not None else '—'} proof · "
+                f"{soc['stages'].get('bridge') if soc['stages'].get('bridge') is not None else '—'} bridges · "
+                f"{soc['stages'].get('option') if soc['stages'].get('option') is not None else '—'} options · "
+                f"{soc['stages'].get('win') if soc['stages'].get('win') is not None else '—'} wins"
                 if soc.get("present")
                 else "Waiting for Codex database (run ./khudi codex init)"
             ),

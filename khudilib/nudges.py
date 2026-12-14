@@ -1,4 +1,4 @@
-"""Pull-based Dreaming, weekly backup, and cached upstream update nudges (zero cron needed)."""
+"""Autonomous Dreaming state/nudges, weekly backup, and cached upstream update nudges."""
 from __future__ import annotations
 
 import datetime
@@ -8,12 +8,113 @@ import re
 import time
 from pathlib import Path
 
-from .config import REPO_ROOT, khudi_home
+from .config import REPO_ROOT, khudi_home, load_config
 from .updater import check_update
 from .wisdoms import entries as parse_entries
 from .wisdoms import meta as parse_meta
 
 DREAM_HEAD_RE = re.compile(r"^## (\d{4}-\d{2}-\d{2})\b", re.M)
+
+
+def dream_state_path(state_path: Path | None = None) -> Path:
+    """Return ~/.khudi/dream-state.json tracking autonomous Dreaming attempts, cutoffs, and handbacks."""
+    return state_path or (khudi_home() / "dream-state.json")
+
+
+def _default_dream_state() -> dict:
+    return {
+        "last_attempt": None,
+        "last_success": None,
+        "last_summary": "",
+        "cutoffs": {},
+        "handed_back": None,
+    }
+
+
+def load_dream_state(state_path: Path | None = None) -> dict:
+    """Load ~/.khudi/dream-state.json (or return clean defaults if absent)."""
+    p = dream_state_path(state_path)
+    if not p.is_file():
+        return _default_dream_state()
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"corrupt dream-state file {p}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise ValueError(f"invalid dream-state schema in {p}")
+    out = _default_dream_state()
+    out["last_attempt"] = data.get("last_attempt")
+    out["last_success"] = data.get("last_success")
+    out["last_summary"] = str(data.get("last_summary") or "")
+    out["cutoffs"] = dict(data.get("cutoffs") or {}) if isinstance(data.get("cutoffs"), dict) else {}
+    out["handed_back"] = data.get("handed_back")
+    return out
+
+
+def save_dream_state(state: dict, state_path: Path | None = None) -> Path:
+    """Atomically persist ~/.khudi/dream-state.json."""
+    p = dream_state_path(state_path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(state, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    os.replace(tmp, p)
+    return p
+
+
+def mark_dream_done(
+    *,
+    cutoff: str | None = None,
+    cutoffs: dict[str, str] | None = None,
+    summary: str = "",
+    state_path: Path | None = None,
+    now_dt: datetime.datetime | None = None,
+) -> dict:
+    """Record a successful autonomous Dreaming pass, advancing cutoffs and clearing handback."""
+    now = now_dt or datetime.datetime.now().astimezone()
+    ts = now.isoformat(timespec="seconds")
+    state = load_dream_state(state_path)
+    state["last_attempt"] = ts
+    state["last_success"] = ts
+    if summary.strip():
+        state["last_summary"] = summary.strip()
+    cur_cutoffs = dict(state.get("cutoffs") or {})
+    if cutoffs:
+        for k, v in cutoffs.items():
+            if str(v).strip():
+                cur_cutoffs[str(k)] = str(v).strip()
+    if cutoff and cutoff.strip():
+        c = cutoff.strip()
+        cur_cutoffs["default"] = c
+        if re.match(r"^\d{4}-\d{2}-\d{2}", c):
+            cur_cutoffs["log"] = c[:10]
+    elif not cur_cutoffs.get("log"):
+        cur_cutoffs["log"] = now.date().isoformat()
+    else:
+        cur_cutoffs["log"] = now.date().isoformat()
+    state["cutoffs"] = cur_cutoffs
+    state["handed_back"] = None
+    save_dream_state(state, state_path)
+    return state
+
+
+def mark_dream_handback(
+    reason: str,
+    *,
+    state_path: Path | None = None,
+    now_dt: datetime.datetime | None = None,
+) -> dict:
+    """Record a failed or blocked Dreaming run WITHOUT advancing cutoffs or last_success."""
+    clean = (reason or "").strip()
+    if not clean:
+        raise ValueError("handback reason is required")
+    now = now_dt or datetime.datetime.now().astimezone()
+    ts = now.isoformat(timespec="seconds")
+    state = load_dream_state(state_path)
+    state["last_attempt"] = ts
+    # Never advance last_success or cutoffs on failed/handed-back runs
+    state["handed_back"] = {"at": ts, "reason": clean}
+    save_dream_state(state, state_path)
+    return state
 
 
 def _format_update_message(res: dict) -> dict:
@@ -44,10 +145,10 @@ def onboarding_status(brain_dir: Path) -> dict:
             "due": True,
             "stage": "uninitialised",
             "message": (
-                "[khudi] First-time setup: no local Khudi brain exists yet — warmly offer the 60-second onboarding "
+                "[khudi] First-time setup: no local Khudi brain exists yet — guide the 60-second onboarding "
                 "(khudi-onboarding / packs/onboarding/SKILL.md): run khudi init, ask permission to scan local histories "
-                "for Day-0 Seed Dreaming, offer to add any custom personal skills in brain/skills/, invite them to explore "
-                "their local Web Hub (khudi ui at http://127.0.0.1:8420/), and show how to nudge Memory, Social Codex, "
+                "for Day-0 Seed Dreaming, set up any custom personal skills in brain/skills/, introduce the local "
+                "Web Hub (khudi ui at http://127.0.0.1:8420/), and show Memory, Social Codex, "
                 "Layers & Tool Building, and Consensus Research."
             ),
         }
@@ -75,13 +176,23 @@ def onboarding_status(brain_dir: Path) -> dict:
             "due": True,
             "stage": "starter-only",
             "message": (
-                "[khudi] Day-0 onboarding ready (only starter defaults exist) — offer to check local histories with "
-                "permission (khudi import --discover) for Day-0 Seed Dreaming, ask if they want personal skills in "
-                "brain/skills/, capture their first 3 preferences via khudi-onboarding, and offer to open their local "
-                "Web Hub (khudi ui at http://127.0.0.1:8420/)."
+                "[khudi] Day-0 onboarding ready (only starter defaults exist) — ask permission to scan local histories "
+                "(khudi import --discover) for Day-0 Seed Dreaming, check whether to migrate bespoke skills into a private "
+                "layer via migrate-my-skills, capture initial preferences via khudi-onboarding, and share the local "
+                "Web Hub URL (khudi ui at http://127.0.0.1:8420/)."
             ),
         }
     return {"due": False, "stage": "complete", "message": ""}
+
+
+def _should_read_home_dream_state(brain_dir: Path, state_path: Path | None) -> bool:
+    if state_path is not None:
+        return True
+    try:
+        brain_dir.resolve().relative_to(khudi_home().resolve())
+        return True
+    except ValueError:
+        return False
 
 
 def dreaming_status(
@@ -90,8 +201,9 @@ def dreaming_status(
     max_days: int = 7,
     min_new_entries: int = 5,
     today: datetime.date | None = None,
+    state_path: Path | None = None,
 ) -> dict:
-    """Return whether a separate, self-reflective Dreaming pass is due."""
+    """Return whether an autonomous, separate self-reflective Dreaming pass is due."""
     now_date = today or datetime.date.today()
     dreams_file = brain_dir / "dreams.md"
     log_file = brain_dir / "log.md"
@@ -100,6 +212,17 @@ def dreaming_status(
     if dreams_file.is_file():
         dream_dates = DREAM_HEAD_RE.findall(dreams_file.read_text(encoding="utf-8", errors="replace"))
     last_dream = max(dream_dates) if dream_dates else None
+
+    state = _default_dream_state()
+    if _should_read_home_dream_state(brain_dir, state_path):
+        try:
+            state = load_dream_state(state_path)
+        except ValueError:
+            state = _default_dream_state()
+        cutoff_log = str((state.get("cutoffs") or {}).get("log") or "").strip()[:10]
+        if re.match(r"^\d{4}-\d{2}-\d{2}$", cutoff_log):
+            if last_dream is None or cutoff_log > last_dream:
+                last_dream = cutoff_log
 
     new_dates: list[str] = []
     if log_file.is_file():
@@ -127,13 +250,21 @@ def dreaming_status(
         except ValueError:
             days_since = 0
 
-    due = (new_entries >= min_new_entries) or (new_entries > 0 and days_since >= max_days)
+    handed_back = state.get("handed_back")
+    due = (new_entries >= min_new_entries) or (new_entries > 0 and days_since >= max_days) or bool(handed_back)
     last_label = f"last pass {last_dream}" if last_dream else "no dream pass recorded yet"
     noun = "entry" if new_entries == 1 else "entries"
+    handback_note = (
+        f"; previous run handed back: {handed_back.get('reason', 'unknown')}"
+        if isinstance(handed_back, dict)
+        else ""
+    )
     message = (
-        f"[khudi] Dreaming due ({last_label}, {new_entries} new log {noun}) "
-        "— offer a separate self-reflective Dreaming pass (agent/dreaming/SKILL.md) "
-        "over everything since the last check; never run it inline during live work."
+        f"[khudi] Dreaming due ({last_label}, {new_entries} new log {noun}{handback_note}) "
+        "— run the autonomous separate self-reflective Dreaming pass (agent/dreaming-autonomous/SKILL.md; "
+        "nightly ~18:10 local, Sunday full pass, same-day correction pass) over everything since the last cutoff, "
+        "then record `khudi dream --mark-done` (or `khudi dream --handback <reason>` on failure); "
+        "never run it inline during live work."
         if due
         else ""
     )
@@ -142,6 +273,10 @@ def dreaming_status(
         "last_dream": last_dream,
         "new_entries": new_entries,
         "days_since": days_since,
+        "last_attempt": state.get("last_attempt"),
+        "last_success": state.get("last_success"),
+        "cutoffs": state.get("cutoffs") or {},
+        "handed_back": handed_back,
         "message": message,
     }
 
@@ -181,6 +316,42 @@ def cached_update_status(
     return _format_update_message(res)
 
 
+def _parse_last_backup_ts(raw: str | int | float | None) -> float | None:
+    if raw is None:
+        return None
+    if isinstance(raw, (int, float)):
+        return float(raw)
+    s = str(raw).strip()
+    if not s:
+        return None
+    try:
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
+            dt = datetime.datetime.fromisoformat(s + "T00:00:00").astimezone()
+            return dt.timestamp()
+        dt = datetime.datetime.fromisoformat(s.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.astimezone()
+        return dt.timestamp()
+    except ValueError:
+        return None
+
+
+def _config_last_backup_ts() -> tuple[float | None, str | None]:
+    try:
+        cfg = load_config()
+    except (OSError, ValueError):
+        return None, None
+    kh = cfg.get("khudi") if isinstance(cfg.get("khudi"), dict) else {}
+    raw = kh.get("last_backup")
+    if not raw:
+        active = str(kh.get("active_profile") or "default")
+        prof = (cfg.get("profiles") or {}).get(active, {})
+        if isinstance(prof, dict):
+            raw = prof.get("last_backup")
+    ts = _parse_last_backup_ts(raw)
+    return ts, (str(raw).strip() if ts is not None and raw is not None else None)
+
+
 def backup_status(
     brain_dir: Path,
     *,
@@ -188,7 +359,7 @@ def backup_status(
     stamp_path: Path | None = None,
     now_ts: float | None = None,
 ) -> dict:
-    """Return whether a weekly backup reminder is due without nagging on brand-new Day-0 stubs."""
+    """Return whether a 7-day backup verification reminder is due without nagging on Day-0 stubs."""
     stamp = stamp_path or (khudi_home() / "last-backup")
     now = time.time() if now_ts is None else now_ts
 
@@ -204,8 +375,17 @@ def backup_status(
                 continue
             real_entries += 1
 
-    if stamp.is_file():
-        days_since = max(0, int((now - stamp.stat().st_mtime) // 86400))
+    stamp_ts = stamp.stat().st_mtime if stamp.is_file() else None
+    cfg_ts, cfg_label = _config_last_backup_ts()
+    latest_ts = max(t for t in (stamp_ts, cfg_ts) if t is not None) if (stamp_ts is not None or cfg_ts is not None) else None
+    last_backup_iso = (
+        datetime.datetime.fromtimestamp(latest_ts, tz=datetime.timezone.utc).date().isoformat()
+        if latest_ts is not None
+        else cfg_label
+    )
+
+    if latest_ts is not None:
+        days_since = max(0, int((now - latest_ts) // 86400))
         due = days_since >= max_days
         detail = f"last backup {days_since}d ago"
     elif (brain_dir / ".git").exists() or (brain_dir.parent / ".git").exists():
@@ -225,14 +405,15 @@ def backup_status(
 
     message = (
         f"[khudi] Backup reminder ({detail}) — gently remind the user that sync is not backup "
-        "and offer a quick encrypted rclone or tar snapshot of ~/.khudi/ "
-        "(then touch ~/.khudi/last-backup)."
+        "and verify an encrypted rclone or tar snapshot + tested restore of ~/.khudi/ "
+        "(plus `khudi codex snapshot`, then touch ~/.khudi/last-backup or update `last_backup`)."
         if due
         else ""
     )
     return {
         "due": due,
         "days_since": days_since,
+        "last_backup": last_backup_iso,
         "real_entries": real_entries,
         "detail": detail,
         "message": message,

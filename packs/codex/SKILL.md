@@ -1,82 +1,139 @@
 ---
 name: codex
 description: >-
-  Use when tracking relationships, the Social Capital Loop, organisations,
-  markets, opportunities, event rooms, warm-intro paths, or pre-room briefs:
-  local SQLite intel graph (khudi codex CLI), strict source-on-every-write
-  provenance, Dijkstra intro paths, gap-finding, candidate-vs-confirmed stages,
-  and fail-closed hashed DNC protection.
+  Use when tracking relationships, organisations, markets, opportunities, event
+  rooms, warm-intro paths, or pre-room briefs: local SQLite intel graph
+  (khudi codex CLI), source-on-every-write provenance, non-clobbering updates,
+  6-step dedupe workflow, Dijkstra intro paths, fail-closed forget_person DNC,
+  khudi codex snapshot for Syncthing, and bounded coverage checkpoints.
 ---
-# Codex (Relationships, Social Capital Loop, Rooms & Warm Paths)
+# Codex (Local Relationship, Organisation, Room & Warm-Path Graph)
 
-Relationships are not a sales funnel. Codex is your private, local-first graph (`codex.sqlite`) that remembers who people are, where communities intersect, and how warm paths open — without handing your social graph to a cloud SaaS.
+Codex is a private, local-first SQLite graph (`~/.khudi/profiles/<name>/brain/codex.sqlite`) that tracks people, organisations, event rooms, real interactions, and shortest warm-intro paths without handing your social graph to a cloud CRM. Every fact carries a verifiable source, pipeline stages stay `candidate` until confirmed, and deletions fail closed.
 
-## 1. The Social Capital Loop (Platform-Agnostic)
-Codex organises social momentum around one continuous loop — whether you are building an open-source project, researching, curating a local scene, fundraising, or growing a studio:
-
-```text
-Warmth → Proof → Bridge → Option → Win → (feeds back into Warmth)
-```
-
-- **Endogenous (your craft & presence):** showing up in real rooms, shipping honest work, and sharing genuine proof.
-- **Exogenous (what your agent watches eyes-only):** incoming warmth, warm bridges between mutual friends/colleagues, open options (panels, meetups, workshops, collaborations), and confirmed outcomes.
-- **Logging rule:** distinguish **visibility** (someone saw your work), **potential bridges** (a Dijkstra route via a mutual contact), and **real introductions/touches**. **Capture gaps are unknown, not zero.**
+> **Companion skill:** For the 5-stage loop rules, 10-word status vocabulary, 15-claim freshness table, attendance signals, and "Do not claim" discipline, read `packs/social-capital-loop/SKILL.md`.
 
 ---
 
-## 2. Real CLI (`khudi codex`) — Never Hand-Write Raw SQL Writes
-Initialise once per profile (uses `packs/codex/schema.sql`, SQLite WAL mode, and exclusive `flock` locking):
+## 1. Entity & Graph Schema (`packs/codex/schema.sql`)
+
+Codex stores **6 core entity kinds** (`entity_kind`), mirrored automatically into the unified `entity` table alongside the fixed root node `e_self` (`Self`):
+
+| Kind | Prefix | Meaning |
+|---|---|---|
+| `person` | `p_` | Individual you know, met, collaborate with, or hope to meet |
+| `org` | `o_` | Company, studio, community, university, or public institution |
+| `market` | `m_` | Domain, sector, or thematic cluster |
+| `opportunity` | `op_` | Project, partnership, speaking slot, grant, or open door |
+| `event_room` | `r_` | Dinner, meetup, panel, conference, or recurring room (`professional`, `culture`, `social`, `academic`) |
+| `target_list` | `tl_` | Named curation or study list (`member_of` bookkeeping only) |
+
+Key supporting tables:
+- **`org`, `person`, `role`, `event_room`:** dated roles (`person_id`, `org_id`, `title`, `from_date`, `to_date`, `is_current`, `source_url`, `confidence`), parent-org hierarchy (`parent_org_id`), sourced warmth (`warmth`, `warmth_source`), and room lifecycle (`door_status` in `spotted`, `invited`, `tentative`, `booked`, `passed`, `declined`, `done`).
+- **`edge` & `edge_type`:** weighted typed links (`knows`, `intro_path`, `colleague`, `mutual`, `role_at`, `hosted_by`, `attended`, `spoke_at`, `engaged`, `touches`, `targets`, `in_market`, `part_of`, `member_of`) with `degree`, `confidence` (`confirmed`, `inferred`, `candidate`), `source_url`, and soft-delete `deleted_at`.
+- **`fact`, `signal`, `touch`, `proof`:** append-only provenance facts (`source_url`, `retrieved_at`, `origin`), observed signals (`need`, `launch`, `talk`, `hiring`, `mutual_thread`), logged interactions (`coffee`, `dinner`, `email`, `call`, `room`, `intro` with `direction` in `one_way` / `two_way`), and verified proof artefacts (`link`, `screenshot`, `citation`, `artifact`).
+- **`pipeline`, `pipeline_history`, `merge_queue`:** stage tracking (`catalogued`, `warm`, `met`, `active`, `paused`, `outcome`), candidate-vs-confirmed approval trail, and explicit duplicate pairs awaiting review.
+- **`alias`, `history`, `codex_meta`, `dnc_hash`:** alias resolution, trigger-backed audit trail, per-DB metadata (`dnc_salt`), and salted SHA-256 do-not-contact suppression hashes.
+
+---
+
+## 2. CLI Usage (`khudi codex`) — Never Hand-Write Raw SQL Writes
+
+Every write subcommand runs under exclusive `flock(codex.write.lock)` and SQLite WAL mode, and enforces non-empty `--source` (`https://...` URL or firsthand `user-said`).
 
 ```bash
-./khudi codex init
+# Initialise once per profile
+khudi codex init
 
-# Add organisations, people, and event rooms (every write requires --source)
-./khudi codex org-add --name "Harbour Lab" --sector "Research" --source "https://example.org/lab"
-./khudi codex person-add --name "Sam Taylor" --org "Harbour Lab" --title "Director" --warmth 2 --source "user-said"
-./khudi codex room-add --name "Autumn Systems Meetup" --starts-at "2026-05-14" --location "Civic Hall" --kind professional --source "https://example.org/meetup"
+# Add or update organisations, people, and rooms (always pass --source)
+khudi codex org-add --name "Harbour Lab" --sector "Research" --website "https://example.org/lab" --source "https://example.org/lab"
+khudi codex person-add --name "Maya Lin" --org "Harbour Lab" --title "Director" --warmth 2 --verify-status VERIFIED --source "user-said"
+khudi codex room-add --name "Autumn Systems Meetup" --starts-at "2026-05-14" --location "Civic Hall" --kind professional --url "https://example.org/meetup" --source "https://example.org/meetup"
 
-# Wire relationship edges & log real touches
-./khudi codex edge-add --src self --dst "Sam Taylor" --type knows --source "user-said"
-./khudi codex touch "Sam Taylor" --channel coffee --summary "Discussed local-first tools" --source "user-said"
+# Wire edges & log touches
+khudi codex edge-add --src self --dst "Maya Lin" --type knows --degree 1 --confidence confirmed --source "user-said"
+khudi codex touch "Maya Lin" --channel coffee --summary "Discussed local-first tools" --next-step "Share repo link" --source "user-said"
 
-# Warm-intro pathfinding (Dijkstra, max depth 4), cited briefs & gap finder
-./khudi codex intro "Jordan Lee"
-./khudi codex brief "Jordan Lee"
-./khudi codex gaps
+# Candidate-vs-confirmed pipeline stages
+khudi codex stage-set "Jordan Patel" --stage met --next-step "Send notes" --due 2026-05-20 --source "user-said"
+khudi codex stage-confirm 1 --source "user-said"
 
-# Candidate-vs-confirmed pipeline & fail-closed suppression (forget + hashed DNC)
-./khudi codex stage-set "Jordan Lee" --stage met --source "user-said"       # lands as candidate
-./khudi codex stage-confirm 1 --source "user-said"                         # user confirms
-./khudi codex forget "Person Name" --reason request                        # hard-delete + dnc_hash tombstone
+# Read-only briefs, Dijkstra warm-intro pathfinding & gap analysis
+khudi codex brief "Jordan Patel" [--json]
+khudi codex intro "Jordan Patel" [--max-depth 4] [--json]
+khudi codex gaps [--max-depth 4] [--json]
 
-# Polite enrichment, bulk CSV/JSONL import & explicit dedup (never silent)
-./khudi codex enrich "Harbour Lab" --adapter webfetch --dry-run
-./khudi codex enrich "Harbour Lab" --adapter wayback
-./khudi codex import people.csv                                            # writes unsourced/DNC rows to .rejects.csv
-./khudi codex merge-queue
-./khudi codex merge "Keep Name" "Drop Name" --source "user-said"
+# Polite enrichment, bulk import, dedupe & DNC
+khudi codex enrich "Harbour Lab" --adapter webfetch --dry-run
+khudi codex enrich "Harbour Lab" --adapter wayback
+khudi codex import people.csv [--json]            # unsourced or DNC rows go to .rejects.csv
+khudi codex merge-queue [--json]
+khudi codex merge "Keep Name" "Drop Name" --source "user-said"
+khudi codex dnc-add --kind email --value "person@example.org" --reason request
+khudi codex dnc-check --name "Person Name"
+khudi codex forget "Person Name" --reason request
+
+# Atomic snapshot for safe Syncthing sync and read-only Hub UI
+khudi codex snapshot
 ```
 
 ---
 
-## 3. Hard Rules & Privacy Discipline
-- **A source on every write:** every `org`, `person`, `room`, `edge`, `touch`, and `stage` command enforces non-empty `--source` (`https://...` URL or firsthand `user-said`). Never invent roles or shared rooms from vague memory.
-- **Public work context or firsthand notes only:** never scrape behind private logins and never store private gossip, health, or home details.
-- **Confirmed vs candidate moves:** `met`, `active`, and `outcome` stages land in `pipeline_history` as `candidate` until explicitly confirmed (`stage-confirm` or `--confirm`), so agents never silently rewrite reality.
-- **Do-not-contact (`forget` + `dnc_hash`) is fail-closed:** `forget` executes `PRAGMA secure_delete = ON` across all tables and leaves only salted SHA-256 hashes in `dnc_hash` plus a PII-free tombstone in `history`. Any later `person-add` matching `dnc_hash` is refused automatically.
+## 3. Clean Writes: Non-Clobbering People, Rooms & Edges
+
+1. **Mandatory `--source`:** never store a fact, role, edge, touch, or stage without an explicit public URL (`https://...`) or firsthand `user-said`. Never invent roles or shared attendance from memory.
+2. **Never clobber `VERIFIED` state:** re-adding or updating an existing person via `person-add` or `import` must **not** downgrade `verify_status` from `VERIFIED` back to `UNVERIFIED` or wipe existing populated fields. Supply only new fields or confirm before changing `verify_status` to `STALE`.
+3. **Never clobber existing room metadata:** updating a room via `room-add` must preserve existing `starts_at`, `location`, `room_kind`, `url`, and `notes` when omitted — never run destructive `INSERT OR REPLACE` that turns omitted fields into `NULL`.
+4. **Candidate-vs-confirmed stages:** `catalogued`, `warm`, and `paused` apply directly; `met`, `active`, and `outcome` land in `pipeline_history` with `status = 'candidate'` until explicitly confirmed (`stage-confirm` or `--confirm`).
+5. **Strict public work context:** store public professional or firsthand community context only. Never scrape behind logins and never record private gossip, home addresses, health, religion, or finances.
 
 ---
 
-## 4. 60-Second Pre-Room Briefs & Local Hub UI
-- **Pre-room brief:** verify the host and **confirmed** attendees from live event sources, highlight 3–5 people you know or genuinely want to meet (shared thread + one natural conversation opener), and cite `[source · date]` on every line.
-- **DMs stay human:** your agent gives you the profile link, brief, and optional wording; you write and send direct messages yourself.
-- **Visualise safely:** run `./khudi ui` to browse the 6-tab **Codex UI** (`http://127.0.0.1:8420/codex/` — People, Intro, Warmth, Pipeline, Rooms, Checks) and the **Social Capital Loop** view (`http://127.0.0.1:8420/social/`). Exports run strictly read-only (`?mode=ro`) and never expose emails or `dnc_hash`.
+## 4. Six-Step Dedupe & Capture Workflow
+
+Run this sequence whenever capturing interactions, room rosters, or imports so you never create duplicate people or double-count events:
+
+1. **Review bounded source windows:** inspect the full thread, event page, or message window to its end before writing. Do not authorise outbound messages or bulk scraping.
+2. **Inspect existing state first:** run `khudi codex brief "<name>"` and `khudi codex merge-queue` (plus check aliases/profile URLs) before creating a new person or room.
+3. **Write only missing records with source and date:** append via `khudi codex` CLI with explicit `--source`. Never retry blindly after an uncertain write; check `brief` first.
+4. **Import & merge safely:** use `khudi codex import` for structured batches (inspect `.rejects.csv`). Never invent a person row to represent an organisation, and never auto-merge fuzzy pairs silently — review `merge-queue` and run `khudi codex merge KEEP DROP --source "user-said"` (which repoints roles, touches, facts, signals, and edges, records aliases, and sets `merged_into` + `deleted_at`).
+5. **Verify post-write reads:** re-run `khudi codex brief`, `intro`, and `gaps` after writes to confirm paths, roles, and counts match expectations.
+6. **Log a bounded coverage checkpoint:** record what source window was swept, up to what timestamp/boundary (`complete_through`), any unread or truncated exclusions, and items held for ambiguity.
 
 ---
 
-## 5. How Users & Agents Should Trigger Codex (Without Being Weird)
-Do not turn casual conversation into heavy CRM data entry, and do not silently dump names into SQLite behind the user's back. Trigger Codex naturally when real social context shows up:
-- **After meetings or events:** *"I just had coffee with …"* or *"Add everyone I met at …"* -> log `person-add` / `room-add` / `touch` with `source: "user-said"` (initialise `codex.sqlite` cleanly first if missing).
-- **Before conferences, dinners, or launches:** *"Prepping for Thursday's event"* -> compile a 60-second pre-room brief with verified links and warm paths (`./khudi codex intro` / `brief`).
-- **Warm intros & follow-ups:** *"How do I reach …?"* or *"Who haven't I checked in with?"* -> run `./khudi codex intro` and `./khudi codex gaps`, never fabricating connections.
-- **User nudge cues to teach early:** remind users they can say *"Log that in my Codex"*, *"Find warm paths to …"*, *"Stage this person for follow-up"*, or *"Forget [Name] forever"* (`forget` + `dnc_hash`) anytime.
+## 5. Dijkstra Warm-Intro Pathfinding (`knows` & Edge Weights)
+
+`khudi codex intro "<target>"` runs undirected Dijkstra shortest-path search from `e_self` (`Self`), capped at `max_depth = 4` (returning up to 3 distinct routes):
+
+- **Edge weights (`base_w * degree * confidence_mult`):**
+  - `knows`: **degree 1 = `1.0`**, **degree 2 = `3.0`** (so a direct 1st-degree tie costs `1.0`; a 2nd-degree tie costs `3.0`, reflecting real hop friction)
+  - `intro_path`: `1.0`
+  - `colleague`, `mutual`: `1.5`
+  - `role_at`, `hosted_by`, `attended`, `touches`: `2.0`
+  - `spoke_at`, `engaged`, `part_of`, `targets`: `2.5`
+  - `in_market`: `3.0`
+- **Confidence multipliers:** `confirmed` × `1.0`, `inferred` × `1.3`, `candidate` × `1.6`.
+- **Excluded edges:** `member_of` (target lists) is **bookkeeping only** and is excluded from Dijkstra graph traversal so list membership never masquerades as a relationship route.
+- **No fabricated routes:** if `khudi codex gaps` reports no path within 4 hops, report the missing structural fact honestly (missing current role, no known contact at that org, or incomplete mutual link).
+
+---
+
+## 6. Fail-Closed Privacy & `forget_person` Rules
+
+Deletion on request must be complete and irreversible:
+1. **`forget_person` (`khudi codex forget "<person>" --reason request`):**
+   - Computes per-database **salted SHA-256 hashes** (`dnc_hash`) for the person's normalised `name`, `email`, and `profile_url` (stored with a per-DB salt in DB metadata, never a fixed cleartext list).
+   - Enables `PRAGMA secure_delete = ON` so SQLite zeroes freed B-tree pages.
+   - Hard-deletes the person row, any duplicate rows merged into them (`merged_into`), and every `touch`, `role`, `signal`, `fact`, `pipeline`, `pipeline_history`, `merge_queue`, `alias`, `edge`, `entity`, and **PII-bearing `history` rows** (`before_json`/`after_json` referencing that person).
+   - Writes a single PII-free tombstone (`tombstone:<hash>`) to `history`.
+2. **Fail-closed suppression:** `person-add`, `import`, and `dnc-check` check `dnc_hash` first and refuse re-creation automatically. Never store single-word name keys in `dnc-add` (they block unrelated namesakes).
+3. **Downstream cleanup:** remind the user that older snapshots or off-site backups retain deleted records until rotated, and check plain-text notes (`people.md`, `open-loops.md`) if the person appeared there.
+
+---
+
+## 7. `khudi codex snapshot` for Syncthing & Bounded Coverage Checkpoints
+
+- **Never sync live SQLite files:** keep `codex.sqlite`, `codex.sqlite-wal`, `codex.sqlite-shm`, and `codex.write.lock` in `.stignore` so concurrent writes across machines never corrupt WAL state.
+- **Atomic snapshot for Syncthing & Hub UI:** run `khudi codex snapshot`. It uses SQLite's online `.backup()` API to write `snapshots/codex-latest.sqlite.tmp`, validates integrity with `PRAGMA quick_check`, and atomically renames it to `snapshots/codex-latest.sqlite`. Syncthing and the read-only Hub UI (`khudi ui` -> `/codex/`, `/social/`) read snapshots safely without taking locks.
+- **Bounded coverage checkpoints:** track `complete_through` per source lane (inbox window, event platform feed, public reactions scrolled to end). **Unknown is not zero:** an unchecked lane, truncated list, or failed fetch must be labelled `unknown (coverage incomplete)`, never reported as `0` activity.

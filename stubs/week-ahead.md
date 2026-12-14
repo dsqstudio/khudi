@@ -13,4 +13,4 @@ SSOT companion for movement, travel, kit, and schedule pivots. Newest lines firs
 
 ## Pivots (newest first)
 
-## Program / Fixed-End Markers
+## Programme / Fixed-End Markers

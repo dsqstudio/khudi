@@ -1,8 +1,8 @@
-# Open Loops (Layer 3 — live keep-up board)
+# Open Loops (Live tasks tier — active keep-up board)
 
 Park named buys, tickets, hunts, diary holds, sends, and waits here the same turn they appear so nothing drops when topics shift.
 
-Statuses: `TICKETS` | `HUNT` | `SHOOT` | `BUY` | `DIARY` | `SEND` | `WAIT` | `BOOK` | `PARK` | `DONE`
+Statuses: `TICKETS` | `HUNT` | `SHOOT` | `BUY` | `DIARY` | `SEND` | `WAIT` | `DONE` | `QUALIFIED OUT`
 
 ## Live
 

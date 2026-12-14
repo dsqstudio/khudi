@@ -47,6 +47,8 @@ class TestNudgesAndHooks(unittest.TestCase):
             self.assertTrue(st1["due"])
             self.assertIn("[khudi] Dreaming due", st1["message"])
             self.assertIn("separate self-reflective", st1["message"])
+            self.assertIn("agent/dreaming-autonomous/SKILL.md", st1["message"])
+            self.assertNotIn("offer a separate", st1["message"])
 
             # Fresh dream pass today clears due state
             with (brain / "dreams.md").open("a", encoding="utf-8") as fh:
@@ -111,6 +113,9 @@ class TestNudgesAndHooks(unittest.TestCase):
                 claude_rule = (home / ".claude/rules/khudi.md").read_text(encoding="utf-8")
                 self.assertIn("Backup reminder", claude_rule)
                 self.assertIn("Sovereign ownership", claude_rule)
+                self.assertIn("agent/dreaming-autonomous/SKILL.md", claude_rule)
+                self.assertIn("khudi dream", claude_rule)
+                self.assertNotIn("offer a dedicated reflection", claude_rule)
                 self.assertTrue((home / ".cursor/rules/khudi.mdc").is_file())
                 self.assertIn("alwaysApply: true", (home / ".cursor/rules/khudi.mdc").read_text(encoding="utf-8"))
                 self.assertTrue((home / ".gemini/config/rules/khudi.md").is_file())
@@ -222,11 +227,90 @@ class TestNudgesAndHooks(unittest.TestCase):
                 b3 = backup_status(brain, stamp_path=stamp, now_ts=now + (8 * 86400))
                 self.assertTrue(b3["due"])
                 self.assertIn("last backup 8d ago", b3["message"])
+
+                # last_backup in khudi.toml is honoured for 7-day cadence
+                stamp.unlink()
+                recent_day = (datetime.date.today() - datetime.timedelta(days=2)).isoformat()
+                (khome / "khudi.toml").write_text(
+                    f'[khudi]\nactive_profile = "default"\nlast_backup = "{recent_day}"\n',
+                    encoding="utf-8",
+                )
+                b4 = backup_status(brain, stamp_path=stamp)
+                self.assertFalse(b4["due"])
+
+                stale_day = (datetime.date.today() - datetime.timedelta(days=10)).isoformat()
+                (khome / "khudi.toml").write_text(
+                    f'[khudi]\nactive_profile = "default"\nlast_backup = "{stale_day}"\n',
+                    encoding="utf-8",
+                )
+                b5 = backup_status(brain, stamp_path=stamp)
+                self.assertTrue(b5["due"])
+                self.assertIn("[khudi] Backup reminder", b5["message"])
             finally:
                 if old_kh is None:
                     os.environ.pop("KHUDI_HOME", None)
                 else:
                     os.environ["KHUDI_HOME"] = old_kh
+
+    def test_autonomous_dream_state_cli(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="khudi-drmcli-") as tmp:
+            home = Path(tmp)
+            env = {
+                **os.environ,
+                "HOME": str(home),
+                "KHUDI_HOME": str(home / ".khudi"),
+                "XDG_DATA_HOME": str(home / ".local/share"),
+                "KHUDI_NO_UPDATE_CHECK": "1",
+            }
+            subprocess.run([str(REPO_ROOT / "khudi"), "init"], env=env, check=True, capture_output=True, timeout=20)
+
+            r_done = subprocess.run(
+                [
+                    str(REPO_ROOT / "khudi"),
+                    "dream",
+                    "--mark-done",
+                    "--cutoff",
+                    "2026-12-10T18:10:00+00:00",
+                    "--summary",
+                    "Nightly pass complete",
+                    "--json",
+                ],
+                env=env,
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=20,
+            )
+            st_done = json.loads(r_done.stdout)
+            self.assertEqual(st_done["cutoffs"]["log"], "2026-12-10")
+            self.assertIsNone(st_done["handed_back"])
+            self.assertIsNotNone(st_done["last_success"])
+
+            # Handback records attempt + reason without advancing cutoffs or last_success
+            r_hb = subprocess.run(
+                [str(REPO_ROOT / "khudi"), "dream", "--handback", "transcript permission denied", "--json"],
+                env=env,
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=20,
+            )
+            st_hb = json.loads(r_hb.stdout)
+            self.assertEqual(st_hb["cutoffs"]["log"], "2026-12-10")
+            self.assertEqual(st_hb["last_success"], st_done["last_success"])
+            self.assertEqual(st_hb["handed_back"]["reason"], "transcript permission denied")
+
+            r_st = subprocess.run(
+                [str(REPO_ROOT / "khudi"), "dream", "--status", "--json"],
+                env=env,
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=20,
+            )
+            st_now = json.loads(r_st.stdout)
+            self.assertTrue(st_now["due"])
+            self.assertEqual(st_now["handed_back"]["reason"], "transcript permission denied")
 
     def test_onboarding_status_uninitialised_starter_and_complete(self) -> None:
         with tempfile.TemporaryDirectory(prefix="khudi-ob-") as tmp:

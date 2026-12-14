@@ -1,6 +1,6 @@
 {
   "name": "khudi",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Agnostic recursive self-alignment harness: Two-Voice Markdown memory, SQLite FTS5 hydration, Social Codex, Consensus research, and Pack/Tool craft.",
   "author": {
     "name": "dsq.studio",
@@ -11,20 +11,29 @@
   "license": "MPL-2.0",
   "skills": [
     "./plugin/skills/bench-collaboration",
-    "./plugin/skills/calm-attention",
+    "./plugin/skills/calendar-and-loops",
     "./plugin/skills/clear-writing",
+    "./plugin/skills/cli-and-tool-testing",
     "./plugin/skills/codex",
     "./plugin/skills/consensus-research",
-    "./plugin/skills/dreaming",
+    "./plugin/skills/dreaming-autonomous",
     "./plugin/skills/hub-dataviz",
+    "./plugin/skills/inbox-triage",
+    "./plugin/skills/layer-authoring",
     "./plugin/skills/make-the-tool",
+    "./plugin/skills/migrate-my-skills",
+    "./plugin/skills/morning-brief",
+    "./plugin/skills/negative-space-and-retro",
     "./plugin/skills/onboarding",
+    "./plugin/skills/outbox-and-gates",
     "./plugin/skills/own-your-tech",
-    "./plugin/skills/pack-authoring",
     "./plugin/skills/smart-recall",
+    "./plugin/skills/social-capital-loop",
     "./plugin/skills/starter-wisdoms",
     "./plugin/skills/two-voice-wisdoms",
-    "./plugin/skills/verify-first"
+    "./plugin/skills/verify-first",
+    "./plugin/skills/weekly-maintenance",
+    "./plugin/skills/wisdom-distillation"
   ],
   "mcpServers": "./.mcp.json"
 }

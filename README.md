@@ -20,7 +20,7 @@
 <p align="center">
   <a href="#quick-start">Quick Start</a> ·
   <a href="#first-5-minutes">First 5 Minutes</a> ·
-  <a href="#spacemacs-nix-layers">Layers &amp; Nix</a> ·
+  <a href="#layers">Layers &amp; Tiers</a> ·
   <a href="#how-khudi-gets-alignment">How It Aligns</a> ·
   <a href="#whats-included">What's Included</a> ·
   <a href="https://dsqstudio.github.io/khudi/">Docs</a>
@@ -51,18 +51,18 @@ npx skills add dsqstudio/khudi
 git clone https://github.com/dsqstudio/khudi.git && cd khudi && ./khudi init
 ```
 
-Even when installed purely as a plugin, `[khudi] First-time setup` prompts your AI automatically on your first turn to run 60-second onboarding, offer transcript import, invite you to explore `khudi ui`, and ask if you want personal domain skills added in `brain/skills/`.
+Even when installed purely as a plugin, `[khudi] First-time setup` prompts your AI automatically on your first turn to run 60-second onboarding, offer transcript import, invite you to explore `khudi ui`, and help migrate existing skills or add personal layers.
 
-Add community layers, check health, pull model updates, or open your Web Hub anytime:
+Add layers, check health, pull updates, or open your Web Hub anytime:
 
 ```bash
-khudi layer add dsqstudio/khudi-layer-example   # install a layer (skills + stubs + Hub UI view)
+khudi layer add dsqstudio/khudi-layer-example   # install a layer (skills + deterministic tools)
 khudi doctor                                     # verify Python, FTS5, skills, layers, deps, updates
-khudi update                                     # review Layer 1 & layer updates before applying
+khudi update                                     # review Shared skill & layer updates before applying
 khudi ui                                         # http://127.0.0.1:8420 (Hub /, /wisdoms/, /codex/, /social/, /layers/)
 ```
 
-> **Requirements:** An agentic tool with local file and terminal access (Claude Code, Cursor, Antigravity, Codex, T3 Code, Hermes, OpenClaw, Rakazo, or Claude Desktop with MCP) and Python 3.9+. Hosted MCP deployments (such as Glama `/data`) also work via the included [`Dockerfile`](Dockerfile). Plain browser chat tabs without MCP or local files cannot run Khudi directly.
+> **Requirements:** An agentic tool with local file and terminal access (such as Claude Code, Cursor, Antigravity, Codex, or Claude Desktop via local stdio MCP) and Python 3.9+. Plain browser chat tabs without local files or MCP cannot run Khudi directly.
 
 ---
 
@@ -75,46 +75,51 @@ Ask naturally in plain English, or invoke any skill manually via **`/khudi:<skil
 | Superpower | Try saying this to your AI |
 | :--- | :--- |
 | **Open the Web Hub** | *"Open my Khudi Web Hub so I can explore my wisdoms, Codex, social loop, and layer views."* |
-| **Add a community layer** | *"Add the Khudi layer `dsqstudio/khudi-layer-example` and show me what skills and Hub card it added."* |
+| **Add a layer** | *"Add the Khudi layer `dsqstudio/khudi-layer-example` and run a dry-run weekly review over my notes."* |
+| **Migrate existing skills** | *"Use `migrate-my-skills` to move my existing rules and scripts into a clean private Khudi layer."* |
 | **Learn from past chats** | *"Check what AI transcripts exist on my computer, ask before importing them, and run Day-0 Seed Dreaming."* |
 | **Lock a lasting rule** | *"Remember this as a Khudi rule: keep updates under five short bullets with no markdown tables."* |
-| **Relationships & intros** | *"Initialise my Codex, log that I met Maya at Civic Meetup, and find my warmest intro path to Jordan."* |
+| **Relationships & Social Loop** | *"Initialise my Codex, log that I met Maya Lin at Civic Meetup, and check my Warmth, Proof, and Bridge routes to Jordan Patel."* |
 | **Peer-reviewed research** | *"Use Consensus Research to check peer-reviewed studies before recommending X."* |
 | **Clear drafts & local tools** | *"Draft a calm reply with Clear Writing"* or *"We repeat this weekly; design a small tested script in `brain/tools/`."* |
 
-See all 15 built-in skills, slash commands, and prompt examples in [Chapter 02 · Your First Hour](https://dsqstudio.github.io/khudi/02-first-hour-skills-and-prompts.html).
+See all 24 single-job skills, slash commands, and prompt examples in [Chapter 02 · Your First Hour](https://dsqstudio.github.io/khudi/02-first-hour-skills-and-prompts.html).
 
 ---
 
-<a id="spacemacs-nix-layers"></a>
+<a id="layers"></a>
 
-## Spacemacs-Inspired, Nix-Empowered Layers
+## Layers & Three Privacy Tiers
 
-Plain skill managers (`skills.sh`, single-app plugin folders) only copy isolated Markdown prompts into one app and overwrite your edits when they update. **Khudi goes further:** it is both a self-alignment memory engine **and** a unified, extensible ecosystem built around Spacemacs's modular layer model.
+Plain skill managers (`skills.sh` or single-app plugin folders) copy static Markdown files into one app and overwrite your edits on update. Khudi separates **what a package is** from **where private data lives**.
 
-| Feature | Plain Skill Managers | Khudi Layers |
-| :--- | :--- | :--- |
-| **What a package ships** | Static `SKILL.md` text only | **Skills + Starter Stubs + Local Tools + Hub UI Cards + Binary Declarations** |
-| **Cross-tool portability** | Separate copies per app | Syncs once across **all 8 harnesses** and indexes into SQLite FTS5 |
-| **Personal customisations** | Overwritten on update | Private `brain/skills/` overrides **always win** and survive `khudi update` |
-| **Memory & reflection** | Stateless prompt files | Feeds Two-Voice logs, Dreaming consolidation, and workspace `scope:` |
-| **External CLI binaries** | Undocumented manual setup | `pack.toml` declares `requires_bins`; checks `$PATH` + **Nix** hints (never silent) |
+A **Layer** means one thing: a compartmentalised package folder or git repository (`skills/` plus optional `tools/`, `stubs/`, `ui/`, and `pack.toml`) that bundles **skills + tools** to isolate domains cleanly (for example work, client engagements, research, or home admin) and share them across machines and AI harnesses.
 
-**The beauty of Nix, without NixOS complexity:** Real workflows eventually need real command-line tools (`jq`, `rclone`, `sqlite3`, `ffmpeg`, `cloudflared`). When a layer declares dependencies in `pack.toml`, Khudi checks your `$PATH` silently first. If anything is missing, it recommends the **standalone Nix package manager** (`nix profile install nixpkgs#<pkg>`, which works cleanly across Linux, macOS, and WSL with zero NixOS migration or mandatory flakes), with native `brew` and `apt` fallbacks, and installs **only** when you confirm via `khudi layer install-deps <layer>`.
+Every piece of state stays cleanly separated across three privacy and storage tiers:
+
+| Tier | Where it lives | Syncs or shares? | What belongs here |
+| :--- | :--- | :--- | :--- |
+| **Shared** | `agent/`, `packs/`, `~/.khudi/layers/` | Yes | Built-in universal skills and installed `skills/` + `tools/` layers |
+| **Private** | `~/.khudi/profiles/<name>/brain/` | **Never** | `WISDOM.md`, `playbooks.md`, `log.md`, `codex.sqlite`, `brain/skills/`, `brain/tools/` |
+| **Live tasks** | `brain/open-loops.md` | **Never** | Active errands, waiting-on threads, and short-horizon schedule holds |
+
+Overrides in **Private** (`brain/skills/`) always win over installed layers and **Shared** defaults across every detected harness, and survive every `khudi update`.
 
 ```bash
-khudi layer add dsqstudio/khudi-layer-example      # try skills + stubs + Hub UI view in 1 command
+khudi layer add dsqstudio/khudi-layer-example      # install a skills + tools layer in 1 command
 khudi layer update dsqstudio/khudi-layer-example   # pull upstream improvements safely
 khudi layer remove dsqstudio/khudi-layer-example   # clean symmetric removal (never touches brain/)
 ```
 
-Want to build or publish your own layer? Fork the official Spacemacs-templated starter repo [**`dsqstudio/khudi-layer-example`**](https://github.com/dsqstudio/khudi-layer-example) or read [Chapter 06 · Making It Yours](https://dsqstudio.github.io/khudi/06-making-it-yours.html).
+**Optional binary dependencies (`[requires]`):** When a layer needs CLI tools (`jq`, `rclone`, `sqlite3`, `ffmpeg`), declare them in `pack.toml`. Khudi checks `$PATH` first so installed binaries cause zero noise. If anything is missing, it prints plain install hints (Nix `nix profile install nixpkgs#<pkg>`, `brew`, or `apt`) and installs only if you confirm `khudi layer install-deps <layer>`.
+
+Want to build or share your own layer? Start from the neutral `weekly-review` template [**`dsqstudio/khudi-layer-example`**](https://github.com/dsqstudio/khudi-layer-example) (`skills/` + `tools/` + `tests/` + `pack.toml`) or read [Chapter 06 · Making It Yours](https://dsqstudio.github.io/khudi/06-making-it-yours.html).
 
 ---
 
 ## What Khudi Is
 
-**Khudi (خودی)** is an agnostic recursive self-alignment harness. It turns your AI setup, across whichever app or model you use this month, into a private local system you own. Under the hood it stays zero-dependency Python 3.9+ standard library: **a CLI and 6-tool MCP server, a local SQLite FTS5 search index, a local relationship graph (`khudi codex`), a Web Hub (`khudi ui`), and layered Markdown skills.**
+**Khudi (خودی)** is an agnostic recursive self-alignment harness. It turns your AI setup, across whichever local tool or model you use this month, into a private system you own. Under the hood it stays zero-dependency Python 3.9+ standard library: **a CLI and 6-tool stdio MCP server, a local SQLite FTS5 search index, a local relationship graph (`khudi codex`), a Web Hub (`khudi ui`), and compartmentalised Markdown layers.**
 
 In Urdu and Persian poetry, **خودی (*Khudi*)** is Allama Muhammad Iqbal's word for **sovereign selfhood**: knowing your own mind instead of drifting on someone else's script. Khudi does not try to be you; it makes you *more* you. Its skills instruct your agent to respect your voice, draft before sending, guard your attention with *eyes-only* briefings when you connect mail or feeds, and turn repeating chores into small inspectable scripts rather than burning tokens winging them.
 
@@ -125,12 +130,12 @@ In Urdu and Persian poetry, **خودی (*Khudi*)** is Allama Muhammad Iqbal's wo
 ## How Khudi Gets Alignment
 
 1. **Captures your *why* without blending voices:** logs decisions, corrections, and hard rules via `khudi append`, keeping your exact quote separate from the agent's labelled `**Read:**` ([Two-Voice Memory](docs/03-two-voice-memory.md)).
-2. **Automatic, workspace-aware recall:** indexes your brain, layers, skills, and tools in SQLite FTS5, wires a `UserPromptSubmit` hook in Claude Code plus always-on rules across 8 harnesses, rotates non-rule hits across multi-turn chats while pinning hard rules, and badges repo-specific entries ([Smart Recall](agent/smart-recall/SKILL.md)).
-3. **Separate, self-reflective Dreaming passes:** runs outside live tasks over everything accumulated since the last check. NREM distils logs into cited playbooks; REM spots lateral ideas and friction ([Dreaming & Reflection](docs/04-dreaming-and-reflection.md)).
-4. **Social Codex and Social Loop:** tracks people, organisations, event rooms, Dijkstra warm-intro paths, follow-up gaps, candidate-vs-confirmed stages, and hashed DNC inside `codex.sqlite` ([Everyday Superpowers](docs/05-everyday-superpowers.md)).
-5. **Research, Clear Writing, and Calm Attention:** pairs peer-reviewed [Consensus Research](packs/consensus-research/SKILL.md) and [Verify First](agent/verify-first/SKILL.md) with STE100 + DEAR/AAA drafting ([Clear Writing](agent/clear-writing/SKILL.md)) and human-first briefings ([Calm Attention](packs/calm-attention/SKILL.md)).
-6. **Build tools and layered packs when they earn their keep:** co-create small stdlib scripts in `brain/tools/`, customise safely inside `brain/skills/`, or share full layers via `khudi layer` ([Making It Yours](docs/06-making-it-yours.md)).
-7. **One local Web Hub and full data ownership:** inspect everything in `khudi ui` (`/`, `/wisdoms/`, `/codex/`, `/social/`, plus `/layers/<slug>/` views for layers), back up Markdown + SQLite with `rclone`, and pull updates cleanly with `khudi update` ([Sync, Backups & Updates](docs/07-sync-backups-and-updates.md)).
+2. **Automatic, workspace-aware recall:** indexes your brain, layers, skills, and tools in SQLite FTS5, wires a `UserPromptSubmit` hook in Claude Code plus always-on rules across harnesses, rotates non-rule hits across multi-turn chats while pinning hard rules, and badges repo-specific entries ([Smart Recall](agent/smart-recall/SKILL.md)).
+3. **Autonomous Dreaming passes:** runs separately from live work (nightly around 18:10 local, a full Sunday pass, and same-day corrections) with a separate L0 Approver/Contrarian pass and state tracked in `~/.khudi/dream-state.json` via `khudi dream --status | --mark-done | --handback` ([Dreaming & Reflection](docs/04-dreaming-and-reflection.md)).
+4. **Social Codex and 5-Stage Social Capital Loop:** tracks people, organisations, event rooms, Dijkstra warm-intro paths, and hashed DNC inside `codex.sqlite`, exposing all five stages (**Warmth, Proof, Bridge, Option, Win**) with sourced evidence and `khudi codex snapshot` for safe Syncthing sync ([Everyday Superpowers](docs/05-everyday-superpowers.md)).
+5. **Research, Clear Writing, and Calm Briefs:** pairs peer-reviewed [Consensus Research](packs/consensus-research/SKILL.md) and [Verify First](agent/verify-first/SKILL.md) with STE100 + DEAR/AAA drafting ([Clear Writing](agent/clear-writing/SKILL.md)), [Outbox & Gates](agent/outbox-and-gates/SKILL.md), [Inbox Triage](packs/inbox-triage/SKILL.md), [Morning Brief](packs/morning-brief/SKILL.md), and [Calendar & Loops](packs/calendar-and-loops/SKILL.md).
+6. **Migrate existing workflows and build small tools:** move bespoke skills and scripts into a private layer via [Migrate My Skills](packs/migrate-my-skills/SKILL.md), co-create tested stdlib scripts with [Make the Tool](agent/make-the-tool/SKILL.md) and [CLI & Tool Testing](agent/cli-and-tool-testing/SKILL.md), or publish reusable layers via [Layer Authoring](packs/layer-authoring/SKILL.md).
+7. **One local Web Hub and full data ownership:** inspect everything in `khudi ui` (`/`, `/wisdoms/`, `/codex/`, `/social/`, plus `/layers/<slug>/` views), keep weekly encrypted `rclone` backups with tested restores ([Weekly Maintenance](packs/weekly-maintenance/SKILL.md)), and pull updates cleanly with `khudi update` ([Sync, Backups & Updates](docs/07-sync-backups-and-updates.md)).
 
 ---
 
@@ -156,7 +161,7 @@ by: builder-agent · source: chat turn 19 · supersedes: —
 ```mermaid
 flowchart LR
     Chat["1. Live Work<br/>Decision or correction"] -->|khudi append| Log["2. Two-Voice Log (L2)<br/>Your words + agent read"]
-    Log -->|NREM + REM Dreaming| Tiers["3. Distilled Tiers<br/>L0 WISDOM.md · L1 playbooks.md"]
+    Log -->|Autonomous Dreaming| Tiers["3. Distilled Tiers<br/>L0 WISDOM.md · L1 playbooks.md"]
     Tiers -->|khudi lint| Safe["4. Verified Case Law<br/>Citations, caps, leak check"]
     Safe -->|SQLite FTS5| Recall["5. Smart Hydration<br/>Top matches via khudi hydrate"]
     Recall -->|Better aligned turn| Chat
@@ -166,20 +171,24 @@ flowchart LR
 
 <a id="whats-included"></a>
 
-## What's Included (15 Universal Skills + 8 Editable Defaults)
+## What's Included (24 Single-Job Skills + 8 Editable Defaults)
 
-Running `khudi init` syncs **15 universal built-in skills** and concise always-on rules to **Claude Code, Cursor, Antigravity, Codex, T3 Code, Hermes, OpenClaw, and Rakazo**, wires a `UserPromptSubmit` hook in Claude Code, and seeds `~/.khudi/profiles/<name>/brain/` with 8 editable starter wisdoms. Personal and domain-specific packs plug in cleanly via `khudi layer add` or `brain/skills/`.
+Running `khudi init` syncs **24 single-job built-in skills** (12 under `agent/`, 12 under `packs/`) and concise always-on rules across detected local AI harnesses, wires a `UserPromptSubmit` hook in Claude Code, and seeds `~/.khudi/profiles/<name>/brain/` with 8 editable starter wisdoms. Personal and domain packs plug in cleanly via `khudi layer add` or `brain/skills/`.
 
-| Under the Hood ([`agent/`](agent/)) | On the Table ([`packs/`](packs/)) |
+| Agent Disciplines (`agent/`, 12) | Domain & Daily Packs (`packs/`, 12) |
 | :--- | :--- |
-| [`two-voice-wisdoms`](agent/two-voice-wisdoms/SKILL.md): L0/L1/L2 logs, `Limits:`, `khudi append` | [`onboarding`](packs/onboarding/SKILL.md): quick setup, Hub UI tour, Day-0 history import |
-| [`dreaming`](agent/dreaming/SKILL.md): separate NREM steering audit, REM, Seed Dreaming | [`starter-wisdoms`](packs/starter-wisdoms/SKILL.md): 8 editable starter nudges seeded on init |
-| [`smart-recall`](agent/smart-recall/SKILL.md): automatic `khudi hydrate` before acting | [`calm-attention`](packs/calm-attention/SKILL.md): ±4 day horizon, inbox triage, eyes-only feeds |
-| [`verify-first`](agent/verify-first/SKILL.md): open primary sources, date facts, verify people | [`consensus-research`](packs/consensus-research/SKILL.md): peer-reviewed Consensus + scholarly checks |
-| [`clear-writing`](agent/clear-writing/SKILL.md): STE100 + DEAR/AAA prose + [`process.md`](agent/clear-writing/process.md) | [`codex`](packs/codex/SKILL.md): SQLite people, orgs, rooms, warm paths & gaps ([`schema.sql`](packs/codex/schema.sql)) |
-| [`make-the-tool`](agent/make-the-tool/SKILL.md): align first, then tiny stdlib/Unix tools | [`own-your-tech`](packs/own-your-tech/SKILL.md): `rclone` backups, profiles, [Rakazo](https://github.com/elie222/rakazo), [T3 Code](https://github.com/pingdotgg/t3code), ACP |
-| [`bench-collaboration`](agent/bench-collaboration/SKILL.md): coordinate specialist subagents under one clear voice | [`pack-authoring`](packs/pack-authoring/SKILL.md): Layer 1/2/3 packaging, Syncthing sync, leak checks |
-| [`hub-dataviz`](agent/hub-dataviz/SKILL.md): answer-first local views, privacy at export |  |
+| [`bench-collaboration`](agent/bench-collaboration/SKILL.md): parallel specialist delegation under one voice | [`codex`](packs/codex/SKILL.md): SQLite people, orgs, rooms, Dijkstra intros & snapshots ([`schema.sql`](packs/codex/schema.sql)) |
+| [`clear-writing`](agent/clear-writing/SKILL.md): STE100 + DEAR/AAA prose, voice lanes, overlay routing | [`social-capital-loop`](packs/social-capital-loop/SKILL.md): 5-stage loop (`Warmth`, `Proof`, `Bridge`, `Option`, `Win`) |
+| [`outbox-and-gates`](agent/outbox-and-gates/SKILL.md): draft-only gates, two task clocks, blind-reader checks | [`inbox-triage`](packs/inbox-triage/SKILL.md): 5 protected lanes, unread doctrine, RFC 8058 unsubscribes |
+| [`dreaming-autonomous`](agent/dreaming-autonomous/SKILL.md): nightly, Sunday, same-day & L0 Approver passes | [`morning-brief`](packs/morning-brief/SKILL.md): 5-line brief, quiet hours, delta-only pulses |
+| [`wisdom-distillation`](agent/wisdom-distillation/SKILL.md): human-only filter, `-v2` fixes, partial supersedes | [`calendar-and-loops`](packs/calendar-and-loops/SKILL.md): clash verdicts, open-loops state machine, week-ahead hygiene |
+| [`hub-dataviz`](agent/hub-dataviz/SKILL.md): computed `hl-answer` discipline, fail-closed privacy, viewports | [`consensus-research`](packs/consensus-research/SKILL.md): peer-reviewed Consensus + primary scholarly checks |
+| [`make-the-tool`](agent/make-the-tool/SKILL.md): meta-analyse first, dry-run/`--go`, duplicate guard | [`onboarding`](packs/onboarding/SKILL.md): Day-0 transcript import, skill migration prompt, Web Hub tour |
+| [`cli-and-tool-testing`](agent/cli-and-tool-testing/SKILL.md): strict exit codes `0/1/2/3`, offline fixtures, positive controls | [`migrate-my-skills`](packs/migrate-my-skills/SKILL.md): move existing harness rules & scripts into a private layer |
+| [`smart-recall`](agent/smart-recall/SKILL.md): automatic `khudi hydrate`, query rotation, `scope:` isolation | [`own-your-tech`](packs/own-your-tech/SKILL.md): capability planes, Unix tools, tested `rclone` backups |
+| [`two-voice-wisdoms`](agent/two-voice-wisdoms/SKILL.md): L0/L1/L2 memory contract, `Limits:`, `khudi append` | [`layer-authoring`](packs/layer-authoring/SKILL.md): bundle `skills/` + `tools/`, optional `[requires]`, leak checks |
+| [`verify-first`](agent/verify-first/SKILL.md): trace end-to-end, positive controls, verify after final edit | [`starter-wisdoms`](packs/starter-wisdoms/SKILL.md): 8 inspectable, editable starter nudges seeded on init |
+| [`negative-space-and-retro`](agent/negative-space-and-retro/SKILL.md): spot silent zero traps, widen rules before adding | [`weekly-maintenance`](packs/weekly-maintenance/SKILL.md): weekly backup/restore check, `codex snapshot`, sync & updates |
 
 ## Privacy, Storage & Network Scope
 
@@ -191,15 +200,16 @@ Running `khudi init` syncs **15 universal built-in skills** and concise always-o
 
 | Command | Purpose |
 | :--- | :--- |
-| `./khudi init [--profile name] [--dir path]` | Seeds `brain/` from [`stubs/`](stubs/), writes `khudi.toml`, indexes into FTS5, and syncs Layer 1 + layers + `brain/skills/` across detected harnesses. |
-| `./khudi layer <add\|list\|update\|remove\|install-deps>` | Symmetric Spacemacs + Nix layer manager: installs community/local layers, seeds missing stubs, checks `pack.toml` binaries (`Nix`/`brew`/`apt`), and mounts `/layers/<slug>/` UI cards. |
-| `./khudi sync [--all-harnesses] [--no-hooks]` | Refreshes active skill links (`Layer 1 < Layers < brain/skills/`), rules, and hooks across all 8 harnesses without touching `brain/`. |
-| `./khudi update [--check \| --apply]` | Checks if Layer 1 or installed git layers have updates and asks before applying without touching `brain/`. |
+| `./khudi init [--profile name] [--dir path]` | Seeds `brain/` from [`stubs/`](stubs/), writes `khudi.toml`, indexes into FTS5, and syncs Shared skills + layers + `brain/skills/` across detected harnesses. |
+| `./khudi layer <add\|list\|update\|remove\|install-deps>` | Compartmentalised layer manager: installs community or local layers (`skills/` + optional `tools/`), seeds missing stubs, checks optional `pack.toml` binaries (`Nix`/`brew`/`apt`), and mounts `/layers/<slug>/` views. |
+| `./khudi sync [--all-harnesses] [--no-hooks]` | Refreshes active skill links (`Shared < Layers < Private brain/skills/`), rules, and hooks across harnesses without touching `brain/`. |
+| `./khudi update [--check \| --apply]` | Checks if Shared skills or installed git layers have updates and asks before applying without touching `brain/`. |
 | `./khudi append [--file entry.md] [--dry-run]` | Validates Two-Voice structure and atomically appends one entry to `log.md`. |
-| `./khudi lint [--leak-check] [--rebase]` | Verifies schema, unique IDs, `supersedes:` links, L0/L1 caps, citations, SHA-256 baseline, and leaks. |
+| `./khudi dream <--status \| --mark-done \| --handback reason>` | Tracks autonomous Dreaming runs in `~/.khudi/dream-state.json` without advancing cutoffs on failed passes. |
+| `./khudi lint [--leak-check] [--leaks-only] [--rebase]` | Verifies schema, unique IDs, `supersedes:` links, L0/L1 caps, citations, SHA-256 baseline, and leaks. |
 | `./khudi hydrate "<query>" [--task slug] [--scope s]` | Queries SQLite FTS5 with `scope:` awareness, multi-turn `--session` rotation (hard rules pinned), and pull-based nudges. |
 | `./khudi hook [--limit 6] [--offline]` | `UserPromptSubmit` hook: expands short follow-ups, injects `<khudi-context>`, and rotates non-rule hits across turns. |
-| `./khudi codex <subcommand>` | Manages `codex.sqlite`: `init`, `person-add`, `org-add`, `room-add`, `edge-add`, `touch`, `stage-set`, `stage-confirm`, `brief`, `intro` (Dijkstra), `gaps`, `enrich`, `import`, `merge-queue`, `merge`, `dnc-add`, `forget`. |
+| `./khudi codex <subcommand>` | Manages `codex.sqlite`: `init`, `person-add`, `org-add`, `room-add`, `edge-add`, `touch`, `stage-set`, `stage-confirm`, `brief`, `intro` (Dijkstra), `gaps`, `enrich`, `import`, `merge-queue`, `merge`, `dnc-add`, `forget`, `snapshot`. |
 | `./khudi mcp` | Runs the 6-tool stdio JSON-RPC 2.0 MCP server (`khudi_init`, `khudi_hydrate`, `khudi_append`, `khudi_supersede`, `khudi_lint`, `khudi_status`). |
 | `./khudi import [<path> \| --discover \| --auto]` | Discovers local harness transcripts or imports exports/Markdown into scrubbed `import-staging.md` for Day-0 Seed Dreaming. |
 | `./khudi ui [--port 8420]` | Launches the read-only Hub Launcher (`/`), Wisdoms (`/wisdoms/`), 6-tab Codex (`/codex/`), Social Loop (`/social/`), and installed `/layers/<slug>/` views. |

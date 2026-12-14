@@ -1,42 +1,50 @@
 ---
 name: make-the-tool
 description: >-
-  Use when a workflow repeats, a manual step causes friction, or you are
-  building or auditing skills and personal tools: meta-analyse the self and
-  gather user requirements first so everything stays aligned, tighten before
-  adding, separate Layer 1 skills from Layer 2 brain data, and build small
-  stdlib/Unix tools in brain/tools/ (Super KISS).
+  Use when a workflow repeats, manual steps cause friction, or you are building
+  local personal tools: meta-analyse and gather requirements with the user and
+  system before coding, enforce Shared/Private/Live-tasks separation, and ship
+  Super KISS stdlib tools with dry-run/--go, live-state >=0.6 duplicate guard,
+  read-back after write, backups, 0600 secrets, and idempotent import keys.
 ---
-# Make the Tool (Align First, Super KISS & Layer Discipline)
+# Make the Tool (Align First, Super KISS & Safe Mutations)
 
-Everything is about alignment. Building a small, inspectable script is an **option and pathway for AI alignment**: instead of asking the model to improvise the same steps from scratch every session, you and the agent co-create a deterministic tool you can read, verify, and own.
+Building a small, inspectable script is an **alignment pathway**: instead of asking an LLM to improvise fragile steps every session, you create one deterministic tool the user can read, test, and own forever. At the same time, **never automate too early**: one-off lookups, nuanced writing, and subtle judgement stay manual until a real workflow repeats 2–3 times.
 
-At the same time, **not everything needs a tool**. One-off lookups, open-ended creative work, delicate communication, and subtle judgement calls belong in live thought rather than machinery — only reach for a script when a pattern repeats or determinism genuinely protects accuracy, cost, or privacy.
+## 0. Meta-Analyse & Gather Requirements BEFORE Writing a Tool
 
-## 0. Align Before Building (Meta-Analyse + Gather Requirements)
-When entering tool-building mode, **do not jump straight into writing code**:
+Do **not** jump straight into code when entering tool-building mode:
+1. **Meta-analyse the system first:** run `khudi hydrate "<workflow>"`, read `WISDOM.md`, `playbooks.md` (`## building-tools`), and inspect existing scripts (`brain/tools/` and installed layer `tools/`) so you know the user's real taste, privacy boundaries, and what already exists.
+2. **Test the simplest aligned path:** before inventing a script, check whether deleting/merging a step, using standard Unix tools (`sqlite3`, `rg`, `awk`), or using an existing connector solves the root cleaner.
+3. **Gather requirements with the user:** present one crisp 80/20 proposal (*problem removed, proposed inputs/outputs, privacy boundary, dry-run/mutation scope*) and ask **only the 1–3 genuine forks** that change what you build. Never interrogate over facts already logged in `log.md`.
+4. **Capture new alignment:** whenever the user locks a preference, constraint, or boundary during requirement gathering, append it via `khudi append`.
 
-1. **Meta-analyse the self first:** run `khudi hydrate` for the workflow, read `WISDOM.md`, `playbooks.md`, and list `brain/tools/` so you understand the user's real taste, recurring pain patterns, privacy boundaries, and what already exists.
-2. **Consider the simplest aligned path:** before inventing a script, weigh whether tightening/deleting a step, using a spreadsheet or battle-hardened Unix tool (`sqlite3`, `rclone`, `awk`, `rg`), or integrating with an existing SaaS solves the root cleaner.
-3. **Gather requirements from the user:** present one crisp aligned proposal (*what problem this removes, proposed 80/20 shape, inputs/outputs, data & privacy boundary*) and ask **only the 1–3 genuine forks** that change what you build. Never interrogate; respect what the user already told you in `log.md`.
-4. **Capture new alignment:** whenever the user locks a preference, constraint, or boundary during requirement gathering, record it in Two-Voice format via `khudi append`.
+## 1. Three-Tier Privacy Separation (Plus Clean Layer Packaging)
 
-## 1. Three-Layer Separation (non-negotiable)
-1. **Layer 1 — System (ships):** generic `SKILL.md` recipes, role descriptions, blank stub templates. Must contain **zero** personal names, emails, phones, addresses, calendar IDs, account IDs, balances, or live tasks.
-2. **Layer 2 — Personal (never ships):** `~/.khudi/profiles/<name>/brain/` (`WISDOM.md`, `playbooks.md`, `log.md`, `people.md`, `week-ahead.md`, personal tools/data). Skills load this via config/path parameters, never hardcoded paths.
-3. **Layer 3 — Tasks (never ships):** live open loops, daily to-dos, one-off buys. Completing a task never injects personal facts into a Layer 1 skill.
+Keep personal data strictly isolated from shareable code:
+- **Shared** (ships — e.g. `agent/`, `packs/`, or a compartmentalised **Layer** package containing `skills/` + `tools/` + `tests/`): generic recipes, tools, and blank templates with **zero** personal names, emails, phones, addresses, calendar/account IDs, balances, or live tasks.
+- **Private** (never ships — `~/.khudi/profiles/<name>/brain/`): `WISDOM.md`, `playbooks.md`, `log.md`, `people.md`, `week-ahead.md`, `brain/tools/`, `codex.sqlite`. Tools read paths from CLI flags or environment variables (`KHUDI_DIR`, `KHUDI_HOME`), never hardcoded personal home paths.
+- **Live tasks** (never ships): `open-loops.md` and ephemeral daily to-dos.
 
-Always run `khudi lint --leak-check` (and repo leak tests) before sharing or publishing any skill pack.
+Run `khudi lint --leaks-only --dir <layer-or-repo>` before sharing any skill or layer.
 
-## 2. When to Build vs Do Direct vs Tighten
-- **Do it directly when it shouldn't be a tool:** one-off tasks, nuanced human judgement, writing, and early exploration stay manual until you actually see a stable workflow repeat 2–3 times.
-- **Tighten first:** before adding a new script, cron job, or file, ask whether merging, pruning, or removing friction solves the root.
-- **Build for real alignment gains:** when a workflow repeats — especially involving structured filters, calculations, imports, reports, or checks where repeatable behaviour matters — building a tiny stdlib Python 3 script in `brain/tools/` aligns the task cleanly so neither you nor the AI drifts.
-- **Minimum that works (Super KISS):**
-  - Prefer Python 3 standard library (`sqlite3`, `json`, `csv`, `http.server`, `pathlib`) with zero pip dependencies unless genuinely earned.
-  - Views stay views: deterministic read-only exporters (`file:…?mode=ro`, `--check`, atomic tmp+replace, quiet on no-op).
-  - Never invent connectors, APIs, or UI click-paths; verify every command against real inputs.
-  - Add one small unit test when the script parses data, touches money, or guards a trust boundary.
+## 2. Mandatory Mutation-Safety Patterns
 
-## 3. Standing Critique Loop
-Periodically audit your active setup for **efficiency** (fewer steps, less noise, fewer questions asked of the user) and **effectiveness** (right skills, right recall, clean layers). Ship **one small concrete improvement** (a tightened skill, a small helper in `brain/tools/`, or an `index.md` cleanup) rather than writing a long essay.
+Every script that writes files, databases, tasks, or external APIs must implement these six guards:
+
+1. **Dry-run default + explicit `--go`:** read inputs, run validation and duplicate checks, and print the planned diff (`DRY`) by default. Execute mutations **only** when `--go` is explicitly passed.
+2. **Read live state + `>= 0.6` word-overlap duplicate guard (plain nouns before ref numbers):**
+   - Before creating tasks or records, fetch **all** live items across every active/pending/completed state.
+   - Normalise each title into significant words (`re.findall(r"[a-z0-9]+", s.lower())`, keeping tokens length `> 2` and excluding tiny stopwords like `the`, `and`, `for`).
+   - Compute `overlap = len(want & have) / max(1, min(len(want), len(have)))`. Skip or refuse creation if `overlap >= 0.6`.
+   - **Title ordering rule:** put plain-language nouns **before** reference numbers or amounts (for example `Wait: Harbour Lab invoice INV-2041` matches a live `Wait: Harbour Lab invoice` at `1.0`, whereas `Wait: Harbour INV-2041 $1200 booked…` could drop below `0.6` and create a duplicate!).
+3. **Read-back after write:** after every create or update call, re-fetch the target record from the live store/API and assert that every requested field actually persisted (`"200 is not proof"`). Raise an error immediately on silent field drift.
+4. **Backup before mutation:** snapshot existing files or directories (for example `<path>.bak-<timestamp>` or atomic temp file + `os.replace`) before overwriting or restructuring state.
+5. **`0600` secrets handling:** store tokens and credential env files outside sync and git trees with `0o600` file permissions (`chmod 600`), refuse world-readable secrets, and never echo secret values or card digits to stdout, stderr, or logs.
+6. **Idempotent import keys:** derive deterministic source keys (such as `sha256` of canonical source + `external_id`) so re-running an importer skips already-ingested rows cleanly without creating duplicates.
+
+## 3. Super KISS & Standing Critique
+
+- **Python 3 stdlib first** (`sqlite3`, `json`, `csv`, `urllib.request`, `pathlib`, `unittest`): zero third-party packages unless genuinely earned.
+- **Keep views read-only (`hub-dataviz`):** open SQLite with `?mode=ro`, write deterministically, and stay quiet on no-op.
+- **Tighten periodically:** audit `brain/tools/` for unused or overlapping scripts, merge or retire dead tools cleanly (`cli-and-tool-testing`), and ship one concrete improvement rather than writing essays.

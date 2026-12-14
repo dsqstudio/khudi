@@ -17,6 +17,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
+from khudilib.harnesses import collect_skill_folders  # noqa: E402
 from khudilib.importer import import_history  # noqa: E402
 from khudilib.server import KhudiUIHandler  # noqa: E402
 from khudilib.updater import apply_update, check_update  # noqa: E402
@@ -52,7 +53,8 @@ class TestCLIInitImportAndUI(unittest.TestCase):
 
             self.assertTrue((home / ".khudi/khudi.toml").exists())
             self.assertTrue((home / ".claude/skills/khudi-two-voice-wisdoms/SKILL.md").exists())
-            self.assertTrue((home / ".gemini/antigravity/skills/khudi-calm-attention/SKILL.md").exists())
+            self.assertTrue((home / ".gemini/antigravity/skills/khudi-dreaming-autonomous/SKILL.md").exists())
+            self.assertTrue((home / ".gemini/antigravity/skills/khudi-inbox-triage/SKILL.md").exists())
 
             # Fresh initialized brain must lint cleanly (exit 0)
             r_lint = subprocess.run(
@@ -76,7 +78,9 @@ class TestCLIInitImportAndUI(unittest.TestCase):
             self.assertEqual(r_sync.returncode, 0, msg=r_sync.stdout + r_sync.stderr)
             self.assertEqual((brain / "people.md").read_text(encoding="utf-8"), "# Custom note\n")
 
-            # Doctor should succeed and report 15 active skills
+            # Doctor should succeed and report all built-in active skills (24)
+            base_count = len(collect_skill_folders(["agent", "packs"]))
+            self.assertEqual(base_count, 24)
             r_doc = subprocess.run(
                 [str(REPO_ROOT / "khudi"), "doctor", "--profile", "studio"],
                 capture_output=True,
@@ -87,7 +91,7 @@ class TestCLIInitImportAndUI(unittest.TestCase):
             self.assertEqual(r_doc.returncode, 0, msg=r_doc.stdout + r_doc.stderr)
             self.assertIn("SQLite FTS5", r_doc.stdout)
             self.assertIn("Claude Code", r_doc.stdout)
-            self.assertIn("Skills: 15 active", r_doc.stdout)
+            self.assertIn(f"Skills: {base_count} active", r_doc.stdout)
 
             # Layer 2 overrides and custom skills in brain/skills/ win over Layer 1 cleanly
             override_dir = brain / "skills" / "clear-writing"
@@ -117,7 +121,7 @@ class TestCLIInitImportAndUI(unittest.TestCase):
                 timeout=20,
             )
             self.assertEqual(r_doc2.returncode, 0, msg=r_doc2.stdout + r_doc2.stderr)
-            self.assertIn("Skills: 16 active (2 in brain/skills/)", r_doc2.stdout)
+            self.assertIn(f"Skills: {base_count + 1} active (2 in brain/skills/)", r_doc2.stdout)
 
     def test_import_chatgpt_claude_and_markdown(self) -> None:
         with tempfile.TemporaryDirectory(prefix="khudi-imp-") as tmp:

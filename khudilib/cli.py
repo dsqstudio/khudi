@@ -14,6 +14,7 @@ from .codex import (
     add_edge,
     add_org,
     add_person,
+    add_proof,
     add_room,
     confirm_stage,
     dnc_add,
@@ -29,6 +30,8 @@ from .codex import (
     person_brief,
     set_stage,
     shortest_paths,
+    snapshot_codex,
+    verify_proof,
 )
 from .config import FOCUS_DISABLED_SKILLS, data_root, resolve_paths, save_profile_config
 from .doctor import run_doctor
@@ -46,7 +49,13 @@ from .layers import (
     update_layers,
 )
 from .mcp import serve_stdio
-from .nudges import collect_nudges
+from .nudges import (
+    collect_nudges,
+    dreaming_status,
+    load_dream_state,
+    mark_dream_done,
+    mark_dream_handback,
+)
 from .server import serve_ui
 from .session import build_turn_query, load_session, record_turn
 from .store import SQLiteFTSStore, detect_workspace_scope, format_context, sync_from_brain
@@ -427,7 +436,7 @@ def cmd_import(args: argparse.Namespace) -> int:
             f"  conversations: {stats['conversations']} · markdown files: {stats['markdown_files']} "
             f"· candidate cues: {stats['candidate_cues']}"
         )
-        print("Next: ask your agent to run an immediate Day-0 Seed Dreaming pass (`agent/dreaming/SKILL.md`) over that file.")
+        print("Next: run an immediate Day-0 Seed Dreaming pass (`agent/dreaming-autonomous/SKILL.md`) over that file.")
         return 0
 
     if not args.path:
@@ -439,7 +448,7 @@ def cmd_import(args: argparse.Namespace) -> int:
         f"  conversations: {stats['conversations']} · markdown files: {stats['markdown_files']} "
         f"· candidate cues: {stats['candidate_cues']}"
     )
-    print("Next: ask your agent to run a Seed Dreaming pass (`agent/dreaming/SKILL.md`) over that file.")
+    print("Next: run a Seed Dreaming pass (`agent/dreaming-autonomous/SKILL.md`) over that file.")
     return 0
 
 
@@ -574,6 +583,52 @@ def cmd_layer(args: argparse.Namespace) -> int:
     return 1
 
 
+def cmd_dream(args: argparse.Namespace) -> int:
+    _, brain_dir, _, _ = resolve_paths(getattr(args, "profile", None), getattr(args, "dir", None))
+    try:
+        if args.mark_done:
+            state = mark_dream_done(cutoff=args.cutoff, summary=args.summary)
+            if args.json:
+                print(json.dumps(state, indent=2, sort_keys=True))
+            else:
+                print(f"Dreaming marked done: last_success={state['last_success']} cutoffs={json.dumps(state['cutoffs'])}")
+            return 0
+        if args.handback is not None:
+            state = mark_dream_handback(args.handback)
+            if args.json:
+                print(json.dumps(state, indent=2, sort_keys=True))
+            else:
+                hb = state["handed_back"]
+                print(f"Dreaming handed back ({hb['at']}): {hb['reason']} (cutoffs unchanged)")
+            return 0
+        # Default / --status
+        state = load_dream_state()
+        dr = dreaming_status(brain_dir) if brain_dir.is_dir() else {"due": False, "last_dream": None, "new_entries": 0, "days_since": 0}
+        payload = {
+            **state,
+            "due": dr["due"],
+            "last_dream": dr["last_dream"],
+            "new_entries": dr["new_entries"],
+            "days_since": dr["days_since"],
+        }
+        if args.json:
+            print(json.dumps(payload, indent=2, sort_keys=True))
+        else:
+            print(f"Dreaming: {'due' if payload['due'] else 'clean'} (last_dream={payload['last_dream'] or 'none'}, new_entries={payload['new_entries']})")
+            print(f"  last_attempt: {payload['last_attempt'] or 'none'}")
+            print(f"  last_success: {payload['last_success'] or 'none'}")
+            print(f"  cutoffs:      {json.dumps(payload['cutoffs'])}")
+            hb = payload.get("handed_back")
+            if isinstance(hb, dict):
+                print(f"  handed_back:  {hb.get('at')} — {hb.get('reason')}")
+            else:
+                print("  handed_back:  none")
+        return 0
+    except ValueError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+
+
 def cmd_codex(args: argparse.Namespace) -> int:
     _, brain_dir, _, _ = resolve_paths(getattr(args, "profile", None), getattr(args, "dir", None))
     subcmd = args.cx_cmd
@@ -593,6 +648,7 @@ def cmd_codex(args: argparse.Namespace) -> int:
                 title=args.title,
                 tier=args.tier,
                 warmth=args.warmth,
+                warmth_evidence=args.warmth_evidence,
                 approachability=args.approachability,
                 verify_status=args.verify_status,
                 profile_url=args.profile_url,
@@ -613,6 +669,7 @@ def cmd_codex(args: argparse.Namespace) -> int:
                 starts_at=args.starts_at,
                 location=args.location,
                 room_kind=args.kind,
+                door_status=args.door_status,
                 url=args.url,
                 notes=args.notes,
             )
@@ -637,10 +694,40 @@ def cmd_codex(args: argparse.Namespace) -> int:
                 channel=args.channel,
                 summary=args.summary,
                 source=args.source,
+                direction=args.direction,
                 touched_at=args.at,
                 next_step=args.next_step,
             )
             print(f"touch:{tid}")
+            return 0
+        if subcmd == "proof-add":
+            pid = add_proof(
+                brain_dir,
+                title=args.title,
+                evidence_ref=args.evidence_ref,
+                source=args.source,
+                proof_kind=args.kind,
+                entity=args.entity,
+                verified=args.verified,
+                verified_by=args.verified_by,
+                notes=args.notes,
+            )
+            if args.json:
+                print(json.dumps({"id": pid, "verified": bool(args.verified)}))
+            else:
+                print(f"proof:{pid}")
+            return 0
+        if subcmd == "proof-verify":
+            res = verify_proof(brain_dir, args.proof_id, source=args.source, verified_by=args.verified_by)
+            print(json.dumps(res))
+            return 0
+        if subcmd == "snapshot":
+            out_p = Path(args.out).expanduser() if args.out else None
+            res = snapshot_codex(brain_dir, out_path=out_p)
+            if args.json:
+                print(json.dumps(res))
+            else:
+                print(f"snapshot: {res['snapshot']} ({res['size_bytes']} bytes, quick_check={res['quick_check']})")
             return 0
         if subcmd == "stage-set":
             res = set_stage(
@@ -868,8 +955,9 @@ def build_parser() -> argparse.ArgumentParser:
     c_padd.add_argument("--title", default="")
     c_padd.add_argument("--tier", default="")
     c_padd.add_argument("--warmth", type=int, default=0)
+    c_padd.add_argument("--warmth-evidence", default="", help="Explicit sourced evidence when setting warmth >= 2")
     c_padd.add_argument("--approachability", choices=("high", "med", "low"), default=None)
-    c_padd.add_argument("--verify-status", choices=("VERIFIED", "UNVERIFIED", "STALE"), default="UNVERIFIED")
+    c_padd.add_argument("--verify-status", choices=("VERIFIED", "UNVERIFIED", "STALE"), default=None)
     c_padd.add_argument("--profile-url", default="")
     c_padd.add_argument("--email", default="")
     c_padd.add_argument("--notes", default="")
@@ -888,7 +976,8 @@ def build_parser() -> argparse.ArgumentParser:
     c_radd.add_argument("--source", required=True)
     c_radd.add_argument("--starts-at", default="")
     c_radd.add_argument("--location", default="")
-    c_radd.add_argument("--kind", choices=("professional", "culture", "social", "academic"), default="professional")
+    c_radd.add_argument("--kind", choices=("professional", "culture", "social", "academic"), default=None)
+    c_radd.add_argument("--door-status", choices=("spotted", "invited", "tentative", "booked", "passed", "declined", "done"), default=None)
     c_radd.add_argument("--url", default="")
     c_radd.add_argument("--notes", default="")
 
@@ -907,8 +996,32 @@ def build_parser() -> argparse.ArgumentParser:
     c_touch.add_argument("--channel", required=True)
     c_touch.add_argument("--summary", required=True)
     c_touch.add_argument("--source", required=True)
+    c_touch.add_argument("--direction", choices=("one_way", "two_way"), default="two_way")
     c_touch.add_argument("--at", default=None)
     c_touch.add_argument("--next-step", default="")
+
+    c_pradd = cx_sub.add_parser("proof-add", help="Record a Proof artifact (link, screenshot, citation, artifact)")
+    add_cx_common(c_pradd)
+    c_pradd.add_argument("--title", required=True)
+    c_pradd.add_argument("--evidence-ref", required=True, help="URL, screenshot path, or citation")
+    c_pradd.add_argument("--kind", choices=("link", "screenshot", "citation", "artifact"), default="link")
+    c_pradd.add_argument("--entity", default="", help="Optional linked person/org/room")
+    c_pradd.add_argument("--verified", action="store_true")
+    c_pradd.add_argument("--verified-by", default="")
+    c_pradd.add_argument("--notes", default="")
+    c_pradd.add_argument("--source", required=True)
+    c_pradd.add_argument("--json", action="store_true")
+
+    c_prv = cx_sub.add_parser("proof-verify", help="Verify an existing Proof artifact by id")
+    add_cx_common(c_prv)
+    c_prv.add_argument("proof_id", type=int)
+    c_prv.add_argument("--verified-by", default="user")
+    c_prv.add_argument("--source", required=True)
+
+    c_snap = cx_sub.add_parser("snapshot", help="Create a verified atomic SQLite backup snapshot for safe syncing")
+    add_cx_common(c_snap)
+    c_snap.add_argument("--out", default=None, help="Output path (default: <brain>/snapshots/codex-latest.sqlite)")
+    c_snap.add_argument("--json", action="store_true")
 
     c_sset = cx_sub.add_parser("stage-set", help="Propose or set a pipeline stage (met/active/outcome land as candidate)")
     add_cx_common(c_sset)
@@ -1013,6 +1126,17 @@ def build_parser() -> argparse.ArgumentParser:
     l_deps.add_argument("--yes", "-y", action="store_true", help="Confirm executing the suggested package manager command")
 
     sp_lay.set_defaults(func=cmd_layer)
+
+    sp_drm = sub.add_parser("dream", help="Inspect or record autonomous Dreaming state (~/.khudi/dream-state.json)")
+    add_common(sp_drm)
+    drm_grp = sp_drm.add_mutually_exclusive_group()
+    drm_grp.add_argument("--status", action="store_true", help="Show Dreaming state, cutoffs, and any handback")
+    drm_grp.add_argument("--mark-done", action="store_true", help="Mark Dreaming pass complete and advance cutoffs")
+    drm_grp.add_argument("--handback", metavar="REASON", help="Record failed/blocked run without advancing cutoffs")
+    sp_drm.add_argument("--cutoff", default=None, help="Explicit cutoff timestamp or YYYY-MM-DD for --mark-done")
+    sp_drm.add_argument("--summary", default="", help="Brief summary for --mark-done")
+    sp_drm.add_argument("--json", action="store_true", help="Output structured JSON")
+    sp_drm.set_defaults(func=cmd_dream)
 
     return p
 

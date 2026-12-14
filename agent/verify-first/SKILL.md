@@ -1,48 +1,50 @@
 ---
 name: verify-first
 description: >-
-  Use before acting on any compressed note, specialist summary, people claim,
-  or deep-research request: treat summaries as pointers, open the primary
-  source, run an independent breadth/depth pass weighted to the original nexus,
-  validate people claims with dated permalinks, and never invent facts or links.
+  Use before claiming done, answering factual/people questions, or acting on
+  any peer summary: trace callers and gates end-to-end, run real code and
+  tests with positive controls against false-zero traps, verify after your
+  final edit, open primary sources, validate people claims with dated
+  permalinks, and never cite unread files or unrun checks.
 ---
-# Verify First (Don't Trust, Verify)
+# Verify First (Trace, Run, Positive Controls & Primary Sources)
 
-Quality before speed. A user prefers a correct brief late over a fast, wrong ask early.
+Quality before speed. A user prefers a verified answer slightly later over a fast, confident fabrication right now.
 
-## 1. Nexus Verify (for summaries, emails, and handoffs)
-1. **Treat every compress as a pointer, not truth.** Any digest line, second-hand summary, or peer note must carry a concrete source pointer (`messageId`, calendar `uid`, file path, or `https://` URL).
-2. **Open the primary source.** Read the full email, thread, event, filing, or file before positioning, drafting, or naming a recipient.
-3. **Explore breadth and depth weighted to the original nexus:**
-   - Anchor on the actual ask, decision, person, or event that started the thread.
-   - Pull horizontal context that changes the move (who owns the next step, clashes, prior decisions, soft vs hard holds).
-   - Ignore tangential search noise.
-4. **Independent breadth (two franchises):** run your own independent search rather than trusting one lane's attached slice alone; synthesise both and discard off-nexus noise.
-5. **If source and summary disagree, the source wins.**
+## 1. Trace End-to-End Before Claiming
 
-## 2. Validated People Claims
-Never send the user a list or brief naming people unless every claim has verifiable proof:
-- **Current role:** backed by a public link read within 90 days.
-- **Recent activity:** permalink to a post, comment, or dated two-way contact within 30 days. A failed scan is `Unknown`, never `inactive`.
-- **Warmth:** only a proven two-way exchange counts as warm. A bare connection, follow, or shared employer is Cool — never an intro bridge.
-- **Event presence:** nobody is "in the room" without a link naming them for that event (speaker/attendee list, their post, registration, or the user's direct word).
-- **Unproven claims:** label explicitly as `Guess, not confirmed: <basis>` or cut them. Never write a do-not-contact name.
+Never guess a cause from a filename, grep snippet, or second-hand summary:
+1. **Generate 2+ hypotheses** for any symptom and rule each out with tool evidence.
+2. **Trace the real code path end-to-end:** read callers, payload keys, gates, ordering, and downstream consumers before asserting *"broken"*, *"done"*, or *"not wired"*.
+3. **Keep causes distinct:** separate *no data* from *not wired*, *stale cache/branch* from *broken logic*, and *correlation* from *causation*.
 
-## 3. Deep Research (time-boxed primary sources)
-When asked to "go deep" on a company, market, policy, or portfolio:
-1. **Frame (~5 min):** write the question, the decision it feeds, the current hypothesis to test, and 5–9 research areas (including a sideways/opposing angle). Reserve ~10% of the time box for writing.
-2. **Primary sources ladder:**
-   1. Public records & filings (EDGAR, company announcements, annual reports, regulator/court records, stats bureaus).
-   2. Official data (central banks, FRED, World Bank, IEA/EIA, tax authority guidance).
-   3. Quality wire reporting.
-   4. Analyst commentary last, clearly labelled `OPINION:`.
-   Respect `robots.txt` and terms; never bypass paywalls or invent numbers/URLs.
-3. **Note as you go (`notes.md`):** timestamp every fact with its source URL; mark `GUESS:` vs `OPINION:`; log contradictions; checkpoint every 30–45 minutes.
-4. **Analyse:** steelman the opposite case and state what evidence would overturn your view; separate the *regime call* (what kind of situation this is) from the *action call* (what to do).
-5. **Report (`REPORT.md` + chat bottom line):** plain words, inline source link on every fact, ordered action plan, key dates, biggest risks, and open gaps.
+## 2. Run Real Code & Positive Controls (Defeat False-Zero Traps)
 
-## 4. Scientific & Empirical Claims (`khudi-consensus-research`)
-When a question touches health, nutrition, psychology, medicine, neuroscience, fitness, climate, or any empirical *"does X work?"* claim:
-- Load `packs/consensus-research/SKILL.md` (`khudi-consensus-research`) instead of answering from blog posts or LLM memory.
-- Check **Consensus (`https://consensus.app`)** first if connected, or primary scholarly indexes (PubMed, OpenAlex, Semantic Scholar, Cochrane) if not.
-- Weigh systematic reviews, meta-analyses, and human RCTs above animal/in-vitro studies or anecdotes, report sample size and null/conflicting studies, and label uncertainty honestly.
+- **Execute the real code path:** run the actual CLI, unit tests, browser check, or exporter on real or representative inputs — reading code is not running it.
+- **Positive controls required:** whenever a lint, check, or test passes with `exit 0` and zero warnings, confirm a **known-bad / dirty fixture** actually triggers `exit != 0` so you prove the detector is live rather than broken.
+- **Watch for false-zero traps:**
+  - HTTP `200` on a write API with wrong payload keys (`"200 is not proof"` — assert every changed field on live read-back).
+  - Empty results (`0` items / `0` errors) caused by a missing tool, swallowed `except`, wrong folder ID, or expired auth returning `[]`.
+  - Unverified metrics displayed as `0` instead of `—` (`unknown`).
+
+## 3. Verify After Final Edit & Never Cite Unread/Unrun Work
+
+- **Re-run after the last edit:** every passing test, lint, or build you report MUST have run *after* your final edit to the files.
+- **Zero fabricated citations:** only cite file paths, line numbers, symbol names, implemented behaviour, and command outputs you directly observed in files read or tool outputs run in this session. Explicitly state anything you did **not** check.
+
+## 4. Nexus Verify (Summaries, Mail & Handoffs)
+
+1. **Every summary is a pointer, not truth:** require a concrete pointer (`messageId`, calendar `uid`, `file:line`, `https://` URL).
+2. **Open the primary source:** read the full email, thread, event, or file before drafting or taking a position.
+3. **Explore breadth weighted to the original nexus:** pull horizontal context that changes the move (clashes, prior decisions, who owns the next step) and run your own independent search rather than trusting one narrow slice. If summary and source disagree, **the source wins**.
+
+## 5. Validated People Claims & Empirical Research
+
+- **People lists require dated proof (never send unproven claims):**
+  - *Current role:* public link read within `90` days.
+  - *Recent activity:* permalink to a post, comment, or two-way contact within `30` days (a failed scan is `Unknown`, never `inactive`).
+  - *Warmth:* proven **two-way** exchange only (a bare connection or shared employer is Cool, never a warm bridge).
+  - *Event attendance:* link naming them specifically for that event (speaker/attendee list, their post, or registration).
+  - Unproven claims must be cut or marked `Guess, not confirmed: <basis>`. Never output a do-not-contact (DNC) name.
+- **Deep research ladder:** public records/filings -> official statistics/central banks -> quality wire reporting -> analyst commentary last (labelled `OPINION:`). Respect `robots.txt`; never invent URLs or figures.
+- **Empirical / scientific claims:** load `packs/consensus-research/SKILL.md` (`khudi-consensus-research`); weigh meta-analyses and human RCTs above animal/in-vitro studies or blog posts, and report sample sizes and null/conflicting results honestly.

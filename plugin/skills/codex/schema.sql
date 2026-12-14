@@ -5,6 +5,12 @@
 PRAGMA foreign_keys = ON;
 PRAGMA journal_mode = WAL;
 
+-- 0. Per-DB metadata (stores per-DB cryptographic dnc_salt and schema metadata)
+CREATE TABLE IF NOT EXISTS codex_meta (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
 -- 1. Entity kinds (6 core graph node types)
 CREATE TABLE IF NOT EXISTS entity_kind (
     kind        TEXT PRIMARY KEY,
@@ -97,6 +103,7 @@ CREATE TABLE IF NOT EXISTS person (
     approach_rationale      TEXT,
     verify_status           TEXT NOT NULL DEFAULT 'UNVERIFIED' CHECK (verify_status IN ('VERIFIED', 'UNVERIFIED', 'STALE')),
     warmth                  INTEGER NOT NULL DEFAULT 0, -- 0 cold · 1 met once · 2 warm · 3 close
+    warmth_source           TEXT,
     email                   TEXT,
     notes                   TEXT,
     source_url              TEXT,
@@ -145,12 +152,20 @@ CREATE TABLE IF NOT EXISTS event_room (
     starts_at   TEXT,
     location    TEXT,
     room_kind   TEXT CHECK (room_kind IS NULL OR room_kind IN ('professional', 'culture', 'social', 'academic')),
+    door_status TEXT NOT NULL DEFAULT 'spotted' CHECK (door_status IN ('spotted', 'invited', 'tentative', 'booked', 'passed', 'declined', 'done')),
     url         TEXT,
-    notes       TEXT
+    notes       TEXT,
+    source_url  TEXT
 );
 
 CREATE TRIGGER IF NOT EXISTS trg_room_ins AFTER INSERT ON event_room BEGIN
     INSERT OR IGNORE INTO entity (id, kind, name, room_kind) VALUES (NEW.id, 'event_room', NEW.name, NEW.room_kind);
+END;
+CREATE TRIGGER IF NOT EXISTS trg_room_upd AFTER UPDATE OF name, room_kind ON event_room BEGIN
+    UPDATE entity SET name = NEW.name, room_kind = NEW.room_kind, updated_at = datetime('now') WHERE id = NEW.id;
+END;
+CREATE TRIGGER IF NOT EXISTS trg_room_del AFTER DELETE ON event_room BEGIN
+    DELETE FROM entity WHERE id = OLD.id;
 END;
 
 -- 7. Weighted edges & provenance-backed facts
@@ -194,11 +209,26 @@ CREATE TABLE IF NOT EXISTS touch (
     person_id   TEXT NOT NULL REFERENCES person(id) ON DELETE CASCADE,
     touched_at  TEXT NOT NULL DEFAULT (date('now')),
     channel     TEXT NOT NULL, -- coffee | dinner | email | call | room | intro
+    direction   TEXT NOT NULL DEFAULT 'two_way' CHECK (direction IN ('one_way', 'two_way')),
     summary     TEXT NOT NULL,
     next_step   TEXT,
     source_ref  TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_touch_person ON touch(person_id, touched_at DESC);
+
+CREATE TABLE IF NOT EXISTS proof (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    entity_id    TEXT REFERENCES entity(id) ON DELETE CASCADE,
+    title        TEXT NOT NULL,
+    proof_kind   TEXT NOT NULL DEFAULT 'link' CHECK (proof_kind IN ('link', 'screenshot', 'citation', 'artifact')),
+    evidence_ref TEXT NOT NULL,
+    verified     INTEGER NOT NULL DEFAULT 0 CHECK (verified IN (0, 1)),
+    verified_by  TEXT,
+    source_url   TEXT NOT NULL,
+    notes        TEXT,
+    created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS ix_proof_entity ON proof(entity_id, verified DESC);
 
 CREATE TABLE IF NOT EXISTS pipeline (
     entity_id    TEXT PRIMARY KEY REFERENCES entity(id) ON DELETE CASCADE,

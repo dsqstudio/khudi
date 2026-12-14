@@ -15,7 +15,7 @@
 <body>
 <main id="main">
   <h1 class="px-title"><span class="px-heart" aria-hidden="true"></span> social loop</h1>
-  <p class="lede px-mute">Platform-agnostic Social Capital Loop: <strong>Warmth → Proof → Bridge → Option → Win</strong>. Separate what you build and show up for (endogenous) from what your agent watches eyes-only (exogenous). Capture gaps are unknown, not zero.</p>
+  <p class="lede px-mute">Platform-agnostic Social Capital Loop: <strong>Warmth → Proof → Bridge → Option → Win</strong>. Two-way warmth is separated from one-way engagement; unverified or missing metrics render as <code>—</code> with an explicit reason, never <code>0</code>.</p>
   <nav class="hl-nav" aria-label="Hub Views">
     <a href="/">Hub</a>
     <a href="/wisdoms/">Wisdoms</a>
@@ -27,6 +27,8 @@
 <script>
 "use strict";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtVal = v => (v === null || v === undefined) ? "—" : esc(v);
+
 fetch("/api/social.json", {cache: "no-cache"})
   .then(r => r.json())
   .then(d => {
@@ -36,32 +38,102 @@ fetch("/api/social.json", {cache: "no-cache"})
       return;
     }
     const s = d.stages || {};
-    const warmRows = (d.warming || []).map(p => `<tr><td data-label="Name"><strong>${esc(p.name)}</strong></td><td data-label="Headline">${esc(p.headline || "—")}</td><td data-label="Warmth">${esc(p.warmth)}/3</td></tr>`).join("");
-    const bridgeRows = (d.bridges || []).map(b => {
+    const reasons = d.stage_reasons || {};
+    const bb = d.bridge_breakdown || {};
+
+    const warmRows = (d.warming || []).map(p =>
+      `<tr><td data-label="Name"><strong>${esc(p.name)}</strong></td><td data-label="Context">${esc(p.headline || "—")}</td><td data-label="Warmth">${esc(p.warmth)}/3</td><td data-label="Source">${esc(p.warmth_source || "sourced touch")}</td></tr>`
+    ).join("");
+    const engagedRows = (d.engaged || []).map(p =>
+      `<tr><td data-label="Name"><strong>${esc(p.name)}</strong></td><td data-label="Kind">${esc(p.kind || "one-way")}</td><td data-label="Source">${esc(p.source_ref || "—")}</td></tr>`
+    ).join("");
+    const unverifiedWarmRows = (d.unverified_warmth || []).map(p =>
+      `<tr><td data-label="Name"><strong>${esc(p.name)}</strong></td><td data-label="Raw warmth">${esc(p.warmth)}/3</td><td data-label="Status">${esc(p.reason || "unverified")}</td></tr>`
+    ).join("");
+
+    const proofRows = (d.proofs || []).map(pr =>
+      `<tr><td data-label="Title"><strong>${esc(pr.title)}</strong></td><td data-label="Kind">${esc(pr.proof_kind)}</td><td data-label="Evidence">${esc(pr.evidence_ref)}</td><td data-label="Verified by">${esc(pr.verified_by || "—")}</td></tr>`
+    ).join("");
+    const pendingProofRows = (d.pending_proofs || []).map(pr =>
+      `<tr><td data-label="Title"><strong>${esc(pr.title)}</strong></td><td data-label="Kind">${esc(pr.proof_kind)}</td><td data-label="Evidence">${esc(pr.evidence_ref || "—")}</td></tr>`
+    ).join("");
+
+    const introMadeRows = (bb.intros_made || []).map(im =>
+      `<tr><td data-label="Route"><strong>${esc(im.src_name)}</strong> → <strong>${esc(im.dst_name)}</strong></td><td data-label="Kind">${esc(im.kind)}</td><td data-label="Source">${esc(im.source_url || "—")}</td></tr>`
+    ).join("");
+    const routeRows = (bb.potential_warm_routes || d.bridges || []).map(b => {
       const p = (b.paths || [])[0];
-      const chain = p ? p.hops.map(h => `${esc(h.from_name)} → ${esc(h.to_name)}`).join(" · ") : "—";
-      return `<tr><td data-label="Target"><strong>${esc(b.name)}</strong></td><td data-label="Best Bridge">${chain}</td></tr>`;
+      const chain = p ? p.hops.map(h => `${esc(h.from_name)} [${esc(h.edge_type)}] → ${esc(h.to_name)}`).join(" · ") : "—";
+      const note = b.uses_shared_org ? "Includes shared-org hop" : "Interpersonal hops";
+      return `<tr><td data-label="Target"><strong>${esc(b.name)}</strong></td><td data-label="Potential Route">${chain}</td><td data-label="Basis">${note}</td></tr>`;
     }).join("");
-    const optRows = (d.options || []).map(r => `<tr><td data-label="Room / Door"><strong>${esc(r.name)}</strong></td><td data-label="When">${esc(r.starts_at || "—")}</td><td data-label="Kind">${esc(r.room_kind || "—")}</td></tr>`).join("");
-    const winRows = (d.wins || []).map(w => `<tr><td data-label="Person"><strong>${esc(w.name)}</strong></td><td data-label="Stage">${esc(w.stage)}</td><td data-label="Next step">${esc(w.next_step || "—")}</td></tr>`).join("");
+    const exposureRows = (bb.exposure || []).map(ex => {
+      const p = (ex.paths || [])[0];
+      const chain = p ? p.hops.map(h => `${esc(h.from_name)} [${esc(h.edge_type)}] → ${esc(h.to_name)}`).join(" · ") : "—";
+      return `<tr><td data-label="Contact"><strong>${esc(ex.name)}</strong></td><td data-label="Exposure">${chain}</td><td data-label="Note">${esc(ex.reason || "exposure only")}</td></tr>`;
+    }).join("");
+
+    const optRows = (d.options || []).map(r =>
+      `<tr><td data-label="Option / Door"><strong>${esc(r.name)}</strong></td><td data-label="Status">${esc(r.door_status || "—")}</td><td data-label="When">${esc(r.starts_at || "—")}</td><td data-label="Kind">${esc(r.room_kind || "—")}</td></tr>`
+    ).join("");
+    const rawRoomRows = (d.raw_rooms || []).map(r =>
+      `<tr><td data-label="Room"><strong>${esc(r.name)}</strong></td><td data-label="Door status">${esc(r.door_status || "spotted")}</td><td data-label="When">${esc(r.starts_at || "—")}</td></tr>`
+    ).join("");
+
+    const winRows = (d.wins || []).map(w =>
+      `<tr><td data-label="Entity"><strong>${esc(w.name)}</strong></td><td data-label="Stage">${esc(w.stage)}</td><td data-label="Evidence">${esc(w.source_ref || "—")}</td></tr>`
+    ).join("");
+    const activePipeRows = (d.active_pipeline || []).map(p =>
+      `<tr><td data-label="Entity"><strong>${esc(p.name)}</strong></td><td data-label="Stage">${esc(p.stage)}</td><td data-label="Next step">${esc(p.next_step || "—")}</td></tr>`
+    ).join("");
+
     el.innerHTML = `
-      <p class="hl-answer"><strong>Warmth</strong> ${s.warmth || 0} warming · <strong>Touches</strong> ${s.touches || 0} logged · <strong>Bridge</strong> ${s.bridge || 0} warm routes · <strong>Option</strong> ${s.option || 0} rooms · <strong>Win</strong> ${s.win || 0} active/outcomes.</p>
+      <p class="hl-answer">
+        <strong>1. Warmth</strong> ${fmtVal(s.warmth)} ·
+        <strong>2. Proof</strong> ${fmtVal(s.proof)} ·
+        <strong>3. Bridge</strong> ${fmtVal(s.bridge)} ·
+        <strong>4. Option</strong> ${fmtVal(s.option)} ·
+        <strong>5. Win</strong> ${fmtVal(s.win)}
+        <span class="hl-why">Touches logged: ${fmtVal(s.touches)} · Unknown or unverified stages show <code>—</code> rather than claiming <code>0</code>.</span>
+      </p>
       <div class="hl-grid">
         <section class="hl-sec">
-          <h2>Warmth (Who Is Warming)</h2>
-          ${warmRows ? `<table class="hl-table"><thead><tr><th>Name</th><th>Context</th><th>Warmth</th></tr></thead><tbody>${warmRows}</tbody></table>` : `<p class="px-mute">Log real touches via <code>./khudi codex touch</code>.</p>`}
+          <h2>1. Warmth (Two-Way Sourced)</h2>
+          <p class="hl-note">${esc(reasons.warmth || "—")}</p>
+          ${warmRows ? `<table class="hl-table"><thead><tr><th>Name</th><th>Context</th><th>Warmth</th><th>Source</th></tr></thead><tbody>${warmRows}</tbody></table>` : `<p class="px-mute">No verified two-way warmth (&ge;2) yet. Log two-way touches via <code>./khudi codex touch</code>.</p>`}
+          ${engagedRows ? `<details class="hl-sub"><summary>One-way Engaged (${d.engaged.length} — separate from two-way Warmth)</summary><table class="hl-table"><thead><tr><th>Name</th><th>Kind</th><th>Source</th></tr></thead><tbody>${engagedRows}</tbody></table></details>` : ""}
+          ${unverifiedWarmRows ? `<details class="hl-sub"><summary>Unverified Warmth (${d.unverified_warmth.length} — excluded until sourced)</summary><table class="hl-table"><thead><tr><th>Name</th><th>Warmth</th><th>Reason</th></tr></thead><tbody>${unverifiedWarmRows}</tbody></table></details>` : ""}
         </section>
+
         <section class="hl-sec">
-          <h2>Bridge (Warm Routes)</h2>
-          ${bridgeRows ? `<table class="hl-table"><thead><tr><th>Target</th><th>Route</th></tr></thead><tbody>${bridgeRows}</tbody></table>` : `<p class="px-mute">No warm bridges recorded yet.</p>`}
+          <h2>2. Proof (Verified Gate)</h2>
+          <p class="hl-note">${esc(reasons.proof || "—")}</p>
+          ${proofRows ? `<table class="hl-table"><thead><tr><th>Title</th><th>Kind</th><th>Evidence</th><th>Verified by</th></tr></thead><tbody>${proofRows}</tbody></table>` : `<p class="px-mute">No verified proof artifacts yet. Add and verify links, screenshots, or citations via <code>./khudi codex proof-add</code> and <code>proof-verify</code>.</p>`}
+          ${pendingProofRows ? `<details class="hl-sub"><summary>Unverified Proof Candidates (${d.pending_proofs.length})</summary><table class="hl-table"><thead><tr><th>Title</th><th>Kind</th><th>Evidence</th></tr></thead><tbody>${pendingProofRows}</tbody></table></details>` : ""}
         </section>
-        <section class="hl-sec">
-          <h2>Option (Rooms &amp; Doors)</h2>
-          ${optRows ? `<table class="hl-table"><thead><tr><th>Room / Event</th><th>When</th><th>Kind</th></tr></thead><tbody>${optRows}</tbody></table>` : `<p class="px-mute">No rooms added yet.</p>`}
+
+        <section class="hl-sec hl-wide">
+          <h2>3. Bridge (Intros Made vs Potential Routes vs Exposure)</h2>
+          <p class="hl-note">${esc(reasons.bridge || "—")}</p>
+          <h3>Intros Made (${(bb.intros_made || []).length})</h3>
+          ${introMadeRows ? `<table class="hl-table"><thead><tr><th>Introduction</th><th>Kind</th><th>Source</th></tr></thead><tbody>${introMadeRows}</tbody></table>` : `<p class="px-mute">No observed introductions made yet.</p>`}
+          <h3>Potential Warm Routes (${(bb.potential_warm_routes || []).length})</h3>
+          ${routeRows ? `<table class="hl-table"><thead><tr><th>Target</th><th>Weighted Route</th><th>Basis</th></tr></thead><tbody>${routeRows}</tbody></table>` : `<p class="px-mute">No warm interpersonal routes recorded yet.</p>`}
+          ${exposureRows ? `<details class="hl-sub"><summary>Exposure Only (${bb.exposure.length} — attended or shared org alone is not a warm Bridge)</summary><table class="hl-table"><thead><tr><th>Contact</th><th>Path</th><th>Note</th></tr></thead><tbody>${exposureRows}</tbody></table></details>` : ""}
         </section>
+
         <section class="hl-sec">
-          <h2>Win (Confirmed Outcomes &amp; Active)</h2>
-          ${winRows ? `<table class="hl-table"><thead><tr><th>Person</th><th>Stage</th><th>Next step</th></tr></thead><tbody>${winRows}</tbody></table>` : `<p class="px-mute">No confirmed active/outcome stages yet.</p>`}
+          <h2>4. Option (Qualified Doors &amp; Opportunities)</h2>
+          <p class="hl-note">${esc(reasons.option || "—")}</p>
+          ${optRows ? `<table class="hl-table"><thead><tr><th>Option / Door</th><th>Status</th><th>When</th><th>Kind</th></tr></thead><tbody>${optRows}</tbody></table>` : `<p class="px-mute">No invited, tentative, or booked doors yet. Raw spotted rooms are not Options.</p>`}
+          ${rawRoomRows ? `<details class="hl-sub"><summary>Raw / Spotted Rooms (${d.raw_rooms.length} — not yet Options)</summary><table class="hl-table"><thead><tr><th>Room</th><th>Status</th><th>When</th></tr></thead><tbody>${rawRoomRows}</tbody></table></details>` : ""}
+        </section>
+
+        <section class="hl-sec">
+          <h2>5. Win (Confirmed Outcomes Only)</h2>
+          <p class="hl-note">${esc(reasons.win || "—")}</p>
+          ${winRows ? `<table class="hl-table"><thead><tr><th>Entity</th><th>Stage</th><th>Confirmed source</th></tr></thead><tbody>${winRows}</tbody></table>` : `<p class="px-mute">No confirmed outcomes yet. Confirm via <code>./khudi codex stage-set ... --stage outcome</code> and <code>stage-confirm</code>.</p>`}
+          ${activePipeRows ? `<details class="hl-sub"><summary>Active &amp; Non-Win Pipeline (${d.active_pipeline.length} — active is not a Win)</summary><table class="hl-table"><thead><tr><th>Entity</th><th>Stage</th><th>Next step</th></tr></thead><tbody>${activePipeRows}</tbody></table></details>` : ""}
         </section>
       </div>`;
   })
