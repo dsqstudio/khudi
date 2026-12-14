@@ -63,6 +63,38 @@ class Isolated(unittest.TestCase):
 
 
 class TestSetup(Isolated):
+    def test_sync_does_not_publish_an_inactive_profiles_skills(self) -> None:
+        (self.home / ".claude").mkdir()
+        self.khudi("init")
+        private = self.brain / "skills/private"
+        private.mkdir()
+        (private / "SKILL.md").write_text("# Private", encoding="utf-8")
+        self.khudi("init", "--profile", "work")
+        blocked = self.khudi("sync", "--profile", "default", ok=False)
+        self.assertEqual(blocked.returncode, 2)
+        self.assertIn("init --profile default", blocked.stderr)
+        for action in (("layer", "update"), ("layer", "add", "writing"), ("layer", "remove", "writing")):
+            blocked = self.khudi(*action, "--profile", "default", ok=False)
+            self.assertIn("init --profile default", blocked.stderr)
+        blocked = self.khudi("sync", "--dir", str(self.brain), ok=False)
+        self.assertIn("not the active brain", blocked.stderr)
+        for key, value in (("KHUDI_PROFILE", "default"), ("KHUDI_DIR", str(self.brain)), ("WISDOMS_DIR", str(self.brain))):
+            with mock.patch.dict(self.env, {key: value}):
+                self.assertEqual(self.khudi("sync", ok=False).returncode, 2)
+        self.assertNotIn("khudi-private", self.skills())
+        self.khudi("init", "--profile", "default")
+        self.assertIn("khudi-private", self.skills())
+
+    def test_repeating_init_keeps_the_active_profile(self) -> None:
+        (self.home / ".cursor").mkdir()
+        self.khudi("init", "--profile", "work")
+        self.khudi("remember", "our work week", "--call", "Leave Fridays free.")
+        self.assertIn("profile: work", self.khudi("init").stdout)
+        rule = self.home / ".cursor/rules/khudi.mdc"
+        self.assertIn("Leave Fridays free.", rule.read_text(encoding="utf-8"))
+        self.khudi("init", "--profile", "default")
+        self.assertNotIn("Leave Fridays free.", rule.read_text(encoding="utf-8"))
+
     def test_memory_only_by_default_and_layers_by_choice(self) -> None:
         (self.home / ".claude").mkdir()
         out = self.khudi("init").stdout
@@ -242,6 +274,19 @@ class TestLayerKit(Isolated):
 
         (d / "README.md").write_text("see /" + "home/someone/x", encoding="utf-8")
         self.assertTrue(any("one machine" in m for ok, m in check_layer(d, run_tests=False) if not ok))
+
+    def test_layer_check_never_reads_the_callers_input(self) -> None:
+        d = new_layer("meal-plan", self.home)
+        (d / "tests/test_prompt.py").write_text('input("Milk?")\n', encoding="utf-8")
+        result = self.khudi("layer", "check", str(d), ok=False, stdin="yes\n")
+        self.assertIn("[fix] layer tests failed", result.stdout)
+        self.assertIn("EOFError", result.stdout)
+
+    def test_layer_check_reports_a_stalled_test(self) -> None:
+        d = new_layer("meal-plan", self.home)
+        (d / "tests/test_slow.py").write_text("import time\ntime.sleep(2)\n", encoding="utf-8")
+        with mock.patch("khudilib.layer_kit.LAYER_TEST_TIMEOUT", 0.2):
+            self.assertIn((False, "layer tests timed out after 0.2 seconds"), check_layer(d))
 
     def test_missing_program_uses_nix_or_explains(self) -> None:
         self.khudi("init")

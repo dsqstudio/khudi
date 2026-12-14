@@ -95,10 +95,10 @@ class TestMarketplaceAndFocus(unittest.TestCase):
         self.assertIn("KHUDI_NO_UPDATE_CHECK=1", dockerfile)
         self.assertIn("USER khudi", dockerfile)
         self.assertIn("WORKDIR /data", dockerfile)
-        self.assertIn('ENTRYPOINT ["khudi", "mcp"]', dockerfile)
+        self.assertIn('CMD ["khudi", "mcp"]', dockerfile)
 
         dockerignore = (REPO_ROOT / ".dockerignore").read_text(encoding="utf-8")
-        for pat in (".git/", "tests/", "dist/", "__pycache__/", "*.pyc"):
+        for pat in ("*", "!khudi", "!khudilib/", "!core/", "!layers/", "!stubs/", "**/__pycache__/", "**/*.pyc"):
             self.assertIn(pat, dockerignore)
 
     def test_marketplace_manifests_valid_and_synced(self) -> None:
@@ -120,6 +120,11 @@ class TestMarketplaceAndFocus(unittest.TestCase):
         srv = parsed["server.json"]
         self.assertEqual(srv["name"], "io.github.dsqstudio/khudi")
         self.assertEqual(srv["version"], __version__)
+        package, = srv["packages"]
+        self.assertEqual(package["version"], __version__)
+        self.assertEqual(package["packageArguments"], [{"type": "positional", "value": "mcp"}])
+        args = [package["identifier"], package["packageArguments"][0]["value"]]
+        self.assertEqual(args, parsed[".mcp.json"]["mcpServers"]["khudi"]["args"])
         self.assertIn("<!-- mcp-name: io.github.dsqstudio/khudi -->", (REPO_ROOT / "README.md").read_text(encoding="utf-8"))
 
         antigravity_allowed = {

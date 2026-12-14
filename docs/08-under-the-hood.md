@@ -106,7 +106,9 @@ Add `--help` to any of them.
 
 `khudi mcp` serves the same things over the Model Context Protocol, for apps that cannot run commands. It offers 10 tools for memory and skills, one more with the `day` layer, and four with `people`. Nothing it does goes online.
 
-The `Dockerfile` in the repository exists so that the Glama directory can inspect this server, and you don't need it yourself.
+The repository’s Dockerfile runs `khudi mcp` from source as an unprivileged user. Glama can inspect the server without installing anything from PyPI. To check the same image locally, run `docker build -t khudi .` and `python3 scripts/check_mcp_image.py khudi`. This uses an empty, disposable memory with networking turned off.
+
+A hosted container stores its files on the host under `/data`. For memory on your own computer, run Khudi locally.
 
 ## Privacy
 

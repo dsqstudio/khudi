@@ -51,7 +51,7 @@ khudi init --profile work
 khudi hydrate --profile work "quarterly report"
 ```
 
-Each profile has a brain of its own, and nothing crosses from one to the other.
+Each profile has its own memory. The first command makes `work` active across your connected apps. Running `khudi init` again keeps that profile. Use `khudi sync` to refresh the active profile. To switch back, run `khudi init --profile default` and start a new chat. Restart any running Khudi MCP server when you switch profiles.
 
 ## Updates
 

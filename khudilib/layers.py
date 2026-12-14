@@ -538,7 +538,7 @@ def update_layers(identifier: str | None = None, brain_dir: Path | None = None) 
         rc = subprocess.run(["git", "-C", str(lp), "pull", "-q", "--ff-only"], capture_output=True, text=True)
         after = _git(lp, "rev-parse", "HEAD")
         if rc.returncode != 0:
-            results.append({"slug": slug, "status": f"error: {(rc.stderr or rc.stdout).strip()}"})
+            results.append({"slug": slug, "failed": True, "status": f"error: {(rc.stderr or rc.stdout).strip()}"})
             continue
         if after != before:
             why = "; ".join(layer_dangers(lp))
@@ -552,7 +552,7 @@ def update_layers(identifier: str | None = None, brain_dir: Path | None = None) 
                 why = f"it would now replace {_clash_text(new)}. To accept it, remove the layer and add it again with --override"
             if why:
                 _git(lp, "reset", "--keep", before)
-                results.append({"slug": slug, "status": f"update refused, kept your version: {why}"})
+                results.append({"slug": slug, "failed": True, "status": f"update refused, kept your version: {why}"})
                 continue
         _save_manifest([{**x, "rev": after} if x.get("spec") == layer["spec"] else x for x in _load_manifest()])
         changed = _git(lp, "diff", "--name-only", before, after).splitlines() if after != before else []

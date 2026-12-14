@@ -322,16 +322,17 @@ def kept_elsewhere() -> list[Path]:
     return [brain_at(name, str(row["brain_dir"])) for name, row in rows if isinstance(row, dict) and row.get("brain_dir")]
 
 
-def resolve_paths(profile: str | None = None, dir_override: str | Path | None = None) -> tuple[str, Path, Path, dict]:
+def resolve_paths(profile: str | None = None, dir_override: str | Path | None = None, *, use_overrides: bool = True) -> tuple[str, Path, Path, dict]:
     """Resolve (profile_name, brain_dir, db_path, profile_cfg).
 
     Priority: explicit --dir / KHUDI_DIR / WISDOMS_DIR > named/active profile in khudi.toml > default ~/.khudi/profiles/<profile>/brain.
     """
     cfg = load_config()
-    active = profile or os.environ.get("KHUDI_PROFILE") or cfg.get("khudi", {}).get("active_profile") or "default"
+    env = os.environ if use_overrides else {}
+    active = profile or env.get("KHUDI_PROFILE") or cfg.get("khudi", {}).get("active_profile") or "default"
     prof_cfg = cfg.get("profiles", {}).get(active, {})
 
-    env_dir = os.environ.get("KHUDI_DIR") or os.environ.get("WISDOMS_DIR")
+    env_dir = env.get("KHUDI_DIR") or env.get("WISDOMS_DIR")
     if dir_override:
         brain_dir = Path(dir_override).expanduser().resolve()
     elif env_dir:

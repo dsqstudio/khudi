@@ -280,6 +280,18 @@ class Review(Isolated):
         left = [f for f in (self.home / ".khudi").rglob("*") if f.is_file() and b"Maya Lin" in f.read_bytes()]
         self.assertEqual(left, [])
 
+    def test_layer_update_exits_nonzero_when_one_source_disappears(self) -> None:
+        self.khudi("init")
+        src = self.layer("mealy", "mealy")
+        add_layer(f"file://{src}")
+        add_layer("writing")
+        self.khudi("layer", "update")
+        src.rename(src.with_name("moved"))
+        result = self.khudi("layer", "update", ok=False)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("mealy: error:", result.stdout)
+        self.assertIn("writing: updates with Khudi", result.stdout)
+
     # 11
     def test_one_broken_layer_does_not_block_the_rest(self) -> None:
         self.khudi("init")

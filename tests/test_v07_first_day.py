@@ -238,6 +238,33 @@ class FirstDay(Isolated):
         self.assertEqual((self.home / "dot.toml").read_text(encoding="utf-8"), 'model = "x"\n')
         self.assertIn("codex mcp add khudi -- ", self.khudi("doctor").stdout)
 
+    def test_managed_codex_rules_without_khudi_are_reported(self) -> None:
+        root = self.home / ".codex"
+        root.mkdir()
+        mine = self.home / "rules.md"
+        mine.write_text("my rules", encoding="utf-8")
+        (root / "AGENTS.md").symlink_to(mine)
+        self.khudi("init")
+        report = self.khudi("doctor").stdout
+        self.assertIn("Codex has no automatic memory rule", report)
+        self.assertNotIn("[ok] AI apps:", report)
+        self.assertEqual(mine.read_text(encoding="utf-8"), "my rules")
+
+    def test_disabled_or_unrecognised_mcp_is_left_alone_and_reported(self) -> None:
+        root = self.home / ".codex"
+        root.mkdir()
+        config = root / "config.toml"
+        spec = next(s for s in harnesses.HARNESSES if s.id == "codex")
+        for settings, status in (('args = ["mcp"]\nenabled = false', "disabled"), ('args = ["--help"]', "unverified")):
+            text = f'[mcp_servers.khudi]\ncommand = "{REPO_ROOT / "khudi"}"\n{settings}\n'
+            config.write_text(text, encoding="utf-8")
+            with mock.patch.object(harnesses.subprocess, "run") as call:
+                self.assertFalse(harnesses.connect_mcp(spec, "khudi"))
+                call.assert_not_called()
+            self.assertNotIn("saving over MCP", self.khudi("init").stdout)
+            self.assertIn(f"MCP configuration is {status}", self.khudi("doctor").stdout)
+            self.assertEqual(config.read_text(encoding="utf-8"), text)
+
     def test_the_edge_of_a_principle_reaches_the_ai(self) -> None:
         self.khudi("init")
         a, b = self.remember("just tell me", "Answer first."), self.remember("verdict first", "Lead with the verdict.")

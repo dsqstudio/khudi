@@ -15,7 +15,7 @@ from pathlib import Path
 from . import __version__
 from .config import REPO_ROOT, config_path, khudi_home, resolve_paths
 from .core import build_core
-from .harnesses import HARNESSES, HOOK_EVENTS, khudi_command, khudi_hooks, mcp_connected, outdated_rules, published, resolve_harness_paths
+from .harnesses import HARNESSES, HOOK_EVENTS, khudi_command, khudi_hooks, mcp_status, outdated_rules, published, resolve_harness_paths
 from .layers import collect_skills, list_installed_layers
 from .migrate import NEW_DB, OLD_DB
 from .nudges import dreaming_status
@@ -190,6 +190,7 @@ def run_doctor(profile: str | None = None, dir_override: str | None = None) -> t
     outdated = outdated_rules(brain_dir) if brain_dir.is_dir() else []
     detected_list = []
     hook_problems: list[str] = []
+    app_checks = len(lines)
     for spec in HARNESSES:
         detected, sdir, rule_file = resolve_harness_paths(spec)
         if detected:
@@ -197,12 +198,18 @@ def run_doctor(profile: str | None = None, dir_override: str | None = None) -> t
             has_rule = rule_file.is_file() and "# Khudi" in rule_file.read_text(encoding="utf-8", errors="replace")
             rule_flag = "+rule" if has_rule else ""
             hook_flag = ""
+            if not spec.hook and not has_rule:
+                fix = "add Khudi's rule in the source that manages this link" if rule_file.is_symlink() else "run `khudi sync`"
+                lines.append(f"[WARN] {spec.label} has no automatic memory rule at {rule_file}. To enable it, {fix}")
             if not spec.hook and has_rule and "</khudi-context>" not in rule_file.read_text(encoding="utf-8", errors="replace") and build_core(brain_dir)[0]:
                 why = "that file is a link or in a git repository, and your memory should not be published with it" if published(rule_file) else "run `khudi sync`"
                 lines.append(f"[info] {spec.label} looks your memory up when it needs it, and does not start with it: {why}")
             if any(s.id == spec.id for s, _ in outdated):
                 lines.append(f"[WARN] {spec.label} starts with an older copy of your memory, in {rule_file}. Run `khudi sync`, and check that the file can be written")
-            if spec.mcp_add and not mcp_connected(spec):
+            status = mcp_status(spec) if spec.mcp_add else None
+            if status in ("disabled", "unverified"):
+                lines.append(f"[WARN] {spec.label} may not be able to save corrections. Khudi's MCP configuration is {status}. Check [mcp_servers.khudi] in config.toml")
+            elif status == "missing":
                 lines.append(f"[WARN] {spec.label} may not be able to save your corrections, because its sandbox protects your home folder. Connect it: {' '.join(spec.mcp_add)} -- {khudi_command()} mcp")
             if spec.hook:
                 works, wrong = _check_claude_hook(rule_file.parent.parent / "settings.json")
@@ -212,7 +219,8 @@ def run_doctor(profile: str | None = None, dir_override: str | None = None) -> t
             detected_list.append(f"{spec.label} ({synced} skills{rule_flag}{hook_flag})")
     lines += hook_problems
     if detected_list:
-        lines.append(f"[ok] AI apps: {', '.join(detected_list)}")
+        state = "WARN" if any(line.startswith("[WARN]") for line in lines[app_checks:]) else "ok"
+        lines.append(f"[{state}] AI apps: {', '.join(detected_list)}")
     else:
         lines.append("[info] AI apps: none found (~/.claude, ~/.cursor, ~/.gemini/antigravity, ~/.codex, ~/.t3, ~/.hermes, ~/.openclaw, ~/.rakazo)")
 

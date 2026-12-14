@@ -17,6 +17,7 @@ from .layers import LayerError, _clean_slug, layer_dangers, parse_layer_toml, re
 from .wisdoms import check_leaks_tree
 
 TOOL_SUFFIXES = {".py", ".sh"}
+LAYER_TEST_TIMEOUT = 60
 
 
 def data_dir(identifier: str, brain_dir: Path, *, create: bool = True) -> Path:
@@ -165,8 +166,15 @@ def check_layer(layer_dir: Path, *, run_tests: bool = True, known_names: list[st
     out += check_evals(d)
     if run_tests:
         if list((d / "tests").glob("test*.py")):
-            rc = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests"], cwd=d, capture_output=True, text=True)
-            out.append((rc.returncode == 0, "its tests pass" + ("" if rc.returncode == 0 else "\n" + rc.stderr.strip()[-600:])))
+            try:
+                rc = subprocess.run(
+                    [sys.executable, "-m", "unittest", "discover", "-s", "tests"],
+                    cwd=d, stdin=subprocess.DEVNULL, timeout=LAYER_TEST_TIMEOUT, capture_output=True, text=True,
+                )
+            except subprocess.TimeoutExpired:
+                out.append((False, f"layer tests timed out after {LAYER_TEST_TIMEOUT} seconds"))
+            else:
+                out.append((rc.returncode == 0, "its tests pass" if rc.returncode == 0 else "layer tests failed\n" + rc.stderr.strip()[-600:]))
         elif _tools(d):
             out.append((False, "its tools have tests"))
     return out

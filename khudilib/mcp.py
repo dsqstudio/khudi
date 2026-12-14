@@ -33,7 +33,7 @@ from .core import build_core, core_digest, topic_text
 from .store import SQLiteFTSStore, detect_workspace_scope, format_context, sync_from_brain
 from .wisdoms import lint as run_lint
 
-SUPPORTED_PROTOCOL_VERSIONS = ("2024-11-05", "2025-03-26")
+SUPPORTED_PROTOCOL_VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25")
 
 SERVER_INSTRUCTIONS = (
     "Khudi is the user's own memory, kept in plain files on their computer. "
@@ -1293,7 +1293,7 @@ def handle_tool_call(
     if name == "khudi_init":
         prof_arg = str(arguments.get("profile") or "").strip() or None
         sync_h = bool(arguments.get("sync_harnesses", True))
-        if prof_arg:
+        if prof_arg and prof_arg != profile_name:
             prof_name, bdir, dpath, pcfg = resolve_paths(prof_arg, None)
         else:
             prof_name = profile_name
@@ -1469,7 +1469,7 @@ def handle_tool_call(
 
     if name == "khudi_status":
         prof_arg = str(arguments.get("profile") or "").strip() or None
-        if prof_arg:
+        if prof_arg and prof_arg != profile_name:
             prof_name, bdir, _, pcfg = resolve_paths(prof_arg, None)
         else:
             prof_name = profile_name
@@ -1942,6 +1942,7 @@ def handle_request(
     db_path: Path,
     prof_cfg: dict,
     profile_name: str = "default",
+    pinned: bool = False,
 ) -> dict[str, Any] | None:
     """Process one JSON-RPC 2.0 request and return a response dict (or None for notifications)."""
     if not isinstance(req, dict):
@@ -1956,7 +1957,7 @@ def handle_request(
     if method == "initialize":
         params = req.get("params") if isinstance(req.get("params"), dict) else {}
         client_ver = str(params.get("protocolVersion") or "").strip()
-        proto = client_ver if client_ver in SUPPORTED_PROTOCOL_VERSIONS else "2024-11-05"
+        proto = client_ver if client_ver in SUPPORTED_PROTOCOL_VERSIONS else SUPPORTED_PROTOCOL_VERSIONS[-1]
         return {
             "jsonrpc": "2.0",
             "id": req_id,
@@ -2012,6 +2013,9 @@ def handle_request(
                     "isError": True,
                 },
             }
+        if pinned and name == "khudi_init" and str(args.get("profile") or "").strip() not in ("", profile_name):
+            message = "This server is pinned to a profile or directory. Restart it with the intended settings."
+            return {"jsonrpc": "2.0", "id": req_id, "result": {"content": [{"type": "text", "text": message}], "isError": True}}
         try:
             text, is_err = handle_tool_call(
                 name,
@@ -2080,6 +2084,7 @@ def handle_request(
 def serve_stdio(profile: str | None = None, dir_override: str | None = None) -> int:
     """Run blocking stdio JSON-RPC MCP server loop."""
     prof_name, brain_dir, db_path, prof_cfg = resolve_paths(profile, dir_override)
+    pinned = bool(profile or dir_override or any(os.environ.get(k) for k in ("KHUDI_PROFILE", "KHUDI_DIR", "WISDOMS_DIR")))
     for raw in sys.stdin:
         line = raw.strip()
         if not line:
@@ -2095,7 +2100,15 @@ def serve_stdio(profile: str | None = None, dir_override: str | None = None) -> 
                 db_path=db_path,
                 prof_cfg=prof_cfg,
                 profile_name=prof_name,
+                pinned=pinned,
             )
+            # Follow a successful setup in this connection only. Another chat
+            # changing its own active profile must not redirect this one.
+            if not pinned and resp and resp.get("result", {}).get("isError") is False and req.get("method") == "tools/call":
+                params = req["params"]
+                if params["name"] == "khudi_init":
+                    target = str((params.get("arguments") or {}).get("profile") or "").strip()
+                    prof_name, brain_dir, db_path, prof_cfg = resolve_paths(target or prof_name)
         if resp is not None:
             sys.stdout.write(json.dumps(resp) + "\n")
             sys.stdout.flush()

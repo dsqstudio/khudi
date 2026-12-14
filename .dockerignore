@@ -1,8 +1,14 @@
-.git/
-book-out/
-dist/
-tests/
-khudi.egg-info/
-__pycache__/
-.pytest_cache/
-*.pyc
+# Only the server and its bundled data belong in the build context.
+*
+!khudi
+!khudilib/
+!core/
+!layers/
+!stubs/
+!LICENSE
+khudilib/_bundle/
+**/__pycache__/
+**/*.pyc
+**/.env*
+**/*.sqlite*
+**/*.db

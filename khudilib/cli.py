@@ -157,9 +157,8 @@ def _ask_layers() -> list[str]:
 
 
 def cmd_init(args: argparse.Namespace) -> int:
-    profile = args.profile or "default"
     first = not config_path().exists()
-    _, brain_dir, db_path, _ = resolve_paths(profile, args.dir)
+    profile, brain_dir, db_path, _ = resolve_paths(args.profile, args.dir)
     if args.dir:
         db_path = brain_dir.parent / "khudi.sqlite"
     if args.all:
@@ -199,7 +198,18 @@ def cmd_init(args: argparse.Namespace) -> int:
     return 2 if failed else 0
 
 
+def _require_active_target(args: argparse.Namespace) -> None:
+    """App folders are shared. Only init may switch the profile behind them."""
+    profile, brain, *_ = resolve_paths(args.profile, args.dir)
+    active, current, *_ = resolve_paths(use_overrides=False)
+    if profile != active:
+        raise ConfigError(f"To switch profiles, run khudi init --profile {profile} and start a fresh chat.")
+    if brain != current:
+        raise ConfigError("That directory is not the active brain. Remove --dir, KHUDI_DIR or WISDOMS_DIR to sync the active profile.")
+
+
 def cmd_sync(args: argparse.Namespace) -> int:
+    _require_active_target(args)
     print("synced:")
     _print_sync(_sync_all(args))
     return 0
@@ -573,18 +583,25 @@ def _print_yours(result: dict) -> None:
         print(f"  You have your own version of '{skill}', so you keep using that one. To compare the two: khudi test {skill}")
 
 
+def _report_layer_updates(results: list[dict]) -> int:
+    """Report every layer, but let scripts know if even one failed."""
+    for result in results:
+        print(f"{result['slug']}: {result['status']}")
+        _print_yours(result)
+    return 1 if any(r.get("failed") for r in results) else 0
+
+
 def cmd_update(args: argparse.Namespace) -> int:
     if args.apply:
+        _require_active_target(args)
         rc, msg = apply_update()
         print(msg)
         if rc != 0:
             return rc
-        for lres in update_layers(None, resolve_paths(args.profile, args.dir)[1]):
-            print(f"layer '{lres['slug']}': {lres['status']}")
-            _print_yours(lres)
+        rc = _report_layer_updates(update_layers(None, resolve_paths(args.profile, args.dir)[1]))
         _print_sync(_sync_all(args))
         print("brain/ untouched. Restart or reload your AI session to pick up updated skills.")
-        return 0
+        return rc
 
     info = check_update(fetch=not args.no_fetch)
     st = info["status"]
@@ -716,6 +733,8 @@ def _print_test(bench: dict, thing: str) -> None:
 def cmd_layer(args: argparse.Namespace) -> int:
     _, brain_dir, _, _ = resolve_paths(getattr(args, "profile", None), getattr(args, "dir", None))
     subcmd = args.layer_cmd
+    if subcmd in ("update", "remove") or (subcmd == "add" and not args.list):
+        _require_active_target(args)
     try:
         if subcmd == "add":
             words = [w for w in args.spec if w not in ("npx", "skills", "skills@latest", "add", "khudi", "layer")] if len(args.spec) > 1 else args.spec
@@ -770,10 +789,7 @@ def cmd_layer(args: argparse.Namespace) -> int:
         if subcmd == "update":
             results = update_layers(args.spec, brain_dir)
             _sync_all(args)
-            for r in results:
-                print(f"{r['slug']}: {r['status']}")
-                _print_yours(r)
-            return 0
+            return _report_layer_updates(results)
 
         if subcmd == "remove":
             removed = remove_layer(args.spec)

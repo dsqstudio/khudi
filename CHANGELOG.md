@@ -2,6 +2,15 @@
 
 All notable releases of Khudi (`dsq.studio`) are documented here so `khudi update` can show clearly what improved for newer models and workflows.
 
+## v0.7.1
+
+* Running `khudi init` again keeps your active profile. Khudi checks the profile and folder before it syncs skills into shared app folders.
+* `khudi doctor` warns when an app is missing its memory rule or when Codex has a disabled or unrecognised MCP command. Managed rules stay untouched.
+* Layer tests no longer wait for keyboard input and stop after 60 seconds. A failed layer update now returns a failure code.
+* A running MCP server follows a profile chosen during setup unless pinned to a different one. The MCP registry now includes the `mcp` argument. The Docker image runs the server directly from source, with no package download during the build. Khudi recognises the June and November 2025 MCP revisions.
+
+To upgrade, run `uv tool upgrade khudi && khudi sync`, then restart your AI app. If you use several profiles, check which one is active first.
+
 ## v0.7.0
 
 **Memory first. Everything else is yours to choose.**

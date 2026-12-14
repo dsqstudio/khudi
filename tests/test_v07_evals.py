@@ -58,7 +58,9 @@ class Evals(Isolated):
             (bin_dir / name).write_text(FAKE.format(python=sys.executable), encoding="utf-8")
             (bin_dir / name).chmod(0o755)
         self.env["PATH"] = f"{bin_dir}{os.pathsep}{os.environ['PATH']}"
-        patcher = mock.patch.dict(os.environ, {"PATH": self.env["PATH"]})
+        # Prefer the stand-in even when another supported app is installed.
+        self.env["CLAUDECODE"] = "1"
+        patcher = mock.patch.dict(os.environ, {"PATH": self.env["PATH"], "CLAUDECODE": "1"})
         patcher.start()
         self.addCleanup(patcher.stop)
         (self.home / ".claude").mkdir(exist_ok=True)

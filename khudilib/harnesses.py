@@ -274,21 +274,37 @@ def _write_rule(rule_file: Path, text: str) -> bool:
     return True
 
 
-def mcp_connected(spec: HarnessSpec) -> bool:
-    """Does this app already start `khudi mcp`, with a program that is still there?"""
+def mcp_status(spec: HarnessSpec) -> str:
+    """Check the local launch settings without running a server or changing a user's own setup."""
     try:
         config = _parse_simple_toml((_resolve_root(spec) / "config.toml").read_text(encoding="utf-8"))
-        program = str(config["mcp_servers"]["khudi"]["command"])
-    except (OSError, ValueError, KeyError, TypeError):
-        return False
-    return bool(shutil.which(program))
+        server = config["mcp_servers"]["khudi"]
+    except (FileNotFoundError, KeyError):
+        return "missing"
+    except (OSError, ValueError, TypeError):
+        return "unverified"
+    if not isinstance(server, dict):
+        return "unverified"
+    if server.get("enabled") is False:
+        return "disabled"
+    command, args = server.get("command"), server.get("args")
+    if not isinstance(command, str) or not isinstance(args, list) or not args:
+        return "unverified"
+    name = Path(command).name
+    direct = name == "khudi" and args[0] == "mcp"
+    uvx = name == "uvx" and str(args[0]).split("@")[0] == "khudi" and args[1:2] == ["mcp"]
+    module = name.startswith("python") and args[:3] == ["-m", "khudilib", "mcp"]
+    if not (direct or uvx or module):
+        return "unverified"
+    return "configured" if shutil.which(command) else "missing"
 
 
 def connect_mcp(spec: HarnessSpec, khudi_bin: str) -> bool:
     """Connect `khudi mcp` with the app's own command. A settings file that is kept elsewhere is left to its owner."""
     root = _resolve_root(spec)
-    if mcp_connected(spec):
-        return True
+    status = mcp_status(spec)
+    if status != "missing":
+        return status == "configured"
     if not shutil.which(spec.mcp_add[0]) or (root / "config.toml").is_symlink() or root.name != ".codex":
         return False
     home = ["--env", f"KHUDI_HOME={khudi_home()}"] if os.environ.get("KHUDI_HOME") else []
@@ -296,7 +312,7 @@ def connect_mcp(spec: HarnessSpec, khudi_bin: str) -> bool:
         subprocess.run([*spec.mcp_add, *home, "--", *shlex.split(khudi_bin), "mcp"], env={**os.environ, "CODEX_HOME": str(root)}, capture_output=True, stdin=subprocess.DEVNULL, timeout=30)
     except (OSError, subprocess.TimeoutExpired):
         return False
-    return mcp_connected(spec)
+    return mcp_status(spec) == "configured"
 
 
 def khudi_command() -> str:

@@ -57,6 +57,20 @@ description = "Sample card."
 
 
 class TestLayersAndMCPv06(unittest.TestCase):
+    def test_stdio_setup_switches_this_session_unless_pinned(self) -> None:
+        calls = [("khudi_init", {"profile": "work", "sync_harnesses": False}), ("khudi_status", {})]
+        lines = "".join(json.dumps({"jsonrpc": "2.0", "id": i, "method": "tools/call",
+                                   "params": {"name": name, "arguments": args}}) + "\n"
+                        for i, (name, args) in enumerate(calls, 1))
+        for flags, expected in (([], "work"), (["--profile", "default"], "default")):
+            with tempfile.TemporaryDirectory() as home:
+                env = {"HOME": home, "KHUDI_HOME": str(Path(home) / ".khudi"), "PATH": os.environ["PATH"], "KHUDI_NO_UPDATE_CHECK": "1"}
+                result = subprocess.run([sys.executable, str(REPO_ROOT / "khudi"), "mcp", *flags],
+                                        env=env, input=lines, capture_output=True, text=True, check=True, timeout=30)
+                setup, status = [json.loads(line)["result"] for line in result.stdout.splitlines()]
+                self.assertEqual(setup["isError"], bool(flags))
+                self.assertIn(f"profile '{expected}'", status["content"][0]["text"])
+
     def test_layer_add_override_doctor_ui_and_symmetric_remove(self) -> None:
         with tempfile.TemporaryDirectory(prefix="khudi-v06-") as tmp:
             t = Path(tmp)
@@ -352,7 +366,10 @@ class TestLayersAndMCPv06(unittest.TestCase):
                 self.assertIn("khudi_hydrate", init_2025["instructions"])
 
                 init_fallback = rpc({"jsonrpc": "2.0", "id": 2, "method": "initialize", "params": {"protocolVersion": "1999-01-01"}})["result"]
-                self.assertEqual(init_fallback["protocolVersion"], "2024-11-05")
+                self.assertEqual(init_fallback["protocolVersion"], "2025-11-25")
+                for revision in ("2024-11-05", "2025-06-18", "2025-11-25"):
+                    init = rpc({"jsonrpc": "2.0", "id": 2, "method": "initialize", "params": {"protocolVersion": revision}})
+                    self.assertEqual(init["result"]["protocolVersion"], revision)
 
                 # 2. Invalid arguments recovery + uninitialised lint/resource checks
                 bad_args = call("khudi_status", ["not", "a", "dict"])

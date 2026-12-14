@@ -102,6 +102,8 @@ For every new version, in this order: change `version` in `layer.toml`, test and
 
 Khudi can spot a password, a phone number, or the name of someone in your contacts. It cannot spot every story. Read the files once before you make them public.
 
+`khudi layer check` runs the layer’s Python tests without keyboard input and fails the check if they take longer than 60 seconds. To inspect a layer without running its tests, add `--no-tests`.
+
 ```bash
 khudi layer check ./meal-plan    # read the list of files at the end
 cd meal-plan && git init && git add . && git commit -m "meal-plan 0.1.0"
