@@ -7,20 +7,25 @@
 <title>khudi · social capital loop</title>
 <link rel="icon" href="/favicon.png" type="image/png">
 <script src="/theme/hub-shell.js"></script>
-<script src="/theme/khudi-light.js"></script>
 <link rel="stylesheet" href="/theme/hub-shell.css">
 <link rel="stylesheet" href="/theme/hub-layout.css">
 <link rel="stylesheet" href="/app.css">
+<style>
+.sl-ledger{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:16px 24px;padding:18px 0 22px;border-top:1px solid var(--px-line);border-bottom:1px solid var(--px-line);margin-bottom:8px}
+.sl-k{font-family:var(--px-font-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--px-mute)}
+.sl-v{font-family:var(--px-font-head);font-size:2.4rem;font-weight:400;line-height:1.1;margin-top:4px;color:var(--px-ink);font-variant-numeric:tabular-nums}
+.sl-cap{font-family:var(--px-font-mono);font-size:11.5px;color:var(--px-mute);margin:0 0 28px}
+</style>
 </head>
 <body>
 <main id="main">
-  <h1 class="px-title"><span class="px-heart" aria-hidden="true"></span> social loop</h1>
-  <p class="lede px-mute">Platform-agnostic Social Capital Loop: <strong>Warmth → Proof → Bridge → Option → Win</strong>. Two-way warmth is separated from one-way engagement; unverified or missing metrics render as <code>—</code> with an explicit reason, never <code>0</code>.</p>
+  <h1 class="px-title">Social Capital Loop</h1>
+  <p class="lede">Evidence-backed momentum across <strong>Warmth → Proof → Bridge → Option → Win</strong>. Two-way warmth stays separate from passive reactions; unverified counts render as <code>—</code> rather than claiming <code>0</code>.</p>
   <nav class="hl-nav" aria-label="Hub Views">
     <a href="/">Hub</a>
     <a href="/wisdoms/">Wisdoms</a>
     <a href="/codex/">Codex</a>
-    <a href="/social/" aria-current="page"><strong>Social Loop</strong></a>
+    <a href="/social/" aria-current="page">Social Loop</a>
   </nav>
   <div id="social-app"><p class="px-mute">Loading…</p></div>
 </main>
@@ -28,6 +33,7 @@
 "use strict";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtVal = v => (v === null || v === undefined) ? "—" : esc(v);
+const personLink = (id, name) => id ? `<a href="/codex/#/p/${encodeURIComponent(id)}"><strong>${esc(name)}</strong></a>` : `<strong>${esc(name)}</strong>`;
 
 fetch("/api/social.json", {cache: "no-cache"})
   .then(r => r.json())
@@ -42,13 +48,13 @@ fetch("/api/social.json", {cache: "no-cache"})
     const bb = d.bridge_breakdown || {};
 
     const warmRows = (d.warming || []).map(p =>
-      `<tr><td data-label="Name"><strong>${esc(p.name)}</strong></td><td data-label="Context">${esc(p.headline || "—")}</td><td data-label="Warmth">${esc(p.warmth)}/3</td><td data-label="Source">${esc(p.warmth_source || "sourced touch")}</td></tr>`
+      `<tr><td data-label="Name">${personLink(p.id, p.name)}</td><td data-label="Context">${esc(p.headline || "—")}</td><td data-label="Warmth">${esc(p.warmth)}/3</td><td data-label="Source">${esc(p.warmth_source || "sourced touch")}</td></tr>`
     ).join("");
     const engagedRows = (d.engaged || []).map(p =>
-      `<tr><td data-label="Name"><strong>${esc(p.name)}</strong></td><td data-label="Kind">${esc(p.kind || "one-way")}</td><td data-label="Source">${esc(p.source_ref || "—")}</td></tr>`
+      `<tr><td data-label="Name">${personLink(p.id, p.name)}</td><td data-label="Kind">${esc(p.kind || "one-way")}</td><td data-label="Source">${esc(p.source_ref || "—")}</td></tr>`
     ).join("");
     const unverifiedWarmRows = (d.unverified_warmth || []).map(p =>
-      `<tr><td data-label="Name"><strong>${esc(p.name)}</strong></td><td data-label="Raw warmth">${esc(p.warmth)}/3</td><td data-label="Status">${esc(p.reason || "unverified")}</td></tr>`
+      `<tr><td data-label="Name">${personLink(p.id, p.name)}</td><td data-label="Warmth">${esc(p.warmth)}/3</td><td data-label="Reason">${esc(p.reason || "missing source")}</td></tr>`
     ).join("");
 
     const proofRows = (d.proofs || []).map(pr =>
@@ -65,12 +71,12 @@ fetch("/api/social.json", {cache: "no-cache"})
       const p = (b.paths || [])[0];
       const chain = p ? p.hops.map(h => `${esc(h.from_name)} [${esc(h.edge_type)}] → ${esc(h.to_name)}`).join(" · ") : "—";
       const note = b.uses_shared_org ? "Includes shared-org hop" : "Interpersonal hops";
-      return `<tr><td data-label="Target"><strong>${esc(b.name)}</strong></td><td data-label="Potential Route">${chain}</td><td data-label="Basis">${note}</td></tr>`;
+      return `<tr><td data-label="Target"><a href="/codex/#/intro/${encodeURIComponent(b.id)}"><strong>${esc(b.name)}</strong></a></td><td data-label="Potential Route">${chain}</td><td data-label="Basis">${note}</td></tr>`;
     }).join("");
     const exposureRows = (bb.exposure || []).map(ex => {
       const p = (ex.paths || [])[0];
       const chain = p ? p.hops.map(h => `${esc(h.from_name)} [${esc(h.edge_type)}] → ${esc(h.to_name)}`).join(" · ") : "—";
-      return `<tr><td data-label="Contact"><strong>${esc(ex.name)}</strong></td><td data-label="Exposure">${chain}</td><td data-label="Note">${esc(ex.reason || "exposure only")}</td></tr>`;
+      return `<tr><td data-label="Contact">${personLink(ex.id, ex.name)}</td><td data-label="Exposure">${chain}</td><td data-label="Note">${esc(ex.reason || "exposure only")}</td></tr>`;
     }).join("");
 
     const optRows = (d.options || []).map(r =>
@@ -81,21 +87,21 @@ fetch("/api/social.json", {cache: "no-cache"})
     ).join("");
 
     const winRows = (d.wins || []).map(w =>
-      `<tr><td data-label="Entity"><strong>${esc(w.name)}</strong></td><td data-label="Stage">${esc(w.stage)}</td><td data-label="Evidence">${esc(w.source_ref || "—")}</td></tr>`
+      `<tr><td data-label="Entity">${personLink(w.entity_id || w.id, w.name)}</td><td data-label="Stage">${esc(w.stage)}</td><td data-label="Evidence">${esc(w.source_ref || "—")}</td></tr>`
     ).join("");
     const activePipeRows = (d.active_pipeline || []).map(p =>
-      `<tr><td data-label="Entity"><strong>${esc(p.name)}</strong></td><td data-label="Stage">${esc(p.stage)}</td><td data-label="Next step">${esc(p.next_step || "—")}</td></tr>`
+      `<tr><td data-label="Entity">${personLink(p.entity_id || p.id, p.name)}</td><td data-label="Stage">${esc(p.stage)}</td><td data-label="Next step">${esc(p.next_step || "—")}</td></tr>`
     ).join("");
 
     el.innerHTML = `
-      <p class="hl-answer">
-        <strong>1. Warmth</strong> ${fmtVal(s.warmth)} ·
-        <strong>2. Proof</strong> ${fmtVal(s.proof)} ·
-        <strong>3. Bridge</strong> ${fmtVal(s.bridge)} ·
-        <strong>4. Option</strong> ${fmtVal(s.option)} ·
-        <strong>5. Win</strong> ${fmtVal(s.win)}
-        <span class="hl-why">Touches logged: ${fmtVal(s.touches)} · Unknown or unverified stages show <code>—</code> rather than claiming <code>0</code>.</span>
-      </p>
+      <div class="sl-ledger">
+        <div><div class="sl-k">01 · Warmth</div><div class="sl-v">${fmtVal(s.warmth)}</div></div>
+        <div><div class="sl-k">02 · Proof</div><div class="sl-v">${fmtVal(s.proof)}</div></div>
+        <div><div class="sl-k">03 · Bridge</div><div class="sl-v">${fmtVal(s.bridge)}</div></div>
+        <div><div class="sl-k">04 · Option</div><div class="sl-v">${fmtVal(s.option)}</div></div>
+        <div><div class="sl-k">05 · Win</div><div class="sl-v">${fmtVal(s.win)}</div></div>
+      </div>
+      <p class="sl-cap">Touches logged: ${fmtVal(s.touches)} · Unverified stages display <code>—</code> rather than claiming <code>0</code>.</p>
       <div class="hl-grid">
         <section class="hl-sec">
           <h2>1. Warmth (Two-Way Sourced)</h2>

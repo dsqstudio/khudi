@@ -1,6 +1,8 @@
 [
-  {"name": "nocturnal", "label": "Nocturnal", "fonts": ["TeX Gyre Pagella", "TeX Gyre Cursor"], "pet": "none"},
-  {"name": "pixel", "label": "Pixel", "fonts": ["Press Start 2P", "VT323"], "pet": "capy"},
-  {"name": "mint", "label": "Mint", "fonts": ["Press Start 2P", "VT323"], "pet": "slime"},
-  {"name": "paper", "label": "Paper", "fonts": ["TeX Gyre Pagella", "TeX Gyre Cursor"], "pet": "owl"}
+  {
+    "name": "nocturnal",
+    "label": "Desert Sand / Sea Night",
+    "fonts": ["Newsreader", "Plus Jakarta Sans", "IBM Plex Mono"],
+    "pet": "none"
+  }
 ]

@@ -4,11 +4,11 @@
   <img src="assets/khudi-hero.png" alt="khudi. Self-aligning, self-improving AI memory and portable skills." style="max-width: 100%; border-radius: 10px;" />
 </p>
 
-*Self-aligning, self-improving AI memory and portable skills. Open-sourced under MPL-2.0 by [dsq.studio](https://dsq.studio).*
+*Self-aligning, self-improving AI memory and portable skills, owned completely by you and easy to share with friends. Open-sourced under MPL-2.0 by [dsq.studio](https://dsq.studio).*
 
-Every Monday morning starts the same way for most people who use AI. You open a fresh chat, explain your writing style again, remind the model not to bury recommendations under ten disclaimers, and re-explain context you already settled last month. Worse, the moment you try a different editor, terminal agent, or model provider, whatever fragile "custom instructions" or cloud memory you built stays locked behind someone else's wall.
+Most AI assistants lock you into an exhausting *"not like that, do it this way"* steering loop. Even tools that remember basic facts still forget the *how*: the nuance, voice, boundaries, and standards you already settled weeks ago. And the moment you try a new editor or model, everything you tuned stays stranded inside someone else's app.
 
-**Khudi** exists to solve that problem permanently. It turns your AI setup into a quiet, self-improving local memory and Spacemacs-inspired layer system on your own computer that travels cleanly across Claude Code, Cursor, Antigravity, Codex, and compatible desktop tools. It keeps your exact words separate from the AI's interpretation, learns your real taste and intent rather than trapping you in rigid scripts, and compounds your judgement week by week.
+**Khudi** solves the memory problem and then goes a level deeper. It gives your AI a quiet, local system on your own computer that reads between the lines of every misalignment, studies how your taste evolves, and keeps your portable skills across Claude Code, Cursor, Antigravity, Codex, and compatible desktop tools. Everything lives in plain files owned completely by you, with zero-context Spacemacs-inspired layers that are just as easy to share with friends as they are to run yourself.
 
 Under the hood, Khudi stays deliberately simple. It consists of a zero-dependency Python standard-library CLI and stdio MCP server, a local SQLite FTS5 search index (with an extensible interface for future vector backends), a local relationship graph (`khudi codex`), a read-only Web Hub (`khudi ui`), and compartmentalised Markdown layers (`skills/` + `tools/`).
 

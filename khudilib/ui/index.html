@@ -7,42 +7,38 @@
 <title>khudi · hub</title>
 <link rel="icon" href="/favicon.png" type="image/png">
 <script src="/theme/hub-shell.js"></script>
-<script src="/theme/khudi-light.js"></script>
 <link rel="stylesheet" href="/theme/hub-shell.css">
 <link rel="stylesheet" href="/theme/hub-layout.css">
 <link rel="stylesheet" href="/app.css">
 <style>
-.kh-kicker{font-family:var(--px-font-mono);font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--px-mute);margin:0 0 .35rem}
-.kh-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:1rem;margin-top:1.15rem}
-.kh-card{background:var(--px-card);border:var(--px-bw) var(--px-rule) var(--px-line);border-radius:var(--px-radius);padding:1.05rem 1.15rem;display:flex;flex-direction:column;gap:.6rem}
-.kh-sys{display:flex;align-items:center;gap:.45rem;font-family:var(--px-font-mono);font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--px-mute);padding-bottom:.45rem;border-bottom:1px solid var(--px-line)}
+.kh-kicker{font-family:var(--px-font-mono);font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--px-mute);margin:0 0 10px}
+.kh-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:32px 44px;margin-top:16px}
+.kh-card{border-top:1px solid var(--px-line);padding:20px 0 8px;display:flex;flex-direction:column;gap:10px}
+.kh-sys{display:flex;align-items:center;gap:8px;font-family:var(--px-font-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--px-mute)}
 .kh-state{margin-left:auto;color:var(--px-ink)}
-.kh-dot{width:.42rem;height:.42rem;border-radius:var(--px-dot-r);background:var(--px-ok);flex:none}
+.kh-dot{width:6px;height:6px;border-radius:50%;background:var(--px-ok);flex:none}
 .kh-dot.warn{background:var(--px-pink)}
 .kh-dot.down{background:var(--px-bad)}
-.kh-card h2{margin:.15rem 0 0;font-size:1.22rem;font-family:var(--px-font-head);font-weight:var(--px-head-w)}
-.kh-desc{margin:0;color:var(--px-ink);font-size:.93rem;line-height:1.58}
-.kh-meta{font-family:var(--px-font-mono);font-size:.74rem;color:var(--px-mute);margin-top:auto;padding-top:.3rem}
-.kh-links{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.25rem}
-.kh-btn{display:inline-block;padding:.34rem .72rem;border-radius:var(--px-radius);border:1px solid var(--px-btn-line);background:transparent;color:var(--px-pink-t);text-decoration:none;font-size:.82rem;font-weight:600;transition:background .15s ease,color .15s ease}
-.kh-btn:first-child{background:var(--px-pink);border-color:var(--px-pink);color:var(--px-on-acc)}
-.kh-btn:hover{border-color:var(--px-pink)}
-.kh-foot{margin-top:2.1rem;padding-top:.85rem;border-top:1px solid var(--px-line);font-family:var(--px-font-mono);font-size:.74rem;color:var(--px-mute)}
+.kh-card h2{margin:2px 0 0;font-size:1.6rem;font-family:var(--px-font-head);font-weight:400;letter-spacing:-0.02em}
+.kh-desc{margin:0;color:var(--px-ink);font-size:.96rem;line-height:1.65;max-width:46ch}
+.kh-meta{font-family:var(--px-font-mono);font-size:11.5px;color:var(--px-mute);margin-top:auto;padding-top:4px}
+.kh-links{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}
+.kh-foot{margin-top:48px;padding-top:16px;border-top:1px solid var(--px-line);font-family:var(--px-font-mono);font-size:11.5px;color:var(--px-mute)}
 </style>
 </head>
 <body>
 <main id="main">
-  <p class="kh-kicker">LOCAL INSTRUMENT · READ-ONLY · <span id="when">SYNCING</span></p>
-  <h1 class="px-title"><span class="px-heart" aria-hidden="true"></span> خودی · khudi hub</h1>
-  <p class="lede px-mute">Sovereign memory, relationship Codex, Social Capital Loop, and reflection health. Plain Markdown and SQLite you own.</p>
+  <p class="kh-kicker">LOCAL WORKSPACE · READ-ONLY · <span id="when">SYNCING</span></p>
+  <h1 class="px-title">خودی · Khudi Hub</h1>
+  <p class="lede">Sovereign alignment memory, master-detail relationship Codex, Social Capital Loop, and reflection diagnostics kept in plain Markdown and local SQLite.</p>
   <nav class="hl-nav" aria-label="Hub Views">
-    <a href="/" aria-current="page"><strong>Hub</strong></a>
+    <a href="/" aria-current="page">Hub</a>
     <a href="/wisdoms/">Wisdoms</a>
     <a href="/codex/">Codex</a>
     <a href="/social/">Social Loop</a>
   </nav>
   <div id="apps" class="kh-grid"><p class="px-mute">Loading hub…</p></div>
-  <p class="kh-foot">Read-only local view (<code>khudi ui</code>) · switch skin in top bar (Nocturnal, Pixel, Mint, Paper) · Markdown files in <code>brain/</code> remain the source of truth.</p>
+  <p class="kh-foot">Read-only local surface (<code>khudi ui</code>) · switch Desert Sand / Sea Night in the top bar · files in <code>brain/</code> remain the single source of truth.</p>
 </main>
 <script>
 "use strict";
@@ -54,8 +50,8 @@ const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
   catch (e) { el.innerHTML = `<p class="px-mute">Could not load /api/hub.json: ${esc(e.message)}</p>`; return; }
   document.getElementById("when").textContent = "UPDATED " + new Date().toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"});
   el.innerHTML = (doc.apps || []).map((a, idx) => {
-    const code = "SYS.0" + (idx + 1);
-    const state = a.health === "up" ? "NOMINAL" : (a.health === "warn" ? "STANDBY" : "OFFLINE");
+    const code = "0" + (idx + 1);
+    const state = a.health === "up" ? "Active" : (a.health === "warn" ? "Standby" : "Offline");
     return `
       <section class="kh-card">
         <div class="kh-sys">
@@ -66,7 +62,7 @@ const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
         <h2>${esc(a.name)}</h2>
         <p class="kh-desc">${esc(a.description)}</p>
         <div class="kh-meta">${esc(a.summary || "")}</div>
-        ${a.links && a.links.length ? `<div class="kh-links">${a.links.map(l => `<a class="kh-btn" href="${esc(l.path)}">${esc(l.label)}</a>`).join("")}</div>` : ""}
+        ${a.links && a.links.length ? `<div class="kh-links">${a.links.map((l, li) => `<a class="px-btn${li > 0 ? " ghost" : ""}" href="${esc(l.path)}">${esc(l.label)}</a>`).join("")}</div>` : ""}
       </section>`;
   }).join("") || `<p class="px-mute">No modules registered.</p>`;
 })();

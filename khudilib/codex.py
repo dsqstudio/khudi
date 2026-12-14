@@ -1013,6 +1013,8 @@ def export_codex_snapshot(brain_dir: Path) -> dict:
             "orgs": [],
             "rooms": [],
             "touches": [],
+            "edges": [],
+            "roles": [],
             "pipeline": [],
             "pending_stages": [],
             "merge_queue": [],
@@ -1025,7 +1027,8 @@ def export_codex_snapshot(brain_dir: Path) -> dict:
         ws_expr = "p.warmth_source" if "warmth_source" in pcols else "NULL AS warmth_source"
         all_people_rows = conn.execute(
             f"SELECT p.id, p.name, p.headline, p.location, p.tier, p.approachability, p.warmth, {ws_expr}, p.verify_status, "
-            "p.source_url, COALESCE(pl.stage, 'catalogued') AS stage, pl.next_step, pl.due_date "
+            "p.source_url, p.profile_url, p.notes, p.updated_at, "
+            "COALESCE(pl.stage, 'catalogued') AS stage, pl.next_step, pl.due_date "
             "FROM person p LEFT JOIN pipeline pl ON pl.entity_id = p.id "
             "WHERE p.deleted_at IS NULL ORDER BY p.warmth DESC, p.name ASC"
         ).fetchall()
@@ -1057,7 +1060,7 @@ def export_codex_snapshot(brain_dir: Path) -> dict:
         orgs = [
             dict(r)
             for r in conn.execute(
-                "SELECT id, name, sector, website, source_url FROM org WHERE deleted_at IS NULL ORDER BY name ASC LIMIT 200"
+                "SELECT id, name, sector, website, notes, source_url FROM org WHERE deleted_at IS NULL ORDER BY name ASC LIMIT 200"
             ).fetchall()
         ]
         rcols = _table_cols(conn, "event_room")
@@ -1075,9 +1078,30 @@ def export_codex_snapshot(brain_dir: Path) -> dict:
         touches = [
             dict(r)
             for r in conn.execute(
-                f"SELECT t.touched_at, p.name AS person_name, t.channel, {tdir_expr}, t.summary, t.next_step, t.source_ref "
+                f"SELECT t.person_id, t.touched_at, p.name AS person_name, t.channel, {tdir_expr}, t.summary, t.next_step, t.source_ref "
                 "FROM touch t JOIN person p ON p.id = t.person_id "
                 "WHERE p.deleted_at IS NULL ORDER BY t.touched_at DESC, t.id DESC LIMIT 150"
+            ).fetchall()
+        ]
+        edges = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT e.src_id, es.name AS src_name, es.kind AS src_kind, "
+                "e.dst_id, ed.name AS dst_name, ed.kind AS dst_kind, "
+                "e.edge_type, e.degree, e.confidence, e.source_url, e.retrieved_at "
+                "FROM edge e "
+                "JOIN entity es ON es.id = e.src_id "
+                "JOIN entity ed ON ed.id = e.dst_id "
+                "WHERE e.deleted_at IS NULL AND es.deleted_at IS NULL AND ed.deleted_at IS NULL "
+                "ORDER BY e.retrieved_at DESC LIMIT 500"
+            ).fetchall()
+        ]
+        roles = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT r.person_id, r.org_id, r.org_name, r.title, r.is_current, r.source_url, r.confidence "
+                "FROM role r JOIN person p ON p.id = r.person_id "
+                "WHERE p.deleted_at IS NULL ORDER BY r.is_current DESC, r.id DESC LIMIT 500"
             ).fetchall()
         ]
         pending_stages = [
@@ -1150,6 +1174,8 @@ def export_codex_snapshot(brain_dir: Path) -> dict:
             "orgs": orgs,
             "rooms": rooms,
             "touches": touches,
+            "edges": edges,
+            "roles": roles,
             "pipeline": pipeline,
             "pending_stages": pending_stages,
             "merge_queue": merge_q,

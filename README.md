@@ -4,7 +4,7 @@
 </p>
 
 <p align="center">
-  <strong>Self-aligning, self-improving AI memory &amp; portable skills, owned completely by you.</strong><br/>
+  <strong>Self-aligning, self-improving AI memory &amp; portable skills, owned completely by you and easy to share with friends.</strong><br/>
   Works across whichever AI app or model you use this month, kept locally in plain files.<br/>
   Built by <a href="https://dsq.studio">dsq.studio</a> (<a href="https://github.com/dsqstudio">GitHub</a>).
 </p>
@@ -30,14 +30,14 @@
 
 ## Why Khudi Exists
 
-Every week with ordinary AI feels like Groundhog Day. You open a new chat, explain your tone again, ask the assistant not to guess before checking, and lose weeks of hard-won preferences the moment you switch apps or try a new model.
+Ordinary AI tools force you into an endless *"not like that, do it this way"* steering loop. Even memory plugins that remember a handful of facts still forget *how* you like work done, missing the subtle taste, boundaries, and intent behind your corrections. Worse, whatever fragile setup you coax out of one app stays trapped inside that single vendor when a better model arrives.
 
-**Khudi** gives your AI a portable home on your own computer. Four things change on day one:
+**Khudi** goes deeper than basic recall. It reads between the lines of every misalignment, studies how your judgement actually works, and aligns your AI automatically as you go so you spend less time correcting and more time creating:
 
-1. **Never repeat yourself across AI apps:** Switch freely between Claude Code, Cursor, Antigravity, Codex, and compatible local desktop tools without leaving your memory behind.
-2. **Quiet overnight self-improvement:** When you correct your AI or lock a standard, Khudi logs your exact quote separately from the agent's interpretation (`**Read:**`) and runs quiet **Autonomous Dreaming** reflections to understand your *taste and intent* (not just shallow word rules).
-3. **Spacemacs-inspired portable Layers (`skills + tools`):** Compartmentalisable folders that bundle plain-English skills with tiny, reliable scripts for each area of work or life. As a workflow matures, Khudi can even graduate it into a standalone layer that a brand-new AI can pick up with zero backstory.
-4. **Your data stays yours:** Everything sits inside `~/.khudi/` as readable Markdown and local SQLite, inspectable in one local Web Hub (`khudi ui`) and backed up like ordinary files.
+1. **Less steering, real alignment:** Every time you pause, push back, or praise an outcome, Khudi captures your exact words separately from the agent's interpretation (`**Read:**`) and runs quiet **Autonomous Dreaming** reflections to understand your *nuance, taste, and agent failure reflexes*, not shallow keyword rules.
+2. **Portable skills, owned completely by you:** Your memory and habits travel effortlessly across Claude Code, Cursor, Antigravity, Codex, and compatible desktop tools, solving cross-app memory cleanly without vendor lock-in.
+3. **Easy to share with friends (`skills + tools` Layers):** Spacemacs-inspired folders package plain-English skills alongside tiny, tested scripts for each area of life or work. As a workflow matures, Khudi helps graduate it into a zero-context layer that a friend or brand-new AI can install in one command without inheriting your private brain.
+4. **Plain local files + calm Web Hub:** Everything sits inside `~/.khudi/` as readable Markdown and local SQLite, browsable locally in **Desert Sand** or **Sea Night** mode via `khudi ui`.
 
 ---
 
