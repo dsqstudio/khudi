@@ -1,16 +1,64 @@
 """Atomic flock-locked append and supersede operations on log.md enforcing Two-Voice format."""
 from __future__ import annotations
 
+import datetime
 import fcntl
 import os
 import re
 from pathlib import Path
 
 from . import wisdoms as W
+from .codex import find_dnc_hits
 
 
 class AppendError(Exception):
     """Raised when an entry fails validation or clashes on id."""
+
+
+_EXTRA_SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("PEM/private key", re.compile(r"-----BEGIN [A-Z ]*(PRIVATE KEY|CERTIFICATE)")),
+    ("API key/token", re.compile(r"\b(?:sk|pk|rk)-[A-Za-z0-9_-]{16,}|\bAKIA[0-9A-Z]{16}\b|\bgh[pousr]_[A-Za-z0-9]{20,}|\bxox[abpr]-[A-Za-z0-9-]{10,}|\btskey-[A-Za-z0-9-]{10,}")),
+    ("credential", re.compile(r"(?i)\b(?:api[_ -]?key|secret|password|passwd|passcode|token|otp|pin)\b\s*[:=]\s*\S{4,}")),
+    ("bank account", re.compile(r"(?i)\bBSB\b|\b\d{3}-\d{3}\s+\d{5,10}\b|\b(?:acct|account)\s*(?:no\.?|number|#)?\s*[:#]?\s*\d{6,}|\bIBAN\b|\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b")),
+)
+_CARD_CAND_RE = re.compile(r"\b(?:\d[ -]?){12,18}\d\b")
+
+
+def _luhn(digits: str) -> bool:
+    s = 0
+    alt = False
+    for c in reversed(digits):
+        n = int(c) * (2 if alt else 1)
+        s += n - 9 if n > 9 else n
+        alt = not alt
+    return s % 10 == 0
+
+
+def check_privacy_and_secrets(brain_dir: Path, text: str) -> list[str]:
+    """Return list of privacy/secret/PAN/DNC violations found in entry text."""
+    hits: list[str] = []
+    fence = False
+    stripped_lines: list[str] = []
+    for raw in text.splitlines():
+        if raw.startswith("```"):
+            fence = not fence
+            continue
+        if fence:
+            continue
+        stripped_lines.append(W.CODE_SPAN.sub("", raw))
+    prose = "\n".join(stripped_lines)
+
+    if W.SECRET_RE.search(prose):
+        hits.append("possible secret or API token")
+    for label, rx in _EXTRA_SECRET_PATTERNS:
+        if rx.search(prose) and label not in hits:
+            hits.append(label)
+    if W.PAN_RE.search(prose) or any(_luhn(re.sub(r"\D", "", m)) for m in _CARD_CAND_RE.findall(prose)):
+        hits.append("possible card/account number")
+    dnc_hits = find_dnc_hits(brain_dir, text)
+    if dnc_hits:
+        hits.append(f"do-not-contact identifier matched ({len(dnc_hits)} hit(s))")
+    return list(dict.fromkeys(hits))
 
 
 def append_entry(
@@ -38,6 +86,9 @@ def append_entry(
     eid, n, lines = ents[0]
     probs = W.check_entry(eid, n, lines, require_read_label=require_read_label)
     probs += W.money(lines, eid or f"line {n}", W.meta(lines))
+    privacy_hits = check_privacy_and_secrets(brain_dir, cleaned)
+    if privacy_hits:
+        probs.append(f"{eid or f'line {n}'}: privacy/secret gate blocked ({', '.join(privacy_hits)})")
     hard = [p for p in probs if "tolerated" not in p]
     warns = [p for p in probs if p not in hard]
     if hard:
@@ -108,6 +159,9 @@ def supersede_entry(
         rep_eid, rn, rlines = ents[0]
         probs = W.check_entry(rep_eid, rn, rlines, require_read_label=True)
         probs += W.money(rlines, rep_eid or f"line {rn}", W.meta(rlines))
+        privacy_hits = check_privacy_and_secrets(brain_dir, rep_cleaned)
+        if privacy_hits:
+            probs.append(f"{rep_eid or f'line {rn}'}: privacy/secret gate blocked ({', '.join(privacy_hits)})")
         hard = [p for p in probs if "tolerated" not in p]
         rep_warns = [p for p in probs if p not in hard]
         if hard:
@@ -169,4 +223,119 @@ def supersede_entry(
         "replacement_id": rep_eid,
         "warnings": rep_warns,
         "dry_run": dry_run,
+    }
+
+
+def _split_inbox(text: str) -> tuple[list[str], list[list[str]], list[str]]:
+    """Split an inbox-<host>.md file into (header_lines, entry_blocks, stray_lines)."""
+    lines = text.splitlines()
+    first = next((k for k, l in enumerate(lines) if l.startswith("### ")), len(lines))
+    hdr = [l for l in lines[:first] if not l.strip() or l.startswith("# ") or l.strip().startswith(("<!--", "-->"))]
+    stray = [l for l in lines[:first] if l not in hdr]
+    ents: list[list[str]] = []
+    cur: list[str] | None = None
+    for l in lines[first:]:
+        if l.startswith("### "):
+            cur = [l]
+            ents.append(cur)
+        elif cur is not None:
+            cur.append(l)
+    for e in ents:
+        while e and not e[-1].strip():
+            e.pop()
+    return hdr, ents, stray
+
+
+def merge_inboxes(brain_dir: Path, *, check_only: bool = False) -> dict:
+    """Safely merge multi-host inbox-*.md entries into log.md with privacy/DNC checks and prefix immutability."""
+    log_path = brain_dir / "log.md"
+    messages: list[str] = []
+    inboxes_seen: list[str] = []
+    if not log_path.is_file():
+        messages.append(f"ERROR {log_path} missing")
+        return {
+            "merged": 0,
+            "would_merge": 0,
+            "skipped": 0,
+            "errors": 1,
+            "inboxes": inboxes_seen,
+            "messages": messages,
+        }
+
+    merged = would = skipped = errors = 0
+    for ib in sorted(brain_dir.glob("inbox-*.md")):
+        if not ib.is_file():
+            continue
+        inboxes_seen.append(ib.name)
+        host = ib.name[len("inbox-") : -3]
+        raw = ib.read_text(encoding="utf-8", errors="replace")
+        hdr, ents, stray = _split_inbox(raw)
+        if stray:
+            messages.append(f"WARN {ib.name}: {len(stray)} line(s) of text outside an entry kept in inbox")
+        if not ents:
+            continue
+
+        keep: list[list[str]] | None = []
+        for e in ents:
+            body = "\n".join(e)
+            head = e[0][:80]
+            old_log = log_path.read_text(encoding="utf-8", errors="replace")
+            if body in old_log:
+                messages.append(f"{ib.name}: already in log.md, clearing: {head}")
+                continue
+
+            priv = check_privacy_and_secrets(brain_dir, body)
+            if priv:
+                messages.append(f"WARN {ib.name}: skipped ({', '.join(priv)}), fix by hand: {head}")
+                assert keep is not None
+                keep.append(e)
+                skipped += 1
+                continue
+
+            stamp = datetime.datetime.now().astimezone().isoformat(timespec="minutes")
+            block = body + f"\nvia: inbox-{host} merged {stamp}\n"
+            try:
+                append_entry(brain_dir, block, dry_run=check_only, require_read_label=False)
+            except AppendError as exc:
+                messages.append(f"WARN {ib.name}: skipped ({exc}): {head}")
+                assert keep is not None
+                keep.append(e)
+                skipped += 1
+                continue
+
+            if check_only:
+                messages.append(f"{ib.name}: would merge {head}")
+                would += 1
+                continue
+
+            new_log = log_path.read_text(encoding="utf-8", errors="replace")
+            if not new_log.startswith(old_log) or body not in new_log[len(old_log) :]:
+                messages.append(f"ERROR verify failed after appending {head}; inbox left untouched")
+                errors += 1
+                keep = None
+                break
+            messages.append(f"{ib.name}: merged {head}")
+            merged += 1
+
+        if check_only or keep is None:
+            continue
+        if ib.read_text(encoding="utf-8", errors="replace") != raw:
+            messages.append(f"WARN {ib.name} changed during merge; not truncated (next run dedupes)")
+            continue
+        rest = "\n".join(hdr + stray).rstrip("\n")
+        rest = (rest + "\n" if rest else "") + "".join("\n" + "\n".join(e) + "\n" for e in keep)
+        tmp = ib.with_suffix(".md.tmp")
+        tmp.write_text(rest, encoding="utf-8")
+        with open(tmp, "r+", encoding="utf-8") as f:
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, ib)
+
+    return {
+        "merged": merged,
+        "would_merge": would,
+        "skipped": skipped,
+        "errors": errors,
+        "inboxes": inboxes_seen,
+        "messages": messages,
     }

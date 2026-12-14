@@ -12,7 +12,20 @@ description: >-
 
 Relationships are not a sales funnel. This skill defines the exact capture, verification, and reporting contract for building genuine social capital in communities without automating outreach or fabricating warmth.
 
-> **Database CLI:** Store and query entities, edges, touches, and snapshots via `packs/codex/SKILL.md` (`khudi codex`).
+> **Database CLI:** Store and query entities, edges, touches, proof artefacts, and snapshots via the `khudi-codex` skill (`khudi codex`).
+
+## State of Mind
+
+* **Endogenous craft, exogenous tracking.** Showing up in real rooms and shipping honest work belongs to the user. The agent's job is eyes-only observation, verification, logging, and crisp pre-room briefs.
+* **Evidence before adjectives.** One real encounter can advance several aspects of the loop, yet remains one underlying event. Never inflate a like into warmth, a booking into attendance, or an invite into a win.
+* **Unknown is not zero.** An unchecked feed, truncated list, or missing source stays `unknown` or `—`, never `0` or `landed`.
+
+## Hard Invariants
+
+* **Eyes-only boundary:** Never auto-post, auto-comment, auto-like, send DMs, or send connection invites without explicit same-turn approval for a single named action.
+* **Strict vocabularies:** Use only the 10-word status vocabulary, the door lifecycle progression, and the 5 source-quality tiers below. Later status updates reference and supersede the original event key rather than creating a second event.
+* **Freshness & proof gates:** Every claim about a person must pass its proof rule and max age in Section 4; otherwise drop it or prefix it with its explicit `Guess:` / `Unknown:` label.
+* **Mandatory `--summary` and `--source` on writes:** Always pass `--summary` and `--source` to `khudi codex touch` and record verified proof via `khudi codex proof-add` / `proof-verify`.
 
 ---
 
@@ -31,7 +44,6 @@ flowchart LR
 
 - **Endogenous (user's craft & presence):** showing up in real rooms and shipping honest work/proof.
 - **Exogenous (eyes-only agent tracking):** observing incoming warmth, verified warm bridges, open doors/options, and confirmed outcomes.
-- **Eyes-only boundary:** the agent watches, verifies, logs, and prepares briefs. Without explicit same-turn approval for a single named action, the agent **never** auto-posts, auto-comments, auto-likes, sends DMs, or sends connection invites.
 
 ### Stage-to-Status Mapping & "Do Not Claim" Gate
 
@@ -51,16 +63,16 @@ flowchart LR
 ### A. Ten-Word Status Vocabulary (Observations & Access)
 Use only these exact status words so events never double-count or inflate progress:
 
-1. **`signal`** — observed public visibility only (mention, tag, repost, passive reaction).
-2. **`recommended`** — someone explicitly recommended the user or their work.
-3. **`offered`** — someone proposed access, an intro, or a slot (pending action).
-4. **`made`** — an actual connecting act happened and is evidenced (`from`, `to`, `via`, source + timestamp).
-5. **`accepted`** — recipient(s) accepted the introduction (still **not** a meeting or attendance).
-6. **`agreed`** — concrete next step agreed between parties.
-7. **`booked`** — room slot, call, or registration confirmed.
-8. **`attended`** — source-backed physical or live attendance (never inferred from a booking alone).
-9. **`landed`** — confirmed outcome evidenced (panel delivered, contract signed, grant awarded, user-confirmed win).
-10. **`unknown` / `pending`** — status not established or waiting on resolution (never coerced to `0` or `landed`).
+1. **`signal`:** observed public visibility only (mention, tag, repost, passive reaction).
+2. **`recommended`:** someone explicitly recommended the user or their work.
+3. **`offered`:** someone proposed access, an intro, or a slot (pending action).
+4. **`made`:** an actual connecting act happened and is evidenced (`from`, `to`, `via`, source + timestamp).
+5. **`accepted`:** recipient(s) accepted the introduction (still **not** a meeting or attendance).
+6. **`agreed`:** concrete next step agreed between parties.
+7. **`booked`:** room slot, call, or registration confirmed.
+8. **`attended`:** source-backed physical or live attendance (never inferred from a booking alone).
+9. **`landed`:** confirmed outcome evidenced (panel delivered, contract signed, grant awarded, user-confirmed win).
+10. **`unknown` / `pending`:** status not established or waiting on resolution (never coerced to `0` or `landed`).
 
 *(Later status annotations reference and supersede the original event key rather than creating a second underlying event.)*
 
@@ -72,7 +84,7 @@ spotted -> invited -> tentative -> booked -> passed | declined | done
 ```
 
 ### C. Weekly Scorecard Cells
-Report each unit separately with its exact denominator. Leave any unwired or uncaptured cell as `—` with a plain reason — **never invent `0`**:
+Report each unit separately with its exact denominator. Leave any unwired or uncaptured cell as `—` with a plain reason; **never invent `0`**:
 
 | Cell | Definition |
 |---|---|
@@ -94,11 +106,11 @@ Report each unit separately with its exact denominator. Leave any unwired or unc
 
 Every observation carries `source_ptr` (permalink, mail pointer, or capture path) plus one quality tier:
 
-1. **`direct original read`** — agent read the live original post, thread, header, or event page directly.
-2. **`user said`** — user's own verbatim firsthand report (`user-said YYYY-MM-DD`, never an agent paraphrase presented as user's words).
-3. **`observed handback`** — user-supplied screenshot, photo capture, or exported artefact inspected directly.
-4. **`relay only`** — summarised by another agent or third party without opening the original source. **Never promote a relay to confirmed proof.**
-5. **`unknown`** — unverified or missing source. **Never mark `confirmed`.**
+1. **`direct original read`:** agent read the live original post, thread, header, or event page directly.
+2. **`user said`:** user's own verbatim firsthand report (`user-said YYYY-MM-DD`, never an agent paraphrase presented as user's words).
+3. **`observed handback`:** user-supplied screenshot, photo capture, or exported artefact inspected directly.
+4. **`relay only`:** summarised by another agent or third party without opening the original source. **Never promote a relay to confirmed proof.**
+5. **`unknown`:** unverified or missing source. **Never mark `confirmed`.**
 
 ---
 
@@ -112,7 +124,7 @@ Every claim about a person in a brief, list, or card must pass its proof rule an
 | 2 | **`in_room`** | Speaker list, attendee list, host page, person's own post, registration, `user-said`, or event photo naming them for that room | Upcoming: **<=14 days** before event (Past: never stale) | `Guess, not confirmed: <basis>` (separate section; never *"meet them there"*) |
 | 3 | **`warm`** | Two-way exchange on record (in-person meeting, two-way DM/email thread, call, or comment thread with replies) or user's explicit `"warm"` verdict. One-way reaction/comment with no reply is `engaged` only | **90 days** since last two-way touch (`user` verdict: **180 days**) | `Cool: 1st-degree only, no two-way exchange on record` |
 | 4 | **`engaged`** | Permalink to the user's own post + dated inbound reaction or comment | **30 days** (older is history) | `Guess: engagement not on file` |
-| 5 | **`bridge`** | Bridge-grade two-way contact with introducer (`met`, `dm`, `user-said` — never a passive like) **plus** a sourced link (`URL` or shared sourced current employer) to the target | **90 days** (same as `warm`) | `Guess: engaged only, not an intro route` / `Guess: no sourced link to target` |
+| 5 | **`bridge`** | Bridge-grade two-way contact with introducer (`met`, `dm`, `user-said`; never a passive like) **plus** a sourced link (`URL` or shared sourced current employer) to the target | **90 days** (same as `warm`) | `Guess: engaged only, not an intro route` / `Guess: no sourced link to target` |
 | 6 | **`li_active`** | Permalink (`/feed/update/`, `/posts/`) to a public post, comment, or reaction checked within window (failed scan = `Unknown`, not inactive) | **30 days** | `Unknown: platform activity not checked since <date>` |
 | 7 | **`interacted`** | Dated permalink, `user-said YYYY-MM-DD`, mail/DM thread, or event photo | Never stale (must be **dated**) | `Guess: …` (or drop) |
 | 8 | **`thread`** | Both inbound and outbound directions checked across mail/DM **today** | **Same day** (`checked YYYY-MM-DD`) | `Thread status unchecked today` |
@@ -148,7 +160,7 @@ Rank outreach channels strictly by provenance strength; never downgrade a strong
 
 ---
 
-## 6. Pre-Room Brief Template & Proof-Capture Loop
+## 6. Consumable Output Contract: Pre-Room Brief & Proof-Capture Loop
 
 ### A. 60-Second Pre-Room Brief Template
 ```markdown
@@ -170,7 +182,7 @@ Snap 2–3 photos (room/stage, slide, or with host/new contact if they are happy
 ### B. Post-Room Proof-Capture Loop
 1. **In the room:** user takes 2–3 photos (room/stage, slide, or with host/contact with consent) and sends them with a 1-line note.
 2. **File:** agent creates `YYYY-MM-DD-<room-slug>/notes.md` (room, date, people met, useful points, consent noted).
-3. **Log:** agent logs `khudi codex touch "<person>" --channel room --source "user-said"` and marks room `attended` only with the capture or `user-said` proof.
+3. **Log:** agent logs `khudi codex touch "<person>" --channel room --summary "Met at <room>; <one-line context>" --source "user-said"` (and optional `khudi codex proof-add` for photos/slides), marking the room `attended` only with the capture or `user-said` proof.
 4. **Post idea:** agent adds one post idea (hook, photo, who to thank/tag) to `ideas.md`; **the user writes and posts** (agent never posts).
 5. **Follow-up updates:** anyone met gets a clear follow-up card when there is real news to share (user writes DMs; emails stay drafts until confirmed).
 6. **Weekly score:** Friday/weekly scorecard counts verified captures under `Proof (P1)` and surfaces unused post ideas.

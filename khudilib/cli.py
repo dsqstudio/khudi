@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from . import __version__
-from .append import AppendError, append_entry
+from .append import AppendError, append_entry, merge_inboxes
 from .codex import (
     CodexError,
     add_edge,
@@ -117,8 +117,9 @@ def _sync_layers_and_store(
             idx_stats = sync_from_brain(
                 store,
                 brain_dir,
-                skill_dirs=_skill_dirs(packs) + ls_dirs,
+                skill_dirs=ls_dirs + _skill_dirs(packs),
                 tool_dirs=lt_dirs,
+                disabled_skills=disabled,
             )
         finally:
             store.close()
@@ -243,6 +244,22 @@ def cmd_append(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_merge_inbox(args: argparse.Namespace) -> int:
+    _, brain_dir, _, _ = resolve_paths(args.profile, args.dir)
+    res = merge_inboxes(brain_dir, check_only=args.check)
+    if args.json:
+        print(json.dumps(res, indent=2))
+    else:
+        for msg in res["messages"]:
+            print(f"khudi merge-inbox: {msg}")
+        prefix = "check: " if args.check else ""
+        print(
+            f"khudi merge-inbox: {prefix}merged={res['merged']} would_merge={res['would_merge']} "
+            f"skipped={res['skipped']} errors={res['errors']}"
+        )
+    return 1 if res["errors"] else 0
+
+
 def cmd_lint(args: argparse.Namespace) -> int:
     _, brain_dir, _, prof_cfg = resolve_paths(args.profile, args.dir)
     if args.leaks_only:
@@ -276,6 +293,9 @@ def cmd_hydrate(args: argparse.Namespace) -> int:
     _, brain_dir, db_path, prof_cfg = resolve_paths(args.profile, args.dir)
     if not brain_dir.is_dir():
         print(f"error: brain directory does not exist: {brain_dir}", file=sys.stderr)
+        if not args.no_nudges:
+            for nudge in collect_nudges(brain_dir, allow_network=False):
+                print(nudge, file=sys.stderr)
         return 1
     packs = prof_cfg.get("skill_packs", ["agent", "packs"])
     disabled = {d.removeprefix("khudi-") for d in (prof_cfg.get("disabled_skills") or ())}
@@ -283,7 +303,7 @@ def cmd_hydrate(args: argparse.Namespace) -> int:
     scope = args.scope or detect_workspace_scope()
     sess = load_session(args.session) if args.session else {"recent_ids": [], "seen_ids": [], "recent_queries": []}
     query = build_turn_query(raw_query, sess) if args.session else raw_query
-    excl = {x.strip() for x in (args.exclude_ids or "").split(",") if x.strip()} | {f"skill:khudi-{d}" for d in disabled}
+    excl = {x.strip() for x in (args.exclude_ids or "").split(",") if x.strip()}
     seen_set = set(sess.get("seen_ids") or []) | excl
     recent_set = set(sess.get("recent_ids") or []) | excl
 
@@ -292,8 +312,9 @@ def cmd_hydrate(args: argparse.Namespace) -> int:
         sync_from_brain(
             store,
             brain_dir,
-            skill_dirs=_skill_dirs(packs) + layer_skill_dirs(),
+            skill_dirs=layer_skill_dirs() + _skill_dirs(packs),
             tool_dirs=layer_tool_dirs(),
+            disabled_skills=disabled,
         )
         hits = store.search(
             query,
@@ -302,6 +323,7 @@ def cmd_hydrate(args: argparse.Namespace) -> int:
             scope=scope,
             seen_ids=seen_set,
             recent_ids=recent_set,
+            disabled_skills=disabled,
         )
     finally:
         store.close()
@@ -367,6 +389,14 @@ def _read_hook_meta(cli_query: list[str]) -> tuple[str, str, str]:
 def cmd_hook(args: argparse.Namespace) -> int:
     _, brain_dir, db_path, prof_cfg = resolve_paths(args.profile, args.dir)
     if not brain_dir.is_dir():
+        nudges = collect_nudges(brain_dir, allow_network=False)
+        if not nudges:
+            return 0
+        wrapped = "<khudi-context>\n" + "\n".join(nudges) + "\n</khudi-context>\n"
+        if args.json:
+            print(json.dumps({"additionalContext": wrapped}))
+        else:
+            print(wrapped, end="")
         return 0
     raw_prompt, stdin_sid, stdin_cwd = _read_hook_meta(args.query)
     scope = args.scope or detect_workspace_scope(stdin_cwd or None)
@@ -375,21 +405,23 @@ def cmd_hook(args: argparse.Namespace) -> int:
     query = build_turn_query(raw_prompt, sess)
 
     packs = prof_cfg.get("skill_packs", ["agent", "packs"])
-    disabled = {f"skill:khudi-{d.removeprefix('khudi-')}" for d in (prof_cfg.get("disabled_skills") or ())}
+    disabled = {d.removeprefix("khudi-") for d in (prof_cfg.get("disabled_skills") or ())}
     store = SQLiteFTSStore(db_path)
     try:
         sync_from_brain(
             store,
             brain_dir,
-            skill_dirs=_skill_dirs(packs) + layer_skill_dirs(),
+            skill_dirs=layer_skill_dirs() + _skill_dirs(packs),
             tool_dirs=layer_tool_dirs(),
+            disabled_skills=disabled,
         )
         hits = store.search(
             query[:400],
             limit=args.limit,
             scope=scope,
-            seen_ids=set(sess.get("seen_ids") or []) | disabled,
-            recent_ids=set(sess.get("recent_ids") or []) | disabled,
+            seen_ids=set(sess.get("seen_ids") or []),
+            recent_ids=set(sess.get("recent_ids") or []),
+            disabled_skills=disabled,
         )
     finally:
         store.close()
@@ -436,7 +468,7 @@ def cmd_import(args: argparse.Namespace) -> int:
             f"  conversations: {stats['conversations']} · markdown files: {stats['markdown_files']} "
             f"· candidate cues: {stats['candidate_cues']}"
         )
-        print("Next: run an immediate Day-0 Seed Dreaming pass (`agent/dreaming-autonomous/SKILL.md`) over that file.")
+        print("Next: run an immediate Day-0 Seed Dreaming pass (`khudi-dreaming-autonomous`) over that file.")
         return 0
 
     if not args.path:
@@ -448,7 +480,7 @@ def cmd_import(args: argparse.Namespace) -> int:
         f"  conversations: {stats['conversations']} · markdown files: {stats['markdown_files']} "
         f"· candidate cues: {stats['candidate_cues']}"
     )
-    print("Next: run a Seed Dreaming pass (`agent/dreaming-autonomous/SKILL.md`) over that file.")
+    print("Next: run a Seed Dreaming pass (`khudi-dreaming-autonomous`) over that file.")
     return 0
 
 
@@ -491,7 +523,7 @@ def cmd_update(args: argparse.Namespace) -> int:
         print(f"UPDATE AVAILABLE: {info['detail']}")
         for c in info["commits"]:
             print(f"  - {c}")
-        print("Ask the user whether to accept or deny updating. To apply (never touches brain/): ./khudi update --apply")
+        print("Ask the user whether to accept or deny updating. To apply (never touches brain/): khudi update --apply")
         return 2 if args.exit_code else 0
     print(f"khudi update: {st} ({info['detail']})")
     return 0
@@ -587,14 +619,14 @@ def cmd_dream(args: argparse.Namespace) -> int:
     _, brain_dir, _, _ = resolve_paths(getattr(args, "profile", None), getattr(args, "dir", None))
     try:
         if args.mark_done:
-            state = mark_dream_done(cutoff=args.cutoff, summary=args.summary)
+            state = mark_dream_done(cutoff=args.cutoff, summary=args.summary, brain_dir=brain_dir)
             if args.json:
                 print(json.dumps(state, indent=2, sort_keys=True))
             else:
                 print(f"Dreaming marked done: last_success={state['last_success']} cutoffs={json.dumps(state['cutoffs'])}")
             return 0
         if args.handback is not None:
-            state = mark_dream_handback(args.handback)
+            state = mark_dream_handback(args.handback, brain_dir=brain_dir)
             if args.json:
                 print(json.dumps(state, indent=2, sort_keys=True))
             else:
@@ -602,19 +634,28 @@ def cmd_dream(args: argparse.Namespace) -> int:
                 print(f"Dreaming handed back ({hb['at']}): {hb['reason']} (cutoffs unchanged)")
             return 0
         # Default / --status
-        state = load_dream_state()
-        dr = dreaming_status(brain_dir) if brain_dir.is_dir() else {"due": False, "last_dream": None, "new_entries": 0, "days_since": 0}
+        state = load_dream_state(brain_dir=brain_dir)
+        dr = (
+            dreaming_status(brain_dir)
+            if brain_dir.is_dir()
+            else {"due": False, "last_dream": None, "new_entries": 0, "days_since": 0, "uncovered_evenings": 0}
+        )
         payload = {
             **state,
             "due": dr["due"],
             "last_dream": dr["last_dream"],
             "new_entries": dr["new_entries"],
             "days_since": dr["days_since"],
+            "uncovered_evenings": dr.get("uncovered_evenings", 0),
         }
         if args.json:
             print(json.dumps(payload, indent=2, sort_keys=True))
         else:
-            print(f"Dreaming: {'due' if payload['due'] else 'clean'} (last_dream={payload['last_dream'] or 'none'}, new_entries={payload['new_entries']})")
+            print(
+                f"Dreaming: {'due' if payload['due'] else 'clean'} "
+                f"(last_dream={payload['last_dream'] or 'none'}, new_entries={payload['new_entries']}, "
+                f"uncovered_evenings={payload['uncovered_evenings']})"
+            )
             print(f"  last_attempt: {payload['last_attempt'] or 'none'}")
             print(f"  last_success: {payload['last_success'] or 'none'}")
             print(f"  cutoffs:      {json.dumps(payload['cutoffs'])}")
@@ -867,6 +908,12 @@ def build_parser() -> argparse.ArgumentParser:
     sp_app.add_argument("--allow-unlabelled-read", action="store_true", help="Skip strict **Read:** interpretation check")
     sp_app.set_defaults(func=cmd_append)
 
+    sp_mi = sub.add_parser("merge-inbox", help="Safely merge multi-host inbox-*.md entries into log.md")
+    add_common(sp_mi)
+    sp_mi.add_argument("--check", action="store_true", help="Dry run: report what would merge without changing files")
+    sp_mi.add_argument("--json", action="store_true", help="Output structured JSON")
+    sp_mi.set_defaults(func=cmd_merge_inbox)
+
     sp_lint = sub.add_parser("lint", help="Validate wisdoms entries, citations, caps, baseline, and optional leak scan")
     add_common(sp_lint)
     sp_lint.add_argument("--leak-check", action="store_true", help="Scan for accidental emails, phone numbers, PANs, or secrets")
@@ -902,7 +949,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp_hook.add_argument("--offline", action="store_true", help="Do not fetch upstream updates on expired cache")
     sp_hook.set_defaults(func=cmd_hook)
 
-    sp_mcp = sub.add_parser("mcp", help="Run stdio JSON-RPC MCP server (6 tools: init, hydrate, append, supersede, lint, status)")
+    sp_mcp = sub.add_parser("mcp", help="Run stdio JSON-RPC MCP server (15 tools, resources, and prompts)")
     add_common(sp_mcp)
     sp_mcp.set_defaults(func=cmd_mcp)
 
@@ -926,7 +973,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_common(sp_doc)
     sp_doc.set_defaults(func=cmd_doctor)
 
-    sp_upd = sub.add_parser("update", help="Check for Khudi Layer 1 updates (ask user before --apply; never touches brain/)")
+    sp_upd = sub.add_parser("update", help="Check for Khudi Shared updates (ask user before --apply; never touches brain/)")
     add_common(sp_upd)
     sp_upd.add_argument("--check", action="store_true", help="Check only and report incoming commits (default)")
     sp_upd.add_argument("--apply", action="store_true", help="Fast-forward repo files and re-sync skills (never touches brain/)")
@@ -1127,7 +1174,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     sp_lay.set_defaults(func=cmd_layer)
 
-    sp_drm = sub.add_parser("dream", help="Inspect or record autonomous Dreaming state (~/.khudi/dream-state.json)")
+    sp_drm = sub.add_parser("dream", help="Inspect or record per-profile autonomous Dreaming state")
     add_common(sp_drm)
     drm_grp = sp_drm.add_mutually_exclusive_group()
     drm_grp.add_argument("--status", action="store_true", help="Show Dreaming state, cutoffs, and any handback")

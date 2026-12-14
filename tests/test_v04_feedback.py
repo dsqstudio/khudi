@@ -32,7 +32,7 @@ class TestV04Feedback(unittest.TestCase):
             cl = home / ".claude/projects/demo-repo"
             cl.mkdir(parents=True)
             (cl / "session.jsonl").write_text(
-                json.dumps({"type": "user", "message": {"role": "user", "content": "Never use em dashes in email copy. Email me at testuser@example.net"}}) + "\n",
+                json.dumps({"type": "user", "message": {"role": "user", "content": "Never use em dashes in email copy. Email me at testuser@example.net or call +61 412 345 678"}}) + "\n",
                 encoding="utf-8",
             )
             cx = home / ".codex/sessions/2026"
@@ -56,6 +56,8 @@ class TestV04Feedback(unittest.TestCase):
             self.assertNotIn(fake_secret, txt)
             self.assertIn("[REDACTED-SECRET]", txt)
             self.assertNotIn("testuser@example.net", txt)
+            self.assertNotIn("412 345 678", txt)
+            self.assertIn("[REDACTED-PHONE]", txt)
 
     def test_workspace_scope_prevents_poisoning_and_badges_cross_scope(self) -> None:
         store = SQLiteFTSStore(":memory:")

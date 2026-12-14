@@ -16,9 +16,13 @@ from .wisdoms import meta as parse_meta
 DREAM_HEAD_RE = re.compile(r"^## (\d{4}-\d{2}-\d{2})\b", re.M)
 
 
-def dream_state_path(state_path: Path | None = None) -> Path:
-    """Return ~/.khudi/dream-state.json tracking autonomous Dreaming attempts, cutoffs, and handbacks."""
-    return state_path or (khudi_home() / "dream-state.json")
+def dream_state_path(state_path: Path | None = None, *, brain_dir: Path | None = None) -> Path:
+    """Return per-profile dream-state.json (brain_dir.parent / 'dream-state.json') or ~/.khudi/dream-state.json."""
+    if state_path is not None:
+        return state_path
+    if brain_dir is not None:
+        return brain_dir.parent / "dream-state.json"
+    return khudi_home() / "dream-state.json"
 
 
 def _default_dream_state() -> dict:
@@ -31,9 +35,21 @@ def _default_dream_state() -> dict:
     }
 
 
-def load_dream_state(state_path: Path | None = None) -> dict:
-    """Load ~/.khudi/dream-state.json (or return clean defaults if absent)."""
-    p = dream_state_path(state_path)
+def _is_under_khudi_home(brain_dir: Path) -> bool:
+    try:
+        brain_dir.resolve().relative_to(khudi_home().resolve())
+        return True
+    except ValueError:
+        return False
+
+
+def load_dream_state(state_path: Path | None = None, *, brain_dir: Path | None = None) -> dict:
+    """Load per-profile dream-state.json (with read-fallback to ~/.khudi/dream-state.json)."""
+    p = dream_state_path(state_path, brain_dir=brain_dir)
+    if not p.is_file() and state_path is None and brain_dir is not None and _is_under_khudi_home(brain_dir):
+        legacy = khudi_home() / "dream-state.json"
+        if legacy.is_file():
+            p = legacy
     if not p.is_file():
         return _default_dream_state()
     try:
@@ -51,9 +67,9 @@ def load_dream_state(state_path: Path | None = None) -> dict:
     return out
 
 
-def save_dream_state(state: dict, state_path: Path | None = None) -> Path:
-    """Atomically persist ~/.khudi/dream-state.json."""
-    p = dream_state_path(state_path)
+def save_dream_state(state: dict, state_path: Path | None = None, *, brain_dir: Path | None = None) -> Path:
+    """Atomically persist per-profile dream-state.json."""
+    p = dream_state_path(state_path, brain_dir=brain_dir)
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(state, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -67,12 +83,13 @@ def mark_dream_done(
     cutoffs: dict[str, str] | None = None,
     summary: str = "",
     state_path: Path | None = None,
+    brain_dir: Path | None = None,
     now_dt: datetime.datetime | None = None,
 ) -> dict:
     """Record a successful autonomous Dreaming pass, advancing cutoffs and clearing handback."""
     now = now_dt or datetime.datetime.now().astimezone()
     ts = now.isoformat(timespec="seconds")
-    state = load_dream_state(state_path)
+    state = load_dream_state(state_path, brain_dir=brain_dir)
     state["last_attempt"] = ts
     state["last_success"] = ts
     if summary.strip():
@@ -93,7 +110,7 @@ def mark_dream_done(
         cur_cutoffs["log"] = now.date().isoformat()
     state["cutoffs"] = cur_cutoffs
     state["handed_back"] = None
-    save_dream_state(state, state_path)
+    save_dream_state(state, state_path, brain_dir=brain_dir)
     return state
 
 
@@ -101,6 +118,7 @@ def mark_dream_handback(
     reason: str,
     *,
     state_path: Path | None = None,
+    brain_dir: Path | None = None,
     now_dt: datetime.datetime | None = None,
 ) -> dict:
     """Record a failed or blocked Dreaming run WITHOUT advancing cutoffs or last_success."""
@@ -109,12 +127,17 @@ def mark_dream_handback(
         raise ValueError("handback reason is required")
     now = now_dt or datetime.datetime.now().astimezone()
     ts = now.isoformat(timespec="seconds")
-    state = load_dream_state(state_path)
+    state = load_dream_state(state_path, brain_dir=brain_dir)
     state["last_attempt"] = ts
     # Never advance last_success or cutoffs on failed/handed-back runs
     state["handed_back"] = {"at": ts, "reason": clean}
-    save_dream_state(state, state_path)
+    save_dream_state(state, state_path, brain_dir=brain_dir)
     return state
+
+
+# Aliases matching cross-lane contract names
+record_dream_done = mark_dream_done
+record_dream_handback = mark_dream_handback
 
 
 def _format_update_message(res: dict) -> dict:
@@ -131,7 +154,7 @@ def _format_update_message(res: dict) -> dict:
         else:
             out["message"] = (
                 f"[khudi] Update available ({behind} commit(s) behind {upstream}) "
-                "— tell the user what changed and ask before running ./khudi update --apply."
+                "— tell the user what changed and ask before running khudi update --apply."
             )
     else:
         out["message"] = ""
@@ -146,7 +169,7 @@ def onboarding_status(brain_dir: Path) -> dict:
             "stage": "uninitialised",
             "message": (
                 "[khudi] First-time setup: no local Khudi brain exists yet — guide the 60-second onboarding "
-                "(khudi-onboarding / packs/onboarding/SKILL.md): run khudi init, ask permission to scan local histories "
+                "(khudi-onboarding): run khudi init, ask permission to scan local histories "
                 "for Day-0 Seed Dreaming, set up any custom personal skills in brain/skills/, introduce the local "
                 "Web Hub (khudi ui at http://127.0.0.1:8420/), and show Memory, Social Codex, "
                 "Layers & Tool Building, and Consensus Research."
@@ -214,15 +237,14 @@ def dreaming_status(
     last_dream = max(dream_dates) if dream_dates else None
 
     state = _default_dream_state()
-    if _should_read_home_dream_state(brain_dir, state_path):
-        try:
-            state = load_dream_state(state_path)
-        except ValueError:
-            state = _default_dream_state()
-        cutoff_log = str((state.get("cutoffs") or {}).get("log") or "").strip()[:10]
-        if re.match(r"^\d{4}-\d{2}-\d{2}$", cutoff_log):
-            if last_dream is None or cutoff_log > last_dream:
-                last_dream = cutoff_log
+    try:
+        state = load_dream_state(state_path, brain_dir=brain_dir)
+    except ValueError:
+        state = _default_dream_state()
+    cutoff_log = str((state.get("cutoffs") or {}).get("log") or "").strip()[:10]
+    if re.match(r"^\d{4}-\d{2}-\d{2}$", cutoff_log):
+        if last_dream is None or cutoff_log > last_dream:
+            last_dream = cutoff_log
 
     new_dates: list[str] = []
     if log_file.is_file():
@@ -250,6 +272,14 @@ def dreaming_status(
         except ValueError:
             days_since = 0
 
+    uncovered_evenings = days_since
+    last_succ = str(state.get("last_success") or "").strip()
+    if last_succ and re.match(r"^\d{4}-\d{2}-\d{2}", last_succ):
+        try:
+            uncovered_evenings = max(0, (now_date - datetime.date.fromisoformat(last_succ[:10])).days)
+        except ValueError:
+            pass
+
     handed_back = state.get("handed_back")
     due = (new_entries >= min_new_entries) or (new_entries > 0 and days_since >= max_days) or bool(handed_back)
     last_label = f"last pass {last_dream}" if last_dream else "no dream pass recorded yet"
@@ -261,7 +291,7 @@ def dreaming_status(
     )
     message = (
         f"[khudi] Dreaming due ({last_label}, {new_entries} new log {noun}{handback_note}) "
-        "— run the autonomous separate self-reflective Dreaming pass (agent/dreaming-autonomous/SKILL.md; "
+        "— run the autonomous separate self-reflective Dreaming pass (khudi-dreaming-autonomous; "
         "nightly ~18:10 local, Sunday full pass, same-day correction pass) over everything since the last cutoff, "
         "then record `khudi dream --mark-done` (or `khudi dream --handback <reason>` on failure); "
         "never run it inline during live work."
@@ -273,6 +303,7 @@ def dreaming_status(
         "last_dream": last_dream,
         "new_entries": new_entries,
         "days_since": days_since,
+        "uncovered_evenings": uncovered_evenings,
         "last_attempt": state.get("last_attempt"),
         "last_success": state.get("last_success"),
         "cutoffs": state.get("cutoffs") or {},

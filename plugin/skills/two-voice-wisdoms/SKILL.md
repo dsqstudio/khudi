@@ -9,13 +9,13 @@ description: >-
 ---
 # Two-Voice Wisdoms (L0 / L1 / L2 & Index Contract)
 
-Shared memory of how the user decides. Personal brain files live in the **Private** tier (`~/.khudi/profiles/<name>/brain/`) and never ship in shared skills or layers. Resolve paths via `khudi` (`KHUDI_HOME`, `KHUDI_DIR`, or `khudi.toml`) — never hardcode a user's home path inside a skill.
+Shared memory of how the user decides. Personal brain files live in the **Private** tier (`~/.khudi/profiles/<name>/brain/`) and never ship in shared skills or layers. Resolve paths via `khudi` (`KHUDI_HOME`, `KHUDI_DIR`, or `khudi.toml`); never hardcode a user's home path inside a skill.
 
 ## 1. File Architecture & Hard Caps
 
 | Tier | File | Cap / Rule |
 |---|---|---|
-| **L0 (Global)** | `WISDOM.md` | **At most 15 principles.** Always loaded. Every item starts `N. ` and cites `(from: YYYY-MM-DD-slug)` plus `Limits:` and `Counterexample:`. Overflow moves down to `playbooks.md` — never deleted. |
+| **L0 (Global)** | `WISDOM.md` | **At most 15 principles.** Always loaded. Every item starts `N. ` and cites `(from: YYYY-MM-DD-slug)` plus `Limits:` and `Counterexample:`. Overflow moves down to `playbooks.md` and is never deleted. |
 | **L1 (Task)** | `playbooks.md` | **At most 20 non-empty lines per `## <task-slug>` section.** Every `- ` bullet ends `(from: id1, id2)` (and `(overrules: old-id)` if naming a superseded ID). |
 | **Map** | `index.md` | Tag vocabulary, tag families, `## By tag`, `## By task`, `## People`, `## Superseded`, and `## See also` clusters (every `- ` bullet cites real `log.md` IDs; every active `log.md` ID must appear in `index.md`). |
 | **L2 (Canonical)** | `log.md` | **Unbounded, append-only.** Earlier lines are protected by a SHA-256 baseline (`khudi lint`); the **only** permitted edit to an existing line is flipping `status: active` -> `status: superseded`. |

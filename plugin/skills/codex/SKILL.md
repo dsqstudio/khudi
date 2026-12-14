@@ -11,7 +11,7 @@ description: >-
 
 Codex is a private, local-first SQLite graph (`~/.khudi/profiles/<name>/brain/codex.sqlite`) that tracks people, organisations, event rooms, real interactions, and shortest warm-intro paths without handing your social graph to a cloud CRM. Every fact carries a verifiable source, pipeline stages stay `candidate` until confirmed, and deletions fail closed.
 
-> **Companion skill:** For the 5-stage loop rules, 10-word status vocabulary, 15-claim freshness table, attendance signals, and "Do not claim" discipline, read `packs/social-capital-loop/SKILL.md`.
+> **Companion skill:** For the 5-stage loop rules, 10-word status vocabulary, 15-claim freshness table, attendance signals, and "Do not claim" discipline, read the `khudi-social-capital-loop` skill.
 
 ---
 
@@ -35,9 +35,11 @@ Key supporting tables:
 - **`pipeline`, `pipeline_history`, `merge_queue`:** stage tracking (`catalogued`, `warm`, `met`, `active`, `paused`, `outcome`), candidate-vs-confirmed approval trail, and explicit duplicate pairs awaiting review.
 - **`alias`, `history`, `codex_meta`, `dnc_hash`:** alias resolution, trigger-backed audit trail, per-DB metadata (`dnc_salt`), and salted SHA-256 do-not-contact suppression hashes.
 
+> **CLI coverage note:** The SQLite schema already provisions `fact`, `signal`, `target_list`, `market`, and `opportunity` tables for future CLI expansion. Today's `khudi codex` CLI operates on `org`, `person`, `role`, `event_room`, `edge`, `touch`, `proof`, `pipeline`, `merge_queue`, and `dnc_hash`. Do not invent unimplemented `khudi codex fact-add` / `signal-add` / `market-add` commands.
+
 ---
 
-## 2. CLI Usage (`khudi codex`) — Never Hand-Write Raw SQL Writes
+## 2. CLI Usage (`khudi codex`): Never Hand-Write Raw SQL Writes
 
 Every write subcommand runs under exclusive `flock(codex.write.lock)` and SQLite WAL mode, and enforces non-empty `--source` (`https://...` URL or firsthand `user-said`).
 
@@ -50,9 +52,11 @@ khudi codex org-add --name "Harbour Lab" --sector "Research" --website "https://
 khudi codex person-add --name "Maya Lin" --org "Harbour Lab" --title "Director" --warmth 2 --verify-status VERIFIED --source "user-said"
 khudi codex room-add --name "Autumn Systems Meetup" --starts-at "2026-05-14" --location "Civic Hall" --kind professional --url "https://example.org/meetup" --source "https://example.org/meetup"
 
-# Wire edges & log touches
+# Wire edges, log touches & record proof artefacts
 khudi codex edge-add --src self --dst "Maya Lin" --type knows --degree 1 --confidence confirmed --source "user-said"
 khudi codex touch "Maya Lin" --channel coffee --summary "Discussed local-first tools" --next-step "Share repo link" --source "user-said"
+khudi codex proof-add --title "Autumn Meetup stage photo" --evidence-ref "briefs/2026-05-14-meetup/photo.jpg" --kind screenshot --entity "Maya Lin" --source "user-said"
+khudi codex proof-verify 1 --source "user-said"
 
 # Candidate-vs-confirmed pipeline stages
 khudi codex stage-set "Jordan Patel" --stage met --next-step "Send notes" --due 2026-05-20 --source "user-said"
@@ -83,7 +87,7 @@ khudi codex snapshot
 
 1. **Mandatory `--source`:** never store a fact, role, edge, touch, or stage without an explicit public URL (`https://...`) or firsthand `user-said`. Never invent roles or shared attendance from memory.
 2. **Never clobber `VERIFIED` state:** re-adding or updating an existing person via `person-add` or `import` must **not** downgrade `verify_status` from `VERIFIED` back to `UNVERIFIED` or wipe existing populated fields. Supply only new fields or confirm before changing `verify_status` to `STALE`.
-3. **Never clobber existing room metadata:** updating a room via `room-add` must preserve existing `starts_at`, `location`, `room_kind`, `url`, and `notes` when omitted — never run destructive `INSERT OR REPLACE` that turns omitted fields into `NULL`.
+3. **Never clobber existing room metadata:** updating a room via `room-add` must preserve existing `starts_at`, `location`, `room_kind`, `url`, and `notes` when omitted; never run destructive `INSERT OR REPLACE` that turns omitted fields into `NULL`.
 4. **Candidate-vs-confirmed stages:** `catalogued`, `warm`, and `paused` apply directly; `met`, `active`, and `outcome` land in `pipeline_history` with `status = 'candidate'` until explicitly confirmed (`stage-confirm` or `--confirm`).
 5. **Strict public work context:** store public professional or firsthand community context only. Never scrape behind logins and never record private gossip, home addresses, health, religion, or finances.
 
@@ -96,7 +100,7 @@ Run this sequence whenever capturing interactions, room rosters, or imports so y
 1. **Review bounded source windows:** inspect the full thread, event page, or message window to its end before writing. Do not authorise outbound messages or bulk scraping.
 2. **Inspect existing state first:** run `khudi codex brief "<name>"` and `khudi codex merge-queue` (plus check aliases/profile URLs) before creating a new person or room.
 3. **Write only missing records with source and date:** append via `khudi codex` CLI with explicit `--source`. Never retry blindly after an uncertain write; check `brief` first.
-4. **Import & merge safely:** use `khudi codex import` for structured batches (inspect `.rejects.csv`). Never invent a person row to represent an organisation, and never auto-merge fuzzy pairs silently — review `merge-queue` and run `khudi codex merge KEEP DROP --source "user-said"` (which repoints roles, touches, facts, signals, and edges, records aliases, and sets `merged_into` + `deleted_at`).
+4. **Import & merge safely:** use `khudi codex import` for structured batches (inspect `.rejects.csv`). Never invent a person row to represent an organisation, and never auto-merge fuzzy pairs silently: review `merge-queue` and run `khudi codex merge KEEP DROP --source "user-said"` (which repoints roles, touches, facts, signals, and edges, records aliases, and sets `merged_into` + `deleted_at`).
 5. **Verify post-write reads:** re-run `khudi codex brief`, `intro`, and `gaps` after writes to confirm paths, roles, and counts match expectations.
 6. **Log a bounded coverage checkpoint:** record what source window was swept, up to what timestamp/boundary (`complete_through`), any unread or truncated exclusions, and items held for ambiguity.
 

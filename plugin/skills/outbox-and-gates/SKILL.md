@@ -18,11 +18,11 @@ Infer slot values from the thread, `khudi hydrate`, and contact records. Never p
 ### Required Slots (3)
 | Slot | Meaning | If missing |
 |---|---|---|
-| **Recipient Name(s)** | Real **person** in `Hi <Name>,` (plus address if known) — never a firm name | Use recipient overlay default if unambiguous; ask only if two people compete |
-| **Main Purpose** | **One job** — the single unblocking move only they can do | Ask with one recommended default; never bundle leftovers |
+| **Recipient Name(s)** | Real **person** in `Hi <Name>,` (plus address if known), never a firm name | Use recipient overlay default if unambiguous; ask only if two people compete |
+| **Main Purpose** | **One job:** the single unblocking move only they can do | Ask with one recommended default; never bundle leftovers |
 | **Closing Sign-Off** | How the letter ends | Default: `<User>'s AI Agent` (Operational Pack) or `<User>` (First-Person Negotiation) |
 
-### Optional Colour Slots (Omit Silently if Empty — Never Stall)
+### Optional Colour Slots (Omit Silently if Empty; Never Stall)
 Project name · existing thread summary (`From / To / Cc / Subject / DateTime / Content`) · earned appreciation · scope/direction acknowledgement · their perspective · shared goal (one clause) · what we *can* do (*never "we cannot…"*) · invitation for input (*"Let me know your thoughts"*) · our next step (stated **once**) · courteous close · internal follow-up actions (off-page) · signature block.
 
 ### Negotiation-Only Slots (Only When Interests Conflict)
@@ -31,7 +31,7 @@ Our interest or constraint · one proposal holding both sides · mutual benefit 
 ## 2. Material vs Non-Material Stop Gate & Subagent Get-Info Format
 
 - **Infer-and-skip:** if the thread, records, and overlay fill the 3 required slots, skip interviewing and draft immediately. Empty optional colour is omitted silently; the letter still coheres.
-- **Material gaps (STOP — never draft-and-hope):**
+- **Material gaps (STOP; never draft-and-hope):**
   1. Two competing people for `Hi <Name>,` with no clear default.
   2. Two competing, unrelated jobs with no obvious priority.
   3. An unknown negotiation constraint when interests genuinely conflict.
@@ -66,7 +66,7 @@ Run both checks before presenting any draft:
 - **Blind-reader test:** if a stranger read only this email cold, does every sentence make sense in *their* world without internal labels, routing tags, memory notes, or unspoken backstory?
 - **Domain-fit test:** does the wording match the recipient's domain (finance, legal, operations, events) rather than leaking wrong-domain jargon or internal agent shorthand?
 - **Withheld vs hollow-intro mirror:**
-  - *Withheld leak:* internal tags (`(operating)`), memory IDs, fee/refund winks, `"we do not state X"`, process narration, or comparisons to departed collaborators. Fix: delete the sentence — omission is the policy, not a secrecy vibe.
+  - *Withheld leak:* internal tags (`(operating)`), memory IDs, fee/refund winks, `"we do not state X"`, process narration, or comparisons to departed collaborators. Fix: delete the sentence, because omission is the policy, not a secrecy vibe.
   - *Hollow intro (the opposite miss):* stripping an internal tag down to a bare name/label with no shared social frame so the reader has nobody real to work with. Fix: introduce the person by a real role in the recipient's world (e.g. `"Maya Lin, founder at Harbour Lab"`).
 
 ## 5. HTML Wrapper Template
@@ -102,7 +102,7 @@ Track email follow-ups in your task tool or `open-loops.md` under one parent per
 
 | Clock | Children | Rules |
 |---|---|---|
-| **Clock 1 — Draft exists** | `Agent:` (our prep/fix) · `User:` (human review) | Check existing open tasks first; edit matching parent instead of spawning a duplicate. **Never** title a task `"send"`. |
-| **Clock 2 — Confirmed send** | `Wait:` (what they owe us) · `Follow-up:` (our dated nudge) | Complete Clock 1 children once the user confirms send. Record the **Sent** `messageId` in the task **title or description** (API mail-link fields often do not read back). |
+| **Clock 1 (Draft exists)** | `Agent:` (our prep/fix) · `User:` (human review) | Check existing open tasks first; edit matching parent instead of spawning a duplicate. **Never** title a task `"send"`. |
+| **Clock 2 (Confirmed send)** | `Wait:` (what they owe us) · `Follow-up:` (our dated nudge) | Complete Clock 1 children once the user confirms send. Record the **Sent** `messageId` in the task **title or description** (API mail-link fields often do not read back). |
 
 - **401 / `INVALID_OAUTHSCOPE` fallback:** if the task API returns `401` or lacks scope, **do not block drafting the email** and **do not print tasks inside the email body**. List the intended task titles cleanly in the chat turn report instead.

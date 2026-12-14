@@ -391,14 +391,20 @@ def _load_custom_denylist() -> list[str]:
 
 
 def check_leaks(d: Path) -> list[str]:
-    """Scan core markdown files for accidental emails, phones, PANs, or secrets."""
+    """Scan core markdown files for accidental emails, phones, PANs, secrets, or DNC identifiers."""
+    from .codex import find_dnc_hits
+
     warns: list[str] = []
     custom = _load_custom_denylist()
-    for fname in ("WISDOM.md", "playbooks.md", "log.md", "index.md", "dreams.md"):
+    for fname in ("WISDOM.md", "playbooks.md", "log.md", "index.md", "dreams.md", "open-loops.md", "week-ahead.md"):
         p = d / fname
         if not p.exists():
             continue
-        warns.extend(_scan_lines_for_leaks(fname, p.read_text(encoding="utf-8", errors="replace"), custom))
+        txt = p.read_text(encoding="utf-8", errors="replace")
+        warns.extend(_scan_lines_for_leaks(fname, txt, custom))
+        dnc_hits = find_dnc_hits(d, txt)
+        if dnc_hits:
+            warns.append(f"{fname}: do-not-contact identifier matched ({len(dnc_hits)} hit(s))")
     return warns
 
 

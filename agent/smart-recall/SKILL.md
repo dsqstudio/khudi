@@ -42,5 +42,5 @@ Rules from one codebase or project must never silently hijack unrelated chats, w
 
 - **Recency decay is off by default:** old locked rules never fade with time. Staleness is handled strictly by `status: active` vs `status: superseded`, with date used only as a tiebreaker.
 - **Cite active IDs:** reference the `YYYY-MM-DD-slug` IDs you rely on in reasoning, plans, and handoffs.
-- **Precedent vs law:** you may depart from a `wisdom`, `decision`, or `taste` entry if a genuinely better option exists — state clearly *why*. Never depart from an active `meta: rule` without the user's explicit instruction in the current turn.
+- **Precedent vs law:** you may depart from a `wisdom`, `decision`, or `taste` entry if a genuinely better option exists, as long as you state clearly *why*. Never depart from an active `meta: rule` without the user's explicit instruction in the current turn.
 - **Primary-source check:** a recalled log entry is a pointer; open its `source:` before acting on high-stakes or outward calls (`verify-first`).

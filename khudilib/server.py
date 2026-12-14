@@ -9,16 +9,56 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote
 
+from . import codex as codex_mod
 from .codex import export_codex_snapshot, export_social_loop
 from .layers import list_installed_layers
 from .nudges import backup_status, dreaming_status
 from .wisdoms import lint as run_lint
 
 UI_ROOT = Path(__file__).resolve().parent / "ui"
-WHITELIST_MD = frozenset({"WISDOM.md", "playbooks.md", "log.md", "index.md", "dreams.md"})
+WHITELIST_MD = frozenset({"WISDOM.md", "playbooks.md", "log.md", "index.md", "dreams.md", "open-loops.md", "week-ahead.md"})
 
 mimetypes.add_type("font/woff2", ".woff2")
 mimetypes.add_type("image/svg+xml", ".svg")
+
+
+def _scrub_dnc(brain_dir: Path, text: str) -> str:
+    """Apply DNC scrubbing defensively when codex.scrub_dnc_text is available."""
+    fn = getattr(codex_mod, "scrub_dnc_text", None)
+    return fn(brain_dir, text) if callable(fn) else text
+
+
+def _count_live_open_loops(brain_dir: Path) -> int | None:
+    """Count active table rows under `## Live` in open-loops.md (excluding DONE / QUALIFIED OUT)."""
+    p = brain_dir / "open-loops.md"
+    if not p.is_file():
+        return None
+    in_live = False
+    seen_header = False
+    count = 0
+    for raw in p.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = raw.strip()
+        if line.startswith("## "):
+            if in_live:
+                break
+            if line[3:].strip().lower() == "live":
+                in_live = True
+            continue
+        if not in_live or not line.startswith("|"):
+            continue
+        cells = [c.strip() for c in line.strip("|").split("|")]
+        if not seen_header:
+            seen_header = True
+            continue
+        if all(set(c) <= set("-: ") for c in cells):
+            continue
+        if not any(cells):
+            continue
+        status = cells[0].strip("`* ").upper()
+        if status in {"DONE", "QUALIFIED OUT"}:
+            continue
+        count += 1
+    return count
 
 
 def _export_hub_json(brain_dir: Path, prof_cfg: dict) -> dict:
@@ -57,7 +97,7 @@ def _export_hub_json(brain_dir: Path, prof_cfg: dict) -> dict:
                 f"{cx['counts'].get('people', 0)} people · {cx['counts'].get('orgs', 0)} orgs · "
                 f"{cx['counts'].get('rooms', 0)} rooms · {cx['counts'].get('intros', 0)} intros"
                 if cx.get("present")
-                else "Not initialised yet (run ./khudi codex init)"
+                else "Not initialised yet (run khudi codex init)"
             ),
             "links": [
                 {"label": "People", "path": "/codex/#/people"},
@@ -78,7 +118,7 @@ def _export_hub_json(brain_dir: Path, prof_cfg: dict) -> dict:
                 f"{soc['stages'].get('option') if soc['stages'].get('option') is not None else '—'} options · "
                 f"{soc['stages'].get('win') if soc['stages'].get('win') is not None else '—'} wins"
                 if soc.get("present")
-                else "Waiting for Codex database (run ./khudi codex init)"
+                else "Waiting for Codex database (run khudi codex init)"
             ),
             "links": [{"label": "Open Social Loop", "path": "/social/"}],
         },
@@ -94,13 +134,41 @@ def _export_hub_json(brain_dir: Path, prof_cfg: dict) -> dict:
             "links": [{"label": "Dreams & Lint", "path": "/wisdoms/#health"}],
         },
     ]
+    live_loops = _count_live_open_loops(brain_dir)
+    if live_loops is not None:
+        apps.append(
+            {
+                "slug": "open-loops",
+                "name": "Live Tasks",
+                "badge": "Open Loops",
+                "health": "up",
+                "description": "Active keep-up board for pending tickets, buys, hunts, diary holds, sends, and waits.",
+                "summary": f"{live_loops} active loop(s) in open-loops.md",
+                "links": [{"label": "Open Live Tasks", "path": "/wisdoms/#open-loops"}],
+            }
+        )
+    layers_summary: list[dict] = []
     for layer in list_installed_layers():
         ui_dir = layer.get("ui_dir")
+        missing_bins = (layer.get("deps") or {}).get("missing") or []
+        skills = list(layer.get("skills") or ())
+        layers_summary.append(
+            {
+                "slug": layer.get("slug", ""),
+                "name": layer.get("name") or layer.get("slug", ""),
+                "spec": layer.get("spec") or layer.get("slug", ""),
+                "version": layer.get("version") or "",
+                "description": layer.get("description") or "",
+                "skills": skills,
+                "has_ui": bool(ui_dir),
+                "has_tools": bool(layer.get("tools_dir")),
+                "missing_bins": [m["bin"] for m in missing_bins],
+            }
+        )
         if not ui_dir:
             continue
         ui_meta = layer.get("ui") or {}
-        missing_bins = (layer.get("deps") or {}).get("missing") or []
-        summary_bits = [f"{len(layer.get('skills') or ())} skill(s)"]
+        summary_bits = [f"{len(skills)} skill(s)"]
         if missing_bins:
             summary_bits.append(f"missing bin: {', '.join(m['bin'] for m in missing_bins)}")
         title = ui_meta.get("title") or layer["slug"]
@@ -115,7 +183,7 @@ def _export_hub_json(brain_dir: Path, prof_cfg: dict) -> dict:
                 "links": [{"label": f"Open {title}", "path": f"/layers/{layer['slug']}/"}],
             }
         )
-    return {"apps": apps}
+    return {"apps": apps, "layers": layers_summary}
 
 
 class KhudiUIHandler(BaseHTTPRequestHandler):
@@ -191,7 +259,8 @@ class KhudiUIHandler(BaseHTTPRequestHandler):
             if not target.exists():
                 self._send_bytes(b"", "text/markdown; charset=utf-8")
                 return
-            self._send_bytes(target.read_bytes(), "text/markdown; charset=utf-8")
+            scrubbed = _scrub_dnc(self.brain_dir, target.read_text(encoding="utf-8", errors="replace"))
+            self._send_bytes(scrubbed.encode("utf-8"), "text/markdown; charset=utf-8")
             return
 
         if path.startswith("/layers/"):

@@ -18,7 +18,7 @@ last-backup
 * Canonical Markdown (`WISDOM.md`, `playbooks.md`, `log.md`, `index.md`, `dreams.md`, `open-loops.md`) and `brain/tools/` travel safely everywhere.
 * Each machine automatically rebuilds its own fast `khudi.sqlite` index from Markdown whenever `khudi hydrate` runs.
 * For your relationship graph (`codex.sqlite`), run **`khudi codex snapshot`**. It uses SQLite's online `.backup()` API to write `snapshots/codex-latest.sqlite.tmp`, verifies integrity with `PRAGMA quick_check`, and atomically renames it to `snapshots/codex-latest.sqlite` so Syncthing syncs a clean, uncorrupted database file across machines.
-* If two computers might append entries while temporarily offline from one another, write from secondary hosts with `khudi append --inbox <hostname>` so Syncthing never produces `.sync-conflict-*` collisions in `log.md`.
+* If two computers might append entries while temporarily offline from one another, write from secondary hosts with `khudi append --inbox <hostname>` so Syncthing never produces `.sync-conflict-*` collisions in `log.md`, then fold those inbox files cleanly on your primary machine with `khudi merge-inbox --check` and `khudi merge-inbox`.
 
 ## Why Sync Is Not a Backup (`rclone` & Tested Restores)
 
@@ -28,7 +28,7 @@ Peer-to-peer sync replicates accidental deletions and clumsy edits just as faith
 rclone copy ~/.khudi crypt-remote:khudi-backup/$(date +%F) && touch ~/.khudi/last-backup
 ```
 
-Always chain `&& touch ~/.khudi/last-backup` so a failed upload never marks the backup timestamp as fresh. Follow the tested-restore rule in `packs/own-your-tech/SKILL.md` and `packs/weekly-maintenance/SKILL.md`: an untested backup is not a backup, so periodically restore one snapshot into a temporary folder and run `khudi lint --dir ... --no-state` to prove it reads cleanly.
+Always chain `&& touch ~/.khudi/last-backup` so a failed upload never marks the backup timestamp as fresh. Follow the tested-restore rule in `khudi-own-your-tech` and `khudi-weekly-maintenance`: an untested backup is not a backup, so periodically restore one snapshot into a temporary folder and run `khudi lint --dir ... --no-state` to prove it reads cleanly.
 
 If you prefer local archive snapshots to external drives, a dated `tar` archive followed by `&& touch ~/.khudi/last-backup` works identically. Whenever a week passes with personal entries added or updated since that timestamp, `khudi hydrate` appends a gentle footer nudge reminding you once to snapshot `~/.khudi/`.
 

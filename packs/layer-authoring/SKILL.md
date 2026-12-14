@@ -62,7 +62,7 @@ badge = "Layer"
 description = "Read-only summary of open loops and stale items."
 ```
 
-- **Blank stubs rule:** if your layer ships `stubs/`, include headers and blank sections only — never pre-filled entries. `khudi layer add` copies missing stubs into `brain/` once and never overwrites existing files.
+- **Blank stubs rule:** if your layer ships `stubs/`, include headers and blank sections only, never pre-filled entries. `khudi layer add` copies missing stubs into `brain/` once and never overwrites existing files.
 - **Tool discipline:** any script in `tools/` should support `--help`, default to dry-run (`--go` for writes), exit `0/1/2` cleanly, and have offline unit tests in `tests/`.
 
 ---
@@ -102,7 +102,7 @@ Rigid, hyper-prescriptive step lists restrict capable AI models and snap the mom
 
 1. **State of Mind (Theory, Philosophy & Qualia):** Explain *why* the practice exists, what human friction or felt tension it protects, and what agentic failure reflex (`compliance bias`, `taxonomic list-dumping`, `inside-baseball jargon`) to resist. Philosophy aligns smarter models better than micromanagement.
 2. **Hard Invariants:** State the non-negotiable guardrails clearly (`dry-run before --go`, zero unverified counts, zero unapproved sends, zero personal leaks). Reserve numbered step-by-step sequences strictly for external wire protocols, schemas, or safety gates where ordering is mechanically required.
-3. **Consumable Output Contract & Layer Graduation:** Define the exact file format, fields, CLI exit codes, and worked fictional example so any brand-new agent with **zero prior conversation history** can run the skill immediately — and so Dreaming can graduate mature Private clusters (`3+` rules/playbooks or `2+` tools in `brain/`) directly into portable Layers.
+3. **Consumable Output Contract & Layer Graduation:** Define the exact file format, fields, CLI exit codes, and worked fictional example so any brand-new agent with **zero prior conversation history** can run the skill immediately, and so Dreaming can propose graduating mature Private clusters (`3+` rules/playbooks or `2+` tools in `brain/`) into portable Layers.
 
 ---
 
@@ -117,7 +117,7 @@ Rigid, hyper-prescriptive step lists restrict capable AI models and snap the mom
    ```bash
    python3 -m unittest discover -s /path/to/my-domain-layer/tests -v
    ```
-3. **Zero-context self-check:** read every `SKILL.md` cold — could a fresh agent follow it without private backstory?
+3. **Zero-context self-check:** read every `SKILL.md` cold; could a fresh agent follow it without private backstory?
 4. **Document updates cleanly:** maintain a concise `CHANGELOG.md` or commit messages so `khudi update --check` / `khudi layer update` stays transparent.
 
 ---
@@ -140,4 +140,4 @@ last-backup
 
 - **Why:** Markdown (`WISDOM.md`, `playbooks.md`, `log.md`, `index.md`, `dreams.md`, `open-loops.md`) merges cleanly and versions well via Syncthing Simple File Versioning; live SQLite WAL files corrupt under concurrent multi-host writes.
 - **Safe DB sync:** run `khudi codex snapshot` to produce `snapshots/codex-latest.sqlite` (an atomic, `PRAGMA quick_check`-verified `.backup()`), and run `khudi hydrate` on each host to rebuild its local `khudi.sqlite` FTS5 index.
-- **Concurrent appends:** use `khudi append --inbox <hostname>` on secondary machines to write to `inbox-<hostname>.md` without creating Syncthing conflict copies. Remember: **sync is not backup** (`packs/own-your-tech/SKILL.md`).
+- **Concurrent appends:** use `khudi append --inbox <hostname>` on secondary machines to write to `inbox-<hostname>.md` without creating Syncthing conflict copies, then fold them cleanly with `khudi merge-inbox`. Remember: **sync is not backup** (`khudi-own-your-tech` skill).

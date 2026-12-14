@@ -13,27 +13,87 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
 from khudilib import __version__  # noqa: E402
+from khudilib.config import _parse_simple_toml  # noqa: E402
 from khudilib.harnesses import collect_skill_folders  # noqa: E402
-from khudilib.mcp import TOOLS  # noqa: E402
+from khudilib.mcp import PROMPTS, RESOURCES, TOOLS  # noqa: E402
 
 
 class TestMarketplaceAndFocus(unittest.TestCase):
     def test_mcp_tool_annotations_present(self) -> None:
-        self.assertEqual(
-            [t["name"] for t in TOOLS],
-            ["khudi_init", "khudi_hydrate", "khudi_append", "khudi_supersede", "khudi_lint", "khudi_status"],
-        )
+        expected_15 = [
+            "khudi_init",
+            "khudi_hydrate",
+            "khudi_append",
+            "khudi_supersede",
+            "khudi_lint",
+            "khudi_status",
+            "khudi_brain_read",
+            "khudi_open_loops",
+            "khudi_dream",
+            "khudi_codex_query",
+            "khudi_codex_record",
+            "khudi_codex_proof_stage",
+            "khudi_codex_privacy",
+            "khudi_doctor",
+            "khudi_layers",
+        ]
+        self.assertEqual([t["name"] for t in TOOLS], expected_15)
+        self.assertEqual(len(TOOLS), 15)
+        self.assertEqual(len(RESOURCES), 6)
+        self.assertEqual(len(PROMPTS), 4)
+
+        ro_expected = {
+            "khudi_hydrate",
+            "khudi_lint",
+            "khudi_status",
+            "khudi_brain_read",
+            "khudi_codex_query",
+            "khudi_doctor",
+            "khudi_layers",
+        }
         for t in TOOLS:
+            self.assertTrue(t.get("title"), msg=f"{t['name']} missing top-level title")
+            self.assertGreater(len(t.get("description", "")), 80, msg=f"{t['name']} description too short")
             ann = t.get("annotations") or {}
             for key in ("title", "readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"):
                 self.assertIn(key, ann, msg=f"{t['name']} missing annotation {key}")
-        by_name = {t["name"]: t["annotations"] for t in TOOLS}
-        self.assertFalse(by_name["khudi_init"]["readOnlyHint"])
-        self.assertTrue(by_name["khudi_hydrate"]["readOnlyHint"])
-        self.assertFalse(by_name["khudi_append"]["readOnlyHint"])
-        self.assertFalse(by_name["khudi_supersede"]["readOnlyHint"])
-        self.assertTrue(by_name["khudi_lint"]["readOnlyHint"])
-        self.assertTrue(by_name["khudi_status"]["readOnlyHint"])
+            self.assertEqual(ann["title"], t["title"])
+            self.assertFalse(ann["openWorldHint"], msg=f"{t['name']} must be offline (openWorldHint=False)")
+            self.assertEqual(ann["readOnlyHint"], t["name"] in ro_expected, msg=f"{t['name']} readOnlyHint mismatch")
+            self.assertEqual(
+                ann["destructiveHint"],
+                t["name"] == "khudi_codex_privacy",
+                msg=f"{t['name']} destructiveHint mismatch",
+            )
+            schema = t.get("inputSchema") or {}
+            self.assertEqual(schema.get("type"), "object")
+            self.assertIs(schema.get("additionalProperties"), False, msg=f"{t['name']} must set additionalProperties=False")
+            for pname, pspec in (schema.get("properties") or {}).items():
+                self.assertTrue(pspec.get("description"), msg=f"{t['name']}.{pname} missing description")
+
+    def test_pyproject_wheel_ui_package_data_globs_and_docker(self) -> None:
+        pyproj = _parse_simple_toml((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+        pkg_data = pyproj["tool"]["setuptools"]["package-data"]["khudilib"]
+        self.assertIn("ui/**/*", pkg_data)
+        self.assertIn("_bundle/**/*", pkg_data)
+
+        khudilib_dir = REPO_ROOT / "khudilib"
+        matched: set[Path] = set()
+        for pattern in pkg_data:
+            if pattern.startswith("ui/"):
+                matched.update(p.resolve() for p in khudilib_dir.glob(pattern) if p.is_file())
+        self.assertIn((khudilib_dir / "ui" / "theme" / "hub-shell.js").resolve(), matched)
+        self.assertIn((khudilib_dir / "ui" / "theme" / "themes" / "nocturnal.css").resolve(), matched)
+
+        dockerfile = (REPO_ROOT / "Dockerfile").read_text(encoding="utf-8")
+        self.assertIn("KHUDI_NO_UPDATE_CHECK=1", dockerfile)
+        self.assertIn("USER khudi", dockerfile)
+        self.assertIn("WORKDIR /data", dockerfile)
+        self.assertIn('ENTRYPOINT ["khudi", "mcp"]', dockerfile)
+
+        dockerignore = (REPO_ROOT / ".dockerignore").read_text(encoding="utf-8")
+        for pat in (".git/", "tests/", "dist/", "__pycache__/", "*.pyc"):
+            self.assertIn(pat, dockerignore)
 
     def test_marketplace_manifests_valid_and_synced(self) -> None:
         manifest_paths = [

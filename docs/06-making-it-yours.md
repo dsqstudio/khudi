@@ -78,7 +78,7 @@ Whenever `khudi layer add` or `khudi doctor` runs:
 
 ## Migrate Existing Skills Into Khudi (`migrate-my-skills`)
 
-If you already have custom prompts, `.cursor/rules`, Claude Code skills, MCP snippets, or helper scripts scattered across harnesses, use `packs/migrate-my-skills/SKILL.md`:
+If you already have custom prompts, `.cursor/rules`, Claude Code skills, MCP snippets, or helper scripts scattered across harnesses, use the `khudi-migrate-my-skills` skill:
 
 1. Inventory existing rules, skills, and scripts in your current tools.
 2. Separate general domain workflows (into a clean layer with `skills/` + `tools/` + `pack.toml`) from personal rules (into `log.md` / `brain/skills/`).
@@ -105,9 +105,9 @@ Each profile keeps its own **Private** `brain/` directory, `khudi.sqlite` recall
 
 ## Build Small Tested Tools (`make-the-tool` & `cli-and-tool-testing`)
 
-Treat the eight starter wisdoms in `WISDOM.md` (`packs/starter-wisdoms/SKILL.md`) as an inspectable, editable baseline, not dogma. Tell your AI to supersede any entry with your real decision via `khudi append` or `khudi_supersede`.
+Treat the eight starter wisdoms in `WISDOM.md` (`khudi-starter-wisdoms` skill) as an inspectable, editable baseline, not dogma. Tell your AI to supersede any entry with your real decision via `khudi append` or `khudi_supersede`.
 
-When a workflow repeats two or three times, `agent/make-the-tool/SKILL.md` and `agent/cli-and-tool-testing/SKILL.md` enforce four disciplined habits:
+When a workflow repeats two or three times, `khudi-make-the-tool` and `khudi-cli-and-tool-testing` enforce four disciplined habits:
 
 1. **Meta-analyse first:** hydrate active rules, check existing scripts in `brain/tools/`, and ask 1 to 3 clarifying questions before writing code.
 2. **Dry-run by default + `--go`:** read live state, guard against duplicates (`>= 0.6` word overlap), back up before mutation, and mutate only when `--go` is passed.
@@ -116,10 +116,10 @@ When a workflow repeats two or three times, `agent/make-the-tool/SKILL.md` and `
 
 ## Fork the Starter Template, Design Gold-Standard Skills & Graduate Layers
 
-To package and share a domain workflow cleanly, inspect or fork [`dsqstudio/khudi-layer-example`](https://github.com/dsqstudio/khudi-layer-example), and follow `packs/layer-authoring/SKILL.md`. It ships a focused `weekly-review` example (`pack.toml`, `skills/weekly-review/SKILL.md`, `tools/weekly_review.py`, `tests/test_weekly_review.py`, and a concise `README.md`).
+To package and share a domain workflow cleanly, inspect or fork [`dsqstudio/khudi-layer-example`](https://github.com/dsqstudio/khudi-layer-example), and follow the `khudi-layer-authoring` skill. It ships a focused `weekly-review` example (`pack.toml`, `skills/weekly-review/SKILL.md`, `tools/weekly_review.py`, `tests/test_weekly_review.py`, and a concise `README.md`).
 
 * **Gold-standard skill structure (`State of Mind -> Hard Invariants -> Consumable Output Contract`):** Intelligent models perform far worse when micromanaged like step-following puppets. Write each skill in your Layer around *why the practice exists and what agentic failure reflex it guards against* (State of Mind), non-negotiable safety rules (Hard Invariants), and exact output/CLI schemas (Consumable Output Contract) so any zero-context agent succeeds immediately.
-* **Automatic Layer Graduation:** During Autonomous Dreaming, once a Private domain grows `3+` related rules/playbooks or `2+` scripts in `brain/tools/`, Khudi prompts or scaffolds graduating it into your own portable zero-context Layer.
+* **Layer Graduation (proposal habit, not an auto-compiler):** During Dreaming, once a Private domain grows `3+` related rules/playbooks or `2+` scripts in `brain/tools/`, Dreaming proposes graduating it into your own portable zero-context Layer so you can scaffold and verify it cleanly with `khudi-layer-authoring`.
 
 Before publishing any layer, run Khudi's built-in leak check (keeping private names or domains in `~/.khudi/leak-denylist.txt`) so zero personal data ever leaves your machine:
 

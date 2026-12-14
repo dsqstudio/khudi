@@ -264,6 +264,11 @@ class SQLiteFTSStore(BrainStore):
         kind_boost = {
             "wisdom": 0.55,
             "playbook": 0.40,
+            "loop": 0.30,
+            "codex": 0.25,
+            "cluster": 0.25,
+            "horizon": 0.20,
+            "brief": 0.20,
             "skill": 0.15,
             "tool": 0.10,
         }.get(obj.kind, 0.0)
@@ -310,7 +315,9 @@ class SQLiteFTSStore(BrainStore):
         scope: str | None = None,
         seen_ids: set[str] | None = None,
         recent_ids: set[str] | None = None,
+        disabled_skills: set[str] | list[str] | tuple[str, ...] | None = None,
     ) -> list[SearchHit]:
+        disabled_norm = {str(d).removeprefix("khudi-").strip() for d in (disabled_skills or ()) if str(d).strip()}
         tokens = self._tokenize(query)
         today = datetime.date.today()
         candidates: list[tuple[BrainObject, float]] = []
@@ -355,6 +362,12 @@ class SQLiteFTSStore(BrainStore):
         for obj, bm in candidates:
             if obj.status == "superseded":
                 continue
+            if disabled_norm and obj.kind == "skill":
+                skill_slug = ""
+                if obj.id.startswith("skill:"):
+                    skill_slug = obj.id[len("skill:"):].split("/", 1)[0].removeprefix("khudi-")
+                if skill_slug in disabled_norm or any(t.removeprefix("khudi-") in disabled_norm for t in obj.tags[:1]):
+                    continue
             sc, cs, prev = self._score_hit(
                 obj,
                 bm,
@@ -519,19 +532,387 @@ def _parse_tool_file(path: Path, root: Path) -> BrainObject:
     )
 
 
+def _parse_index_clusters(path: Path) -> list[BrainObject]:
+    """Parse '## See also' cross-lane cluster bullets from index.md."""
+    txt = path.read_text(encoding="utf-8", errors="replace")
+    out: list[BrainObject] = []
+    in_see_also = False
+    for line in txt.splitlines():
+        if line.startswith("## "):
+            in_see_also = line[3:].strip().lower().startswith("see also")
+            continue
+        if not in_see_also:
+            continue
+        s = line.strip()
+        if not s.startswith("- "):
+            continue
+        body = s[2:].strip()
+        if not body:
+            continue
+        m = re.match(r"^\*\*([^*]+)\*\*\s*:?\s*(.*)$", body)
+        title = m.group(1).strip() if m else body[:60]
+        rest = m.group(2).strip() if m else body
+        slug = re.sub(r"[^a-z0-9-]+", "-", title.lower()).strip("-") or hashlib.sha1(body.encode()).hexdigest()[:8]
+        cites = W.CITE.findall(body)
+        out.append(
+            BrainObject(
+                id=f"cluster:{slug}",
+                kind="cluster",
+                title=f"Cluster: {title}",
+                body=rest or body,
+                source=str(path),
+                status="active",
+                entry_type="cluster",
+                tags=["cluster", slug],
+                citations=cites,
+            )
+        )
+    return out
+
+
+def _parse_open_loops_file(path: Path) -> list[BrainObject]:
+    """Parse active rows under '## Live' in open-loops.md (skipping DONE / QUALIFIED OUT and '## Done')."""
+    txt = path.read_text(encoding="utf-8", errors="replace")
+    out: list[BrainObject] = []
+    in_live = False
+    for raw in txt.splitlines():
+        line = raw.strip()
+        if line.startswith("## "):
+            in_live = line[3:].strip().lower() == "live"
+            continue
+        if not in_live or not line.startswith("|"):
+            continue
+        cells = [c.strip() for c in line.strip("|").split("|")]
+        if not cells or all(not c or set(c) <= {"-", ":"} for c in cells):
+            continue
+        status = cells[0].upper()
+        if not status or status in {"STATUS", "DONE", "QUALIFIED OUT"}:
+            continue
+        what = cells[1] if len(cells) > 1 else ""
+        if not what:
+            continue
+        who_qty = cells[2] if len(cells) > 2 else ""
+        note = cells[3] if len(cells) > 3 else ""
+        next_act = cells[4] if len(cells) > 4 else ""
+        named = cells[5] if len(cells) > 5 else ""
+        bits = [f"[{status}] {what}"]
+        if who_qty:
+            bits.append(f"who/qty: {who_qty}")
+        if note:
+            bits.append(note)
+        if next_act:
+            bits.append(f"next: {next_act}")
+        if named:
+            bits.append(f"named: {named}")
+        digest = hashlib.sha1(f"{status}|{what}".lower().encode("utf-8")).hexdigest()[:8]
+        date_m = re.search(r"\b(\d{4}-\d{2}-\d{2})\b", named)
+        out.append(
+            BrainObject(
+                id=f"loop:{digest}",
+                kind="loop",
+                title=f"Loop [{status}]: {what[:80]}",
+                body=" · ".join(bits),
+                source=str(path),
+                date=date_m.group(1) if date_m else "",
+                status="active",
+                entry_type="loop",
+                tags=[status.lower(), "open-loop"],
+            )
+        )
+    return out
+
+
+def _parse_week_ahead_file(path: Path) -> list[BrainObject]:
+    """Parse '## Pivots' and '## Programme' sections from week-ahead.md into compact horizon objects."""
+    txt = path.read_text(encoding="utf-8", errors="replace")
+    out: list[BrainObject] = []
+    cur_heading: str | None = None
+    cur_lines: list[str] = []
+
+    def _flush() -> None:
+        if not cur_heading or not cur_lines:
+            return
+        body = "\n".join(cur_lines).strip()
+        if not body:
+            return
+        slug = re.sub(r"[^a-z0-9-]+", "-", cur_heading.lower()).strip("-") or "horizon"
+        out.append(
+            BrainObject(
+                id=f"horizon:{slug}",
+                kind="horizon",
+                title=f"Week Ahead: {cur_heading}",
+                body=body[:1200],
+                source=str(path),
+                status="active",
+                entry_type="horizon",
+                tags=["horizon", "week-ahead", slug],
+            )
+        )
+
+    for raw in txt.splitlines():
+        if raw.startswith("## "):
+            _flush()
+            heading = raw[3:].strip()
+            low = heading.lower()
+            if low.startswith("pivots") or low.startswith("programme"):
+                cur_heading = heading
+                cur_lines = []
+            else:
+                cur_heading = None
+                cur_lines = []
+            continue
+        if cur_heading is not None:
+            s = raw.strip()
+            if s and not re.fullmatch(r"\|[\s\-:|]+\|", s):
+                cur_lines.append(s)
+    _flush()
+    return out
+
+
+def _parse_brief_file(path: Path, brain_dir: Path) -> BrainObject:
+    """Parse a recent briefs/**/*.md artifact into a compact BrainObject."""
+    txt = path.read_text(encoding="utf-8", errors="replace")
+    rel = path.relative_to(brain_dir).as_posix()
+    non_empty = [l.strip() for l in txt.splitlines() if l.strip()]
+    title = path.stem
+    for l in non_empty[:5]:
+        if l.startswith("# "):
+            title = l[2:].strip()
+            break
+    body = "\n".join(non_empty[:40])[:1500]
+    dm = re.search(r"\b(\d{4}-\d{2}-\d{2})\b", rel)
+    return BrainObject(
+        id=f"brief:{rel}",
+        kind="brief",
+        title=f"Brief: {title}",
+        body=body,
+        source=str(path),
+        date=dm.group(1) if dm else "",
+        status="active",
+        entry_type="brief",
+        tags=["brief", path.parent.name, path.stem],
+    )
+
+
+def _parse_codex_db(codex_db: Path) -> list[BrainObject]:
+    """Read compact, email/phone/DNC-free entity cards from codex.sqlite."""
+    out: list[BrainObject] = []
+    src = str(codex_db)
+    brain_dir = codex_db.parent
+    try:
+        from . import codex as _codex
+        from . import wisdoms as _wisdoms
+    except Exception:  # pragma: no cover - defensive import fallback
+        _codex = None
+        _wisdoms = None
+
+    def _scrub_codex(raw: object) -> str:
+        txt = str(raw or "")
+        if not txt:
+            return ""
+        if _wisdoms is not None:
+            txt = _wisdoms.EMAIL_RE.sub("[REDACTED-EMAIL]", txt)
+            txt = _wisdoms.PHONE_RE.sub("[REDACTED-PHONE]", txt)
+        if _codex is not None:
+            txt = _codex.scrub_dnc_text(brain_dir, txt)
+        return txt
+
+    try:
+        conn = sqlite3.connect(f"file:{codex_db.resolve()}?mode=ro", uri=True)
+        conn.row_factory = sqlite3.Row
+    except sqlite3.Error:
+        return out
+    try:
+        roles_by_person: dict[str, list[str]] = {}
+        try:
+            for r in conn.execute(
+                "SELECT person_id, title, org_name FROM role WHERE is_current = 1 ORDER BY id DESC"
+            ).fetchall():
+                label = f"{r['title']} @ {r['org_name']}" if r["org_name"] else str(r["title"])
+                roles_by_person.setdefault(str(r["person_id"]), []).append(_scrub_codex(label))
+        except sqlite3.OperationalError:
+            pass
+
+        pipe_by_entity: dict[str, tuple[str, str]] = {}
+        try:
+            for r in conn.execute("SELECT entity_id, stage, next_step FROM pipeline").fetchall():
+                pipe_by_entity[str(r["entity_id"])] = (str(r["stage"] or ""), _scrub_codex(r["next_step"] or ""))
+        except sqlite3.OperationalError:
+            pass
+
+        last_touch: dict[str, tuple[str, str]] = {}
+        try:
+            for r in conn.execute(
+                "SELECT person_id, touched_at, summary FROM touch ORDER BY touched_at DESC, id DESC"
+            ).fetchall():
+                pid = str(r["person_id"])
+                if pid not in last_touch:
+                    last_touch[pid] = (str(r["touched_at"] or ""), _scrub_codex(r["summary"] or ""))
+        except sqlite3.OperationalError:
+            pass
+
+        try:
+            persons = conn.execute(
+                "SELECT id, name, profile_url, headline, location, warmth, verify_status, notes "
+                "FROM person WHERE deleted_at IS NULL AND merged_into IS NULL"
+            ).fetchall()
+        except sqlite3.OperationalError:
+            persons = []
+
+        for p in persons:
+            pid = str(p["id"])
+            name = str(p["name"] or "").strip()
+            if not name:
+                continue
+            if _codex is not None and _codex.find_dnc_hits(brain_dir, f"{name}\n{p['profile_url'] or ''}"):
+                continue
+            bits: list[str] = [name]
+            if roles_by_person.get(pid):
+                bits.append(roles_by_person[pid][0])
+            elif p["headline"]:
+                bits.append(_scrub_codex(p["headline"]))
+            if p["location"]:
+                bits.append(_scrub_codex(p["location"]))
+            bits.append(f"warmth {int(p['warmth'] or 0)}/3")
+            stage, next_step = pipe_by_entity.get(pid, ("", ""))
+            if stage:
+                bits.append(f"stage: {stage}")
+            if next_step:
+                bits.append(f"next: {next_step}")
+            t_at, t_sum = last_touch.get(pid, ("", ""))
+            if t_sum:
+                bits.append(f"last touch ({t_at}): {t_sum[:140]}")
+            if p["notes"]:
+                bits.append(_scrub_codex(p["notes"])[:160])
+            tags = ["codex", "person"]
+            if stage:
+                tags.append(stage.lower())
+            out.append(
+                BrainObject(
+                    id=f"codex:{pid}",
+                    kind="codex",
+                    title=f"Codex: {name}",
+                    body=" · ".join(bits),
+                    source=src,
+                    date=t_at[:10] if re.match(r"^\d{4}-\d{2}-\d{2}", t_at) else "",
+                    status="active",
+                    entry_type="person",
+                    tags=tags,
+                )
+            )
+
+        try:
+            orgs = conn.execute(
+                "SELECT id, name, sector, website, notes FROM org WHERE deleted_at IS NULL AND merged_into IS NULL"
+            ).fetchall()
+        except sqlite3.OperationalError:
+            orgs = []
+        for o in orgs:
+            oid = str(o["id"])
+            name = str(o["name"] or "").strip()
+            if not name:
+                continue
+            bits = [name]
+            if o["sector"]:
+                bits.append(_scrub_codex(o["sector"]))
+            if o["website"]:
+                bits.append(_scrub_codex(o["website"]))
+            if o["notes"]:
+                bits.append(_scrub_codex(o["notes"])[:160])
+            tags = ["codex", "org"]
+            if o["sector"]:
+                tags.append(str(o["sector"]).lower())
+            out.append(
+                BrainObject(
+                    id=f"codex:{oid}",
+                    kind="codex",
+                    title=f"Codex Org: {name}",
+                    body=" · ".join(bits),
+                    source=src,
+                    status="active",
+                    entry_type="org",
+                    tags=tags,
+                )
+            )
+
+        try:
+            rooms = conn.execute(
+                "SELECT id, name, starts_at, location, room_kind, door_status, notes FROM event_room"
+            ).fetchall()
+        except sqlite3.OperationalError:
+            rooms = []
+        for r in rooms:
+            rid = str(r["id"])
+            name = str(r["name"] or "").strip()
+            if not name:
+                continue
+            bits = [name]
+            if r["starts_at"]:
+                bits.append(str(r["starts_at"]))
+            if r["location"]:
+                bits.append(_scrub_codex(r["location"]))
+            if r["room_kind"]:
+                bits.append(str(r["room_kind"]))
+            if r["door_status"]:
+                bits.append(f"door: {r['door_status']}")
+            if r["notes"]:
+                bits.append(_scrub_codex(r["notes"])[:160])
+            tags = ["codex", "room"]
+            if r["room_kind"]:
+                tags.append(str(r["room_kind"]).lower())
+            starts = str(r["starts_at"] or "")
+            out.append(
+                BrainObject(
+                    id=f"codex:{rid}",
+                    kind="codex",
+                    title=f"Codex Room: {name}",
+                    body=" · ".join(bits),
+                    source=src,
+                    date=starts[:10] if re.match(r"^\d{4}-\d{2}-\d{2}", starts) else "",
+                    status="active",
+                    entry_type="event_room",
+                    tags=tags,
+                )
+            )
+    except sqlite3.Error:
+        return out
+    finally:
+        conn.close()
+    return out
+
+
 def sync_from_brain(
     store: SQLiteFTSStore,
     brain_dir: Path,
     *,
     skill_dirs: list[Path] | None = None,
     tool_dirs: list[Path] | None = None,
+    disabled_skills: set[str] | list[str] | tuple[str, ...] | None = None,
 ) -> dict[str, int]:
-    """Incrementally index WISDOM.md, playbooks.md, log.md, skills/, and tools/ into SQLiteFTSStore."""
+    """Incrementally index WISDOM.md, playbooks.md, log.md, index.md clusters, open-loops, week-ahead, briefs, codex, skills, and tools."""
+    disabled_norm = {str(d).removeprefix("khudi-").strip() for d in (disabled_skills or ()) if str(d).strip()}
     files: list[tuple[Path, str, Path]] = []
-    for fname, fkind in (("WISDOM.md", "wisdom"), ("playbooks.md", "playbook"), ("log.md", "log")):
+    for fname, fkind in (
+        ("WISDOM.md", "wisdom"),
+        ("playbooks.md", "playbook"),
+        ("log.md", "log"),
+        ("index.md", "cluster"),
+        ("open-loops.md", "loop"),
+        ("week-ahead.md", "horizon"),
+    ):
         p = brain_dir / fname
         if p.exists():
             files.append((p, fkind, brain_dir))
+
+    briefs_dir = brain_dir / "briefs"
+    if briefs_dir.is_dir():
+        brief_paths = sorted(
+            (bp for bp in briefs_dir.rglob("*.md") if bp.is_file()),
+            key=lambda p: (p.stat().st_mtime_ns, str(p)),
+            reverse=True,
+        )[:20]
+        for bp in brief_paths:
+            files.append((bp, "brief", brain_dir))
 
     all_skill_roots: list[Path] = []
     if (brain_dir / "skills").is_dir():
@@ -541,9 +922,10 @@ def sync_from_brain(
     seen_skill_names: set[str] = set()
     for sroot in all_skill_roots:
         for sp in sorted(sroot.rglob("SKILL.md")):
-            if sp.parent.name in seen_skill_names:
+            sname = sp.parent.name
+            if sname in disabled_norm or sname in seen_skill_names:
                 continue
-            seen_skill_names.add(sp.parent.name)
+            seen_skill_names.add(sname)
             files.append((sp, "skill", sroot))
 
     all_tool_roots: list[Path] = []
@@ -560,11 +942,16 @@ def sync_from_brain(
             if tp.suffix in (".py", ".sh", ".md", ".sql", ".js") or os.access(tp, os.X_OK):
                 files.append((tp, "tool", troot))
 
+    codex_db = brain_dir / "codex.sqlite"
+    has_codex = codex_db.is_file()
+
     existing_meta = {
         row["source"]: (row["sha256"], row["mtime_ns"])
         for row in store.conn.execute("SELECT source, sha256, mtime_ns FROM sources_meta").fetchall()
     }
     live_sources = {str(p) for p, _, _ in files}
+    if has_codex:
+        live_sources.add(str(codex_db))
     removed = 0
     for stale in set(existing_meta) - live_sources:
         store.delete_by_source(stale)
@@ -593,6 +980,14 @@ def sync_from_brain(
             objs = _parse_playbooks_file(path)
         elif fkind == "log":
             objs = _parse_log_file(path)
+        elif fkind == "cluster":
+            objs = _parse_index_clusters(path)
+        elif fkind == "loop":
+            objs = _parse_open_loops_file(path)
+        elif fkind == "horizon":
+            objs = _parse_week_ahead_file(path)
+        elif fkind == "brief":
+            objs = [_parse_brief_file(path, root)]
         elif fkind == "skill":
             objs = [_parse_skill_file(path, root)]
         else:
@@ -607,6 +1002,32 @@ def sync_from_brain(
             )
         updated += 1
         total_objs += len(objs)
+
+    if has_codex:
+        csrc = str(codex_db)
+        cst = codex_db.stat()
+        wal = brain_dir / "codex.sqlite-wal"
+        if wal.is_file():
+            wst = wal.stat()
+            wal_size = wst.st_size
+            wal_mtime = wst.st_mtime_ns if wal_size > 0 else 0
+        else:
+            wal_mtime, wal_size = 0, 0
+        fp = f"{cst.st_mtime_ns}:{cst.st_size}:{wal_mtime}:{wal_size}"
+        max_mtime = max(cst.st_mtime_ns, wal_mtime)
+        prev = existing_meta.get(csrc)
+        if not prev or prev[0] != fp:
+            store.delete_by_source(csrc)
+            cobjs = _parse_codex_db(codex_db)
+            for obj in cobjs:
+                store.upsert(obj)
+            with store.conn:
+                store.conn.execute(
+                    "INSERT OR REPLACE INTO sources_meta (source, sha256, mtime_ns) VALUES (?, ?, ?)",
+                    (csrc, fp, max_mtime),
+                )
+            updated += 1
+            total_objs += len(cobjs)
 
     return {"files_updated": updated, "files_removed": removed, "objects_indexed": total_objs}
 

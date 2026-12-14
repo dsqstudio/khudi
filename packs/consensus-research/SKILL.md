@@ -25,10 +25,10 @@ Empirical questions deserve peer-reviewed evidence rather than confident recolle
 
 1. **Query Consensus (`https://consensus.app`) first:**
    - If a Consensus MCP server, plugin, or browser session is available, ask one **neutral, non-leading question** (for example: *"Does creatine monohydrate improve working memory in healthy adults?"*, never *"Why creatine is great"*).
-   - Inspect the synthesis, the study-count breakdown (`Yes` / `Possibly` / `No`), and the individual cited papers — never stop at a summary snippet.
+   - Inspect the synthesis, the study-count breakdown (`Yes` / `Possibly` / `No`), and the individual cited papers; never stop at a summary snippet.
 2. **Primary scholarly fallbacks when Consensus is unavailable:**
    - Query open peer-reviewed indexes directly: **OpenAlex**, **PubMed / NCBI**, **Semantic Scholar**, **Cochrane Library**, or **Crossref**.
-   - Never fabricate a Consensus meter percentage or cite a DOI, author, or trial you did not actually open and verify (`agent/verify-first/SKILL.md`).
+   - Never fabricate a Consensus meter percentage or cite a DOI, author, or trial you did not actually open and verify (`khudi-verify-first` skill).
 3. **Apply the Evidence Ladder (highest weight first):**
    1. **Systematic reviews & meta-analyses** of human RCTs (especially Cochrane or preregistered reviews).
    2. **Randomised controlled trials (RCTs)** with adequate sample size, blinding, and active controls.
@@ -55,5 +55,5 @@ Empirical questions deserve peer-reviewed evidence rather than confident recolle
 | **Correlation as causation** | Reporting observational cohorts as *"X causes Y"* | Use association language and name likely confounders |
 | **Statistical vs clinical confusion** | Highlighting $p < 0.05$ when the absolute effect size is trivial | Report absolute effect size, confidence intervals, and NNT/duration |
 | **Single-trial cherry-picking** | Citing one small positive RCT while ignoring null meta-analyses | Anchor on Level 1 systematic reviews first; disclose null trials |
-| **Unverified DOIs / meter percentages** | Citing remembered citations or guessed Consensus percentages | Verify every DOI, URL, and figure directly (`agent/verify-first/SKILL.md`) |
+| **Unverified DOIs / meter percentages** | Citing remembered citations or guessed Consensus percentages | Verify every DOI, URL, and figure directly (`khudi-verify-first` skill) |
 | **Blindness to sponsorship / bias** | Missing industry funding or selective outcome reporting | Note funding conflicts, preregistration status, and publication bias |

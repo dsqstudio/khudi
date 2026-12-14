@@ -6,7 +6,7 @@ import json
 import re
 from pathlib import Path
 
-from .wisdoms import EMAIL_RE, PAN_RE, SECRET_RE
+from .wisdoms import EMAIL_RE, PAN_RE, PHONE_RE, SECRET_RE
 
 HARNESS_TRANSCRIPT_SPECS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("antigravity", "Antigravity", (".gemini/antigravity/brain/*/.system_generated/logs/transcript.jsonl",)),
@@ -22,10 +22,11 @@ HARNESS_TRANSCRIPT_SPECS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
 
 
 def _scrub(text: str) -> str:
-    """Strip accidental secrets, emails, or PAN-like digit strings during import."""
+    """Strip accidental secrets, emails, phone numbers, or PAN-like digit strings during import."""
     t = SECRET_RE.sub("[REDACTED-SECRET]", text)
     t = PAN_RE.sub("[REDACTED-NUMBER]", t)
     t = EMAIL_RE.sub("[redacted-email]", t)
+    t = PHONE_RE.sub("[REDACTED-PHONE]", t)
     return t
 
 
@@ -235,9 +236,9 @@ def _render_staging_markdown(
         "# Khudi Import Staging (ready for Seed Dreaming)",
         "",
         f"Imported on {datetime.date.today().isoformat()} from {origin_desc}.",
-        "Run your agent's **Seed Dreaming** pass (`agent/dreaming-autonomous/SKILL.md`) over this file to promote "
+        "Run your agent's **Seed Dreaming** pass (`khudi-dreaming-autonomous`) over this file to promote "
         "verified decisions, tastes, corrections, and rules into `log.md` via `khudi append`.",
-        "Secrets, emails, and card-like numbers were automatically scrubbed during import.",
+        "Secrets, emails, phone numbers, and card-like numbers were automatically scrubbed during import.",
         "",
     ]
 

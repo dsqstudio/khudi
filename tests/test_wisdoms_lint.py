@@ -198,6 +198,62 @@ by: builder · source: test · supersedes: —
                 A.append_entry(b, bad_read)
             self.assertIn("must label interpretation", str(ctx2.exception))
 
+    def test_append_privacy_dnc_gates_and_merge_inbox(self) -> None:
+        from khudilib.codex import dnc_add
+
+        with tempfile.TemporaryDirectory(prefix="khudi-mi-") as tmp:
+            b = Path(tmp) / "brain"
+            b.mkdir()
+            write_brain(b, PREAMBLE)
+            dnc_add(b, kind="name", value="Suppressed Person", reason="opt-out")
+
+            # Secret blocked before write
+            fake_key = "sk-" + "live1234567890abcdef"
+            secret_entry = ENTRY1.replace("Do the thing.", f"Use key {fake_key}.")
+            with self.assertRaises(A.AppendError) as ctx_sec:
+                A.append_entry(b, secret_entry)
+            self.assertIn("privacy/secret gate", str(ctx_sec.exception))
+
+            # DNC name blocked before write
+            dnc_entry = ENTRY1.replace("Do the thing.", "Call Suppressed Person tomorrow.")
+            with self.assertRaises(A.AppendError) as ctx_dnc:
+                A.append_entry(b, dnc_entry)
+            self.assertIn("do-not-contact", str(ctx_dnc.exception))
+
+            # check_leaks also detects DNC matches in brain files
+            (b / "log.md").write_text(PREAMBLE + "\nSuppressed Person note\n", encoding="utf-8")
+            leaks = W.check_leaks(b)
+            self.assertTrue(any("do-not-contact" in w for w in leaks), msg=leaks)
+
+            # Reset clean log.md and test merge_inboxes (--check + live + idempotency + skip bad)
+            (b / "log.md").write_text(PREAMBLE, encoding="utf-8")
+            inbox = b / "inbox-laptop.md"
+            inbox.write_text(
+                "# Inbox laptop\n\n"
+                + ENTRY1
+                + "\n"
+                + dnc_entry.replace("2026-01-01-example", "2026-01-04-dnc-bad")
+                + "\n",
+                encoding="utf-8",
+            )
+            chk = A.merge_inboxes(b, check_only=True)
+            self.assertEqual(chk["would_merge"], 1)
+            self.assertEqual(chk["skipped"], 1)
+            self.assertEqual(chk["errors"], 0)
+            self.assertNotIn("2026-01-01-example", (b / "log.md").read_text(encoding="utf-8"))
+
+            live = A.merge_inboxes(b, check_only=False)
+            self.assertEqual(live["merged"], 1)
+            self.assertEqual(live["skipped"], 1)
+            self.assertEqual(live["errors"], 0)
+            log_txt = (b / "log.md").read_text(encoding="utf-8")
+            self.assertIn("2026-01-01-example", log_txt)
+            self.assertIn("via: inbox-laptop merged ", log_txt)
+            # Skipped DNC entry remains in inbox, merged entry cleared
+            rem = inbox.read_text(encoding="utf-8")
+            self.assertNotIn("2026-01-01-example", rem)
+            self.assertIn("2026-01-04-dnc-bad", rem)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2,10 +2,13 @@
 from __future__ import annotations
 
 import datetime
+import json
 import os
+import re
 import shutil
 import sqlite3
 import sys
+from collections import Counter
 from pathlib import Path
 
 from .config import REPO_ROOT, config_path, khudi_home, resolve_paths
@@ -14,7 +17,88 @@ from .layers import layer_skill_dirs, list_installed_layers
 from .nudges import dreaming_status
 from .store import sqlite_vec_available
 from .updater import check_update
+from .wisdoms import entries as parse_entries
 from .wisdoms import lint as run_lint
+
+
+def _claude_has_khudi_hook(settings_path: Path) -> bool:
+    """Return True only if Claude settings.json wires 'khudi hook' inside UserPromptSubmit."""
+    if not settings_path.is_file():
+        return False
+    try:
+        data = json.loads(settings_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(data, dict):
+        return False
+    hooks = data.get("hooks")
+    if not isinstance(hooks, dict):
+        return False
+    ups = hooks.get("UserPromptSubmit")
+    if not isinstance(ups, list):
+        return False
+    for entry in ups:
+        if not isinstance(entry, dict):
+            continue
+        if "khudi hook" in str(entry.get("command", "")):
+            return True
+        nested = entry.get("hooks")
+        if isinstance(nested, list):
+            for sub in nested:
+                if isinstance(sub, dict) and "khudi hook" in str(sub.get("command", "")):
+                    return True
+    return False
+
+
+def _stale_inboxes(brain_dir: Path, max_age_hours: float = 24.0) -> list[tuple[str, int]]:
+    """Return [(filename, age_hours)] for inbox-*.md files with pending ### entries older than max_age_hours."""
+    now = datetime.datetime.now(tz=datetime.timezone.utc)
+    stale: list[tuple[str, int]] = []
+    for ib in sorted(brain_dir.glob("inbox-*.md")):
+        if not ib.is_file():
+            continue
+        txt = ib.read_text(encoding="utf-8", errors="replace")
+        if not any(l.startswith("### ") for l in txt.splitlines()):
+            continue
+        mtime = datetime.datetime.fromtimestamp(ib.stat().st_mtime, tz=datetime.timezone.utc)
+        age_h = (now - mtime).total_seconds() / 3600.0
+        if age_h > max_age_hours:
+            stale.append((ib.name, int(age_h)))
+    return stale
+
+
+def _weekly_author_spikes(brain_dir: Path, threshold: int = 20) -> list[tuple[str, int]]:
+    """Return [(author, count)] for any log.md author with >threshold entries in the last 7 days."""
+    log_path = brain_dir / "log.md"
+    if not log_path.is_file():
+        return []
+    cutoff = (datetime.date.today() - datetime.timedelta(days=7)).isoformat()
+    counts: Counter[str] = Counter()
+    for eid, _, entry_lines in parse_entries(log_path.read_text(encoding="utf-8", errors="replace")):
+        if not eid or eid[:10] < cutoff:
+            continue
+        by_line = next((l for l in entry_lines if l.startswith("by: ")), "")
+        if not by_line:
+            continue
+        author = by_line[len("by: ") :].split(" · ", 1)[0].strip()
+        if author:
+            counts[author] += 1
+    return [(a, c) for a, c in counts.most_common() if c > threshold]
+
+
+def _codex_snapshot_status(brain_dir: Path, max_age_days: int = 7) -> tuple[str, str] | None:
+    """Check codex.sqlite snapshot age if codex.sqlite exists."""
+    codex_db = brain_dir / "codex.sqlite"
+    if not codex_db.is_file():
+        return None
+    snap = brain_dir / "snapshots" / "codex-latest.sqlite"
+    if not snap.is_file():
+        return "WARN", "codex.sqlite present but no snapshot yet (run `khudi codex snapshot`)"
+    mtime = datetime.datetime.fromtimestamp(snap.stat().st_mtime, tz=datetime.timezone.utc)
+    age_days = (datetime.datetime.now(tz=datetime.timezone.utc) - mtime).total_seconds() / 86400.0
+    if age_days > max_age_days:
+        return "WARN", f"codex snapshot is {int(age_days)}d old (run `khudi codex snapshot`)"
+    return "ok", f"codex snapshot fresh ({int(age_days)}d old)"
 
 
 def _check_fts5() -> tuple[bool, str]:
@@ -121,7 +205,7 @@ def run_doctor(profile: str | None = None, dir_override: str | None = None) -> t
         if detected:
             synced = len(list(sdir.glob("khudi-*"))) if sdir.is_dir() else 0
             rule_flag = "+rule" if rule_file.is_file() else ""
-            hook_flag = "+hook" if spec.id == "claude" and (rule_file.parent.parent / "settings.json").is_file() else ""
+            hook_flag = "+hook" if spec.id == "claude" and _claude_has_khudi_hook(rule_file.parent.parent / "settings.json") else ""
             detected_list.append(f"{spec.label} ({synced} skills{rule_flag}{hook_flag})")
     if detected_list:
         lines.append(f"[ok] Harnesses: {', '.join(detected_list)}")
@@ -131,9 +215,19 @@ def run_doctor(profile: str | None = None, dir_override: str | None = None) -> t
     if brain_dir.is_dir():
         dr = dreaming_status(brain_dir)
         if dr["due"]:
-            lines.append(f"[info] Dreaming: due ({dr['last_dream'] or 'none yet'}, {dr['new_entries']} new log entries)")
+            lines.append(f"[info] Dreaming: due ({dr['last_dream'] or 'none yet'}, {dr['new_entries']} new log entries, {dr['uncovered_evenings']} uncovered evening(s))")
         else:
-            lines.append(f"[ok] Dreaming: {dr['last_dream'] or 'clean'} ({dr['new_entries']} new since last pass)")
+            lines.append(f"[ok] Dreaming: {dr['last_dream'] or 'clean'} ({dr['new_entries']} new since last pass, {dr['uncovered_evenings']} uncovered evening(s))")
+
+        for ib_name, age_h in _stale_inboxes(brain_dir):
+            lines.append(f"[WARN] Unmerged inbox '{ib_name}' is {age_h}h old (run `khudi merge-inbox`)")
+
+        for author, cnt in _weekly_author_spikes(brain_dir):
+            lines.append(f"[WARN] Weekly log spike: author '{author}' logged {cnt} entries in the last 7 days (>20/wk)")
+
+        cx_snap = _codex_snapshot_status(brain_dir)
+        if cx_snap is not None:
+            lines.append(f"[{cx_snap[0]}] Codex snapshot: {cx_snap[1]}")
 
     bk_state, bk_msg = _backup_status(brain_dir)
     lines.append(f"[{bk_state}] Backup: {bk_msg}")
@@ -141,7 +235,7 @@ def run_doctor(profile: str | None = None, dir_override: str | None = None) -> t
     if os.environ.get("KHUDI_NO_UPDATE_CHECK") != "1":
         upd = check_update(REPO_ROOT, fetch=True, timeout=3)
         if upd["status"] == "update-available":
-            lines.append(f"[info] Update: {upd['detail']} (ask user to accept/deny: ./khudi update --apply)")
+            lines.append(f"[info] Update: {upd['detail']} (ask user to accept/deny: khudi update --apply)")
         elif upd["status"] == "up-to-date":
             lines.append("[ok] Update: up to date")
         else:

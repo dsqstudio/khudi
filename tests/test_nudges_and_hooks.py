@@ -47,7 +47,8 @@ class TestNudgesAndHooks(unittest.TestCase):
             self.assertTrue(st1["due"])
             self.assertIn("[khudi] Dreaming due", st1["message"])
             self.assertIn("separate self-reflective", st1["message"])
-            self.assertIn("agent/dreaming-autonomous/SKILL.md", st1["message"])
+            self.assertIn("khudi-dreaming-autonomous", st1["message"])
+            self.assertEqual(st1["uncovered_evenings"], 9)
             self.assertNotIn("offer a separate", st1["message"])
 
             # Fresh dream pass today clears due state
@@ -113,7 +114,9 @@ class TestNudgesAndHooks(unittest.TestCase):
                 claude_rule = (home / ".claude/rules/khudi.md").read_text(encoding="utf-8")
                 self.assertIn("Backup reminder", claude_rule)
                 self.assertIn("Sovereign ownership", claude_rule)
-                self.assertIn("agent/dreaming-autonomous/SKILL.md", claude_rule)
+                self.assertIn("khudi-dreaming-autonomous", claude_rule)
+                self.assertNotIn("Layer 1", claude_rule)
+                self.assertNotIn("Layer 2", claude_rule)
                 self.assertIn("khudi dream", claude_rule)
                 self.assertNotIn("offer a dedicated reflection", claude_rule)
                 self.assertTrue((home / ".cursor/rules/khudi.mdc").is_file())
@@ -148,7 +151,7 @@ class TestNudgesAndHooks(unittest.TestCase):
                 "XDG_DATA_HOME": str(home / ".local/share"),
                 "KHUDI_NO_UPDATE_CHECK": "1",
             }
-            # Before init: hook must exit 0 silently so it never blocks a prompt
+            # Before init: hook must exit 0 and emit Day-0 onboarding context so Turn 1 wakes onboarding
             r0 = subprocess.run(
                 [str(REPO_ROOT / "khudi"), "hook", "--offline"],
                 input=json.dumps({"prompt": "help me write an email"}),
@@ -158,7 +161,8 @@ class TestNudgesAndHooks(unittest.TestCase):
                 timeout=20,
             )
             self.assertEqual(r0.returncode, 0)
-            self.assertEqual(r0.stdout, "")
+            self.assertIn("<khudi-context>", r0.stdout)
+            self.assertIn("[khudi] First-time setup", r0.stdout)
 
             subprocess.run(
                 [str(REPO_ROOT / "khudi"), "init", "--profile", "p1"],
@@ -344,6 +348,80 @@ class TestNudgesAndHooks(unittest.TestCase):
             o2 = onboarding_status(brain)
             self.assertFalse(o2["due"])
             self.assertEqual(o2["stage"], "complete")
+
+    def test_per_profile_dream_state_doctor_and_wheel_update(self) -> None:
+        from khudilib.codex import init_codex
+        from khudilib.doctor import run_doctor
+        from khudilib.nudges import load_dream_state, record_dream_done
+        from khudilib.updater import apply_update
+
+        with tempfile.TemporaryDirectory(prefix="khudi-profdoc-") as tmp:
+            home = Path(tmp)
+            khome = home / ".khudi"
+            brain_a = khome / "profiles" / "work" / "brain"
+            brain_b = khome / "profiles" / "personal" / "brain"
+            brain_a.mkdir(parents=True)
+            brain_b.mkdir(parents=True)
+
+            # Per-profile dream-state isolation
+            record_dream_done(cutoff="2026-12-01", summary="work done", brain_dir=brain_a)
+            st_a = load_dream_state(brain_dir=brain_a)
+            st_b = load_dream_state(brain_dir=brain_b)
+            self.assertEqual(st_a["cutoffs"]["log"], "2026-12-01")
+            self.assertEqual(st_b["cutoffs"], {})
+            self.assertTrue((brain_a.parent / "dream-state.json").is_file())
+
+            # Non-git wheel update returns rc=0 with uv tool upgrade hint
+            rc_upd, msg_upd = apply_update(home / "not-a-git-repo")
+            self.assertEqual(rc_upd, 0)
+            self.assertIn("uv tool upgrade khudi && khudi sync", msg_upd)
+
+            # Doctor checks: false +hook eliminated, stale inbox, weekly spike, codex snapshot age
+            old_home = os.environ.get("HOME")
+            old_kh = os.environ.get("KHUDI_HOME")
+            old_noupd = os.environ.get("KHUDI_NO_UPDATE_CHECK")
+            try:
+                os.environ["HOME"] = str(home)
+                os.environ["KHUDI_HOME"] = str(khome)
+                os.environ["KHUDI_NO_UPDATE_CHECK"] = "1"
+                (home / ".claude").mkdir(parents=True)
+                (home / ".claude/settings.json").write_text(json.dumps({"model": "sonnet"}), encoding="utf-8")
+
+                for fname in ("WISDOM.md", "playbooks.md", "index.md", "dreams.md"):
+                    (brain_a / fname).write_text(f"# {fname}\n", encoding="utf-8")
+                today_str = datetime.date.today().isoformat()
+                spike_entries = [
+                    f"### {today_str}-e{i} · Entry {i}\n"
+                    f"meta: decision · task: global · lanes: all · tags: t · people: — · status: active\n"
+                    f"by: noisybot · source: chat · supersedes: —\n\n"
+                    f'> "note {i}" — User\n**Call:** call {i}.\n**Read:** *Bot read — interpretation.*\n'
+                    for i in range(22)
+                ]
+                (brain_a / "log.md").write_text("# Log\n\n" + "\n".join(spike_entries), encoding="utf-8")
+                stale_ib = brain_a / "inbox-laptop.md"
+                stale_ib.write_text("# Inbox\n\n### 2026-12-01-x · Pending\n", encoding="utf-8")
+                old_ts = (datetime.datetime.now(tz=datetime.timezone.utc) - datetime.timedelta(hours=48)).timestamp()
+                os.utime(stale_ib, (old_ts, old_ts))
+                init_codex(brain_a)
+
+                _, lines = run_doctor(dir_override=str(brain_a))
+                joined = "\n".join(lines)
+                self.assertNotIn("+hook", joined)
+                self.assertIn("Unmerged inbox 'inbox-laptop.md'", joined)
+                self.assertIn("Weekly log spike: author 'noisybot'", joined)
+                self.assertIn("Codex snapshot:", joined)
+                self.assertIn("no snapshot yet", joined)
+            finally:
+                if old_home is not None:
+                    os.environ["HOME"] = old_home
+                if old_kh is None:
+                    os.environ.pop("KHUDI_HOME", None)
+                else:
+                    os.environ["KHUDI_HOME"] = old_kh
+                if old_noupd is None:
+                    os.environ.pop("KHUDI_NO_UPDATE_CHECK", None)
+                else:
+                    os.environ["KHUDI_NO_UPDATE_CHECK"] = old_noupd
 
 
 if __name__ == "__main__":

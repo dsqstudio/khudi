@@ -9,7 +9,7 @@ description: >-
 ---
 # Negative Space & Retro (Contrarian Auditing & Subtraction)
 
-Most agent failures are not loud crashes — they are **silent absences**: a watch that stopped running, a probe returning `0` because an API key expired, an opportunity missed because discovery did not reach the queue, or ten overlapping scripts doing the job of one.
+Most agent failures are not loud crashes; they are **silent absences**: a watch that stopped running, a probe returning `0` because an API key expired, an opportunity missed because discovery did not reach the queue, or ten overlapping scripts doing the job of one.
 
 ## 1. Negative-Space Auditing (Look for What Is Missing)
 
@@ -29,7 +29,7 @@ When a live opportunity, calendar shift, or defect was missed, do **not** bolt o
 discovery -> ingestion -> freshness -> queue/ranking -> execution -> verified consumer outcome
 ```
 
-Pinpoint the exact link where signal dropped (for example stale poll cadence, dropped filter, unread skill, or missing read-back) and fix the root cause once across all similar workflows — not just the one incident.
+Pinpoint the exact link where signal dropped (for example stale poll cadence, dropped filter, unread skill, or missing read-back) and fix the root cause once across all similar workflows, not just the one incident.
 
 ## 3. Widen Existing Rules Before Adding New Ones
 

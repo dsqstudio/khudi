@@ -325,6 +325,168 @@ class TestLayersAndMCPv06(unittest.TestCase):
                 else:
                     os.environ["KHUDI_HOME"] = prev_kh
 
+    def test_mcp_v061_15_tools_resources_prompts_and_error_recovery(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="khudi-mcp15-") as tmp:
+            t = Path(tmp)
+            prev_kh = os.environ.get("KHUDI_HOME")
+            prev_state = os.environ.get("KHUDI_STATE")
+            os.environ["KHUDI_HOME"] = str(t / ".khudi")
+            os.environ["KHUDI_STATE"] = str(t / "baseline.json")
+            try:
+                brain = t / ".khudi/profiles/studio/brain"
+                db = t / ".khudi/profiles/studio/khudi.sqlite"
+
+                def rpc(req: dict) -> dict:
+                    resp = handle_request(req, brain_dir=brain, db_path=db, prof_cfg={}, profile_name="studio")
+                    assert resp is not None
+                    return resp
+
+                def call(name: str, args: dict | object) -> dict:
+                    return rpc({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": args}})["result"]
+
+                # 1. Protocol version negotiation + capabilities + instructions
+                init_2025 = rpc({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26"}})["result"]
+                self.assertEqual(init_2025["protocolVersion"], "2025-03-26")
+                self.assertIn("resources", init_2025["capabilities"])
+                self.assertIn("prompts", init_2025["capabilities"])
+                self.assertIn("khudi_hydrate", init_2025["instructions"])
+
+                init_fallback = rpc({"jsonrpc": "2.0", "id": 2, "method": "initialize", "params": {"protocolVersion": "1999-01-01"}})["result"]
+                self.assertEqual(init_fallback["protocolVersion"], "2024-11-05")
+
+                # 2. Invalid arguments recovery + uninitialised lint/resource checks
+                bad_args = call("khudi_status", ["not", "a", "dict"])
+                self.assertTrue(bad_args["isError"])
+                self.assertIn("expected a JSON object", bad_args["content"][0]["text"])
+
+                lint_uninit = call("khudi_lint", {})
+                self.assertTrue(lint_uninit["isError"])
+                self.assertIn("Call khudi_init first", lint_uninit["content"][0]["text"])
+
+                res_uninit = rpc({"jsonrpc": "2.0", "id": 3, "method": "resources/read", "params": {"uri": "khudi://brain/wisdom"}})["result"]
+                self.assertIn("not initialised yet", res_uninit["contents"][0]["text"])
+
+                # 3. Profile propagation in status & init
+                st0 = call("khudi_status", {})
+                self.assertIn("profile 'studio'", st0["content"][0]["text"])
+                init_res = call("khudi_init", {"sync_harnesses": False})
+                self.assertFalse(init_res["isError"])
+                self.assertIn("profile 'studio'", init_res["content"][0]["text"])
+
+                # Lint warnings return isError=False with structured count (distinguished from uninitialised)
+                (brain / "WISDOM.md").write_text("# Wisdom\n- Broken cite (2026-99-99-missing-id)\n", encoding="utf-8")
+                lint_warn = call("khudi_lint", {})
+                self.assertFalse(lint_warn["isError"], msg=lint_warn)
+                self.assertIn("warning(s)", lint_warn["content"][0]["text"])
+
+                # 4. khudi_brain_read: allowlist, tail_lines, entry_id, path traversal blocked
+                rd_ok = call("khudi_brain_read", {"file": "log.md", "tail_lines": 5})
+                self.assertFalse(rd_ok["isError"])
+                self.assertIn("last", rd_ok["content"][0]["text"])
+                rd_bad = call("khudi_brain_read", {"file": "../khudi.toml"})
+                self.assertTrue(rd_bad["isError"])
+                self.assertIn("not allowed", rd_bad["content"][0]["text"])
+
+                # 5. khudi_open_loops: add, list, update, close
+                ol_add = call("khudi_open_loops", {"action": "add", "status": "BUY", "what": "Oat milk", "who_qty": "2L", "next_action": "Grab on walk"})
+                self.assertFalse(ol_add["isError"], msg=ol_add)
+                ol_list = call("khudi_open_loops", {"action": "list"})
+                self.assertIn("[BUY] Oat milk", ol_list["content"][0]["text"])
+                ol_upd = call("khudi_open_loops", {"action": "update", "what": "Oat milk", "status": "WAIT", "next_action": "Waiting on delivery"})
+                self.assertFalse(ol_upd["isError"], msg=ol_upd)
+                ol_close = call("khudi_open_loops", {"action": "close", "what": "Oat milk", "outcome": "Bought 2L"})
+                self.assertFalse(ol_close["isError"], msg=ol_close)
+                ol_done = call("khudi_open_loops", {"action": "list", "include_done": True})
+                self.assertIn("Bought 2L", ol_done["content"][0]["text"])
+
+                # 6. khudi_dream: status, handback (preserves last_success), mark_done (clears handback)
+                dr0 = json.loads(call("khudi_dream", {"action": "status"})["content"][0]["text"])
+                self.assertIn("due", dr0)
+                dr_hb = json.loads(call("khudi_dream", {"action": "handback", "reason": "waiting on transcript"})["content"][0]["text"])
+                self.assertIsNone(dr_hb["last_success"])
+                self.assertEqual(dr_hb["handed_back"]["reason"], "waiting on transcript")
+                dr_done = json.loads(call("khudi_dream", {"action": "mark_done", "cutoff": "2026-10-10", "summary": "consolidated 3 entries"})["content"][0]["text"])
+                self.assertIsNotNone(dr_done["last_success"])
+                self.assertIsNone(dr_done["handed_back"])
+
+                # 7. Codex 4 tools: record, query, proof_stage, privacy
+                self.assertFalse(call("khudi_codex_record", {"action": "init"})["isError"])
+                no_src = call("khudi_codex_record", {"action": "person", "name": "No Source"})
+                self.assertTrue(no_src["isError"])
+                self.assertFalse(call("khudi_codex_record", {"action": "org", "name": "Harbour Lab", "source": "user-said"})["isError"])
+                self.assertFalse(call("khudi_codex_record", {"action": "person", "name": "Maya Lin", "org": "Harbour Lab", "title": "Lead", "warmth": 2, "source": "user-said"})["isError"])
+                self.assertFalse(call("khudi_codex_record", {"action": "person", "name": "Maya L.", "source": "user-said"})["isError"])
+                self.assertFalse(call("khudi_codex_record", {"action": "room", "name": "Civic Salon", "door_status": "invited", "source": "user-said"})["isError"])
+                self.assertFalse(call("khudi_codex_record", {"action": "edge", "src": "self", "dst": "Maya Lin", "edge_type": "knows", "source": "user-said"})["isError"])
+                self.assertFalse(call("khudi_codex_record", {"action": "touch", "person": "Maya Lin", "channel": "coffee", "summary": "Chatted about tools", "source": "user-said"})["isError"])
+
+                brief = json.loads(call("khudi_codex_query", {"action": "brief", "target": "Maya Lin"})["content"][0]["text"])
+                self.assertEqual(brief["person"]["name"], "Maya Lin")
+                intro = json.loads(call("khudi_codex_query", {"action": "intro", "target": "Maya Lin"})["content"][0]["text"])
+                self.assertEqual(len(intro["paths"]), 1)
+                gaps = json.loads(call("khudi_codex_query", {"action": "gaps"})["content"][0]["text"])
+                self.assertGreaterEqual(gaps["count"], 1)
+                summary = json.loads(call("khudi_codex_query", {"action": "summary"})["content"][0]["text"])
+                self.assertTrue(summary["present"])
+                self.assertGreaterEqual(summary["counts"]["people"], 2)
+
+                p_add = json.loads(call("khudi_codex_proof_stage", {"action": "proof_add", "title": "Demo", "evidence_ref": "https://example.org/demo", "entity": "Maya Lin", "source": "user-said"})["content"][0]["text"])
+                self.assertFalse(call("khudi_codex_proof_stage", {"action": "proof_verify", "proof_id": p_add["proof_id"], "source": "user-said"})["isError"])
+                st_set = json.loads(call("khudi_codex_proof_stage", {"action": "stage_set", "person": "Maya Lin", "stage": "met", "source": "user-said"})["content"][0]["text"])
+                self.assertEqual(st_set["status"], "candidate")
+                st_conf = json.loads(call("khudi_codex_proof_stage", {"action": "stage_confirm", "hist_id": st_set["hist_id"], "source": "user-said"})["content"][0]["text"])
+                self.assertEqual(st_conf["status"], "confirmed")
+                snap = json.loads(call("khudi_codex_proof_stage", {"action": "snapshot"})["content"][0]["text"])
+                self.assertEqual(snap["quick_check"], "ok")
+
+                mrg = json.loads(call("khudi_codex_privacy", {"action": "merge", "keep": "Maya Lin", "drop": "Maya L.", "source": "user-said"})["content"][0]["text"])
+                self.assertEqual(mrg["kept"], "Maya Lin")
+                dnc = json.loads(call("khudi_codex_privacy", {"action": "dnc_add", "kind": "name", "value": "Blocked Person"})["content"][0]["text"])
+                self.assertEqual(dnc["action"], "dnc_add")
+                dnc_chk = json.loads(call("khudi_codex_query", {"action": "dnc_check", "name": "Blocked Person"})["content"][0]["text"])
+                self.assertTrue(dnc_chk["suppressed"])
+                blocked_add = call("khudi_codex_record", {"action": "person", "name": "Blocked Person", "source": "user-said"})
+                self.assertTrue(blocked_add["isError"])
+                fgt = json.loads(call("khudi_codex_privacy", {"action": "forget", "target": "Maya Lin"})["content"][0]["text"])
+                self.assertEqual(fgt["forgotten"], "Maya Lin")
+
+                # 8. khudi_doctor (offline) + khudi_layers
+                doc_res = call("khudi_doctor", {})
+                self.assertFalse(doc_res["isError"])
+                self.assertIn("SQLite FTS5", doc_res["content"][0]["text"])
+                lay_res = call("khudi_layers", {})
+                self.assertFalse(lay_res["isError"])
+                self.assertIn("active skills:", lay_res["content"][0]["text"])
+
+                # 9. Resources list/read
+                rlist = rpc({"jsonrpc": "2.0", "id": 10, "method": "resources/list"})["result"]["resources"]
+                self.assertEqual(len(rlist), 6)
+                rstat = rpc({"jsonrpc": "2.0", "id": 11, "method": "resources/read", "params": {"uri": "khudi://status"}})["result"]
+                stat_json = json.loads(rstat["contents"][0]["text"])
+                self.assertTrue(stat_json["initialised"])
+                self.assertEqual(stat_json["profile"], "studio")
+                rlps = rpc({"jsonrpc": "2.0", "id": 12, "method": "resources/read", "params": {"uri": "khudi://brain/open-loops"}})["result"]
+                self.assertIn("Bought 2L", rlps["contents"][0]["text"])
+                runk = rpc({"jsonrpc": "2.0", "id": 13, "method": "resources/read", "params": {"uri": "khudi://nope"}})
+                self.assertEqual(runk["error"]["code"], -32602)
+
+                # 10. Prompts list/get
+                plist = rpc({"jsonrpc": "2.0", "id": 14, "method": "prompts/list"})["result"]["prompts"]
+                self.assertEqual([p["name"] for p in plist], ["khudi_onboarding", "khudi_morning_brief", "khudi_dreaming_pass", "khudi_codex_pre_room"])
+                p_pre = rpc({"jsonrpc": "2.0", "id": 15, "method": "prompts/get", "params": {"name": "khudi_codex_pre_room", "arguments": {"target": "Sam Example"}}})["result"]
+                self.assertIn("Sam Example", p_pre["messages"][0]["content"]["text"])
+                p_miss = rpc({"jsonrpc": "2.0", "id": 16, "method": "prompts/get", "params": {"name": "khudi_codex_pre_room", "arguments": {}}})
+                self.assertEqual(p_miss["error"]["code"], -32602)
+            finally:
+                if prev_kh is None:
+                    os.environ.pop("KHUDI_HOME", None)
+                else:
+                    os.environ["KHUDI_HOME"] = prev_kh
+                if prev_state is None:
+                    os.environ.pop("KHUDI_STATE", None)
+                else:
+                    os.environ["KHUDI_STATE"] = prev_state
+
 
 if __name__ == "__main__":
     unittest.main()

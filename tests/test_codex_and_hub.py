@@ -369,6 +369,47 @@ class TestCodexAndHub(unittest.TestCase):
             self.assertEqual(sconn.execute("PRAGMA quick_check").fetchone()[0], "ok")
             sconn.close()
 
+    def test_codex_dnc_helpers_role_dedup_and_merge_repoints(self) -> None:
+        from khudilib.codex import find_dnc_hits, scrub_dnc_text
+
+        with tempfile.TemporaryDirectory(prefix="khudi-cxdnc-") as tmp:
+            brain = Path(tmp) / "brain"
+            brain.mkdir()
+            # Safe no-op when codex.sqlite is absent
+            self.assertEqual(find_dnc_hits(brain, "Hello Maya Lin"), [])
+            self.assertEqual(scrub_dnc_text(brain, "Hello Maya Lin"), "Hello Maya Lin")
+
+            # Role deduplication on repeated add_person
+            pid = add_person(brain, name="Jordan Lee", org="North Lab", title="Director", source="user-said")
+            add_person(brain, name="Jordan Lee", org="North Lab", title="Director", source="user-said")
+            brief = person_brief(brain, "Jordan Lee")
+            self.assertEqual(len(brief["roles"]), 1)
+
+            # merge_people repoints proof, pipeline (if keep lacks one), and pipeline_history
+            drop_id = add_person(brain, name="J. Lee", org="North Lab", title="Lead", source="user-said")
+            add_proof(brain, title="Talk video", evidence_ref="https://example.org/talk", entity=drop_id, source="user-said")
+            set_stage(brain, person=drop_id, stage="warm", next_step="Send follow-up", source="user-said")
+            merge_people(brain, pid, drop_id, source="user-said")
+            conn = sqlite3.connect(brain / "codex.sqlite")
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM proof WHERE entity_id = ?", (pid,)).fetchone()[0], 1)
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM pipeline WHERE entity_id = ?", (pid,)).fetchone()[0], 1)
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM pipeline WHERE entity_id = ?", (drop_id,)).fetchone()[0], 0)
+            self.assertGreaterEqual(conn.execute("SELECT COUNT(*) FROM pipeline_history WHERE entity_id = ?", (pid,)).fetchone()[0], 1)
+            conn.close()
+
+            # Salted DNC detection + scrubbing for email, URL, and capitalised name
+            dnc_add(brain, kind="name", value="Casey Morgan", reason="opt-out")
+            dnc_add(brain, kind="email", value="casey@example.org", reason="opt-out")
+            dnc_add(brain, kind="profile_url", value="https://example.org/casey", reason="opt-out")
+            sample = "Met Casey Morgan (casey@example.org) via https://example.org/casey yesterday."
+            hits = find_dnc_hits(brain, sample)
+            self.assertGreaterEqual(len(hits), 3)
+            scrubbed = scrub_dnc_text(brain, sample)
+            self.assertNotIn("Casey Morgan", scrubbed)
+            self.assertNotIn("casey@example.org", scrubbed)
+            self.assertNotIn("https://example.org/casey", scrubbed)
+            self.assertIn("[REDACTED-DNC]", scrubbed)
+
 
 if __name__ == "__main__":
     unittest.main()

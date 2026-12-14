@@ -37,4 +37,4 @@ khudi = "khudilib.cli:main"
 include = ["khudilib*"]
 
 [tool.setuptools.package-data]
-khudilib = ["ui/*", "_bundle/**/*"]
+khudilib = ["ui/**/*", "_bundle/**/*"]

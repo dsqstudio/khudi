@@ -231,6 +231,102 @@ def dnc_check(brain_dir: Path, *, name: str = "", email: str = "", profile_url: 
         conn.close()
 
 
+_DNC_EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
+_DNC_URL_RE = re.compile(r"https?://[^\s<>\"'\)\]]+")
+_DNC_CAP_RUN_RE = re.compile(r"\b[A-Z][A-Za-z'\-]+(?:\s+[A-Z][A-Za-z'\-]+){0,5}\b")
+_DNC_PEOPLE_LINE_RE = re.compile(r"\bpeople:\s*([^\n·]+)", re.I)
+
+
+def _extract_dnc_candidates(text: str) -> list[tuple[str, str]]:
+    """Extract (kind, raw_substring) candidates from free text for salted DNC hash checks."""
+    out: list[tuple[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+
+    def _add(kind: str, val: str) -> None:
+        v = val.strip()
+        if not v:
+            return
+        key = (kind, v.lower())
+        if key not in seen:
+            seen.add(key)
+            out.append((kind, v))
+
+    for m in _DNC_EMAIL_RE.finditer(text):
+        _add("email", m.group(0))
+
+    for m in _DNC_URL_RE.finditer(text):
+        raw_url = m.group(0).rstrip(".,;:!?")
+        if raw_url:
+            _add("profile_url", raw_url)
+
+    for m in _DNC_PEOPLE_LINE_RE.finditer(text):
+        for part in m.group(1).split(","):
+            name = part.strip()
+            if name and name not in {"—", "-", "none"}:
+                _add("name", name)
+
+    for m in _DNC_CAP_RUN_RE.finditer(text):
+        words = m.group(0).split()
+        n = len(words)
+        for length in range(min(4, n), 0, -1):
+            for start in range(n - length + 1):
+                span = " ".join(words[start : start + length])
+                if length == 1 and len(span) < 3:
+                    continue
+                _add("name", span)
+
+    return out
+
+
+def find_dnc_hits(brain_dir: Path, text: str) -> list[str]:
+    """Return deduplicated matched substrings in text that hit codex.sqlite dnc_hash (read-only)."""
+    if not text or not text.strip():
+        return []
+    conn = _read_conn(brain_dir)
+    if conn is None:
+        return []
+    try:
+        salt = _read_dnc_salt(conn)
+        if not salt:
+            return []
+        try:
+            dnc_hashes = {
+                str(r[0])
+                for r in conn.execute("SELECT key_sha256 FROM dnc_hash").fetchall()
+                if r and r[0]
+            }
+        except sqlite3.OperationalError:
+            return []
+        if not dnc_hashes:
+            return []
+        hits: list[str] = []
+        seen_lower: set[str] = set()
+        for kind, raw in _extract_dnc_candidates(text):
+            if dnc_hash_key(kind, raw, salt=salt) in dnc_hashes:
+                low = raw.lower()
+                if low not in seen_lower:
+                    seen_lower.add(low)
+                    hits.append(raw)
+        # Longest matches first so scrubbing replaces full names/URLs before sub-tokens
+        hits.sort(key=len, reverse=True)
+        return hits
+    finally:
+        conn.close()
+
+
+def scrub_dnc_text(brain_dir: Path, text: str) -> str:
+    """Replace any DNC-suppressed emails, URLs, or names in text with [REDACTED-DNC]."""
+    if not text or not text.strip():
+        return text
+    hits = find_dnc_hits(brain_dir, text)
+    if not hits:
+        return text
+    out = text
+    for hit in hits:
+        out = re.sub(re.escape(hit), "[REDACTED-DNC]", out, flags=re.I)
+    return out
+
+
 def _log_fact(
     conn: sqlite3.Connection,
     entity_id: str,
@@ -433,10 +529,15 @@ def add_person(
             else:
                 conn.execute("INSERT INTO org (id, name, source_url) VALUES (?, ?, ?)", (oid, org.strip(), src))
             if title.strip():
-                conn.execute(
-                    "INSERT INTO role (person_id, org_id, org_name, title, is_current, source_url, confidence) VALUES (?, ?, ?, ?, 1, ?, 'confirmed')",
-                    (pid, oid, org.strip(), title.strip(), src),
-                )
+                existing_role = conn.execute(
+                    "SELECT id FROM role WHERE person_id = ? AND org_id = ? AND lower(title) = lower(?) AND is_current = 1",
+                    (pid, oid, title.strip()),
+                ).fetchone()
+                if not existing_role:
+                    conn.execute(
+                        "INSERT INTO role (person_id, org_id, org_name, title, is_current, source_url, confidence) VALUES (?, ?, ?, ?, 1, ?, 'confirmed')",
+                        (pid, oid, org.strip(), title.strip(), src),
+                    )
             conn.execute(
                 "INSERT OR REPLACE INTO edge (src_id, dst_id, edge_type, degree, confidence, source_url) VALUES (?, ?, 'role_at', 1, 'confirmed', ?)",
                 (pid, oid, src),
@@ -1004,23 +1105,27 @@ def _classify_path(path: dict) -> str:
 
 def export_codex_snapshot(brain_dir: Path) -> dict:
     """Read brain/codex.sqlite in read-only mode for the 6-tab Codex Web UI (never exposes emails or DNC)."""
+    empty = {
+        "present": False,
+        "counts": {},
+        "people": [],
+        "orgs": [],
+        "rooms": [],
+        "touches": [],
+        "edges": [],
+        "roles": [],
+        "pipeline": [],
+        "pending_stages": [],
+        "merge_queue": [],
+        "intros": [],
+        "gaps": [],
+    }
     conn = _read_conn(brain_dir)
     if conn is None:
-        return {
-            "present": False,
-            "counts": {},
-            "people": [],
-            "orgs": [],
-            "rooms": [],
-            "touches": [],
-            "edges": [],
-            "roles": [],
-            "pipeline": [],
-            "pending_stages": [],
-            "merge_queue": [],
-            "intros": [],
-            "gaps": [],
-        }
+        return empty
+    if not (_table_exists(conn, "entity") and _table_exists(conn, "person") and _table_exists(conn, "touch")):
+        conn.close()
+        return empty
     try:
         nodes, adj = _build_adj(conn)
         pcols = _table_cols(conn, "person")
@@ -1188,31 +1293,35 @@ def export_codex_snapshot(brain_dir: Path) -> dict:
 
 def export_social_loop(brain_dir: Path) -> dict:
     """Summarise Warmth -> Proof -> Bridge -> Option -> Win across the local Codex graph."""
+    empty = {
+        "present": False,
+        "stages": {"warmth": None, "proof": None, "bridge": None, "option": None, "win": None},
+        "stage_reasons": {
+            "warmth": "Codex not initialised yet",
+            "proof": "Codex not initialised yet",
+            "bridge": "Codex not initialised yet",
+            "option": "Codex not initialised yet",
+            "win": "Codex not initialised yet",
+        },
+        "warming": [],
+        "engaged": [],
+        "unverified_warmth": [],
+        "proofs": [],
+        "pending_proofs": [],
+        "bridges": [],
+        "bridge_breakdown": {"intros_made": [], "potential_warm_routes": [], "exposure": []},
+        "options": [],
+        "raw_rooms": [],
+        "wins": [],
+        "active_pipeline": [],
+        "recent_touches": [],
+    }
     conn = _read_conn(brain_dir)
     if conn is None:
-        return {
-            "present": False,
-            "stages": {"warmth": None, "proof": None, "bridge": None, "option": None, "win": None},
-            "stage_reasons": {
-                "warmth": "Codex not initialised yet",
-                "proof": "Codex not initialised yet",
-                "bridge": "Codex not initialised yet",
-                "option": "Codex not initialised yet",
-                "win": "Codex not initialised yet",
-            },
-            "warming": [],
-            "engaged": [],
-            "unverified_warmth": [],
-            "proofs": [],
-            "pending_proofs": [],
-            "bridges": [],
-            "bridge_breakdown": {"intros_made": [], "potential_warm_routes": [], "exposure": []},
-            "options": [],
-            "raw_rooms": [],
-            "wins": [],
-            "active_pipeline": [],
-            "recent_touches": [],
-        }
+        return empty
+    if not (_table_exists(conn, "entity") and _table_exists(conn, "person") and _table_exists(conn, "touch")):
+        conn.close()
+        return empty
     try:
         pcols = _table_cols(conn, "person")
         ws_expr = "p.warmth_source" if "warmth_source" in pcols else "NULL AS warmth_source"
@@ -1676,6 +1785,13 @@ def merge_people(brain_dir: Path, keep: str, drop: str, *, source: str, actor: s
         conn.execute("UPDATE touch SET person_id = ? WHERE person_id = ?", (keep_id, drop_id))
         conn.execute("UPDATE fact SET entity_id = ? WHERE entity_id = ?", (keep_id, drop_id))
         conn.execute("UPDATE signal SET entity_id = ? WHERE entity_id = ?", (keep_id, drop_id))
+        conn.execute("UPDATE proof SET entity_id = ? WHERE entity_id = ?", (keep_id, drop_id))
+        conn.execute("UPDATE pipeline_history SET entity_id = ? WHERE entity_id = ?", (keep_id, drop_id))
+        keep_pipe = conn.execute("SELECT 1 FROM pipeline WHERE entity_id = ?", (keep_id,)).fetchone()
+        if keep_pipe:
+            conn.execute("DELETE FROM pipeline WHERE entity_id = ?", (drop_id,))
+        else:
+            conn.execute("UPDATE pipeline SET entity_id = ? WHERE entity_id = ?", (keep_id, drop_id))
 
         edges = conn.execute(
             "SELECT src_id, dst_id, edge_type, degree, confidence, attrs_json, source_url, retrieved_at "

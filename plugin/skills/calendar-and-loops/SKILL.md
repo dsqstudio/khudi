@@ -12,9 +12,9 @@ Calendars hold **time commitments**; `open-loops.md` holds **unfinished make-it-
 
 ---
 
-## 1. Calendar Title Prefixes
+## 1. Calendar Title Prefixes (Editable Starter Examples)
 
-Use clean, consistent title prefixes so any scan reads accurately at a glance:
+Use clean, consistent title prefixes so any scan reads accurately at a glance. Treat the exact labels below (such as `Hustle:` or legacy `DASH:`) as **editable starter examples**: ask and adapt to the user's real calendar conventions before renaming existing events:
 
 | Prefix | Diary Meaning | When to Use |
 |---|---|---|
@@ -36,11 +36,11 @@ Hard calendar rules:
 
 Evaluate every calendar overlap with one of five deterministic verdicts rather than panicking or silently deleting events:
 
-1. **`keep_both`** — a priority booked call (e.g. customer/mentor slot) overlaps another block; **never delete the call** — keep both holds and note that the user steps out for those minutes.
-2. **`hard`** — two firm, non-step-out holds collide; surface immediately to the user so they choose which to keep or move.
-3. **`wrap`** — an all-day or multi-day travel/stay block containing shorter timed events inside it (valid wrapper, not a clash).
-4. **`clone`** — the same booking mirrored across two connected calendars under slightly different titles (deduplicate visually; do not alert as a clash).
-5. **`fix`** — a broken diary state (e.g. a `DECLINED` title still sitting on the calendar, an expired hold, or an orphaned duplicate) that needs cleanup.
+1. **`keep_both`:** a priority booked call (e.g. customer/mentor slot) overlaps another block; **never delete the call**, keep both holds, and note that the user steps out for those minutes.
+2. **`hard`:** two firm, non-step-out holds collide; surface immediately to the user so they choose which to keep or move.
+3. **`wrap`:** an all-day or multi-day travel/stay block containing shorter timed events inside it (valid wrapper, not a clash).
+4. **`clone`:** the same booking mirrored across two connected calendars under slightly different titles (deduplicate visually; do not alert as a clash).
+5. **`fix`:** a broken diary state (e.g. a `DECLINED` title still sitting on the calendar, an expired hold, or an orphaned duplicate) that needs cleanup.
 
 ---
 

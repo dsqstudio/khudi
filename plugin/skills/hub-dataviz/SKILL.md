@@ -3,7 +3,7 @@ name: hub-dataviz
 description: >-
   Use when building or verifying local static data views (such as Khudi Hub
   pages or brain/tools/ dashboards): enforce computed hl-answer verdicts,
-  fail-closed privacy and — for unknowns, Playwright checks at 390px/820px/
+  fail-closed privacy and `—` for unknowns, Playwright checks at 390px/820px/
   1280px, 2-theme open-<details> inspection, >=4.5:1 contrast, and zero
   overflow-x: auto truncation.
 ---

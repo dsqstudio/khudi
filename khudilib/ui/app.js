@@ -3,7 +3,7 @@
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 const ID = /\b(\d{4}-\d\d-\d\d-[a-z0-9]+(?:-[a-z0-9]+)*)\b/g;
-let IDS = new Set(), TAGS = new Set(), E = [], BY = {}, F = {q: "", tag: "", lane: "", type: "", status: "", task: ""};
+let IDS = new Set(), TAGS = new Set(), E = [], BY = {}, CODEX_PEOPLE = null, F = {q: "", tag: "", lane: "", type: "", status: "", task: ""};
 
 const get = n => fetch("/md/" + n, {cache: "no-cache"}).then(r => { if (!r.ok) throw new Error(`${n}: HTTP ${r.status}`); return r.text(); });
 const idlink = id => IDS.has(id) ? `<a href="#e-${id}">${id}</a>` : `<span class="err" title="not in log.md">${id}</span>`;
@@ -86,6 +86,56 @@ function parseLog(t) {
   return {intro: parts[0], entries};
 }
 
+function personLink(name) {
+  if (!CODEX_PEOPLE) return esc(name);
+  const id = CODEX_PEOPLE.get(String(name).trim().toLowerCase());
+  const href = id ? `/codex/#/p/${encodeURIComponent(id)}` : "/codex/#/people";
+  return `<a href="${href}">${esc(name)}</a>`;
+}
+
+function parseTable(block) {
+  const lines = block.split("\n").map(l => l.trim()).filter(l => l.startsWith("|"));
+  if (lines.length < 2) return {headers: [], rows: []};
+  const split = l => l.replace(/^\|/, "").replace(/\|$/, "").split("|").map(c => c.trim());
+  const headers = split(lines[0]);
+  const rows = [];
+  for (const l of lines.slice(1)) {
+    const cells = split(l);
+    if (cells.every(c => /^[-:\s]*$/.test(c))) continue;
+    if (!cells.some(Boolean)) continue;
+    rows.push(cells);
+  }
+  return {headers, rows};
+}
+
+function parseOpenLoops(t) {
+  const secs = {};
+  for (const part of String(t || "").split(/^(?=## )/m).slice(1)) {
+    const nl = part.indexOf("\n");
+    const heading = (nl === -1 ? part : part.slice(0, nl)).slice(3).trim().toLowerCase();
+    secs[heading] = nl === -1 ? "" : part.slice(nl + 1);
+  }
+  const liveTbl = parseTable(secs["live"] || "");
+  const activeRows = liveTbl.rows.filter(r => {
+    const st = (r[0] || "").replace(/[`*]/g, "").trim().toUpperCase();
+    return st !== "DONE" && st !== "QUALIFIED OUT";
+  });
+  const doneKey = Object.keys(secs).find(k => k.startsWith("done"));
+  const doneTbl = doneKey ? parseTable(secs[doneKey]) : {headers: [], rows: []};
+  return {liveHeaders: liveTbl.headers, activeRows, doneHeaders: doneTbl.headers, doneRows: doneTbl.rows};
+}
+
+function renderLoopsTable(headers, rows, firstBadge) {
+  if (!rows.length) return '<p class="empty">None yet.</p>';
+  const th = headers.map(h => `<th>${esc(h)}</th>`).join("");
+  const tb = rows.map(r => `<tr>${headers.map((h, i) => {
+    const v = r[i] || "";
+    const cell = firstBadge && i === 0 && v ? `<span class="chip-s">${esc(v.replace(/`/g, ""))}</span>` : inline(v);
+    return `<td data-label="${esc(h)}">${cell}</td>`;
+  }).join("")}</tr>`).join("");
+  return `<table class="hl-table"><thead><tr>${th}</tr></thead><tbody>${tb}</tbody></table>`;
+}
+
 function entryHTML(e) {
   const st = e.m.status || "?", repl = BY[e.id];
   const chip = (cls, k, v) => `<button class="chip ${cls}" data-k="${k}" data-v="${esc(v)}" title="filter ${k}: ${esc(v)}">${esc(v)}</button>`;
@@ -105,7 +155,7 @@ function entryHTML(e) {
 ${repl ? `<p class="repl">Superseded by ${idlink(repl)}</p>` : st === "superseded" ? `<p class="repl">Superseded</p>` : ""}
 <div class="meta">${chip("", "type", e.m.type || "?")}${chip("st-" + st, "status", st)}${e.m.task.map(x => chip("", "task", x)).join("")}${e.m.lanes.map(x => chip("", "lane", x)).join("")}${e.m.tags.map(x => chip("t", "tag", x)).join("")}</div>
 ${q}${f}
-<p class="by">by ${esc(e.by)}${e.m.people.length ? " · people: " + esc(e.m.people.join(", ")) : ""}${e.via ? " · via " + esc(e.via) : ""}${e.sup.length ? " · supersedes " + e.sup.map(idlink).join(", ") : ""} · source: ${inline(e.source)}</p>
+<p class="by">by ${esc(e.by)}${e.m.people.length ? " · people: " + e.m.people.map(personLink).join(", ") : ""}${e.via ? " · via " + esc(e.via) : ""}${e.sup.length ? " · supersedes " + e.sup.map(idlink).join(", ") : ""} · source: ${inline(e.source)}</p>
 </details></article>`;
 }
 
@@ -155,9 +205,19 @@ function reveal() {
 
 async function main() {
   const app = $("#app");
-  let W, P, Lg, I, D;
-  try { [W, P, Lg, I, D] = await Promise.all(["WISDOM.md", "playbooks.md", "log.md", "index.md", "dreams.md"].map(get)); }
+  let W, P, Lg, I, D, OL;
+  try {
+    [W, P, Lg, I, D] = await Promise.all(["WISDOM.md", "playbooks.md", "log.md", "index.md", "dreams.md"].map(get));
+  }
   catch (err) { app.innerHTML = `<p class="err">Could not load: ${esc(err.message)}</p>`; return; }
+  OL = await get("open-loops.md").catch(() => "");
+  try {
+    const cx = await fetch("/api/codex.json", {cache: "no-cache"}).then(r => r.ok ? r.json() : null);
+    if (cx && cx.present && Array.isArray(cx.people)) {
+      CODEX_PEOPLE = new Map();
+      for (const p of cx.people) if (p && p.id && p.name) CODEX_PEOPLE.set(String(p.name).trim().toLowerCase(), p.id);
+    }
+  } catch (e) {}
   const log = parseLog(Lg);
   E = log.entries;
   E.forEach((e, i) => { e.raw = Lg.split(/^(?=### )/m)[i + 1]; IDS.add(e.id); e.m.tags.forEach(t => TAGS.add(t)); e.sup.forEach(s => BY[s] = e.id); });
@@ -182,6 +242,9 @@ async function main() {
   const supN = E.filter(e => e.m.status === "superseded").length;
   const L0 = (W.match(/^\s*(\d+\.|[-*]) /gm) || []).length, pbN = Math.max(pbParts.length - 1, 0), pbLines = (P.match(/^- /gm) || []).length;
   const tagsN = (I.match(/^- \*\*/gm) || []).length, lastPass = dBlocks.length ? (dBlocks[0] || "").split("\n")[0].replace(/^## /, "") : "none yet";
+  const loops = parseOpenLoops(OL);
+  const loopsBody = (loops.activeRows.length ? renderLoopsTable(loops.liveHeaders, loops.activeRows, true) : '<p class="empty">No active open loops.</p>')
+    + (loops.doneRows.length ? `<details class="hl-sub"><summary>Done (recent) <span class="px-mute">(${loops.doneRows.length})</span></summary>${renderLoopsTable(loops.doneHeaders, loops.doneRows, false)}</details>` : "");
   let lint = null; try { lint = await fetch("/lint.json", {cache: "no-cache"}).then(r => r.ok ? r.json() : null); } catch (e) {}
   const sec = (id, title, answer, body, cls = "") => `<section class="px-card hl-sec ${cls}" id="${id}"><h2>${title}</h2><p class="hl-answer"${id === "log" ? ' id="log-answer"' : ""}>${answer}</p>${body}</section>`;
   app.innerHTML = `<div class="hl-grid">
@@ -190,6 +253,7 @@ ${sec("log", "Log · what was decided", "", `
   ${opts("task", uniq("task"))}${opts("lane", uniq("lanes"))}${opts("tag", TAGS)}${opts("type", uniq("type"))}${opts("status", uniq("status"))}</div>
   <p class="count" id="count"></p><div id="entries"></div>
   <details class="hl-sub"><summary>About the log</summary><div class="md intro">${md(log.intro, {skipH1: true})}</div></details>`, "hl-wide")}
+${sec("open-loops", "Live tasks · open loops", `<b>${loops.activeRows.length}</b> active loop${loops.activeRows.length === 1 ? "" : "s"} in <code>open-loops.md</code>` + (loops.doneRows.length ? ` · <b>${loops.doneRows.length}</b> recently closed` : ""), loopsBody, "hl-wide")}
 ${sec("corrections", "Superseded &amp; corrected", `<b>${pairs.length}</b> corrections on file, <b>${supN}</b> entries superseded` + (pairs[0] ? `; latest: <a href="#e-${esc(pairs[0].id)}">${inline(pairs[0].head)}</a> (${esc(day(pairs[0].id))})` : ""),
   pairs.length ? `<table class="hl-table"><thead><tr><th class="hl-w-d">Date</th><th>Now</th><th>Replaces</th></tr></thead><tbody>${pairs.slice(0, 12).map(e =>
     `<tr><td data-label="">${esc(day(e.id))}</td><td data-label="Now">${idlink(e.id)} ${inline(e.head)}</td><td data-label="Replaces">${e.sup.length ? e.sup.map(idlink).join(", ") : '<span class="px-mute">correction</span>'}</td></tr>`).join("")}</tbody></table>` : '<p class="empty">None yet.</p>')}

@@ -25,11 +25,11 @@ One calm, sharp human voice outward. **ASD-STE100 clarity meets DEAR and AAA emp
 
 **Cut weak filler silently:** *just*, overused *please*, *maybe*, *I think*, *should*, *If you don't mind*, *possibly*, *perhaps*, *somewhat*, *kind of*, *I was wondering if*, *it would be great if*.
 
-**DEAR beat depth (think silently — never print as headings):**
-- **D — Describe:** the situation or conflict in crisp, neutral facts; enough context, no history dump.
-- **E — Express:** earned appreciation or empathy for their constraint (*why it matters to them*).
-- **A — Assert:** one clear proposal or ask that holds both sides on equal footing — assertive, never rude or pleading.
-- **R — Reinforce:** close so that saying "no" is gracefully costly for *them* through shared benefit — **art, not a ration**. Never clone one letter's closing line mechanically onto unrelated mail.
+**DEAR beat depth (think silently; never print as headings):**
+- **D (Describe):** the situation or conflict in crisp, neutral facts; enough context, no history dump.
+- **E (Express):** earned appreciation or empathy for their constraint (*why it matters to them*).
+- **A (Assert):** one clear proposal or ask that holds both sides on equal footing, assertive and never rude or pleading.
+- **R (Reinforce):** close so that saying "no" is gracefully costly for *them* through shared benefit (**art, not a ration**). Never clone one letter's closing line mechanically onto unrelated mail.
 
 **5-beat negotiation order (written as smooth prose):**
 1. Acknowledge their priority or constraint.
@@ -55,22 +55,22 @@ Check whether a recipient overlay exists (e.g. `recipients/<slug>.md`):
 3. **Detail = gift:** group like rows into chronological `Date / Name / Amount` tables with totals. Never starve Detail or dump arithmetic into Actions; never echo purpose or restate table figures below the table.
 4. **Say each fact once; one next step:** state our next step in **one** place only (purpose *or* Actions *or* one Detail trailer line).
 5. **Forwardability:** the prose must stand alone if forwarded cold. Never instruct the recipient how to forward the mail or how to operate their own software.
-6. **One scale clock:** when reporting period-cut or tax-year totals, state the exact reporting-period number once (in purpose, or with one table footnote) — never a live running total followed by a contradictory footnote and process paragraph.
+6. **One scale clock:** when reporting period-cut or tax-year totals, state the exact reporting-period number once (in purpose, or with one table footnote), never a live running total followed by a contradictory footnote and process paragraph.
 7. **Meet in their world (blind-reader + domain-fit):** introduce people by roles that exist in the recipient's world (`founder`, `adviser`, `host`, `guest`), never internal filing tags, routing labels, memory notes, or departed-collaborator comparisons.
 
 ## 5. Three Worked Fictional Examples
 
-### Example 1 — AAA "no" rewrite & stripping internal tags
+### Example 1: AAA "no" rewrite & stripping internal tags
 - **Do not write:** `I cannot meet tomorrow. Also, Maya Lin (Harbour, operating) will join.`
 - **On the page:** `What I can do is schedule a call for Thursday afternoon. Maya Lin, founder at Harbour Lab, will join us.`
 *(Reframes the refusal into what we can offer, and gives `Maya Lin` a real role the reader can collaborate with rather than an internal routing tag.)*
 
-### Example 2 — Negotiation prose (5-beat DEAR, first-person voice)
+### Example 2: Negotiation prose (5-beat DEAR, first-person voice)
 > I understand that staying within your quarterly budget is the top priority for your team. To hit the reliability bar we agreed, we need enough engineering time for end-to-end verification before launch. One option could be moving the handover date by ten days, which keeps the work inside your budget without cutting test coverage. That way both teams ship cleanly without post-launch rework. Let me know if that timeline works or if another split suits you better.
 
 *(Notice: zero DEAR headings, zero em dashes, equal footing, all 5 beats in one calm paragraph.)*
 
-### Example 3 — Operational Pack (`Hi Sam, / INV-2041`)
+### Example 3: Operational Pack (`Hi Sam, / INV-2041`)
 ```text
 Hi Sam,
 

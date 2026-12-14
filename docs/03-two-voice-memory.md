@@ -68,4 +68,4 @@ People grow, and a good rule this autumn might become too rigid next spring. In 
 
 To see your own Two-Voice entries rendered side by side, run `khudi ui` and open `http://127.0.0.1:8420/wisdoms/`. You will see your words in one column, the agent's read next to them, and the current lint health in one place.
 
-By the end of your first week, `log.md` will hold half a dozen small calls and corrections. Turning those scattered notes into concise, reliable habits is the job of Autonomous Dreaming, covered next in [Chapter 04 · End of Week 1: Dreaming & Self-Correction](04-dreaming-and-reflection.md).
+By the end of your first week, `log.md` will hold half a dozen small calls and corrections. Turning those scattered notes into concise, reliable habits is the job of Dreaming, covered next in [Chapter 04 · End of Week 1: Dreaming & Self-Correction](04-dreaming-and-reflection.md).

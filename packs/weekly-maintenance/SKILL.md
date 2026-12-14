@@ -16,7 +16,7 @@ A local-first system stays trustworthy when maintenance is light, deterministic,
 ## 1. Weekly Backup & Tested-Restore Check
 Sync (Syncthing, Drive, Dropbox) is **not** a backup.
 
-1. Run your encrypted off-site or local archive backup, chaining `last-backup` with `&&` so failures never stamp falsely (`packs/own-your-tech/SKILL.md`):
+1. Run your encrypted off-site or local archive backup, chaining `last-backup` with `&&` so failures never stamp falsely (`khudi-own-your-tech` skill):
    ```bash
    rclone copy --immutable ~/.khudi "crypt-remote:khudi-backup/$(date +%F)" && touch ~/.khudi/last-backup
    # Or: tar -czf "$HOME/Backups/khudi-$(date +%F).tar.gz" -C "$HOME" .khudi && touch ~/.khudi/last-backup
@@ -28,20 +28,22 @@ Sync (Syncthing, Drive, Dropbox) is **not** a backup.
 
 ---
 
-## 2. `khudi codex snapshot` (Safe Multi-Device DB Sync)
-If Codex (`codex.sqlite`) is enabled:
+## 2. Multi-Device Hygiene: `khudi merge-inbox` & `khudi codex snapshot`
+If you sync across multiple devices (Syncthing, Drive, Dropbox), merge any per-device inbox appends first and refresh your Codex snapshot:
 ```bash
+khudi merge-inbox --check
+khudi merge-inbox
 khudi codex snapshot
 ```
-- Uses SQLite `.backup()` -> `PRAGMA quick_check` -> atomic rename to `snapshots/codex-latest.sqlite`.
-- Safe for Syncthing replication and read-only Hub UI browsing without touching live WAL locks (`packs/codex/SKILL.md`).
+- `khudi merge-inbox` safely folds per-device append inbox files into `log.md` without losing concurrent edits.
+- `khudi codex snapshot` uses SQLite `.backup()` -> `PRAGMA quick_check` -> atomic rename to `snapshots/codex-latest.sqlite`, safe for Syncthing replication and read-only Hub UI browsing without touching live WAL locks (`khudi-codex` skill).
 
 ---
 
 ## 3. Open-Loops, Horizon & Codex Freshness Audit
 1. **`open-loops.md`:** review open `WAIT` items past their due date, close confirmed `DONE` items, and qualify out stale leads cleanly as `QUALIFIED OUT` (never delete closed decisions; never invent `BOOK` or `PARK`).
 2. **`week-ahead.md`:** prune resolved horizon notes older than `~14 days`, verify `±4 day` and `±1 month` commitments.
-3. **Codex freshness (`packs/social-capital-loop/SKILL.md`):**
+3. **Codex freshness (`khudi-social-capital-loop` skill):**
    - Audit roles (`>90 days` stale), active/engaged links (`>30 days`), conversation hooks (`>21 days`), and work contacts (`>365 days`).
    - Run `khudi codex merge-queue` and resolve obvious duplicates explicitly via `khudi codex merge KEEP DROP --source "user-said"`.
    - Review pending `candidate` stages (`stage-confirm` only with user confirmation).
@@ -53,8 +55,8 @@ Check the state of `~/.khudi/dream-state.json`:
 ```bash
 khudi dream --status
 ```
-- Confirm nightly consolidation passes succeeded (no `N evenings uncovered` backlog) and run or verify the **Sunday full pass** (`agent/dreaming-autonomous/SKILL.md` — NREM consolidation + REM cross-lane synthesis + separate L0 Approver/Contrarian review).
-- Record completion via `khudi dream --mark-done` (or `khudi dream --handback "<reason>"` if a blocker remains — never advance cutoffs on failed passes).
+- Confirm nightly consolidation passes succeeded (no `N evenings uncovered` backlog) and run or verify the **Sunday full pass** (`khudi-dreaming-autonomous` skill: nightly consolidation + cross-lane synthesis + separate L0 Approver/Contrarian review).
+- Record completion via `khudi dream --mark-done` (or `khudi dream --handback "<reason>"` if a blocker remains; never advance cutoffs on failed passes).
 
 ---
 
@@ -64,12 +66,12 @@ Run local diagnostics and verify zero broken links or accidental PII leaks:
 khudi doctor
 khudi lint --leak-check
 ```
-- If you maintain custom skills in `brain/skills/` or a custom Layer, run `khudi lint --dir <layer> --leaks-only` and check that all relative skill/doc links resolve (`packs/layer-authoring/SKILL.md` / `agent/cli-and-tool-testing/SKILL.md`).
+- If you maintain custom skills in `brain/skills/` or a custom Layer, run `khudi lint --dir <layer> --leaks-only` and check that all relative skill/doc links resolve (`khudi-layer-authoring` / `khudi-cli-and-tool-testing` skills).
 
 ---
 
 ## 6. Upstream `khudi update --check` Approval Prompt
-Check for Shared Layer 1 and installed community Layer updates without mutating anything silently:
+Check for **Shared** defaults and installed community Layer updates without mutating anything silently:
 ```bash
 khudi update --check
 khudi layer list

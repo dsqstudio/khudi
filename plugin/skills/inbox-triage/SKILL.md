@@ -17,9 +17,9 @@ An Executive Assistant's job is **not** "make the inbox look empty by deleting t
 
 ---
 
-## 1. The Five Protected Lanes + Machine (Stackable Labels)
+## 1. The Five Protected Lanes + Machine (Editable Starter Labels)
 
-Use four **stackable labels** across mailboxes (`Human`, `Opportunity`, `Machine`, `Money`) instead of sprawling folder hierarchies. A single email can carry both `Human` and `Money` if an accountant writes personally.
+Use four **stackable labels** across mailboxes (starter examples: `Human`, `Opportunity`, `Machine`, `Money`, plus a reading folder for newsletters) instead of sprawling folder hierarchies. Adapt these label and folder names to the user's actual mail client and conventions. A single email can carry both `Human` and `Money` if an accountant writes personally.
 
 | Lane | Label(s) | What Belongs Here | Action After Triage |
 |---|---|---|---|
@@ -61,14 +61,14 @@ Distinguish real humans from automated lead-generation mills:
 
 ## 4. Paid-Work & Task-Ownership Rules
 
-Real advising, speaking, and contract work rarely says "paid opportunity" in the subject line — it arrives as an ordinary reply inside a bland thread and dies of silence if mishandled.
+Real advising, speaking, and contract work rarely says "paid opportunity" in the subject line; it arrives as an ordinary reply inside a bland thread and dies of silence if mishandled.
 
 1. **Ordinary-thread alert:** inspect thread bodies, not just subjects, for panel invites, advisory offers, agreements, or rates.
 2. **Undated offer = dated obligation:** when a named human offers a panel seat, advisory register, or contract without a deadline, create a task with a reasonable **due date** you choose so it cannot rot.
 3. **Who owes the next move?** Read the thread before naming the task:
-   - If the user already replied and the other side said *"I'll keep in touch"*, file it as **`Wait`** with a follow-up date — **never** title it as a user chase (`"User: chase X"`), which manufactures false guilt and invites nagging.
-4. **`"No"` is a finished outcome:** qualifying an opportunity out is high-value EA work (*clutter reduces efficiency*). Write the decision into the task title (`QUALIFIED OUT — <reason>`) and mark it **complete** — **never delete it**, so future agents see the decision and do not resurrect the dead lead.
-5. **No duplicate tasks & no `"send"` titles:** check live tasks before creating a new one, and never title a task `"send"`. Outbound emails stay drafts until the user explicitly confirms that exact wording (`agent/outbox-and-gates/SKILL.md`).
+   - If the user already replied and the other side said *"I'll keep in touch"*, file it as **`Wait`** with a follow-up date; **never** title it as a user chase (`"User: chase X"`), which manufactures false guilt and invites nagging.
+4. **`"No"` is a finished outcome:** qualifying an opportunity out is high-value EA work (*clutter reduces efficiency*). Write the decision into the task title (`QUALIFIED OUT — <reason>`) and mark it **complete**; **never delete it**, so future agents see the decision and do not resurrect the dead lead.
+5. **No duplicate tasks & no `"send"` titles:** check live tasks before creating a new one, and never title a task `"send"`. Outbound emails stay drafts until the user explicitly confirms that exact wording (`khudi-outbox-and-gates` skill).
 
 ---
 
@@ -80,7 +80,7 @@ Never report `"0 unread"` or `"0 tasks"` from a fragile or partial query:
 - **Check all mailbox planes:**
   1. **Live inbox / unread plane** (non-archived).
   2. **Archived-unread plane** (many providers allow unread messages inside archived threads).
-  3. **Shared / group mailboxes** (if an API returns `{"data": []}` or `404` for a group mailbox ID, that is a **false zero**, not an empty group inbox — tell the user clearly which panes require browser access).
+  3. **Shared / group mailboxes** (if an API returns `{"data": []}` or `404` for a group mailbox ID, that is a **false zero**, not an empty group inbox; tell the user clearly which panes require browser access).
   4. **Streams / feed planes** (if the tool has no stream-read API, state honestly that Streams unread counts cannot be cleared via API).
 - **Paginate and sweep all task statuses:** list calls often default to 20 rows or omit completed/in-progress items; page to the end across status filters before claiming a clean census.
 - **Verify after writes:** re-run a quick census after draining and report any folder still non-zero and why.
@@ -91,11 +91,11 @@ Never report `"0 unread"` or `"0 tasks"` from a fragile or partial query:
 
 **Hard permission gate:** never unsubscribe from any sender unless the user explicitly names that sender or job in the current turn.
 
-When authorised, read **headers only** — never scrape unsubscribe links from the HTML body (clicking HTML body links can trigger *"delete my account"* on live paid tools):
+When authorised, read **headers only**; never scrape unsubscribe links from the HTML body (clicking HTML body links can trigger *"delete my account"* on live paid tools):
 
-1. **Fetch raw message headers** on the newest message from that sender (if a token returns `404` or expired, try the previous 2–3 sends — unsubscribe tokens are per-message).
+1. **Fetch raw message headers** on the newest message from that sender (if a token returns `404` or expired, try the previous 2–3 sends, as unsubscribe tokens are per-message).
 2. **Parse `List-Unsubscribe` and `List-Unsubscribe-Post`**, unfolding multi-line RFC 5322 continuation headers.
-3. **`https:` only — `mailto:` is a SEND:** if `List-Unsubscribe` only offers `mailto:...`, **stop and record `skipped-no-https`** (`mailto:` sends outbound mail and requires explicit user send approval).
+3. **`https:` only (`mailto:` is a SEND):** if `List-Unsubscribe` only offers `mailto:...`, **stop and record `skipped-no-https`** (`mailto:` sends outbound mail and requires explicit user send approval).
 4. **Execute RFC 8058 One-Click POST, then GET:**
    - When `List-Unsubscribe-Post: List-Unsubscribe=One-Click` is advertised, send an HTTPS `POST` with body `List-Unsubscribe=One-Click` to the `https:` URL. (A `GET` alone only renders a preference page and fails to unsubscribe!)
    - Follow `302` redirects carefully (redirected POST continues as GET) and issue a follow-up `GET` to confirm.

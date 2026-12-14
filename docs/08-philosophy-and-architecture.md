@@ -23,11 +23,11 @@ Khudi draws four deliberate boundaries instead:
 
 ### State of Mind Over Puppet Scripts
 
-Rigid, over-scripted checklists suffocate capable models: they obey the surface words while missing the intent the moment a situation bends slightly. Khudi authorises skills around **State of Mind -> Hard Invariants -> Consumable Output Contract**: teach the agent the human qualia, philosophy, and failure reflexes to watch for, pin only true safety invariants and schemas strictly, and specify clean output artefacts so any zero-context AI tool can step in seamlessly.
+Rigid, over-scripted checklists suffocate capable models: they obey the surface words while missing the intent the moment a situation bends slightly. Khudi authors skills around **State of Mind -> Hard Invariants -> Consumable Output Contract**: teach the agent the human qualia, philosophy, and failure reflexes to watch for, pin only true safety invariants and schemas strictly, and specify clean output artefacts so any zero-context AI tool can step in seamlessly.
 
 ## Architecture Under the Hood
 
-Khudi proves that serious personal alignment tooling needs zero runtime dependency bloat. The CLI, layer manager, linter, atomic append and supersession helpers, FTS5 search engine, hook, 6-tool stdio MCP server, relationship Codex, autonomous Dreaming tracker, and Hub Web UI all run on the **Python 3.9+ standard library** alone (`sqlite3` with FTS5 built in). The root `Dockerfile` exists solely so the Glama MCP directory can inspect and grade `khudi mcp` cleanly; desktop users install via `uv`, `pip`, or plugin marketplaces without containers.
+Khudi proves that serious personal alignment tooling needs zero runtime dependency bloat. The CLI, Spacemacs-inspired layer manager, linter, atomic append and supersession helpers, FTS5 search engine, hook, **15-tool** stdio MCP server (plus MCP Resources and Prompts), relationship Codex, Dreaming state tracker, and Hub Web UI all run on the **Python 3.9+ standard library** alone (`sqlite3` with FTS5 built in). The root `Dockerfile` exists solely so the Glama MCP directory can inspect and grade `khudi mcp` cleanly (TDQS); desktop users install via `uv`, `pip`, or plugin marketplaces without containers.
 
 ```mermaid
 flowchart TB
@@ -49,10 +49,10 @@ flowchart TB
 
 * **SQLite FTS5 Search & Hydration (`khudilib/store.py`):** indexes `WISDOM.md`, `playbooks.md`, `log.md`, active skills, installed layer tools, and `brain/tools/` behind a clean `BrainStore` interface. Active entries rank by BM25 plus task/tag boosts and `meta: rule` priority (recency decay off so locked rules never quietly vanish; date breaks ties only), while `status: superseded` entries are excluded automatically.
 * **Workspace Scope & Multi-Turn Rotation (`khudi hydrate`, `khudi hook`):** detects your current project (`scope:`), expands short follow-up prompts (`"yes"`, `"fix that"`) using recent session context, pins relevant hard rules, rotates non-rule wisdoms across turns for freshness, badges cross-workspace hints, and injects Dreaming, Backup, and Update footers.
-* **Autonomous Dreaming Tracker (`khudi dream`, `khudilib/nudges.py`):** manages `~/.khudi/dream-state.json` (`last_attempt`, `last_success`, `cutoffs`, `handed_back`) across nightly (~18:10 local), Sunday full, and same-day correction passes, ensuring failed or handed-back runs never advance cutoffs.
-* **Stdio MCP Server (`khudi mcp`):** speaks JSON-RPC 2.0 over stdio and exposes six TDQS-structured `khudi_<verb>` lifecycle tools (`khudi_init`, `khudi_hydrate`, `khudi_append`, `khudi_supersede`, `khudi_lint`, `khudi_status`).
+* **Dreaming State Tracker (`khudi dream`, `khudilib/nudges.py`):** manages `~/.khudi/dream-state.json` (`last_attempt`, `last_success`, `cutoffs`, `handed_back`) per profile, emits pull-based nudges during hydrated chats when evenings go uncovered, and ensures failed or handed-back runs never advance cutoffs. Optional automated nightly (`~18:10` local) or Sunday scheduling uses your tool's own scheduler or system `cron`.
+* **Stdio MCP Server (`khudi mcp`):** speaks JSON-RPC 2.0 over stdio and exposes a **15-tool** TDQS-structured MCP surface (plus MCP Resources and Prompts) so shell-less MCP clients can read and write Memory, Open Loops, Dreaming state, Codex, Doctor, and Layers without needing bash.
 * **Concurrent Integrity (`flock` & SHA-256 baseline):** `khudi append` and `khudi_supersede` acquire an exclusive file lock (`flock`) before modifying `log.md`, `codex.sqlite` operates in WAL mode under `flock`, and `khudi lint` verifies citations, caps, unique IDs, `supersedes:` links, normalising `status:` transitions cleanly against the immutable SHA-256 baseline.
-* **Nocturnal Local Hub (`khudi ui`):** a zero-build, phone-first local web server serving `/` (Hub Launcher), `/wisdoms/` (Two-Voice side-by-side viewer, playbooks, dreams, lint health), `/codex/` (6-tab explorer), `/social/` (5-stage Social Capital Loop), and `/layers/<slug>/` for any installed layer providing `ui/index.html`, styled in **Desert Sand** and **Sea Night** modes with fail-closed privacy (`—` for unverified metrics, never raw email exports).
+* **Nocturnal Local Hub (`khudi ui`):** a zero-build, phone-first local web server serving `/` (Hub Launcher), `/wisdoms/` (Two-Voice side-by-side viewer, playbooks, dreams, lint health), `/codex/` (6-tab explorer), `/social/` (5-stage Social Capital Loop), and `/layers/<slug>/` for any installed layer providing `ui/index.html`, styled in **Desert Sand** and **Sea Night** modes with fail-closed privacy (never raw email exports, and unverified metrics never inflated to `0`).
 
 ### CLI & MCP Reference
 
@@ -63,12 +63,13 @@ flowchart TB
 | `khudi sync [--all-harnesses] [--no-hooks]` | Refreshes active skill folders (`Shared < Layers < Private brain/skills/`), rules, and hooks across detected harnesses without touching `brain/`. |
 | `khudi update [--check \| --apply]` | Checks upstream Shared and installed git layer changes and prompts for approval before applying (never modifies `brain/`). |
 | `khudi append [--file entry.md] [--inbox host] [--dry-run]` | Validates Two-Voice structure and atomically appends one entry to `log.md` (or an offline `--inbox` staging file). |
-| `khudi dream <--status \| --mark-done \| --handback reason>` | Inspects and records autonomous Dreaming state in `~/.khudi/dream-state.json` without advancing cutoffs on failure. |
+| `khudi merge-inbox [--check]` | Safely folds per-device `inbox-<host>.md` append files into `log.md` under exclusive file locking (`--check` previews without writing). |
+| `khudi dream <--status \| --mark-done \| --handback reason>` | Inspects and records per-profile Dreaming state in `~/.khudi/dream-state.json` without advancing cutoffs on failure. |
 | `khudi lint [--leak-check] [--leaks-only] [--rebase]` | Validates Two-Voice syntax, unique IDs, citations, L0/L1 caps, immutable SHA-256 baseline, and privacy leaks. |
 | `khudi hydrate "<query>" [--task slug] [--scope s] [--session id]` | Queries FTS5 with workspace `scope:` handling, multi-turn rotation, and pull-based footer nudges. |
 | `khudi hook [--limit 6] [--offline]` | Claude Code `UserPromptSubmit` hook injecting `<khudi-context>`. |
-| `khudi codex <subcommand>` | Manages `codex.sqlite`: `init`, `person-add`, `org-add`, `room-add`, `edge-add`, `touch`, `stage-set`, `stage-confirm`, `brief`, `intro`, `gaps`, `enrich`, `import`, `merge-queue`, `merge`, `dnc-add`, `dnc-check`, `forget`, `snapshot`. |
-| `khudi mcp` | Launches the 6-tool stdio JSON-RPC 2.0 MCP server (`khudi_init`, `khudi_hydrate`, `khudi_append`, `khudi_supersede`, `khudi_lint`, `khudi_status`). |
+| `khudi codex <subcommand>` | Manages `codex.sqlite`: `init`, `person-add`, `org-add`, `room-add`, `edge-add`, `touch`, `proof-add`, `proof-verify`, `stage-set`, `stage-confirm`, `brief`, `intro`, `gaps`, `enrich`, `import`, `merge-queue`, `merge`, `dnc-add`, `dnc-check`, `forget`, `snapshot`. |
+| `khudi mcp` | Launches the **15-tool** stdio JSON-RPC 2.0 MCP server (plus MCP Resources and Prompts) covering Memory, Open Loops, Dreaming, Codex, Doctor, and Layers without bash. |
 | `khudi import [<path> \| --discover \| --auto]` | Discovers local AI transcripts or parses exports/Markdown into scrubbed `import-staging.md` for Day-0 Seed Dreaming. |
 | `khudi ui [--port 8420]` | Launches the read-only local Web Hub (`/`, `/wisdoms/`, `/codex/`, `/social/`, `/layers/<slug>/`). |
 | `khudi doctor` | Reports Python, SQLite FTS5, active/custom skill count, installed layers and binary hints, harnesses, `brain/` health, lint, backups, and update status. |

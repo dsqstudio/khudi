@@ -25,7 +25,7 @@ You should never have to ask permission from a SaaS vendor to read your own note
 |---|---|---|
 | **Mail & Calendar** | Own transport and keep rules/tone outside provider filters | Standard IMAP/SMTP and CalDAV, or well-behaved provider connectors; keep triage rules in Khudi Private tier |
 | **Storage & Multi-Device Sync** | Peer-to-peer sync with conflict visibility; never sync live WAL DBs | Syncthing over `brain/` with `.stignore` excluding `*.sqlite*` and `*.lock`, plus `khudi codex snapshot` |
-| **Backups** | Versioned, encrypted, off-site — **sync is not backup** | Weekly `rclone` crypt copy or `tar` archive to separate physical/off-site storage |
+| **Backups** | Versioned, encrypted, off-site (**sync is not backup**) | Weekly `rclone` crypt copy or `tar` archive to separate physical/off-site storage |
 | **Domain & Identity** | Never tie personal/business identity to a vendor subdomain | Own your domain name and DNS records so changing mail or web hosts never breaks your address |
 | **Runtime & Scripting** | Reproducible, inspectable local tooling | Plain POSIX shell / stdlib Python / optional Nix; avoid heavy runtime lock-in for simple tasks |
 
@@ -55,7 +55,7 @@ rclone copy --immutable ~/.khudi "crypt-remote:khudi-backup/$(date +%F)" && touc
 tar -czf "$HOME/Backups/khudi-$(date +%F).tar.gz" -C "$HOME" .khudi && touch ~/.khudi/last-backup
 ```
 
-**Never** write `rclone copy ...` and `touch ~/.khudi/last-backup` on separate unchained lines — if `rclone` fails, an unchained `touch` falsely tells `khudi doctor` your backup is fresh. Keep secret/env files at `chmod 0600` and directories at `chmod 0700`.
+**Never** write `rclone copy ...` and `touch ~/.khudi/last-backup` on separate unchained lines; if `rclone` fails, an unchained `touch` falsely tells `khudi doctor` your backup is fresh. Keep secret/env files at `chmod 0600` and directories at `chmod 0700`.
 
 ---
 
@@ -63,7 +63,7 @@ tar -czf "$HOME/Backups/khudi-$(date +%F).tar.gz" -C "$HOME" .khudi && touch ~/.
 
 > **A backup untested is not a backup.**
 
-Periodically (for example during `packs/weekly-maintenance/SKILL.md`):
+Periodically (for example during `khudi-weekly-maintenance`):
 1. Restore the latest `rclone` or `tar` archive into a **temporary directory** (`mktemp -d`).
 2. Verify SQLite integrity: `sqlite3 /tmp/restore-test/.../codex.sqlite "PRAGMA quick_check;"`.
 3. Verify Markdown brain health: `khudi doctor --dir /tmp/restore-test/.../brain`.

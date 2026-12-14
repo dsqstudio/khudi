@@ -46,11 +46,14 @@ If you prefer installing directly through a plugin directory or skills CLI:
 # Claude Code 2.1.275+ (1-step plugin marketplace install)
 /plugin install khudi --marketplace dsqstudio/khudi
 
-# Open Agent Skills directory (skills.sh)
+# Open Agent Skills directory (skills.sh — installs skills only, not the CLI or MCP server)
 npx skills add dsqstudio/khudi
 ```
 
-Even when you install purely as a plugin without running `khudi init` manually, Khudi's first-run nudge (`[khudi] First-time setup`) wakes up automatically on your first hydrated chat turn so your AI offers to run the 60-second setup straight away.
+Know the difference between install routes:
+* **Full CLI + hooks (`khudi init`):** installs the `khudi` CLI, always-on alignment rules, and Claude Code's `UserPromptSubmit` hook.
+* **Plugin install (`/plugin install`):** surfaces first-time onboarding automatically on your first MCP `khudi_hydrate` call. Run `khudi init` later if you also want terminal hooks and always-on local rules.
+* **Agent Skills (`npx skills add`):** installs the 24 Markdown skill files only (no CLI or MCP server).
 
 ### Route D: Clone Directly From GitHub
 
@@ -120,7 +123,7 @@ If you use Claude Desktop or another local client that prefers connecting via st
 }
 ```
 
-If you installed Khudi globally with `uv tool install khudi` or `pip install khudi`, you can also point `"command"` straight at `"khudi"` with `"args": ["mcp"]`. That exposes six lifecycle tools: `khudi_init`, `khudi_hydrate`, `khudi_append`, `khudi_supersede`, `khudi_lint`, and `khudi_status`.
+If you installed Khudi globally with `uv tool install khudi` or `pip install khudi`, you can also point `"command"` straight at `"khudi"` with `"args": ["mcp"]`. That exposes a **15-tool** stdio JSON-RPC MCP server (plus MCP Resources and Prompts) so shell-less MCP clients can read and write Memory, Open Loops, Dreaming state, Codex, Doctor, and Layers without needing bash.
 
 ## Open Your Local Web Hub (`khudi ui`)
 

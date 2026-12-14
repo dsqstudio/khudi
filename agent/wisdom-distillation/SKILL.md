@@ -20,7 +20,7 @@ Checkbox meta-analysis captures a surface rule (*"never run X without asking"*) 
 Apply all **four lenses** before logging any correction or taste signal:
 
 1. **Felt Sense (Qualia):** What did the user actually experience right before writing? *(e.g. "This front page feels like an engineer flexing jargon at me", "We moved so fast I no longer trust we checked the dependency graph", "I see the noun list, not how the pieces connect.")*
-2. **Unspoken Worldview & Taste:** What deeper aesthetic, clarity, or sovereignty standard made that friction visible? Humans rarely guard trivialities — irritation almost always protects a coherent core value.
+2. **Unspoken Worldview & Taste:** What deeper aesthetic, clarity, or sovereignty standard made that friction visible? Humans rarely guard trivialities; irritation almost always protects a coherent core value.
 3. **Agentic Failure Flavour:** Name the specific AI reflex that missed so a fresh agent recognises it early next time:
    - *Compliance bias / literalism:* treating a diagnostic question (*"Why is X here?"*) as a blunt deletion order without tracing downstream consumers.
    - *Taxonomic compression:* dumping every required noun/field to satisfy a checklist while omitting the connective mental model or flow diagram.
@@ -28,7 +28,7 @@ Apply all **four lenses** before logging any correction or taste signal:
    - *Siloed decomposition:* optimising individual sub-files cleanly while missing cross-file synthesis at the system boundary.
    - *Local-patch drift:* fixing the named symptom on one line while leaving the same pattern broken nearby.
    - *Conversational overfitting (literal-echo bias):* echoing the user's most recent wording or specific anecdote straight back into a permanent rule or doc, instead of grasping the deeper intent and writing timeless, general guidance.
-4. **Living Polarity (Tension, Not Dogma):** Humans rarely live on one rigid pole; they balance calibrated tensions *(e.g. calm simplicity on the front door alongside rigorous depth inside each skill; autonomous background maintenance alongside never breaking shared dependencies silently)*. Express that balance + boundary inside `**Read:**` — never flatten a living standard into brittle dogma.
+4. **Living Polarity (Tension, Not Dogma):** Humans rarely live on one rigid pole; they balance calibrated tensions *(e.g. calm simplicity on the front door alongside rigorous depth inside each skill; autonomous background maintenance alongside never breaking shared dependencies silently)*. Express that balance + boundary inside `**Read:**`; never flatten a living standard into brittle dogma.
 
 ### Worked Contrast (Fake Checkbox vs Real Qualia Meta-Analysis)
 
@@ -36,7 +36,7 @@ Apply all **four lenses** before logging any correction or taste signal:
 - **Fake checkbox entry (avoid):** `Call: Keep only one draft folder and list the launch-blocking date in milestone notes.` *(Overfits to today's surface nouns; teaches nothing to a brand-new task or folder.)*
 - **Real qualia + failure-flavour entry (gold standard):**
   - `**Call:**` Trace downstream consumers before removing any queried folder, and pair every schedule or inventory list with a clear visual marker showing dependencies and blocking order.
-  - `**Read:**` *Agent's read — interpretation, not the user's words.* Two agentic reflexes triggered friction here: literal compliance bias (treating a "why?" question as a delete command instead of investigating callers) and taxonomic compression (listing six raw items without showing motion or priority). User values both tidy structure and effortless visual hierarchy — never purchase brevity by stripping the causal link.
+  - `**Read:**` *Agent's read (interpretation, not the user's words).* Two agentic reflexes triggered friction here: literal compliance bias (treating a "why?" question as a delete command instead of investigating callers) and taxonomic compression (listing six raw items without showing motion or priority). User values both tidy structure and effortless visual hierarchy; never purchase brevity by stripping the causal link.
 
 ## 1. Human-Only Filter (Strip Noise First)
 
@@ -56,15 +56,15 @@ When auditing a window of transcripts:
    - **Short praise:** *"Thank you. Better."*, *"Good data."* -> lock in what worked so later passes do not over-correct away from it.
    - **Pendulum swings:** structural reversals over time (too noisy -> too quiet -> balanced); keep the newest call active and mark the overruled one `status: superseded`.
 2. **Audit classic failure roots:** asserting without opening primary sources, schedule/horizon drift, silent standing work (watches stopping quietly), unread skills, and bot-shaped output leaking internal jargon.
-3. **Quote verbatim:** put exact user words in `> "Exact quote, typos kept" — User`. If paraphrased across a relay or redacted heavily, use `quote: house text` + `**Memo text:** …` or `quote: none on file` — **never** fabricate a user quote.
+3. **Quote verbatim:** put exact user words in `> "Exact quote, typos kept" — User`. If paraphrased across a relay or redacted heavily, use `quote: house text` + `**Memo text:** …` or `quote: none on file`; **never** fabricate a user quote.
 
 ## 3. Explicit Skip Lists (Prevent Re-Reading & Duplicate Noise)
 
 Every distillation pass records what it inspected and **explicitly skipped** in `dreams.md` (or the pass report) under four named buckets:
-- **Skipped — too thin:** brief acks (`"ok"`, `"thanks"`), casual small talk, or vague taps with no generalisable rule.
-- **Skipped — one-off:** single-errand logistics, ephemeral lookups, or one-time booking/date tweaks.
-- **Skipped — already logged:** matches an active `log.md` ID; note the reinforcement without creating a duplicate entry.
-- **Skipped — privacy / DNC:** do-not-contact entries or intimate/sensitive personal matters that do not yield a safe general rule.
+- **Skipped (too thin):** brief acks (`"ok"`, `"thanks"`), casual small talk, or vague taps with no generalisable rule.
+- **Skipped (one-off):** single-errand logistics, ephemeral lookups, or one-time booking/date tweaks.
+- **Skipped (already logged):** matches an active `log.md` ID; note the reinforcement without creating a duplicate entry.
+- **Skipped (privacy / DNC):** do-not-contact entries or intimate/sensitive personal matters that do not yield a safe general rule.
 
 ## 4. Strict Redaction Rules
 
@@ -90,4 +90,4 @@ When a new decision overturns only **one clause** of an earlier entry (for examp
 ## 7. `**Became:**` Outcome Markers & Per-Role `briefs/` Updates
 
 - **`**Became:**` markers:** whenever a logged rule or decision is encoded into a script, pre-commit hook, skill section, or linter rule, record `**Became:** <path/to/file § section or check>` on the entry (at append time, or in the follow-on `dreams.md` / `-v2` note) so doctrine stays linked to enforcement.
-- **Hydration-gap -> per-role `briefs/` updates:** when distillation reveals that an agent missed an existing rule (a hydration gap) or that a role needs a focused update (such as an L0 proposal for the Chief of Staff or workflow tightening for the Builder), write a concise, cited file in `briefs/YYYY-MM-DD/<role>-brief.md` instead of pinging chat noisily or mutating `WISDOM.md` unilaterally.
+- **Hydration-gap -> per-role `briefs/` updates:** when distillation reveals that an agent missed an existing rule (a hydration gap) or that a role needs a focused update (such as an L0 proposal for the L0 Approver / main interactive session or workflow tightening for a builder), write a concise, cited file in `brain/briefs/YYYY-MM-DD/<role>-brief.md` (indexed by `khudi hydrate`) instead of pinging chat noisily or mutating `WISDOM.md` unilaterally.

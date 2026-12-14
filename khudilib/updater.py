@@ -1,4 +1,4 @@
-"""Safe git-based update checker & applier for Khudi Layer 1 (never touches user brain/)."""
+"""Safe git-based update checker & applier for Khudi Shared skills/code (never touches Private brain/)."""
 from __future__ import annotations
 
 import json
@@ -108,10 +108,10 @@ def check_update(repo_root: Path | None = None, *, fetch: bool = True, timeout: 
 
 
 def apply_update(repo_root: Path | None = None, *, timeout: int = 15) -> tuple[int, str]:
-    """Fast-forward Layer 1 repo files cleanly. Refuses on dirty worktree; never touches brain/."""
+    """Fast-forward Shared repo files cleanly. Refuses on dirty worktree; never touches brain/."""
     repo = (repo_root or REPO_ROOT).resolve()
     if not (repo / ".git").exists():
-        return 1, "installed from package rather than git: run `uv tool upgrade khudi` or `pip install -U khudi` (brain/ untouched)"
+        return 0, "installed from package rather than git: run `uv tool upgrade khudi && khudi sync` to upgrade the package itself (updating layers and syncing skills now; brain/ untouched)"
     dirty = _git(["status", "--porcelain"], repo, timeout=timeout)
     if dirty.returncode != 0:
         return 1, "error: could not check git working tree"

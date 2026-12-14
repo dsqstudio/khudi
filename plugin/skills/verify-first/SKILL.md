@@ -20,10 +20,10 @@ Never guess a cause from a filename, grep snippet, or second-hand summary:
 
 ## 2. Run Real Code & Positive Controls (Defeat False-Zero Traps)
 
-- **Execute the real code path:** run the actual CLI, unit tests, browser check, or exporter on real or representative inputs — reading code is not running it.
+- **Execute the real code path:** run the actual CLI, unit tests, browser check, or exporter on real or representative inputs; reading code is not running it.
 - **Positive controls required:** whenever a lint, check, or test passes with `exit 0` and zero warnings, confirm a **known-bad / dirty fixture** actually triggers `exit != 0` so you prove the detector is live rather than broken.
 - **Watch for false-zero traps:**
-  - HTTP `200` on a write API with wrong payload keys (`"200 is not proof"` — assert every changed field on live read-back).
+  - HTTP `200` on a write API with wrong payload keys (`"200 is not proof"`: assert every changed field on live read-back).
   - Empty results (`0` items / `0` errors) caused by a missing tool, swallowed `except`, wrong folder ID, or expired auth returning `[]`.
   - Unverified metrics displayed as `0` instead of `—` (`unknown`).
 
@@ -47,4 +47,4 @@ Never guess a cause from a filename, grep snippet, or second-hand summary:
   - *Event attendance:* link naming them specifically for that event (speaker/attendee list, their post, or registration).
   - Unproven claims must be cut or marked `Guess, not confirmed: <basis>`. Never output a do-not-contact (DNC) name.
 - **Deep research ladder:** public records/filings -> official statistics/central banks -> quality wire reporting -> analyst commentary last (labelled `OPINION:`). Respect `robots.txt`; never invent URLs or figures.
-- **Empirical / scientific claims:** load `packs/consensus-research/SKILL.md` (`khudi-consensus-research`); weigh meta-analyses and human RCTs above animal/in-vitro studies or blog posts, and report sample sizes and null/conflicting results honestly.
+- **Empirical / scientific claims:** load the `khudi-consensus-research` skill; weigh meta-analyses and human RCTs above animal/in-vitro studies or blog posts, and report sample sizes and null/conflicting results honestly.

@@ -22,8 +22,8 @@ Do **not** jump straight into code when entering tool-building mode:
 ## 1. Three-Tier Privacy Separation (Plus Clean Layer Packaging)
 
 Keep personal data strictly isolated from shareable code:
-- **Shared** (ships — e.g. `agent/`, `packs/`, or a compartmentalised **Layer** package containing `skills/` + `tools/` + `tests/`): generic recipes, tools, and blank templates with **zero** personal names, emails, phones, addresses, calendar/account IDs, balances, or live tasks.
-- **Private** (never ships — `~/.khudi/profiles/<name>/brain/`): `WISDOM.md`, `playbooks.md`, `log.md`, `people.md`, `week-ahead.md`, `brain/tools/`, `codex.sqlite`. Tools read paths from CLI flags or environment variables (`KHUDI_DIR`, `KHUDI_HOME`), never hardcoded personal home paths.
+- **Shared** (ships: e.g. built-in skills or a compartmentalised **Layer** package containing `skills/` + `tools/` + `tests/`): generic recipes, tools, and blank templates with **zero** personal names, emails, phones, addresses, calendar/account IDs, balances, or live tasks.
+- **Private** (never ships: `~/.khudi/profiles/<name>/brain/`): `WISDOM.md`, `playbooks.md`, `log.md`, `people.md`, `week-ahead.md`, `brain/tools/`, `codex.sqlite`. Tools read paths from CLI flags or environment variables (`KHUDI_DIR`, `KHUDI_HOME`), never hardcoded personal home paths.
 - **Live tasks** (never ships): `open-loops.md` and ephemeral daily to-dos.
 
 Run `khudi lint --leaks-only --dir <layer-or-repo>` before sharing any skill or layer.
@@ -48,4 +48,4 @@ Every script that writes files, databases, tasks, or external APIs must implemen
 - **Python 3 stdlib first** (`sqlite3`, `json`, `csv`, `urllib.request`, `pathlib`, `unittest`): zero third-party packages unless genuinely earned.
 - **Keep views read-only (`hub-dataviz`):** open SQLite with `?mode=ro`, write deterministically, and stay quiet on no-op.
 - **Tighten periodically:** audit `brain/tools/` for unused or overlapping scripts, merge or retire dead tools cleanly (`cli-and-tool-testing`), and ship one concrete improvement rather than writing essays.
-- **Layer Graduation:** when one domain accumulates `2+` related scripts in `brain/tools/` paired with recurring rules or playbooks, graduate the domain workflow into a standalone, zero-context portable **Layer** (`skills/` + `tools/` + `tests/` + `pack.toml`, validated with `khudi lint --dir <layer> --leaks-only` per `packs/layer-authoring/SKILL.md`) so fresh agents across any tool can pick it up cleanly.
+- **Layer Graduation:** when one domain accumulates `2+` related scripts in `brain/tools/` paired with recurring rules or playbooks, propose graduating the domain workflow into a standalone, zero-context portable **Layer** (`skills/` + `tools/` + `tests/` + `pack.toml`, validated with `khudi lint --dir <layer> --leaks-only` per the `khudi-layer-authoring` skill) so fresh agents across any tool can pick it up cleanly.

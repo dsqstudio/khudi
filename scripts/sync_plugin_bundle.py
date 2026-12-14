@@ -98,7 +98,7 @@ def sync_plugin_dir() -> Path:
         "# Khudi Plugin Bundle\n\n"
         "Agnostic recursive self-alignment harness by dsq.studio (MPL-2.0).\n\n"
         "- **Install on Claude Code 2.1.275+:** `/plugin install khudi --marketplace dsqstudio/khudi`\n"
-        "- **MCP Server:** runs locally via `uvx khudi mcp` (`khudi_init`, `khudi_hydrate`, `khudi_append`, `khudi_supersede`, `khudi_lint`, `khudi_status`).\n"
+        "- **MCP Server:** runs locally via `uvx khudi mcp` (15 tools across Memory, Open Loops, Dreaming, Social Codex, Doctor, and Layers, plus MCP Resources and Prompts).\n"
         "- **Storage:** plain Markdown and local SQLite in `~/.khudi/`.\n"
         "- **Docs:** https://dsqstudio.github.io/khudi/\n"
     )
@@ -124,12 +124,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--clean-wheel-data", action="store_true", help="Remove temporary khudilib/_bundle/")
     args = ap.parse_args(argv)
 
-    pdir = sync_plugin_dir()
-    print(f"synced plugin bundle -> {pdir}")
     if args.clean_wheel_data:
         b = sync_wheel_data(clean=True)
         print(f"cleaned temporary wheel bundle -> {b}")
-    elif args.wheel_data:
+        return 0
+
+    pdir = sync_plugin_dir()
+    print(f"synced plugin bundle -> {pdir}")
+    if args.wheel_data:
         b = sync_wheel_data(clean=False)
         print(f"synced temporary wheel bundle -> {b}")
     return 0

@@ -23,6 +23,9 @@
 .kh-desc{margin:0;color:var(--px-ink);font-size:.96rem;line-height:1.65;max-width:46ch}
 .kh-meta{font-family:var(--px-font-mono);font-size:11.5px;color:var(--px-mute);margin-top:auto;padding-top:4px}
 .kh-links{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}
+.kh-layers{margin-top:32px;padding-top:14px;border-top:1px solid var(--px-line);font-family:var(--px-font-mono);font-size:11.5px;color:var(--px-mute);display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 18px}
+.kh-layers .lbl{letter-spacing:.08em;text-transform:uppercase;color:var(--px-ink)}
+.kh-layer-item .warn{color:var(--px-pink-t)}
 .kh-foot{margin-top:48px;padding-top:16px;border-top:1px solid var(--px-line);font-family:var(--px-font-mono);font-size:11.5px;color:var(--px-mute)}
 </style>
 </head>
@@ -38,6 +41,7 @@
     <a href="/social/">Social Loop</a>
   </nav>
   <div id="apps" class="kh-grid"><p class="px-mute">Loading hub…</p></div>
+  <div id="layers-strip" class="kh-layers" hidden></div>
   <p class="kh-foot">Read-only local surface (<code>khudi ui</code>) · switch Desert Sand / Sea Night in the top bar · files in <code>brain/</code> remain the single source of truth.</p>
 </main>
 <script>
@@ -65,6 +69,18 @@ const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
         ${a.links && a.links.length ? `<div class="kh-links">${a.links.map((l, li) => `<a class="px-btn${li > 0 ? " ghost" : ""}" href="${esc(l.path)}">${esc(l.label)}</a>`).join("")}</div>` : ""}
       </section>`;
   }).join("") || `<p class="px-mute">No modules registered.</p>`;
+  const headless = (doc.layers || []).filter(l => !l.has_ui);
+  const lstrip = document.getElementById("layers-strip");
+  if (headless.length) {
+    lstrip.hidden = false;
+    lstrip.innerHTML = `<span class="lbl">Installed Layers:</span>` + headless.map(l => {
+      const bits = [];
+      if ((l.skills || []).length) bits.push(`${l.skills.length} skill${l.skills.length === 1 ? "" : "s"}`);
+      if (l.has_tools) bits.push("tools");
+      if ((l.missing_bins || []).length) bits.push(`<span class="warn">missing: ${esc(l.missing_bins.join(", "))}</span>`);
+      return `<span class="kh-layer-item">${esc(l.spec || l.name || l.slug)}${bits.length ? ` (${bits.join(" · ")})` : ""}</span>`;
+    }).join("");
+  }
 })();
 </script>
 </body>

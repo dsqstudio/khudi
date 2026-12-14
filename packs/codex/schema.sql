@@ -1,5 +1,5 @@
 -- Khudi Codex: local-first SQLite relationship, organisation, market, opportunity, and room-brief graph.
--- Pure Layer 1 schema (zero personal data).
+-- Shared schema (zero personal data).
 -- Initialise in your profile brain: sqlite3 ~/.khudi/profiles/<name>/brain/codex.sqlite < packs/codex/schema.sql
 
 PRAGMA foreign_keys = ON;
