@@ -1,4 +1,4 @@
-# What goes wrong: 25 classes
+# What goes wrong: 26 classes
 
 Ban the whole class, not only the example. Read the draft against this list before you show it.
 

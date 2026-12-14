@@ -67,7 +67,7 @@ Upgrade: `uv tool upgrade khudi && khudi sync`. Your setup moves over by itself,
 * In plugin marketplaces, `khudi` is the memory, and each bundled layer is its own plugin, such as `khudi-writing`.
 
 ### Changed in the skills
-* `write` asks for whole sentences: fewer things, each said fully. It has a page each for strategic letters, quick requests, and decision packs. `outbox` is now in `day`, and `own-tech` is part of `upkeep`.
+* `write` asks for whole sentences: fewer things, each said fully. It has a page each for asking, refusing, apologising, quick requests, and decision packs. `outbox` is now in `day`, and `own-tech` is part of `upkeep`.
 * `write` and `outbox` start from your own voice, greeting, and sign-off. They no longer open with an AI introduction.
 * `research` also covers big questions that are not about science. `brief` knows when to interrupt, and how to ask you for something.
 * `dream` checks whether a correction had to be made twice, and tests your memory once a month.

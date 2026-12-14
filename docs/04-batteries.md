@@ -62,7 +62,7 @@ Your AI app needs its own connection to your mail or calendar for this, because 
 
 The writing skill joins two traditions. One is Simplified Technical English (ASD-STE100), made so that nobody could misread an aircraft manual, and it keeps every page short and clear. The other comes from negotiation, with models such as DEAR and AAA, and it makes sure that your reader feels understood and that you still ask for what you need.
 
-It has three modes beyond a plain note. A *strategic* letter is for when something is at stake. An *action* message asks for one thing with the least possible effort for the reader. A *pack* holds a short list of decisions with the evidence in a table. It writes as you, or as your agent in practical matters if you prefer, and then it takes care to cost the other person as little time as possible. Nothing goes out until you approve that exact text, and personal messages are always yours to send.
+It knows five kinds of message beyond a plain note. *Asking* is for when you want a yes that matters. *Refusing* keeps a no short, warm, and clear, and *apologising* owns a mistake and puts it right. An *action* message asks for one thing with the least possible effort for the reader. A *pack* holds a short list of decisions with the evidence in a table. It writes as you, or as your agent in practical matters if you prefer, and then it takes care to cost the other person as little time as possible. Nothing goes out until you approve that exact text, and personal messages are always yours to send.
 
 ## `research`
 

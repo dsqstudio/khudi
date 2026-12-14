@@ -1,31 +1,12 @@
-# Strategic: when something is at stake
+# Ask: get a yes that both sides are glad of
 
-Read [SKILL.md](SKILL.md) first. This file is for letters where interests conflict, or where the user wants something that matters: a favour, a pitch, an exception, an apology, a personal commitment, a "no".
+Read [SKILL.md](SKILL.md) first. This page is for letters where the user wants something that matters, or where interests conflict: a favour, a pitch, an exception, a price, a late payment, a deal on other terms, a personal commitment. If the user is turning something down, open [refuse.md](refuse.md). If they broke a promise, open [apologise.md](apologise.md).
 
-**On the page:** The user's own first-person letter. Flowing prose, **no** Actions or Detail headings. Think DEAR in full, and invite a counter-proposal, unless you are bringing bad news (below). It is always signed by the user, never by their agent.
+**On the page:** The user's own first-person letter. Flowing prose, **no** Actions or Detail headings. Think DEAR in full, and invite a counter-proposal. It is always signed by the user, never by their agent.
 
 Choose the model that fits, and combine them when that serves the letter. They are for thinking and never appear as headings. AAA is in [SKILL.md](SKILL.md), because it helps in any mode.
 
-## Bad news: a "no", an apology, a delay
-
-Keep it small, and hold the boundary. The models below are for asking. They make bad news long, and it starts to sound like a lecture or a plea.
-
-1. **The person first,** in a sentence: thank them for something true, or own your part.
-2. **The news once,** plainly, with one honest reason. Do not say it again, soften it, or explain why it is good for them.
-3. **One thing you can do,** if there is one and the user offered it. Otherwise nothing.
-4. **Stop.** No second apology, and no question that reopens what is settled.
-
-Two things spoil a letter like this:
-
-- **Keeping score.** "I did the last one for free" may be true, and it still reads as a dig. The boundary stands without it.
-- **Telling them how it was for them.** "You had to face them all" guesses at somebody's hurt. Own what *you* did, and mention their side only if they told you about it.
-
-> Hi Ana,
->
-> Thank you for thinking of me for the school board. I can't take it on this year, because my evenings belong to the children. I'd be glad to help for a day at the book fair in May.
->
-> Warmly,
-> Maya
+**Where this comes from:** real letters that had to get a yes, sharpened by use. Trust it, and let the user's own corrections win.
 
 ## DEAR: for an ask, a decision, or a difficult letter
 

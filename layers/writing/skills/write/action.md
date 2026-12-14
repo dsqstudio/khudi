@@ -1,6 +1,6 @@
 # Action: one thing, the least effort for the reader
 
-Read [SKILL.md](SKILL.md) first. This file is for messages that need one routine fact or step from someone, which they would give to anyone: a supplier, an accountant, a venue, an office, a colleague. **If they could reasonably say no, and the user would mind, stop and open [strategic.md](strategic.md).**
+Read [SKILL.md](SKILL.md) first. This file is for messages that need one routine fact or step from someone, which they would give to anyone: a supplier, an accountant, a venue, an office, a colleague. **If they could reasonably say no, and the user would mind, stop and open [ask.md](ask.md).**
 
 **On the page:** the greeting, one line with the one ask, only the facts needed to answer it, thanks. If it grows past a short screen, it is a [pack](pack.md).
 

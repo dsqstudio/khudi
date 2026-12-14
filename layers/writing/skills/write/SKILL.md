@@ -6,7 +6,8 @@ description: >-
   asking someone to check, confirm, or pay something, a favour, a negotiation,
   an apology, or a "no". ASD-STE100 clarity with DEAR and AAA narrative and
   empathy, on equal footing, nothing invented, in the user's own voice or as
-  their agent. Opens the craft for each kind: strategic, action, or pack.
+  their agent. Opens the craft for each kind: ask, refuse, apologise, action,
+  or pack.
 ---
 # Write: STE100 clarity meets DEAR and AAA
 
@@ -28,12 +29,14 @@ This page holds what is true of every message. The craft for each kind is in a f
 
 Ask these in order, and stop at the first yes:
 
-1. **Could they reasonably say no, and would the user mind?** A favour, a late or unusual request, a pitch, an exception, an apology, a price, a "no", anything where interests pull apart. → **Strategic.** Open [strategic.md](strategic.md). How small or polite the request sounds makes no difference.
-2. **Are there several facts, dates, or amounts for them to check?** Confirming, invoicing, lodging, scheduling, updating. → **Pack.** Open [pack.md](pack.md).
-3. **Do you need one routine fact or step that they would give to anyone?** An opening time, a receipt, a booking reference. Often written as the user's agent. → **Action.** Open [action.md](action.md).
-4. **None of these:** thanks, good news, a quick hello, an easy question to someone they know. → **Plain note** (default). First person, their usual greeting and sign-off. Bottom line up front, a few short paragraphs, one clear ask. This page is enough.
+1. **Did the user let somebody down?** A mistake, something late or forgotten, a promise they have to take back. → **Apologise.** Open [apologise.md](apologise.md).
+2. **Is the user turning something down?** A request, an invitation, free work, one change too many. → **Refuse.** Open [refuse.md](refuse.md). If they still want a deal, only on other terms, that is an ask.
+3. **Could the reader reasonably say no, and would the user mind?** A favour, a late or unusual request, a pitch, an exception, a price, a late payment, anything where interests pull apart. → **Ask.** Open [ask.md](ask.md). How small or polite the request sounds makes no difference.
+4. **Are there several facts, dates, or amounts for them to check?** Confirming, invoicing, lodging, scheduling, updating. → **Pack.** Open [pack.md](pack.md).
+5. **Do you need one routine fact or step that they would give to anyone?** An opening time, a receipt, a booking reference. Often written as the user's agent. → **Action.** Open [action.md](action.md).
+6. **None of these:** thanks, good news, a quick hello, an easy question to someone they know. → **Plain note** (default). First person, their usual greeting and sign-off. Bottom line up front, a few short paragraphs, one clear ask. This page is enough.
 
-If two fit, the more strategic one wins. A message about money that is really an apology is an apology. **Before you show any draft, read it against [mistakes.md](mistakes.md).**
+If two fit, the earlier one wins. A message about money that is really an apology is an apology. **Before you show any draft, read it against [mistakes.md](mistakes.md).**
 
 **Direct messages and intimate notes** (chat apps, friends, family, a partner): The user sends these. Give the link to the person, a line of context, and wording if they want it. Never carry intimate warmth into business mail.
 
@@ -98,13 +101,13 @@ GET-INFO NEEDED
 
 Do all four for every letter that matters. Never print them.
 
-**Step 1. First draft.** Write to the real person, for the **one** job. Bottom line up front, except in bad news, where the person comes first and the letter stays small. Pick one model from your mode's file and follow it. Decide before you type: who they are and what they already believe, the one move only they can make, what must stay off the page, and which evidence makes that move easy.
+**Step 1. First draft.** Write to the real person, for the **one** job. Bottom line up front, except in a no or an apology, where the person comes first and the letter stays small. Pick one model from your mode's file and follow it. Decide before you type: who they are and what they already believe, the one move only they can make, what must stay off the page, and which evidence makes that move easy.
 
 **Step 2. Refine.** A correct draft is often a cold one. Go through it again for:
 - **Warmth:** genuine, and short.
 - **Equal footing:** two capable people solving something. No pleading, no lecturing.
 - **Positive constructions:** do not start on a negative. Turn every "no" into what the user *can* offer.
-- **Persuasion,** when it is a negotiation or a strategic ask: is saying yes the easy choice?
+- **Persuasion,** when it is a negotiation or an ask: is saying yes the easy choice?
 - **Weak language:** cut it (section 5).
 - **One job:** if a second one slipped in, take it out.
 
