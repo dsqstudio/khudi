@@ -27,15 +27,16 @@ Apply all **four lenses** before logging any correction or taste signal:
    - *Context-window narcissism (curse of knowledge):* writing insider acronyms for the current chat instead of a newcomer or a zero-context agent.
    - *Siloed decomposition:* optimising individual sub-files cleanly while missing cross-file synthesis at the system boundary.
    - *Local-patch drift:* fixing the named symptom on one line while leaving the same pattern broken nearby.
+   - *Conversational overfitting (literal-echo bias):* echoing the user's most recent wording or specific anecdote straight back into a permanent rule or doc, instead of grasping the deeper intent and writing timeless, general guidance.
 4. **Living Polarity (Tension, Not Dogma):** Humans rarely live on one rigid pole; they balance calibrated tensions *(e.g. calm simplicity on the front door alongside rigorous depth inside each skill; autonomous background maintenance alongside never breaking shared dependencies silently)*. Express that balance + boundary inside `**Read:**` — never flatten a living standard into brittle dogma.
 
 ### Worked Contrast (Fake Checkbox vs Real Qualia Meta-Analysis)
 
-- **User quote:** *"Why is there a config file here? Also the summary lists every status word yet I still cannot see how they flow together."* (`Maya Lin`, `Harbour Lab`)
-- **Fake checkbox entry (avoid):** `Call: Keep the config file and include status definitions in the summary.` *(Too shallow; teaches nothing to a brand-new context.)*
+- **User quote:** *"Why do we have two separate draft folders here? And this milestone note lists six dates without showing which one blocks the launch."* (`Maya Lin`, `Harbour Lab`)
+- **Fake checkbox entry (avoid):** `Call: Keep only one draft folder and list the launch-blocking date in milestone notes.` *(Overfits to today's surface nouns; teaches nothing to a brand-new task or folder.)*
 - **Real qualia + failure-flavour entry (gold standard):**
-  - `**Call:**` Trace downstream consumers before deleting any file queried diagnostically, and pair every vocabulary list with an explicit end-to-end flow diagram showing how items interact.
-  - `**Read:**` *Agent's read — interpretation, not the user's words.* Two agentic reflexes triggered friction here: literal compliance bias (treating a "why?" question as a delete command) and taxonomic compression (listing pieces without showing motion). User values both quiet simplicity and structural clarity together — never purchase brevity by stripping the connecting mental model.
+  - `**Call:**` Trace downstream consumers before removing any queried folder, and pair every schedule or inventory list with a clear visual marker showing dependencies and blocking order.
+  - `**Read:**` *Agent's read — interpretation, not the user's words.* Two agentic reflexes triggered friction here: literal compliance bias (treating a "why?" question as a delete command instead of investigating callers) and taxonomic compression (listing six raw items without showing motion or priority). User values both tidy structure and effortless visual hierarchy — never purchase brevity by stripping the causal link.
 
 ## 1. Human-Only Filter (Strip Noise First)
 

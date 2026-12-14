@@ -8,7 +8,7 @@
 
 Every Monday morning starts the same way for most people who use AI. You open a fresh chat, explain your writing style again, remind the model not to bury recommendations under ten disclaimers, and re-explain context you already settled last month. Worse, the moment you try a different editor, terminal agent, or model provider, whatever fragile "custom instructions" or cloud memory you built stays locked behind someone else's wall.
 
-**Khudi** exists to solve that problem permanently. It turns your AI setup into a quiet, self-improving local memory and Spacemacs-inspired layer system on your own computer that travels cleanly across Claude Code, Cursor, Antigravity, Codex, and compatible desktop tools. It keeps your exact words separate from the AI's interpretation, learns from your lived qualia rather than rigid scripts, and compounds your judgement week by week.
+**Khudi** exists to solve that problem permanently. It turns your AI setup into a quiet, self-improving local memory and Spacemacs-inspired layer system on your own computer that travels cleanly across Claude Code, Cursor, Antigravity, Codex, and compatible desktop tools. It keeps your exact words separate from the AI's interpretation, learns your real taste and intent rather than trapping you in rigid scripts, and compounds your judgement week by week.
 
 Under the hood, Khudi stays deliberately simple. It consists of a zero-dependency Python standard-library CLI and stdio MCP server, a local SQLite FTS5 search index (with an extensible interface for future vector backends), a local relationship graph (`khudi codex`), a read-only Web Hub (`khudi ui`), and compartmentalised Markdown layers (`skills/` + `tools/`).
 
