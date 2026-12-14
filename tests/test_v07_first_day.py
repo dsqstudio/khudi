@@ -76,6 +76,7 @@ class FirstDay(Isolated):
         first = hook("SessionStart") + hook("UserPromptSubmit") + hook("UserPromptSubmit")
         self.assertIn("Do thing 5", first)
         self.assertNotIn("Dreaming due", first)
+        self.assertNotIn("Backup reminder", first)
         self.assertIn("Dreaming due", hook("UserPromptSubmit"))  # the chat has gone on for a while
         self.assertNotIn("Dreaming due", hook("UserPromptSubmit"))  # and once is enough
         self.assertNotIn("[khudi]", "".join(hook(e, "sdk-cli") for e in ("SessionStart", *["UserPromptSubmit"] * 4)))

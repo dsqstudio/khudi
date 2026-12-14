@@ -1,6 +1,6 @@
 # 7 · Keep it yours
 
-In a year this folder will hold something you cannot buy again: a record of how you think, in your own words. Look after it.
+In a year this folder will hold something that you could never buy again, which is a record of how you think, in your own words. It is worth looking after.
 
 <p align="center">
   <img src="assets/diagrams/layers-and-ownership.svg" alt="Your brain is yours to back up, layers are yours to share, and the core updates without touching either" style="max-width: 100%; border-radius: 8px;" />
@@ -22,15 +22,15 @@ Say *"help me back up Khudi"*, or:
 tar czf ~/khudi-$(date +%F).tar.gz -C ~ .khudi && touch ~/.khudi/last-backup
 ```
 
-Keep the copy on another disk or an encrypted drive. The second half tells Khudi it worked, so that it stops reminding you. Once in a while, open a backup and look inside. One you have never opened is only a hope.
+Keep the copy on another disk or an encrypted drive. The second half of that command tells Khudi that it worked, so that it stops reminding you. Once in a while, open a backup and look inside, because you can't rely on one that you have never opened.
 
 ## A new computer
 
-Install Khudi, put `khudi.toml`, `khudi.lock`, and `profiles/` back in `~/.khudi/`, and run `khudi sync`. Same memory, same layers, same versions.
+Install Khudi, put `khudi.toml`, `khudi.lock`, and `profiles/` back in `~/.khudi/`, and run `khudi sync`. You will have the same memory and the same layers, at the same versions.
 
 ## Two computers
 
-Use [Syncthing](https://syncthing.net/) or something like it to share the `brain/` folder. Two things to know:
+You can use [Syncthing](https://syncthing.net/) or something like it to share the `brain/` folder. There are two things to know first:
 
 1. **Live databases do not like being synced.** Put this in a file called `.stignore` inside `brain/`:
 
@@ -40,9 +40,9 @@ Use [Syncthing](https://syncthing.net/) or something like it to share the `brain
    ```
 
    If you use the `people` layer, run `khudi people snapshot` on your main computer. It writes a clean copy that is safe to sync.
-2. **Let one computer own the log.** On the others, add `--inbox laptop` when you use `khudi remember`. Then run `khudi merge-inbox` on the main one. Nobody overwrites anybody.
+2. **Let one computer own the log.** On the others, add `--inbox laptop` when you use `khudi remember`. Then run `khudi merge-inbox` on the main one, so that neither overwrites the other.
 
-And syncing is not a backup. Delete something on one computer, and it is deleted on both.
+Please don't count syncing as a backup. If you delete something on one computer, it disappears from both.
 
 ## Work, home, and apart
 
@@ -51,11 +51,11 @@ khudi init --profile work
 khudi hydrate --profile work "quarterly report"
 ```
 
-Each profile has its own brain. Nothing crosses over.
+Each profile has a brain of its own, and nothing crosses from one to the other.
 
 ## Updates
 
-Khudi checks for a new version at most once a day and, if there is one, your AI mentions it. Nothing updates without your yes.
+Khudi checks for a new version at most once a day and, if there is one, your AI mentions it. It never updates anything until you agree.
 
 ```bash
 khudi update --check
@@ -74,12 +74,12 @@ Run any `khudi` command after you upgrade. It copies the originals to `~/.khudi/
 - gives skills shorter names, and renames your own versions to match.
 - keeps anyone on your do-not-contact list blocked.
 
-Your log is not changed by a single letter.
+It doesn't change a single letter of your log.
 
 If you use more than one computer, upgrade all of them before you sync.
 
 ## Leaving
 
-Delete `~/.khudi/`, and run `uv tool uninstall khudi`. In your AI apps, remove the skills that start with `khudi-`, the `khudi` rule file, and in Claude Code the two `khudi hook` lines in `settings.json`. Your brain is text: take it wherever you go next.
+Delete `~/.khudi/`, and run `uv tool uninstall khudi`. In your AI apps, remove the skills that start with `khudi-`, the `khudi` rule file, and in Claude Code the two `khudi hook` lines in `settings.json`. Your brain is only text, so you can take it wherever you go next.
 
 Next, if you are curious: [under the hood](08-under-the-hood.md).

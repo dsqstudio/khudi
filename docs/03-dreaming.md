@@ -1,20 +1,24 @@
 # 3 · Dreaming
 
-By Friday your log has a handful of entries. A landing page was "childish". An email was "shouting". A calendar view was "too much". Three corrections about three things.
+By Friday your log has a handful of entries in it. You called a landing page "childish", an email "shouting", and a calendar view "too much". They look like three corrections about three different things, and they may well be one thing that you said in three ways.
 
-Or one thing, said three ways.
-
-People make sense of their days in their sleep. The day is for living, and the night is for working out what it meant. Khudi has the same rhythm. While you work, your AI only listens and takes notes. Later, in a session of its own, it reads those notes together. That is **Dreaming**.
+People make sense of their days while they sleep. We live through the day first, and work out what it meant at night. Khudi has the same rhythm. While you work, your AI only listens and takes notes, and later, in a session of its own, it reads those notes together. We call that **Dreaming**.
 
 ## What happens
 
-It **tidies**: files new entries, and when you have said the same thing twice, writes it into that topic's playbook. It **settles contradictions**: did you change your mind, or is one rule for work and the other for home? It **looks sideways**, for things in different corners of your life that share a root. And it notices what has **gone quiet**.
+Dreaming starts by putting things in order. It files the new entries, and when you have said the same thing twice, it writes it into the playbook for that topic. If two entries contradict each other, it treats them the way a court would. Perhaps you changed your mind, and the newer one overrules the older. Perhaps both are right in their own place, one for work and the other for home. If it can't tell, it leaves both standing and asks you.
 
-It also looks for corrections you had to make **twice**. Sometimes the memory did not arrive, and Dreaming repairs that. Sometimes a *skill* got in the way. Then it leaves a note, and your AI asks whether to [change the skill and test it against the old one](05-better-skills.md).
+Then it looks sideways, for things in different corners of your life that share a root, and it asks what has gone quiet, in case something was dropped without anybody noticing.
 
-It reads for the person, not the instruction. *What did that moment feel like? What were they protecting? What did the AI do that missed it?* An AI that only collects rules can follow them. One that understands why you flinched can act well in a situation no rule mentions.
+It reads for the person behind the instruction. *What did that moment feel like? What were they protecting? Which habit of the AI's missed it?* An AI that only collects rules can follow them, and an AI that understands why you flinched can also act well in a situation that no rule mentions.
 
-Everything it did is written in `dreams.md`, in plain words.
+## Learning from its own mistakes
+
+The most useful entries are the corrections you had to make twice. Sometimes the memory never reached your AI, and Dreaming finds out why and repairs it. Sometimes a *skill* got in the way, and then your AI asks whether to [change the skill and compare it with the old one](05-better-skills.md).
+
+It also goes back over the whole task. The sentence you corrected is usually where the trouble surfaced, and the cause came earlier: the AI took out something it didn't understand, or let its own habits take over from yours, or answered a small remark with a very large change. So it asks what you really wanted, what it changed that you never asked for, and what would have shown it the mistake before you had to. Those lessons are kept as the AI's own reading, apart from your words.
+
+Everything it did is written in `dreams.md`, in plain words, so that you can check.
 
 ## Is this you?
 
@@ -24,22 +28,31 @@ Once a week it brings you one pattern:
 >
 > **Is this you?**
 
-Say yes, and it becomes a Core Principle, with the evidence attached. Say "not quite", and tell it what is closer. That answer is often the most useful thing you will say all week. Say nothing, and it waits.
+If you say yes, it becomes a Core Principle, with the evidence attached and a note on where it stops applying. If you say "not quite", tell it what is closer, because that answer is often the most useful thing you will say all week. If you say nothing, it simply waits.
 
-Your AI can suggest. It can never decide. A self that someone else writes for you is the opposite of khudi.
+Before you ever see a suggestion, a second AI has tried to argue against it, so that one bad day doesn't turn into a principle. And however good it sounds, your AI can only suggest. A self that somebody else writes for you would be the opposite of khudi.
 
 ## When it runs
 
-Khudi has no hidden program running in the background. Dreaming is a session of your AI, and there are three ways it starts:
+Khudi has no hidden program running in the background. Dreaming is an ordinary session of your AI, and there are three ways it starts:
 
-- **On a schedule**, if your app has one. Say: *"Schedule Khudi's Dreaming every evening, and the full pass on Sundays."* This is the best way: you never think about it.
-- **By itself, when it is due.** In Claude Code, after five new entries, your AI sees a note once a chat has gone on for a while, and starts a pass on the side when it has finished what you asked. In other apps the note comes after a week. A quick question is never interrupted.
-- **When you ask.** *"What patterns have you noticed about me?"*
+- **On a schedule,** if your app has one. You can say: *"Schedule Khudi's Dreaming every evening, and the full pass on Sundays."* This is the best way, because you never have to think about it.
+- **By itself, when it is due.** In Claude Code, your AI sees a note after five new entries, once a chat has gone on for a while, and it starts when it has finished what you asked. In other apps the note comes after a week. It never interrupts a quick question.
+- **When you ask,** for example with *"What patterns have you noticed about me?"*
 
-If a pass cannot finish, it says so, and the next one covers the same ground.
+If a pass can't finish, it says so, and the next one covers the same ground.
 
 ## Where the idea comes from
 
-None of this is new, and that is why we trust it. Brains appear to pair a fast memory for events with a slow one for meaning, and to replay the day during sleep ([McClelland and others, 1995](https://doi.org/10.1037/0033-295X.102.3.419); [Diekelmann and Born, 2010](https://doi.org/10.1038/nrn2762)). Courts build principles out of single cases, and can always show which. Note-takers link ideas and write down *why*. And AI researchers have found that agents behave more believably when they stop to reflect on what they have seen ([Park and others, 2023](https://arxiv.org/abs/2304.03442)).
+Very little of this is new, and that is a good reason to trust it. Dreaming borrows from eight older ideas:
+
+- **Two kinds of memory.** Brains appear to pair a fast memory for events with a slow one for meaning ([McClelland, McNaughton, and O'Reilly, 1995](https://doi.org/10.1037/0033-295X.102.3.419)). Your log is the fast one, and your playbooks and principles are the slow one.
+- **Sleep.** The brain replays the day and seems to favour what will matter later ([Diekelmann and Born, 2010](https://doi.org/10.1038/nrn2762)). Khudi looks at corrections first for the same reason.
+- **Case law.** Courts build principles out of single cases, can always show which ones, and overrule an old decision openly without pretending that it never happened.
+- **Zettelkasten.** Note-takers give each idea its own address, and when they link two of them, they write down *why*.
+- **Pattern languages.** The architect Christopher Alexander wrote down solutions with the problems they solve, and expected them to be revised.
+- **Decision records.** Software teams keep numbered decisions, and a reversal points back to the one it changes.
+- **Agents that reflect.** Researchers found that AI characters behave more believably when they stop to reflect, and cite the memories behind each conclusion ([Park and others, 2023](https://arxiv.org/abs/2304.03442)).
+- **Memory in tiers.** Another group kept a small part of an AI's memory always in view and fetched the rest when needed ([Packer and others, 2023](https://arxiv.org/abs/2310.08560)), which is how the three files work.
 
 Next: [what else is in the box](04-batteries.md).

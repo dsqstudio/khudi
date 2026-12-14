@@ -1,12 +1,10 @@
 # 6 · Make and share a layer
 
-You have worked out a good way to do something. Planning the week's meals. Preparing a client report. Grading lab notes. It took a month of corrections, and now your AI does it beautifully.
-
-A friend asks: *can I have that?*
+Say you have worked out a good way to do something, such as planning the week's meals, preparing a client report, or grading lab notes. It took a month of corrections, and now your AI does it beautifully. Then a friend asks whether they can have it too.
 
 You could send them the instructions. Their AI would read them and then fail, because the instructions mention a script they do not have, which needs a program they never installed, in a folder that exists only on your computer.
 
-A **layer** is how you send the whole thing.
+A **layer** is a way to send the whole thing.
 
 ## What is in one
 
@@ -24,7 +22,7 @@ The idea is borrowed with love from [Spacemacs](https://www.spacemacs.org/), a c
 
 ## What you share, and what stays yours
 
-Three things are mixed together in any piece of work. Khudi keeps them apart.
+Any piece of work mixes three things together, and Khudi keeps them apart.
 
 | | For meal planning | Where it lives | Your friend gets it? |
 |---|---|---|---|
@@ -32,7 +30,7 @@ Three things are mixed together in any piece of work. Khudi keeps them apart.
 | **Your taste** | "No mushrooms. Nothing slow on a weekday." | Your log | No |
 | **Your results** | This week's plan, and every list so far | A private folder in your brain | No |
 
-They meet only while your AI is working. So your friend types one line and gets a planner that works, with none of your dinners in it. They correct it in their own words, and within a week it is theirs: the same method, another taste. When you improve the method, they run `khudi layer update`, and nothing of theirs changes.
+The three meet only while your AI is working. Your friend types one line and gets a planner that works, with none of your dinners in it. Then they correct it in their own words, and before long it is the same method with their taste. When you improve the method, they can run `khudi layer update`, and nothing of theirs changes.
 
 `khudi layer data meal-plan` shows your private folder. It is backed up with your brain, and it stays when you remove the layer.
 
@@ -51,13 +49,13 @@ khudi layer add ./meal-plan     # use it yourself, from this folder
 khudi run meal-plan notes.md    # run its tool
 ```
 
-Already have a skill? `khudi layer new meal-plan --from my-skill` puts it in a layer, ready for a tool.
+If you already have a skill, `khudi layer new meal-plan --from my-skill` puts it in a layer, ready for a tool.
 
 `new` gives you a working tool with passing tests, and a `TODO` wherever a decision is yours. `check` reads it like a careful stranger: leftover TODOs, private details, paths that exist only on your computer, skills without a clear description, failing tests. Then it lists every file other people would get.
 
 ## Write for someone who was not there
 
-The hardest part is not the code. It is remembering that the reader knows nothing: not you, not your project, not what "the usual way" means.
+The code is rarely the hardest part. It is much harder to remember that the reader knows nothing about you, your project, or what "the usual way" means.
 
 A good skill says four things:
 
@@ -66,7 +64,7 @@ A good skill says four things:
 3. **How to run it**, exactly.
 4. **What a good result looks like**, with one short example.
 
-Resist the twenty-step checklist. A capable AI with a reason will handle things you never thought of. With a checklist, it follows the words and misses the point.
+Try not to turn it into a twenty-step checklist, because a capable AI will follow the words and miss the point. Give it the reason, and it can handle things you never thought of. Don't be shy with detail, though. Your real numbers, the names you use for things, the mistakes you have seen, and one good example are what make a skill worth sharing.
 
 
 ## Programs, with a little help from Nix

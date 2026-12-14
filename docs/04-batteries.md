@@ -1,6 +1,6 @@
 # 4 · Batteries included
 
-Memory works alone. But knowing how you like things is worth more when your AI can also *do* things, so six layers come in the box. They are useful as they are, and they are there to be taken apart: each is a working example of what you could build.
+Memory works perfectly well alone. Knowing how you like things is worth more when your AI can also *do* things, though, so six layers come in the box. They are useful as they are, and you are welcome to take them apart, because each one is also a working example of what you could build.
 
 ```bash
 khudi layer list --all      # what is on, and what else there is
@@ -8,7 +8,7 @@ khudi layer add writing     # turn one on
 khudi layer remove writing  # turn it off. What it stored stays
 ```
 
-There is nothing to learn after that. Ask for what you want, and your AI picks the skill. If you like typing commands, each skill is also `/khudi-<name>`, for example `/khudi-brief`. (Installed as a plugin, it is `/khudi-day:brief`.)
+After that there is nothing to learn. You ask for what you want, and your AI picks the skill. If you like typing commands, each skill is also `/khudi-<name>`, for example `/khudi-brief`. (Installed as a plugin, it is `/khudi-day:brief`.)
 
 ## The core, always on
 
@@ -26,7 +26,7 @@ There is nothing to learn after that. Ask for what you want, and your AI picks t
 
 *Who do I know at Harbour Lab? How did I meet Maya? Who could introduce me to Jordan?*
 
-A private contact book that records how you know things. Every fact has a source, and nobody counts as a friend because they once liked a post.
+This is a private contact book that also records how you know each thing in it. Every fact has a source, and nobody counts as a friend because they once liked a post.
 
 | Skill | Say |
 | :--- | :--- |
@@ -37,7 +37,7 @@ A private contact book that records how you know things. Every fact has a source
   <img src="assets/diagrams/social-loop.svg" alt="The social loop: warmth, proof, bridge, option, and win, each with its own evidence" style="max-width: 100%; border-radius: 8px;" />
 </p>
 
-The loop is a ladder of evidence, not a list of leads. Most good relationships rest at Warmth, and that is a fine place to be. It exists so that your AI never tells you that you have an introduction, an invitation, or a win that did not happen. What it does not know, it shows as unknown.
+The loop is about building real social capital, and it has nothing to do with sales. Its five parts feed one another, and one good evening can bring several at once. Each part asks what really happened and how you know, so that your AI never tells you about an introduction, an invitation, or a win that didn't take place. Whatever it doesn't know, it shows as unknown. Most good relationships rest at Warmth, and that is a fine place to be.
 
 ## `day`
 
@@ -49,7 +49,7 @@ The loop is a ladder of evidence, not a list of leads. Most good relationships r
 | `inbox` | *"Triage my inbox."* Real people and invitations first, noise last |
 | `calendar` | *"Any clashes next week?"* · *"I'm waiting on the plumber, don't let me forget"* |
 
-Reading your mail or calendar needs a connection in your AI app. Khudi does not log in to anything.
+Your AI app needs its own connection to your mail or calendar for this, because Khudi never logs in to anything.
 
 ## `writing`
 
@@ -58,7 +58,9 @@ Reading your mail or calendar needs a connection in your AI app. Khudi does not 
 | `write` | *"Ask Sam to move Thursday by an hour"* · *"This sounds cold, warm it up"* |
 | `outbox` | *"Is this safe to send?"* · *"Who hasn't replied?"* |
 
-Short, clear sentences, and real care for the person reading. Nothing goes out until you approve that exact text, and personal messages are always yours to send.
+The writing skill joins two traditions. One is Simplified Technical English (ASD-STE100), made so that nobody could misread an aircraft manual, and it keeps every page short and clear. The other comes from negotiation, with models such as DEAR and AAA, and it makes sure that your reader feels understood and that you still ask for what you need.
+
+It writes as you, or as your agent in practical matters if you prefer, and then it takes care to cost the other person as little time as possible. Nothing goes out until you approve that exact text, and personal messages are always yours to send.
 
 ## `research`
 
@@ -86,9 +88,9 @@ Short, clear sentences, and real care for the person reading. Nothing goes out u
 
 ## Make them yours
 
-Each skill is one text file. To change one, tell your AI what you want different. It saves your version in `brain/skills/<name>/`, and yours wins over ours from then on, in every app and through every update.
+Each skill is one text file. If you would like one to work differently, tell your AI, and it saves your version in `brain/skills/<name>/`. From then on yours is used in every app, and updates leave it alone.
 
-Not sure that your change is an improvement? Say *"Test my version against the original."* [Here is how that works](05-better-skills.md).
+If you are not sure that your change is an improvement, you can say *"Test my version against the original."* The next chapter explains [how that works](05-better-skills.md).
 
 To switch off a single skill, add it to `disabled_skills` under your profile in `khudi.toml` and run `khudi sync`.
 

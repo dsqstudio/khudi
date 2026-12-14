@@ -490,8 +490,8 @@ def collect_nudges(
 ) -> list[str]:
     """Collect notices for the AI. With sparing=True, as the hook uses it, each kind returns only after some days.
 
-    A reflection session must never take over a quick question. So at the "start" of a chat it is mentioned only if it
-    is a week late, and otherwise "later", once the chat has gone on for a while.
+    Neither a reflection session nor a reminder may take over a quick question. So at the "start" of a chat Dreaming is
+    mentioned only if it is a week late, and a backup not at all. Both come "later", once the chat has gone on for a while.
     """
     found: list[tuple[str, str]] = []
     upgraded = khudi_home() / "upgrade-note.txt"
@@ -522,9 +522,9 @@ def collect_nudges(
         if moment != "start" or dream["days_since"] >= 7:
             found.append(("dreaming", dream["message"]))
         backup = backup_status(brain_dir)
-        if not sparing or backup["real_entries"] >= 5:  # not on the first day, when there is little to lose
+        if not sparing or (backup["real_entries"] >= 5 and moment != "start"):  # not on the first day, and never on top of a quick answer
             found.append(("backup", backup["message"]))
     found.append(("update", cached_update_status(repo_root, allow_network=allow_network)["message"]))
     if moment == "later":
-        found = [x for x in found if x[0] == "dreaming"]
+        found = [x for x in found if x[0] in ("dreaming", "backup")]
     return [text for kind, text in found if text and (not sparing or _not_lately(kind, brain_dir))]

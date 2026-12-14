@@ -73,13 +73,13 @@ Add `--help` to any of them.
 
 `khudi mcp` serves the same things over the Model Context Protocol, for apps that cannot run commands. It offers 10 tools for memory and skills, one more with the `day` layer, and four with `people`. Nothing it does goes online.
 
-The `Dockerfile` in the repository exists so that the Glama directory can inspect this server. You do not need it.
+The `Dockerfile` in the repository exists so that the Glama directory can inspect this server, and you don't need it yourself.
 
 ## Privacy
 
-Everything stays in `~/.khudi/` (or wherever `KHUDI_HOME` points). `khudi ui` listens only on your own computer and turns away websites that try to reach it. The log refuses the keys, passwords, and card or account numbers it recognises. It cannot recognise all of them, so do not tell it secrets. Your contacts file is protected by your computer's own permissions, not encrypted, so encrypt the disk.
+Everything stays in `~/.khudi/` (or wherever `KHUDI_HOME` points). `khudi ui` listens only on your own computer and turns away websites that try to reach it. The log refuses the keys, passwords, and card or account numbers it recognises. It can't recognise all of them, so it is best not to tell it secrets. Your contacts file is protected by your computer's own permissions, not encrypted, so encrypt the disk.
 
-What your AI reads, its maker receives, just like anything else you type into that app. Khudi cannot change that. It keeps the original with you.
+What your AI reads, its maker receives, just like anything else you type into that app. Khudi can't change that. What it can do is make sure that the original stays with you.
 
 ## Taking part
 

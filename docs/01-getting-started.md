@@ -1,11 +1,11 @@
 # 1 · Start
 
-This takes about two minutes, and most of that is you talking.
+Setting up takes about two minutes, and most of that time is you talking.
 
 ## What you need
 
-- An AI app that can read files and run commands on your computer, such as Claude Code, Cursor, Codex, or Antigravity. Chat websites cannot do this.
-- Python 3.9 or newer. Macs and Linux computers usually have it. On Windows, use WSL.
+- An AI app that can read files and run commands on your computer, such as Claude Code, Cursor, Codex, or Antigravity. An ordinary chat website can't reach your files, so it won't work there.
+- Python 3.9 or newer, which most Macs and Linux computers already have. On Windows, you can use WSL.
 
 ## Install
 
@@ -20,7 +20,7 @@ uv tool install khudi    # or: pip install khudi
 khudi init
 ```
 
-`khudi init` creates your memory, finds your AI apps, and connects them. It asks whether you want any optional layers. Press Enter for memory only: you can add the rest any time.
+`khudi init` creates your memory, finds your AI apps, and connects them. It also asks whether you want any optional layers. You can press Enter to start with memory only, and add the rest whenever you feel like it.
 
 <details>
 <summary>Other ways to install</summary>
@@ -43,24 +43,26 @@ Open your AI app and say:
 
 > **Set up Khudi with me.**
 
-It asks three questions: how you like answers to sound, what AI tools keep getting wrong for you, and what they should never do without asking. Answer the way you would tell a friend. Your exact words are the point.
+It asks three questions: how you like answers to sound, what AI tools keep getting wrong for you, and what they should never do without asking. Answer the way you would tell a friend, because Khudi keeps your exact words and they are what it learns from.
 
-Then it offers a few things, and "no thanks" is fine each time:
+Then it offers a few more things, and "no thanks" is a perfectly good answer to each of them:
 
-- **Layers** that fit what you said. See [Batteries included](04-batteries.md).
-- **Starting principles.** Eight that other people have found useful, such as *answer first* and *verify before speaking*. Take any you agree with. A new brain starts empty on purpose: these are somebody else's until you say otherwise. `khudi starters` shows them.
+- **Layers** that fit what you told it. They are described in [Batteries included](04-batteries.md).
+- **Starting principles.** There are eight that other people have found useful, such as *answer first* and *verify before speaking*, and you can take any that you agree with. Your memory starts empty on purpose, since these belong to somebody else until you say otherwise. You can read them with `khudi starters`.
 - **Learning from past chats.** If you say yes, it looks through old conversations on this computer for things you have corrected before, and shows you what it found before it keeps anything.
 - **Moving in.** If you already have rules or skills in other apps, it can bring them together.
 
 ## Your first real correction
 
-Now work as usual. Sooner or later it will get something wrong. Say so, in your own way:
+Now carry on working as you normally would. Sooner or later your AI will get something wrong, and when it does, tell it so in your own way:
 
 > "this reads like a press release"
 
-Your AI fixes it and, without any fuss, remembers. Tomorrow, or in another app, or with another model, it starts from there.
+Your AI fixes it and quietly remembers what you said. Tomorrow, in another app, or with another model, it can start from there.
 
-Some things worth saying:
+When a correction is a sharp one, it also looks back over the whole task to work out where it went wrong, because the sentence you noticed is often only the place where the mistake surfaced.
+
+These are useful things to say along the way:
 
 | When | Say |
 | :--- | :--- |
@@ -77,6 +79,6 @@ khudi ui       # your memory, in your browser
 khudi doctor   # is everything connected?
 ```
 
-`khudi ui` shows your words on one side and the AI's reading on the other. If a reading is wrong, tell your AI. Being misread and then corrected is how it gets to know you.
+`khudi ui` shows your words on one side and the AI's reading on the other. If it has misread you, tell your AI. Being misread and then corrected is how it gets to know you.
 
 Next: [what happens to the things you say](02-how-it-remembers.md).

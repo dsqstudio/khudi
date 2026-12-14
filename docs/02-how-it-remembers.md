@@ -1,10 +1,10 @@
 # 2 · How it remembers
 
-It is Tuesday. Your AI drafts an email: three paragraphs, a table, and a cheerful sign-off. You write back: *"never write to people like that for me. short, plain, and warm."*
+Imagine that it is Tuesday, and your AI has drafted an email for you with three paragraphs, a table, and a cheerful sign-off. You write back: *"never write to people like that for me. short, plain, and warm."*
 
-An ordinary memory feature saves: *User prefers short emails.* Three weeks later your emails are short, and cold. It kept the instruction and lost the warmth, and the sentence that could have set it right is gone.
+An ordinary memory feature would save something like *User prefers short emails.* Three weeks later your emails are short, and they are also cold. It kept the instruction and lost the warmth, and the sentence that could have set it right has gone.
 
-Khudi keeps the sentence.
+Khudi avoids that by keeping the sentence itself.
 
 ## Two voices
 
@@ -17,9 +17,11 @@ by: agent · source: chat · supersedes: —
 **Read:** *Agent's read — interpretation, not the user's words.* Brevity is respect for the reader. Cold and short would miss the point as badly as long.
 ```
 
-The first voice is **yours**: your words, untouched, and what to do from now on. The second is **the AI's**, and it is labelled as a guess. A later model can read it, disagree with it, and go back to what you said.
+The first voice is **yours**. It holds your words exactly as you said them, and what should happen from now on. The second is **the AI's**, and it is always labelled as an interpretation. A later and cleverer model can read that guess, disagree with it, and go back to what you really said.
 
-You never have to write this. Your AI does it when you correct it. But it is only a text file, and you can.
+An entry can also say why you chose this, which options you turned down, and where it stops applying. Those **limits** matter, because a good preference without an edge slowly hardens into a rule that gets followed in the wrong places. "Keep it short" is a fine thing to want from an email and a poor thing to want from a condolence letter.
+
+You never have to write any of this yourself, since your AI does it when you correct it. It is only a text file, though, so you can open it and change how it is put.
 
 ## Three files
 
@@ -33,27 +35,31 @@ You never have to write this. Your AI does it when you correct it. But it is onl
 | **Topic Playbooks (L1)** | `playbooks.md` | What that adds up to, by topic | When you work on that topic |
 | **Core Principles (L0)** | `WISDOM.md` | What you stand for, 15 at most | All of it, every session |
 
-The L numbers say how *often* a file is read, not how important it is. Case Law is the most important of the three. Like a court's, it is where everything else comes from: every line in the other two names the entries behind it. Ask "why do you think that?" and there is always an answer, with a date.
+The L numbers say how *often* a file is read, not how important it is. Case Law is the most important of the three, and it works much like a court's. Everything else comes from it, and every line in the other two files names the entries behind it. You can always ask your AI "why do you think that?" and get an answer with a date on it.
+
+The small limits, 15 principles and 20 lines for each topic, are about attention. An AI that has to read everything at once reads nothing well. Nothing is lost when a line moves out of the short files, because the log underneath keeps it all.
 
 ## How the right thing comes back
 
 Suppose you once said "we don't eat meat in this house", and tonight you ask "what should I cook?". The two share no words, so a search would never connect them.
 
-So Khudi does not rely on search for what matters most. Every session opens with your principles, your standing rules and tastes, and the *names* of your topics. Your AI sees `home` in the list, understands that dinner belongs there, and opens it. Search covers the long tail: decisions from last spring that nobody would think to list.
+For that reason Khudi doesn't rely on search for the things that matter most. Every session opens with your principles, your standing rules and tastes, and the *names* of your topics. Your AI sees `home` in the list, understands that dinner belongs there, and opens it. Search covers the long tail: decisions from last spring that nobody would think to list.
 
-In Claude Code this is automatic. Other apps are told to look before they answer, and you can always say *"check Khudi first"*.
+In Claude Code all of this happens by itself. Other apps are told to look before they answer, and you can always remind them by saying *"check Khudi first"*.
 
 ## Only here, or everywhere
 
-Some rules belong to one project. Say "just for this project" and the entry carries its name. It is followed there, and elsewhere it is at most a hint, clearly marked as coming from another place.
+Some rules belong to one project only. If you say "just for this project", the entry carries that project's name. Your AI follows it there, and anywhere else it counts as no more than a hint, clearly marked as coming from another place.
 
 ## Changing your mind
 
-You are allowed to. Nothing in your log is ever rewritten. When you say something new, it replaces the old entry, and the old one stays, marked as replaced. Your AI follows the new one. You keep the story of how you got there, and that is sometimes worth more than the rule.
+People change, and a rule that was right in the autumn can feel too strict by spring. When you say something new, your AI follows the new entry, and the old one stays in the log, marked as replaced. Nothing is rewritten behind your back. You also get to keep the story of how you arrived where you are, and that is sometimes worth more than the rule.
+
+If there is something you would rather not have written down at all, ask your AI to erase it, and it will.
 
 ## What never goes in
 
-Khudi refuses the passwords, keys, and card or account numbers it recognises. It cannot recognise every secret, so do not tell it any. When you learn from past chats, emails and phone numbers are removed too. If someone asks not to be in your notes, `khudi people forget` (in the `people` layer) removes them and makes sure nobody adds them back by accident.
+Khudi refuses the passwords, keys, and card or account numbers it recognises. It can't recognise every secret, so it is best not to tell it any. When you learn from past chats, emails and phone numbers are removed too. If someone asks not to be in your notes, `khudi people forget` (in the `people` layer) removes them and makes sure nobody adds them back by accident.
 
 Next: [how single corrections become understanding](03-dreaming.md).
 
