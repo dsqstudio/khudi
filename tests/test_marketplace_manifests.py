@@ -19,6 +19,12 @@ from khudilib.mcp import PROMPTS, RESOURCES, TOOLS  # noqa: E402
 
 
 class TestMarketplaceAndFocus(unittest.TestCase):
+    def test_one_description_everywhere(self) -> None:
+        project = _parse_simple_toml((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["description"]
+        for name in (".claude-plugin/plugin.json", ".grok-plugin/plugin.json", ".cursor-plugin/plugin.json", "plugin/plugin.json"):
+            self.assertEqual(json.loads((REPO_ROOT / name).read_text(encoding="utf-8"))["description"], project, msg=name)
+        self.assertLessEqual(len(json.loads((REPO_ROOT / "server.json").read_text(encoding="utf-8"))["description"]), 100)  # the registry's limit
+
     def test_mcp_tool_annotations_present(self) -> None:
         expected = [
             "khudi_init",

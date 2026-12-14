@@ -11,7 +11,7 @@
     {
       "name": "khudi",
       "source": "./",
-      "description": "Make any AI yours, and take it with you: a memory that aligns to you, and Spacemacs-inspired layers for skills you can carry, test, and share.",
+      "description": "Make any AI yours, and take it with you. Khudi remembers how you like things done, in your own words, across Claude Code, Cursor, Codex and more, and gives you Spacemacs-inspired layers: skills you can carry, test, and share.",
       "version": "0.7.0",
       "category": "productivity",
       "homepage": "https://dsqstudio.github.io/khudi/",
