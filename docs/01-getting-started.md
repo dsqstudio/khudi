@@ -51,7 +51,7 @@ npx skills add dsqstudio/khudi
 ```
 
 Know the difference between install routes:
-* **Full CLI + hooks (`khudi init`):** installs the `khudi` CLI, always-on alignment rules, and Claude Code's `UserPromptSubmit` hook.
+* **Full CLI + hooks (`khudi init`):** installs the `khudi` CLI, always-on alignment rules, and Claude Code's `SessionStart` and `UserPromptSubmit` hooks.
 * **Plugin install (`/plugin install`):** surfaces first-time onboarding automatically on your first MCP `khudi_hydrate` call. Run `khudi init` later if you also want terminal hooks and always-on local rules.
 * **Agent Skills (`npx skills add`):** installs the 24 Markdown skill files only (no CLI or MCP server).
 

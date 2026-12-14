@@ -34,6 +34,7 @@ from .codex import (
     verify_proof,
 )
 from .config import FOCUS_DISABLED_SKILLS, data_root, resolve_paths, save_profile_config
+from .core import STARTER_PREFIX, build_core, core_digest, playbook_text
 from .doctor import run_doctor
 from .harnesses import sync_skills_to_harnesses
 from .importer import discover_local_histories, import_discovered_histories, import_history
@@ -352,6 +353,9 @@ def cmd_hydrate(args: argparse.Namespace) -> int:
     else:
         omitted = [x for x in (sess.get("recent_ids") or []) if x not in {h.obj.id for h in hits}]
         out = format_context(hits, query=raw_query, scope=scope, omitted_seen=omitted)
+        if not args.no_core:
+            core, _ = build_core(brain_dir, scope=scope)
+            out = "\n\n".join(x for x in (core, playbook_text(brain_dir, args.task), out) if x)
         if not args.no_nudges:
             nudges = collect_nudges(brain_dir, allow_network=not args.offline)
             if nudges:
@@ -360,83 +364,95 @@ def cmd_hydrate(args: argparse.Namespace) -> int:
     return 0
 
 
-def _read_hook_meta(cli_query: list[str]) -> tuple[str, str, str]:
+def _read_hook_meta(cli_query: list[str]) -> tuple[str, str, str, str]:
+    """Return (prompt, session id, cwd, hook event name) from CLI words, hook JSON, or raw stdin."""
     q = " ".join(cli_query).strip()
     if q:
-        return q, "", ""
+        return q, "", "", ""
     if sys.stdin.isatty():
-        return "", "", ""
+        return "", "", "", ""
     raw = sys.stdin.read().strip()
     if not raw:
-        return "", "", ""
+        return "", "", "", ""
     try:
         data = json.loads(raw)
-        if isinstance(data, dict):
-            prompt = ""
-            for key in ("prompt", "user_prompt", "message", "input", "query"):
-                val = data.get(key)
-                if isinstance(val, str) and val.strip():
-                    prompt = val.strip()
-                    break
-            sid = str(data.get("session_id") or "")
-            cwd = str(data.get("cwd") or "")
-            return prompt, sid, cwd
     except ValueError:
-        pass
-    return raw, "", ""
+        return raw, "", "", ""
+    if not isinstance(data, dict):
+        return raw, "", "", ""
+    prompt = ""
+    for key in ("prompt", "user_prompt", "message", "input", "query"):
+        val = data.get(key)
+        if isinstance(val, str) and val.strip():
+            prompt = val.strip()
+            break
+    return (
+        prompt,
+        str(data.get("session_id") or ""),
+        str(data.get("cwd") or ""),
+        str(data.get("hook_event_name") or ""),
+    )
+
+
+def _print_hook_context(parts: list[str], as_json: bool) -> None:
+    body = "\n\n".join(p.strip() for p in parts if p and p.strip())
+    if not body:
+        return
+    wrapped = f"<khudi-context>\n{body}\n</khudi-context>\n"
+    print(json.dumps({"additionalContext": wrapped}) if as_json else wrapped, end="\n" if as_json else "")
 
 
 def cmd_hook(args: argparse.Namespace) -> int:
+    """Send the core block once per session (again if it changes), then only search hits it does not cover."""
     _, brain_dir, db_path, prof_cfg = resolve_paths(args.profile, args.dir)
     if not brain_dir.is_dir():
-        nudges = collect_nudges(brain_dir, allow_network=False)
-        if not nudges:
-            return 0
-        wrapped = "<khudi-context>\n" + "\n".join(nudges) + "\n</khudi-context>\n"
-        if args.json:
-            print(json.dumps({"additionalContext": wrapped}))
-        else:
-            print(wrapped, end="")
+        _print_hook_context(["\n".join(collect_nudges(brain_dir, allow_network=False))], args.json)
         return 0
-    raw_prompt, stdin_sid, stdin_cwd = _read_hook_meta(args.query)
+    raw_prompt, stdin_sid, stdin_cwd, event = _read_hook_meta(args.query)
     scope = args.scope or detect_workspace_scope(stdin_cwd or None)
     session_key = args.session or stdin_sid or f"scope:{scope}"
     sess = load_session(session_key)
-    query = build_turn_query(raw_prompt, sess)
+    core, core_ids = build_core(brain_dir, scope=scope)
+    digest = core_digest(core)
+    starting = event == "SessionStart"  # also fires after compaction, when earlier context is gone
+    send_core = starting or sess.get("core") != digest
 
-    packs = prof_cfg.get("skill_packs", ["agent", "packs"])
-    disabled = {d.removeprefix("khudi-") for d in (prof_cfg.get("disabled_skills") or ())}
-    store = SQLiteFTSStore(db_path)
-    try:
-        sync_from_brain(
-            store,
-            brain_dir,
-            skill_dirs=layer_skill_dirs() + _skill_dirs(packs),
-            tool_dirs=layer_tool_dirs(),
-            disabled_skills=disabled,
-        )
-        hits = store.search(
-            query[:400],
-            limit=args.limit,
-            scope=scope,
-            seen_ids=set(sess.get("seen_ids") or []),
-            recent_ids=set(sess.get("recent_ids") or []),
-            disabled_skills=disabled,
-        )
-    finally:
-        store.close()
+    hits = []
+    if not starting:
+        packs = prof_cfg.get("skill_packs", ["agent", "packs"])
+        disabled = {d.removeprefix("khudi-") for d in (prof_cfg.get("disabled_skills") or ())}
+        store = SQLiteFTSStore(db_path)
+        try:
+            sync_from_brain(
+                store,
+                brain_dir,
+                skill_dirs=layer_skill_dirs() + _skill_dirs(packs),
+                tool_dirs=layer_tool_dirs(),
+                disabled_skills=disabled,
+            )
+            hits = store.search(
+                build_turn_query(raw_prompt, sess)[:400],
+                limit=args.limit,
+                scope=scope,
+                seen_ids=set(sess.get("seen_ids") or []),
+                recent_ids=set(sess.get("recent_ids") or []),
+                disabled_skills=disabled,
+                exclude_ids=core_ids,
+                exclude_kinds={"skill"},  # the AI app already lists installed skills itself
+            )
+            hits = [h for h in hits if not h.obj.id.startswith(STARTER_PREFIX)]
+        finally:
+            store.close()
 
-    record_turn(session_key, raw_prompt, [h.obj.id for h in hits])
-    omitted = [x for x in (sess.get("recent_ids") or []) if x not in {h.obj.id for h in hits}]
-    body = format_context(hits, query=(raw_prompt or query)[:120], scope=scope, omitted_seen=omitted).rstrip()
-    nudges = collect_nudges(brain_dir, allow_network=not args.offline)
-    if nudges:
-        body = body + "\n\n" + "\n".join(nudges)
-    wrapped = f"<khudi-context>\n{body}\n</khudi-context>\n"
-    if args.json:
-        print(json.dumps({"additionalContext": wrapped}))
-    else:
-        print(wrapped, end="")
+    record_turn(session_key, raw_prompt, [h.obj.id for h in hits], core=digest)
+    _print_hook_context(
+        [
+            core if send_core else "",
+            format_context(hits, query=raw_prompt[:120], scope=scope) if hits else "",
+            "\n".join(collect_nudges(brain_dir, allow_network=not args.offline)) if send_core else "",
+        ],
+        args.json,
+    )
     return 0
 
 
@@ -468,6 +484,8 @@ def cmd_import(args: argparse.Namespace) -> int:
             f"  conversations: {stats['conversations']} · markdown files: {stats['markdown_files']} "
             f"· candidate cues: {stats['candidate_cues']}"
         )
+        for label, n in stats["unreadable"].items():
+            print(f"  WARN {label}: {n} file(s) held no readable conversation", file=sys.stderr)
         print("Next: run an immediate Day-0 Seed Dreaming pass (`khudi-dreaming-autonomous`) over that file.")
         return 0
 
@@ -536,7 +554,7 @@ def cmd_layer(args: argparse.Namespace) -> int:
     subcmd = args.layer_cmd
     try:
         if subcmd == "add":
-            res = add_layer(args.spec, brain_dir if brain_dir.is_dir() else None)
+            res = add_layer(args.spec, brain_dir if brain_dir.is_dir() else None, allow_override=args.override)
             _sync_layers_and_store(brain_dir, db_path, packs, disabled)
             print(f"Layer '{res['slug']}' added ({res['kind']}: {res['path']})")
             print(f"  skills ({len(res['skills'])}): {', '.join(res['skills']) or 'none'}")
@@ -926,7 +944,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp_lint.add_argument("--by", help="Reviewer name for --accept-line")
     sp_lint.set_defaults(func=cmd_lint)
 
-    sp_hyd = sub.add_parser("hydrate", help="Retrieve compact (~1.5 KB) active context via SQLite FTS5")
+    sp_hyd = sub.add_parser("hydrate", help="Print Core Principles, standing rules, and matching memory for a topic")
     add_common(sp_hyd)
     sp_hyd.add_argument("query", nargs="+", help="Search query or question")
     sp_hyd.add_argument("--task", help="Task type boost (e.g. drafting-comms)")
@@ -935,11 +953,12 @@ def build_parser() -> argparse.ArgumentParser:
     sp_hyd.add_argument("--exclude-ids", help="Comma-separated hit IDs to damp as already seen")
     sp_hyd.add_argument("--limit", type=int, default=8, help="Max results (default: 8)")
     sp_hyd.add_argument("--json", action="store_true", help="Output structured JSON")
+    sp_hyd.add_argument("--no-core", action="store_true", help="Search hits only, without Core Principles and standing rules")
     sp_hyd.add_argument("--no-nudges", action="store_true", help="Suppress Dreaming and Update nudges")
     sp_hyd.add_argument("--offline", action="store_true", help="Do not fetch upstream updates on expired cache")
     sp_hyd.set_defaults(func=cmd_hydrate)
 
-    sp_hook = sub.add_parser("hook", help="UserPromptSubmit hook: inject compact hydrated context + Dreaming/Update nudges")
+    sp_hook = sub.add_parser("hook", help="SessionStart and UserPromptSubmit hook: core memory once per session, then matching memory per prompt")
     add_common(sp_hook)
     sp_hook.add_argument("query", nargs="*", help="Optional prompt text (otherwise read from stdin / JSON prompt)")
     sp_hook.add_argument("--scope", help="Workspace scope override")
@@ -1154,6 +1173,8 @@ def build_parser() -> argparse.ArgumentParser:
     l_add = lay_sub.add_parser("add", help="Install a layer (owner/repo, git URL, or local directory)")
     add_layer_common(l_add)
     l_add.add_argument("spec", help="Layer identifier: owner/repo, git URL, or local folder path")
+
+    l_add.add_argument("--override", action="store_true", help="Allow this layer to replace skills you already have")
 
     l_list = lay_sub.add_parser("list", help="List installed layers, skills, Hub UI cards, and missing binary hints")
     add_layer_common(l_list)

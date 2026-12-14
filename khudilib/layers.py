@@ -10,7 +10,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from .config import _parse_simple_toml, khudi_home
+from .config import _parse_simple_toml, data_root, khudi_home
 
 
 class LayerError(Exception):
@@ -220,9 +220,44 @@ def _expand_source(spec: str) -> tuple[str, str, str, str]:
     raise LayerError(f"unrecognised layer source '{spec}' (use owner/repo, git URL, or existing local directory)")
 
 
-def add_layer(spec: str, brain_dir: Path | None = None) -> dict:
+def _git_out(dest: Path, *args: str) -> str:
+    rc = subprocess.run(["git", "-C", str(dest), *args], capture_output=True, text=True)
+    return rc.stdout.strip() if rc.returncode == 0 else ""
+
+
+def _free_slug(slug: str, url: str) -> str:
+    """Keep two repositories that share a name apart: the second becomes `owner-name`."""
+    owner = re.split(r"[/:]", url.rstrip("/").removesuffix(".git"))[-2]
+    for cand in (slug, _clean_slug(f"{owner}-{slug}")):
+        dest = layers_root() / cand
+        taken = next((x for x in _load_manifest() if x.get("slug") == cand), None)
+        origin = _git_out(dest, "remote", "get-url", "origin") if (dest / ".git").exists() else ""
+        if (taken is None or taken.get("url") == url) and origin in ("", url):
+            return cand
+    raise LayerError(f"another layer already uses the name '{slug}': remove it first with `khudi layer remove {slug}`")
+
+
+def skill_clashes(layer_dir: Path, slug: str) -> dict[str, str]:
+    """Return {skill: current owner} for skills this layer would replace in the core or another layer."""
+    sroot = layer_skill_root(layer_dir)
+    mine = {p.parent.name for p in sroot.glob("*/SKILL.md")} if sroot.is_dir() else set()
+    out = {p.parent.name: "Khudi core" for pack in ("agent", "packs") for p in (data_root() / pack).glob("*/SKILL.md")}
+    for entry in _load_manifest():
+        if entry.get("slug") != slug:
+            other = layer_skill_root(Path(str(entry.get("path") or "")))
+            out.update({p.parent.name: f"layer '{entry.get('slug')}'" for p in other.glob("*/SKILL.md")})
+    return {name: out[name] for name in sorted(mine & set(out))}
+
+
+def _clash_text(clashes: dict[str, str]) -> str:
+    return ", ".join(f"{name} (from {owner})" for name, owner in clashes.items())
+
+
+def add_layer(spec: str, brain_dir: Path | None = None, *, allow_override: bool = False) -> dict:
     """Install a layer from owner/repo, git URL, or local directory and seed missing stubs."""
     kind, norm_spec, url, slug = _expand_source(spec)
+    if kind == "git":
+        slug = _free_slug(slug, url)
     if kind == "local":
         dest = Path(norm_spec)
     else:
@@ -245,6 +280,15 @@ def add_layer(spec: str, brain_dir: Path | None = None) -> dict:
             if rc.returncode != 0:
                 raise LayerError(f"git clone failed for {url}: {(rc.stderr or rc.stdout).strip()}")
 
+    clashes = skill_clashes(dest, slug)
+    if clashes and not allow_override:
+        if kind == "git" and not any(x.get("slug") == slug for x in _load_manifest()):
+            shutil.rmtree(dest)
+        raise LayerError(
+            f"layer '{slug}' would replace skills you already have: {_clash_text(clashes)}. "
+            "Read its version first, then add it with --override if you want the replacement"
+        )
+
     meta = parse_pack_toml(dest)
     stubs_created: list[str] = []
     if brain_dir is not None and (dest / "stubs").is_dir():
@@ -265,6 +309,7 @@ def add_layer(spec: str, brain_dir: Path | None = None) -> dict:
         "url": url,
         "path": str(dest.resolve()),
         "name": meta["name"],
+        "overrides": sorted(clashes),
     }
     updated = [x for x in manifest if x.get("slug") != slug]
     updated.append(entry)
@@ -295,8 +340,20 @@ def update_layers(identifier: str | None = None) -> list[dict]:
         if layer.get("kind") != "git" or not (lp / ".git").exists():
             results.append({"slug": layer["slug"], "status": "local (manage directory directly)"})
             continue
+        before = _git_out(lp, "rev-parse", "HEAD")
         rc = subprocess.run(["git", "-C", str(lp), "pull", "--ff-only"], capture_output=True, text=True)
-        if rc.returncode != 0:
+        approved = set(layer.get("overrides") or ())
+        new = {k: v for k, v in skill_clashes(lp, str(layer["slug"])).items() if k not in approved}
+        if rc.returncode == 0 and new and _git_out(lp, "rev-parse", "HEAD") != before:
+            _git_out(lp, "reset", "--keep", before)
+            results.append(
+                {
+                    "slug": layer["slug"],
+                    "status": f"update refused, kept your version: it would now replace {_clash_text(new)}. "
+                    f"To accept: khudi layer add {layer['spec']} --override",
+                }
+            )
+        elif rc.returncode != 0:
             results.append({"slug": layer["slug"], "status": f"error: {(rc.stderr or rc.stdout).strip()}"})
         else:
             msg = (rc.stdout or "").strip().splitlines()[-1] if rc.stdout.strip() else "up to date"

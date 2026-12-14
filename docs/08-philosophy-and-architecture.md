@@ -32,7 +32,7 @@ Khudi proves that serious personal alignment tooling needs zero runtime dependen
 ```mermaid
 flowchart TB
     Harnesses["Local AI Harnesses<br/>Claude Code · Cursor · Antigravity · Codex · Compatible Harnesses"]
-    HookMCP["Hook & Stdio MCP<br/>khudi hook (UserPromptSubmit) · khudi mcp (stdio JSON-RPC)"]
+    HookMCP["Hook & Stdio MCP<br/>khudi hook (SessionStart · UserPromptSubmit) · khudi mcp (stdio JSON-RPC)"]
     Brain["Private Brain (~/.khudi/profiles/&lt;name&gt;/brain/)<br/>WISDOM.md · playbooks.md · log.md · dreams.md · open-loops.md · skills/ · tools/"]
     DB["Local SQLite Engines<br/>khudi.sqlite (FTS5 recall) · codex.sqlite (graph + DNC + snapshots)"]
     Hub["Read-Only Web Hub (khudi ui · 127.0.0.1:8420)<br/>/ (Hub) · /wisdoms/ · /codex/ · /social/ · /layers/"]
@@ -66,8 +66,8 @@ flowchart TB
 | `khudi merge-inbox [--check]` | Safely folds per-device `inbox-<host>.md` append files into `log.md` under exclusive file locking (`--check` previews without writing). |
 | `khudi dream <--status \| --mark-done \| --handback reason>` | Inspects and records per-profile Dreaming state in `~/.khudi/profiles/<name>/dream-state.json` without advancing cutoffs on failure. |
 | `khudi lint [--leak-check] [--leaks-only] [--rebase]` | Validates Two-Voice syntax, unique IDs, citations, Core Principles (L0) / Topic Playbooks (L1) caps, immutable SHA-256 baseline, and privacy leaks. |
-| `khudi hydrate "<query>" [--task slug] [--scope s] [--session id]` | Queries FTS5 with workspace `scope:` handling, multi-turn rotation, and pull-based footer nudges. |
-| `khudi hook [--limit 6] [--offline]` | Claude Code `UserPromptSubmit` hook injecting `<khudi-context>`. |
+| `khudi hydrate "<query>" [--task slug] [--scope s] [--session id]` | Prints Core Principles and standing rules, the full playbook for `--task`, then FTS5 matches. `--no-core` prints matches only. |
+| `khudi hook [--limit 6] [--offline]` | Claude Code hook. `SessionStart` sends Core Principles, standing rules, and topic names; `UserPromptSubmit` adds only matching memory the session has not seen. |
 | `khudi codex <subcommand>` | Manages `codex.sqlite`: `init`, `person-add`, `org-add`, `room-add`, `edge-add`, `touch`, `proof-add`, `proof-verify`, `stage-set`, `stage-confirm`, `brief`, `intro`, `gaps`, `enrich`, `import`, `merge-queue`, `merge`, `dnc-add`, `dnc-check`, `forget`, `snapshot`. |
 | `khudi mcp` | Launches the **15-tool** stdio JSON-RPC 2.0 MCP server (plus MCP Resources and Prompts) covering Memory, Open Loops, Dreaming, Codex, Doctor, and Layers without bash. |
 | `khudi import [<path> \| --discover \| --auto]` | Discovers local AI transcripts or parses exports/Markdown into scrubbed `import-staging.md` for Day-0 Seed Dreaming. |

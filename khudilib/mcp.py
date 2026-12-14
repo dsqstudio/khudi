@@ -22,6 +22,7 @@ from .harnesses import collect_skill_folders, sync_skills_to_harnesses
 from .layers import layer_skill_dirs, layer_tool_dirs, list_installed_layers
 from .nudges import backup_status, collect_nudges, dreaming_status, onboarding_status
 from .session import build_turn_query, load_session, record_turn
+from .core import build_core, core_digest, playbook_text
 from .store import SQLiteFTSStore, detect_workspace_scope, format_context, sync_from_brain
 from .wisdoms import lint as run_lint
 
@@ -1323,9 +1324,16 @@ def handle_tool_call(
                 recent_ids=set(sess.get("recent_ids") or []),
                 disabled_skills=disabled,
             )
-            if sess_key:
-                record_turn(sess_key, query, [h.obj.id for h in hits])
+            core, _ = build_core(brain_dir, scope=scope)
+            digest = core_digest(core)
             out = format_context(hits, query=query, scope=scope)
+            if core and (not sess_key or sess.get("core") != digest):
+                out = f"{core}\n\n{out}"
+            playbook = playbook_text(brain_dir, task)
+            if playbook:
+                out = f"{playbook}\n\n{out}"
+            if sess_key:
+                record_turn(sess_key, query, [h.obj.id for h in hits], core=digest)
             nudges = collect_nudges(brain_dir, allow_network=False)
             if nudges:
                 out = out.rstrip() + "\n\n" + "\n".join(nudges) + "\n"

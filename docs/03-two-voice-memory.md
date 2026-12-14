@@ -68,7 +68,7 @@ flowchart LR
 | :--- | :--- | :--- | :--- | :--- |
 | `log.md` | **Case Law (L2)** | On demand (`khudi hydrate`) | Unbounded | Append-only bedrock: your verbatim quotes, context, corrections, and `Agent's read`. |
 | `playbooks.md` | **Topic Playbooks (L1)** | Loaded by topic | Up to 20 lines per topic | Your personal settled rulings for a topic (`drafting-comms`, `building-tools`, `money-purchases`). |
-| `WISDOM.md` | **Core Principles (L0)** | Always loaded | Up to 15 principles | Cross-cutting north star loaded on every prompt, with `From:`, `Limits:`, and `Counterexample:`. |
+| `WISDOM.md` | **Core Principles (L0)** | Always loaded | Up to 15 principles | Cross-cutting north star loaded whole at the start of every session, with `From:`, `Limits:`, and `Counterexample:`. |
 
 Every line in **Core Principles (`WISDOM.md`, L0)**, **Topic Playbooks (`playbooks.md`, L1)**, and `index.md` **must cite at least one Case-Law ID** from `log.md`, such as `(from: 2026-09-14-new-math-new-art)`. Nothing floats ungrounded, and `khudi lint` verifies those caps and citations automatically.
 

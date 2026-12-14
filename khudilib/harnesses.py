@@ -30,7 +30,7 @@ HARNESSES: tuple[HarnessSpec, ...] = (
         "~/.gemini/antigravity/skills",
         "~/.gemini/config/rules/khudi.md",
     ),
-    HarnessSpec("codex", "Codex", ("~/.codex", "~/.agents"), "~/.codex/skills", "~/.codex/rules/khudi.md"),
+    HarnessSpec("codex", "Codex", ("~/.codex", "~/.agents"), "~/.codex/skills", "~/.codex/AGENTS.md"),
     HarnessSpec("t3", "T3 Code", ("~/.t3", "~/.t3code", "~/.config/t3code"), "{root}/skills", "{root}/rules/khudi.md"),
     HarnessSpec("hermes", "Hermes", ("~/.hermes", "~/.config/hermes"), "{root}/skills", "{root}/rules/khudi.md"),
     HarnessSpec("openclaw", "OpenClaw", ("~/.openclaw", "~/.config/openclaw"), "{root}/skills", "{root}/rules/khudi.md"),
@@ -120,49 +120,77 @@ def render_always_on_rule(khudi_bin: Path | str, *, cursor_frontmatter: bool = F
     return (
         header
         + "# Khudi Alignment Rule\n\n"
-        + f"1. **Hydrate & First-Run Onboarding:** before planning, drafting, or recommending, run `{khudi_bin} hydrate \"<topic>\" --limit 8` (or call MCP `khudi_hydrate`) if a hook has not already injected `<khudi-context>`. If `[khudi] First-time setup` or `[khudi] Day-0 onboarding ready` appears (or no local `~/.khudi/` brain exists yet), guide the user through the 60-second onboarding (`khudi-onboarding`) straight away.\n"
+        + f"1. **Start with the user's memory:** if no hook has given you a `<khudi-context>` block this session, run `{khudi_bin} hydrate \"<topic>\"` (or MCP `khudi_hydrate`) before planning, drafting, or recommending. It prints Core Principles, standing rules, and matching memory. Run it again when the topic changes. If `[khudi] First-time setup` or `[khudi] Day-0 onboarding ready` appears, offer the short setup chat (`khudi-onboarding`) once the user's current request is done.\n"
+        + f"   **Log corrections as they happen:** when the user corrects you or states a lasting preference, record it with `{khudi_bin} append`, quoting their exact words and labelling your own reading.\n"
         + "2. **Respect active rules:** never break an active `meta: rule` entry without explicit user instruction in the current turn, and cite `YYYY-MM-DD-slug` IDs you lean on.\n"
         + "3. **Dreaming is autonomous and separate:** if `[khudi] Dreaming due` appears, never run Dreaming inline during live work; run a separate self-reflective Dreaming pass (`khudi-dreaming-autonomous` — nightly ~18:10 local, Sunday full pass, and same-day correction pass) tracking per-profile state via `khudi dream --status | --mark-done | --handback <reason>` (never advance cutoffs on failed runs).\n"
         + f"4. **Update & Backup hints:** if `[khudi] Update available` appears, tell the user what changed and ask before updating; if `[khudi] Backup reminder` appears, gently remind them every 7 days that sync is not backup and verify an encrypted `rclone` or `tar` snapshot + tested restore of `~/.khudi/` (plus `khudi codex snapshot`).\n"
         + "5. **Sovereign ownership:** Khudi belongs to the user, not the reverse. Shared starter wisdoms and built-in skills are a launchpad — gladly celebrate and help whenever the user bends defaults, puts Private custom skills or overrides in `~/.khudi/profiles/<name>/brain/skills/<name>/SKILL.md` (which survive `khudi update`), or supersedes starter rules.\n"
-        + "6. **Use the core capabilities proactively:** reach for **Social Codex** (`khudi codex person-add|room-add|touch|proof-add|intro|brief|gaps|snapshot` with mandatory `--source`, candidate-vs-confirmed stages, and fail-closed salted DNC) whenever real relationships, organisations, events, or warm intros come up; use **Layer & Tool Generation** (`khudi-layer-authoring` / `khudi-make-the-tool`) when a task repeats; use **Consensus Research** (`khudi-consensus-research`) on empirical or scientific claims; and log corrections/decisions in Two-Voice format.\n"
+        + "6. **Use the core capabilities proactively:** reach for **Social Codex** (`khudi codex person-add|room-add|touch|proof-add|intro|brief|gaps|snapshot` with mandatory `--source`, candidate-vs-confirmed stages, and fail-closed salted DNC) whenever real relationships, organisations, events, or warm intros come up; use **Layer & Tool Generation** (`khudi-layer-authoring` / `khudi-make-the-tool`) when a task repeats; use **Consensus Research** (`khudi-consensus-research`) on empirical or scientific claims.\n"
     )
 
 
+HOOK_EVENTS = ("SessionStart", "UserPromptSubmit")
+
+
+def _has_khudi_hook(entries: list) -> bool:
+    for entry in entries:
+        if isinstance(entry, dict):
+            for cmd in [entry, *(entry.get("hooks") if isinstance(entry.get("hooks"), list) else [])]:
+                if isinstance(cmd, dict) and "khudi hook" in str(cmd.get("command", "")):
+                    return True
+    return False
+
+
 def install_claude_hook(settings_path: Path, khudi_bin: Path | str) -> bool:
-    """Idempotently wire UserPromptSubmit -> `<khudi> hook` in Claude Code settings.json."""
+    """Idempotently wire SessionStart and UserPromptSubmit -> `<khudi> hook` in Claude Code settings.json."""
     data: dict = {}
     if settings_path.exists():
         try:
-            loaded = json.loads(settings_path.read_text(encoding="utf-8"))
+            data = json.loads(settings_path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return False
-        if not isinstance(loaded, dict):
+        if not isinstance(data, dict):
             return False
-        data = loaded
 
     hooks = data.setdefault("hooks", {})
     if not isinstance(hooks, dict):
         return False
-    ups = hooks.setdefault("UserPromptSubmit", [])
-    if not isinstance(ups, list):
+    changed = False
+    for event in HOOK_EVENTS:
+        entries = hooks.setdefault(event, [])
+        if not isinstance(entries, list):
+            return False
+        if not _has_khudi_hook(entries):
+            entries.append({"matcher": "", "hooks": [{"type": "command", "command": f"{khudi_bin} hook"}]})
+            changed = True
+    if changed:
+        settings_path.parent.mkdir(parents=True, exist_ok=True)
+        settings_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    return True
+
+
+_BLOCK_START = "<!-- khudi:start (managed by `khudi sync`; edit outside this block) -->"
+_BLOCK_END = "<!-- khudi:end -->"
+
+
+def write_rule(rule_file: Path, text: str) -> bool:
+    """Write Khudi's rule. A shared AGENTS.md only has Khudi's own marked block replaced."""
+    if rule_file.name != "AGENTS.md":
+        rule_file.parent.mkdir(parents=True, exist_ok=True)
+        rule_file.write_text(text, encoding="utf-8")
+        return True
+    if rule_file.is_symlink():  # managed elsewhere (Nix, dotfiles): leave it to its owner
         return False
-
-    cmd_str = f"{khudi_bin} hook"
-    for entry in ups:
-        if not isinstance(entry, dict):
-            continue
-        if "khudi hook" in str(entry.get("command", "")):
-            return True
-        nested = entry.get("hooks")
-        if isinstance(nested, list):
-            for sub in nested:
-                if isinstance(sub, dict) and "khudi hook" in str(sub.get("command", "")):
-                    return True
-
-    ups.append({"matcher": "", "hooks": [{"type": "command", "command": cmd_str}]})
-    settings_path.parent.mkdir(parents=True, exist_ok=True)
-    settings_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    old = rule_file.read_text(encoding="utf-8") if rule_file.is_file() else ""
+    block = f"{_BLOCK_START}\n{text.strip()}\n{_BLOCK_END}"
+    if _BLOCK_START in old and _BLOCK_END in old:
+        head, rest = old.split(_BLOCK_START, 1)
+        new = head + block + rest.split(_BLOCK_END, 1)[1]
+    else:
+        new = f"{old.rstrip()}\n\n{block}\n" if old.strip() else f"{block}\n"
+    rule_file.parent.mkdir(parents=True, exist_ok=True)
+    rule_file.write_text(new, encoding="utf-8")
     return True
 
 
@@ -244,12 +272,11 @@ def sync_skills_to_harnesses(
         rule_written = False
         hook_ok = False
         if install_hooks:
-            rule_file.parent.mkdir(parents=True, exist_ok=True)
-            rule_file.write_text(
-                render_always_on_rule(khudi_bin, cursor_frontmatter=spec.cursor_frontmatter),
-                encoding="utf-8",
+            rule_written = write_rule(
+                rule_file, render_always_on_rule(khudi_bin, cursor_frontmatter=spec.cursor_frontmatter)
             )
-            rule_written = True
+            if spec.id == "codex":  # earlier versions wrote a file Codex never reads
+                (_resolve_root(spec) / "rules" / "khudi.md").unlink(missing_ok=True)
             if spec.id == "claude":
                 hook_ok = install_claude_hook(_resolve_root(spec) / "settings.json", khudi_bin)
 

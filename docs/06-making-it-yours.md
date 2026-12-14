@@ -57,7 +57,9 @@ khudi layer update dsqstudio/khudi-layer-example
 khudi layer remove dsqstudio/khudi-layer-example
 ```
 
-If a layer ships an optional `ui/index.html` alongside `[ui]` metadata in `pack.toml`, `khudi ui` automatically mounts it as a live card on `/` and serves its read-only page at `/layers/<slug>/`.
+A layer never replaces a skill you already have without asking. If names clash, `khudi layer add` stops and lists them; read the new version, then repeat with `--override` if you want it. An update that would start replacing one is refused, and your version stays.
+
+If a layer ships an optional `ui/index.html` alongside `[ui]` metadata in `pack.toml`, `khudi ui` automatically mounts it as a live card on `/` and serves its page at `/layers/<slug>/`. Layer pages run in a sandbox: they can load their own files but cannot read your brain or contacts.
 
 ## Optional Nix & CLI Binary Dependencies (`[requires]` in `pack.toml`)
 

@@ -197,15 +197,28 @@ class KhudiUIHandler(BaseHTTPRequestHandler):
     def log_message(self, format: str, *args) -> None:  # noqa: A002
         return  # quiet by default
 
-    def _send_bytes(self, body: bytes, content_type: str, status: int = HTTPStatus.OK) -> None:
+    def _send_bytes(self, body: bytes, content_type: str, status: int = HTTPStatus.OK, extra: dict | None = None) -> None:
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-cache")
+        for key, val in (extra or {}).items():
+            self.send_header(key, val)
         self.end_headers()
         self.wfile.write(body)
 
+    def _host_allowed(self) -> bool:
+        """On a loopback bind, accept only loopback names so a website cannot reach the Hub by DNS rebinding."""
+        loopback = ("127.0.0.1", "localhost", "::1")
+        if self.server.server_address[0] not in loopback:
+            return True
+        host = (self.headers.get("Host") or "").strip().lower()
+        return host.rsplit(":", 1)[0].strip("[]") in loopback or host in loopback
+
     def do_GET(self) -> None:  # noqa: N802
+        if not self._host_allowed():
+            self._send_bytes(b"Forbidden host\n", "text/plain; charset=utf-8", HTTPStatus.FORBIDDEN)
+            return
         path = unquote(self.path.split("?", 1)[0])
 
         if path in ("/", "/index.html"):
@@ -288,7 +301,12 @@ class KhudiUIHandler(BaseHTTPRequestHandler):
             ctype, _ = mimetypes.guess_type(str(candidate))
             if ctype and ctype.startswith("text/"):
                 ctype += "; charset=utf-8"
-            self._send_bytes(candidate.read_bytes(), ctype or "application/octet-stream")
+            # The sandbox gives layer pages their own origin: they load their own files but cannot read brain data.
+            self._send_bytes(
+                candidate.read_bytes(),
+                ctype or "application/octet-stream",
+                extra={"Content-Security-Policy": "sandbox allow-scripts allow-popups", "Access-Control-Allow-Origin": "*"},
+            )
             return
 
         # Confine static asset reads strictly to UI_ROOT

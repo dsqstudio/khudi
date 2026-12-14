@@ -223,8 +223,8 @@ class SQLiteFTSStore(BrainStore):
 
     @staticmethod
     def _fts_expr(tokens: list[str]) -> str:
-        # Prefix match on content tokens joined by OR gives high recall while BM25 ranks multi-term matches highest.
-        return " OR ".join(f'"{t}"*' for t in tokens[:12])
+        # Porter stemming already joins word forms; prefix matching only adds noise ("marks" -> "Markdown").
+        return " OR ".join(f'"{t}"' for t in tokens[:12])
 
     @staticmethod
     def _recency_boost(date_str: str, today: datetime.date) -> float:
@@ -316,6 +316,8 @@ class SQLiteFTSStore(BrainStore):
         seen_ids: set[str] | None = None,
         recent_ids: set[str] | None = None,
         disabled_skills: set[str] | list[str] | tuple[str, ...] | None = None,
+        exclude_ids: set[str] | None = None,
+        exclude_kinds: set[str] | None = None,
     ) -> list[SearchHit]:
         disabled_norm = {str(d).removeprefix("khudi-").strip() for d in (disabled_skills or ()) if str(d).strip()}
         tokens = self._tokenize(query)
@@ -351,7 +353,7 @@ class SQLiteFTSStore(BrainStore):
                     seen_cand.add(obj.id)
 
         # Pure fallback if query had no tokens or FTS returned nothing
-        if not candidates:
+        if not candidates and exclude_kinds is None:
             rows = self.conn.execute(
                 "SELECT * FROM objects WHERE status != 'superseded' ORDER BY kind = 'wisdom' DESC, date DESC LIMIT ?",
                 (max(limit, 8),),
@@ -361,6 +363,8 @@ class SQLiteFTSStore(BrainStore):
         hits: list[SearchHit] = []
         for obj, bm in candidates:
             if obj.status == "superseded":
+                continue
+            if obj.id in (exclude_ids or ()) or obj.kind in (exclude_kinds or ()):
                 continue
             if disabled_norm and obj.kind == "skill":
                 skill_slug = ""

@@ -4,6 +4,10 @@ All notable releases of Khudi (`dsq.studio`) are documented here so `khudi updat
 
 ## v0.6.1
 
+* **Your rules now reach the AI every session:** Core Principles, standing rules and tastes, and topic names are sent whole at session start and again after compaction, instead of only when a prompt shared a keyword with them. `khudi hydrate --task <topic>` prints that topic's full playbook. Run `khudi sync` once to add the new Claude Code `SessionStart` hook.
+* **Codex reads Khudi now:** the rule lives in a marked block inside `~/.codex/AGENTS.md`; your own text there is left alone.
+* **Import reads real Antigravity chats** and skips machine-written turns in Claude Code logs. Sources that yield nothing are reported.
+* **Safer layers and Hub:** a layer cannot replace an existing skill without `--override`, same-named layers from two owners stay apart, layer pages are sandboxed, and the Hub rejects foreign host names.
 * **24 Single-Job Skills (`12 agent/` + `12 packs/`):** split multi-duty guides into crisp, zero-context single-job skills: added `outbox-and-gates`, `dreaming-autonomous`, `wisdom-distillation`, `cli-and-tool-testing`, and `negative-space-and-retro` under `agent/`, and `social-capital-loop`, `inbox-triage`, `morning-brief`, `calendar-and-loops`, `migrate-my-skills`, `layer-authoring`, and `weekly-maintenance` under `packs/` (replacing `agent/dreaming`, `packs/calm-attention`, and `packs/pack-authoring`).
 * **Clear Layering & Privacy Tiers:** separated the overloaded term "Layer" cleanly. **Shared / Private / Live tasks** now name the three privacy and storage tiers, while a **Layer** strictly means a compartmentalised package folder or repo (`skills/` + optional `tools/`, `stubs/`, `ui/`, `pack.toml`). Kept `Dockerfile` strictly for Glama MCP directory grading and removed container hosting framing so Khudi stays clearly local-first.
 * **15-Tool MCP Server + Resources & Prompts (`khudi mcp`):** expanded the stdio MCP server from 6 to **15 tools** (plus MCP Resources and Prompts) so shell-less MCP clients can read and write Memory, Open Loops, Dreaming state, Codex, Doctor, and Layers without needing bash.

@@ -172,7 +172,8 @@ def run_doctor(profile: str | None = None, dir_override: str | None = None) -> t
             for m in missing_bins:
                 lines.append(f"[WARN] Layer '{layer['slug']}' missing bin '{m['bin']}' (install: {m['hint']})")
         else:
-            lines.append(f"[ok] Layer '{layer['slug']}': {len(layer['skills'])} skill(s) ({layer.get('kind', 'git')})")
+            over = f", replaces {', '.join(layer['overrides'])}" if layer.get("overrides") else ""
+            lines.append(f"[ok] Layer '{layer['slug']}': {len(layer['skills'])} skill(s) ({layer.get('kind', 'git')}{over})")
     if not brain_dir.is_dir():
         failed = True
 

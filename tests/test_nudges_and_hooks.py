@@ -108,6 +108,10 @@ class TestNudgesAndHooks(unittest.TestCase):
                 (home / ".claude").mkdir(parents=True)
                 (home / ".claude/settings.json").write_text(json.dumps({"model": "sonnet"}), encoding="utf-8")
 
+                (home / ".codex/rules").mkdir(parents=True)
+                (home / ".codex/AGENTS.md").write_text("My own Codex notes.\n", encoding="utf-8")
+                (home / ".codex/rules/khudi.md").write_text("old", encoding="utf-8")
+
                 rep1 = sync_skills_to_harnesses(["agent", "packs"], force_all=True, install_hooks=True)
                 self.assertEqual(set(rep1.keys()), {h.id for h in HARNESSES})
                 self.assertTrue((home / ".claude/skills/khudi-consensus-research/SKILL.md").is_file())
@@ -122,7 +126,11 @@ class TestNudgesAndHooks(unittest.TestCase):
                 self.assertTrue((home / ".cursor/rules/khudi.mdc").is_file())
                 self.assertIn("alwaysApply: true", (home / ".cursor/rules/khudi.mdc").read_text(encoding="utf-8"))
                 self.assertTrue((home / ".gemini/config/rules/khudi.md").is_file())
-                self.assertTrue((home / ".codex/rules/khudi.md").is_file())
+                # Codex reads AGENTS.md, so Khudi keeps its own marked block there and leaves the rest alone
+                codex_rule = (home / ".codex/AGENTS.md").read_text(encoding="utf-8")
+                self.assertTrue(codex_rule.startswith("My own Codex notes."))
+                self.assertIn("# Khudi Alignment Rule", codex_rule)
+                self.assertFalse((home / ".codex/rules/khudi.md").exists())
                 self.assertTrue((home / ".t3/rules/khudi.md").is_file())
                 self.assertTrue((home / ".hermes/rules/khudi.md").is_file())
                 self.assertTrue((home / ".openclaw/rules/khudi.md").is_file())
@@ -137,6 +145,8 @@ class TestNudgesAndHooks(unittest.TestCase):
                 sync_skills_to_harnesses(["agent", "packs"], force_all=True, install_hooks=True)
                 settings2 = json.loads((home / ".claude/settings.json").read_text(encoding="utf-8"))
                 self.assertEqual(len(settings2["hooks"]["UserPromptSubmit"]), 1)
+                self.assertEqual(len(settings2["hooks"]["SessionStart"]), 1)
+                self.assertEqual((home / ".codex/AGENTS.md").read_text(encoding="utf-8").count("khudi:start"), 1)
             finally:
                 if old_home is not None:
                     os.environ["HOME"] = old_home

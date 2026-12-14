@@ -28,7 +28,7 @@ def _substantive_tokens(text: str) -> list[str]:
 def load_session(session_key: str, *, ttl_seconds: int = DEFAULT_TTL_SECONDS, now: float | None = None) -> dict:
     """Load rolling session state, returning fresh empty structure if missing or expired."""
     cur_now = time.time() if now is None else now
-    empty = {"recent_queries": [], "turns": [], "recent_ids": [], "seen_ids": [], "updated_at": cur_now}
+    empty = {"recent_queries": [], "turns": [], "recent_ids": [], "seen_ids": [], "core": "", "updated_at": cur_now}
     if not session_key:
         return empty
     p = _session_path(session_key)
@@ -45,6 +45,7 @@ def load_session(session_key: str, *, ttl_seconds: int = DEFAULT_TTL_SECONDS, no
             "turns": turns,
             "recent_ids": recent_ids,
             "seen_ids": [str(x) for x in (data.get("seen_ids") or [])][-120:],
+            "core": str(data.get("core") or ""),
             "updated_at": float(data.get("updated_at", cur_now)),
         }
     except (OSError, ValueError, TypeError):
@@ -74,6 +75,7 @@ def record_turn(
     *,
     ttl_seconds: int = DEFAULT_TTL_SECONDS,
     now: float | None = None,
+    core: str | None = None,
 ) -> None:
     """Persist rolling queries and shown IDs cleanly on host-local disk."""
     if not session_key:
@@ -96,6 +98,7 @@ def record_turn(
         "turns": turns,
         "recent_ids": list(dict.fromkeys(x for t in turns for x in t)),
         "seen_ids": seen,
+        "core": state["core"] if core is None else core,
         "updated_at": cur_now,
     }
     sdir = _sessions_dir()

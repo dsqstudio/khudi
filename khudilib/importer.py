@@ -21,6 +21,10 @@ HARNESS_TRANSCRIPT_SPECS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
 )
 
 
+MAX_CUES = 24  # per conversation, newest kept
+MAX_TURNS = 40
+
+
 def _scrub(text: str) -> str:
     """Strip accidental secrets, emails, phone numbers, or PAN-like digit strings during import."""
     t = SECRET_RE.sub("[REDACTED-SECRET]", text)
@@ -125,6 +129,26 @@ def _parse_claude_conv(conv: dict) -> dict | None:
     return {"title": title, "date": date, "source": "Claude", "turns": turns}
 
 
+_INJECTED = re.compile(r"<(system-reminder|ADDITIONAL_METADATA|USER_SETTINGS_CHANGE)>.*?</\1>", re.S)
+_NOT_HUMAN = ("<task-notification", "<bash-", "<local-command", "<command-", "<system", "[Image:", "[Request interrupted", "Caveat:")
+_ANTIGRAVITY_ROLES = {"user_input": "user", "planner_response": "assistant"}
+
+
+def _human_text(text: str) -> str:
+    """Drop app-injected blocks and machine notices, keeping only what the person typed."""
+    clean = _INJECTED.sub("", text)
+    req = re.search(r"<USER_REQUEST>(.*?)</USER_REQUEST>", clean, re.S)
+    clean = (req.group(1) if req else clean).strip()
+    return "" if clean.startswith(_NOT_HUMAN) else clean
+
+
+def _is_machine_turn(obj: dict) -> bool:
+    """Claude Code marks relays, subagent turns, and compaction summaries on the record itself."""
+    origin = obj.get("origin")
+    kind = origin.get("kind") if isinstance(origin, dict) else None
+    return bool(obj.get("isMeta") or obj.get("isSidechain") or obj.get("isCompactSummary") or kind not in (None, "human"))
+
+
 def _parse_jsonl_transcript(path: Path, source_label: str) -> dict | None:
     """Extract human/assistant turns from Antigravity, Claude Code, Codex, or Cursor JSONL logs."""
     turns: list[tuple[str, str]] = []
@@ -137,7 +161,7 @@ def _parse_jsonl_transcript(path: Path, source_label: str) -> dict | None:
             obj = json.loads(line)
         except ValueError:
             continue
-        if not isinstance(obj, dict):
+        if not isinstance(obj, dict) or _is_machine_turn(obj):
             continue
         ts = obj.get("timestamp") or obj.get("created_at") or obj.get("ts")
         if not first_date and ts:
@@ -159,6 +183,9 @@ def _parse_jsonl_transcript(path: Path, source_label: str) -> dict | None:
                 or rec.get("user_prompt")
                 or ""
             )
+        raw_role = _ANTIGRAVITY_ROLES.get(raw_role, raw_role)
+        if raw_role in ("user", "human"):
+            text = _human_text(text)
         if not text:
             continue
         if raw_role in ("user", "human"):
@@ -224,7 +251,7 @@ def _extract_decision_cues(turns: list[tuple[str, str]]) -> list[str]:
             s = line.strip()
             if 12 <= len(s) <= 280 and cue_rx.search(s):
                 cues.append(s)
-    return list(dict.fromkeys(cues))[:8]
+    return list(dict.fromkeys(cues))[-MAX_CUES:]
 
 
 def _render_staging_markdown(
@@ -253,8 +280,9 @@ def _render_staging_markdown(
             for c in cues:
                 lines.append(f'> "{c}" — User')
         lines.append("")
-        lines.append("**Transcript slice:**")
-        for role, text in rec["turns"][:12]:
+        skipped = max(0, len(rec["turns"]) - MAX_TURNS)
+        lines.append(f"**Latest turns{f' ({skipped} earlier turns not shown)' if skipped else ''}:**")
+        for role, text in rec["turns"][-MAX_TURNS:]:
             snippet = " ".join(text.split())
             if len(snippet) > 360:
                 snippet = snippet[:357] + "..."
@@ -367,6 +395,7 @@ def import_discovered_histories(
     records: list[dict] = []
     md_notes: list[tuple[str, str]] = []
     used_sources: list[str] = []
+    unreadable: dict[str, int] = {}
 
     for entry in discovered:
         if wanted is not None and entry["source"] not in wanted:
@@ -374,10 +403,13 @@ def import_discovered_histories(
         used_sources.append(entry["source"])
         for fstr in entry["files"][:max_files_per_source]:
             p = Path(fstr)
+            before = len(records) + len(md_notes)
             try:
                 _ingest_single_file(p, entry["label"], records, md_notes, p.name)
             except (OSError, ValueError):
-                continue
+                pass
+            if len(records) + len(md_notes) == before:
+                unreadable[entry["label"]] = unreadable.get(entry["label"], 0) + 1
 
     desc = ", ".join(used_sources) if used_sources else "local harness discovery (none found)"
     body, cue_count = _render_staging_markdown(records, md_notes, f"local harnesses ({desc})")
@@ -388,4 +420,5 @@ def import_discovered_histories(
         "conversations": len(records),
         "markdown_files": len(md_notes),
         "candidate_cues": cue_count,
+        "unreadable": unreadable,
     }
