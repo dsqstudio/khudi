@@ -106,9 +106,9 @@
   <nav id="people-nav" aria-label="People sections">
     <p class="rail-kicker" style="display:none">Index</p>
     <a href="#/people" data-tab="people"><span>People</span><span class="cnt" data-cnt="people"></span></a>
-    <a href="#/intro" data-tab="intro"><span>Intro Routes</span><span class="cnt" data-cnt="intros"></span></a>
+    <a href="#/intro" data-tab="intro"><span>Introductions</span><span class="cnt" data-cnt="intros"></span></a>
     <a href="#/warmth" data-tab="warmth"><span>Warmth</span><span class="cnt" data-cnt="touches"></span></a>
-    <a href="#/pipeline" data-tab="pipeline"><span>Pipeline</span><span class="cnt" data-cnt="pending_stages"></span></a>
+    <a href="#/pipeline" data-tab="pipeline"><span>Follow-ups</span><span class="cnt" data-cnt="pending_stages"></span></a>
     <a href="#/rooms" data-tab="rooms"><span>Rooms</span><span class="cnt" data-cnt="rooms"></span></a>
     <a href="#/orgs" data-tab="orgs"><span>Organisations</span><span class="cnt" data-cnt="orgs"></span></a>
     <a href="#/checks" data-tab="checks"><span>Checks</span><span class="cnt" data-cnt="gaps"></span></a>
@@ -171,7 +171,7 @@ function renderPathHtml(p, idx) {
 
 function renderPersonDossier(personId) {
   const p = (SNAP.people || []).find(x => x.id === personId);
-  if (!p) return `<div class="cx-sec"><p class="px-mute">Select a contact from the left index to inspect their full dossier, intro paths, edges, and touches.</p></div>`;
+  if (!p) return `<div class="cx-sec"><p class="px-mute">Select a contact from the left index to see how you know them.</p></div>`;
 
   const introRec = (SNAP.intros || []).find(x => x.id === p.id);
   const paths = introRec ? introRec.paths : (p.best_path ? [p.best_path] : []);
@@ -190,9 +190,9 @@ function renderPersonDossier(personId) {
   return `
     <a class="cx-back" href="#/people">← All People</a>
     <header class="cx-hero">
-      <p class="cx-kicker">Person Dossier · ${esc(p.id)}</p>
+      <p class="cx-kicker">Person</p>
       <h1>${esc(p.name)}</h1>
-      <p class="cx-hero-sub">${fmt(p.headline)}${p.location ? ` · ${esc(p.location)}` : ""}</p>
+      ${p.headline || p.location ? `<p class="cx-hero-sub">${[p.headline, p.location].filter(Boolean).map(esc).join(" · ")}</p>` : ""}
       ${orgLinks ? `<p style="margin:0 0 10px;font-size:.94rem">${orgLinks}</p>` : ""}
       <div class="cx-hero-links">
         ${p.profile_url ? `<span>Profile: ${linkOut(p.profile_url, p.profile_url)}</span>` : ""}
@@ -224,14 +224,14 @@ function renderPersonDossier(personId) {
     </section>
 
     <section class="cx-sec">
-      <h2>Warm Intro Paths (Dijkstra from Self)</h2>
+      <h2>Who can introduce you</h2>
       ${paths.length
         ? `<p class="hl-note">${introRec && introRec.has_warm_bridge ? "Verified interpersonal route recorded." : "Exposure or org route only — verify two-way warmth before requesting an intro."}</p>${paths.map(renderPathHtml).join("")}`
-        : `<p class="px-mute">No graph route within 4 hops yet. Add edges via <code>khudi people edge-add</code>.</p>`}
+        : `<p class="px-mute">No way in yet. Tell your AI who knows whom.</p>`}
     </section>
 
     <section class="cx-sec">
-      <h2>Direct Graph Edges (${edges.length})</h2>
+      <h2>Connections (${edges.length})</h2>
       ${edges.length ? `<table><thead><tr><th>Direction</th><th>Relationship</th><th>Confidence</th><th>Source</th></tr></thead><tbody>
         ${edges.map(e => {
           const out = e.src_id === p.id;
@@ -339,14 +339,14 @@ function renderSplitPeople(selectedId) {
               <span class="cx-row-name">${esc(p.name)}</span>
               <span class="cx-row-stat">W${esc(p.warmth)} · ${esc(p.verify_status)}</span>
             </div>
-            <div class="cx-row-sub">${fmt(p.headline)}${p.location ? ` · ${esc(p.location)}` : ""}</div>
+            ${p.headline || p.location ? `<div class="cx-row-sub">${[p.headline, p.location].filter(Boolean).map(esc).join(" · ")}</div>` : ""}
             <div class="cx-row-tags">
               <span class="hl-chip">${esc(p.stage)}</span>
               ${p.best_warm_path ? `<span class="hl-chip">warm route</span>` : (p.best_path ? `<span class="hl-chip">exposure route</span>` : "")}
             </div>
           </a>`).join("") : `<p class="px-mute" style="margin-top:14px">No matching contacts.</p>`}
       </div>
-      <div class="cx-pane">${activeId ? renderPersonDossier(activeId) : `<p class="px-mute">No contacts logged yet. Add with <code>khudi people person-add</code>.</p>`}</div>
+      <div class="cx-pane">${activeId ? renderPersonDossier(activeId) : `<p class="px-mute">Nobody yet. Tell your AI about someone you met.</p>`}</div>
     </div>`;
 
   const qInput = document.getElementById("cx-q");
@@ -366,7 +366,7 @@ function renderSplitIntro(targetId) {
     <div class="cx-split${targetId ? " has-detail" : ""}">
       <div class="cx-pane">
         <div class="cx-list-head">
-          <input id="cx-q" class="cx-search" type="search" value="${esc(st.q)}" placeholder="Filter targets with graph routes…" />
+          <input id="cx-q" class="cx-search" type="search" value="${esc(st.q)}" placeholder="Search…" />
           <div class="cx-count">${list.length} reachable targets</div>
         </div>
         ${list.length ? list.map(i => `
@@ -376,15 +376,15 @@ function renderSplitIntro(targetId) {
               <span class="cx-row-stat">${i.has_warm_bridge ? "warm route" : "exposure only"}</span>
             </div>
             <div class="cx-row-sub">${fmt(i.headline)} · best cost ${esc(i.paths[0]?.cost)}</div>
-          </a>`).join("") : `<p class="px-mute" style="margin-top:14px">No graph routes recorded yet.</p>`}
+          </a>`).join("") : `<p class="px-mute" style="margin-top:14px">No introductions yet.</p>`}
       </div>
       <div class="cx-pane">${sel ? `
         <a class="cx-back" href="#/intro">← Intro Targets</a>
         <header class="cx-hero">
-          <p class="cx-kicker">Dijkstra Routes from Self</p>
+          <p class="cx-kicker">Ways to reach them</p>
           <h1><a href="#/p/${encodeURIComponent(sel.id)}" style="text-decoration:none;color:inherit">${esc(sel.name)}</a></h1>
           <p class="cx-hero-sub">${fmt(sel.headline)}</p>
-          <div class="cx-hero-links"><a href="#/p/${encodeURIComponent(sel.id)}">Open full person dossier →</a></div>
+          <div class="cx-hero-links"><a href="#/p/${encodeURIComponent(sel.id)}">Open their page →</a></div>
         </header>
         <section class="cx-sec">
           <h2>Weighted Paths (${sel.paths.length})</h2>
@@ -466,9 +466,9 @@ function render() {
     const candRows = (SNAP.pending_stages || []).map(r =>
       `<tr><td data-label="ID"><code>${esc(r.id)}</code></td><td data-label="Person"><strong>${esc(r.name)}</strong></td><td data-label="Proposed">${esc(r.stage)}</td><td data-label="Source">${esc(r.source_ref)}</td></tr>`
     ).join("");
-    main.innerHTML = `<div class="cx-page"><h1>Pipeline</h1>${strip}<div class="hl-grid">
-      <section class="hl-sec"><h2>Confirmed Stages</h2>${pipRows ? `<table class="hl-table"><thead><tr><th>Person</th><th>Stage</th><th>Next step</th><th>Due</th></tr></thead><tbody>${pipRows}</tbody></table>` : `<p class="px-mute">No pipeline entries yet.</p>`}</section>
-      <section class="hl-sec"><h2>Pending Confirmations</h2>${candRows ? `<p class="hl-note">Confirm via <code>khudi people stage-confirm &lt;id&gt; --source user-said</code></p><table class="hl-table"><thead><tr><th>ID</th><th>Person</th><th>Proposed</th><th>Source</th></tr></thead><tbody>${candRows}</tbody></table>` : `<p class="px-mute">No pending candidates.</p>`}</section>
+    main.innerHTML = `<div class="cx-page"><h1>Follow-ups</h1>${strip}<div class="hl-grid">
+      <section class="hl-sec"><h2>Where things stand</h2>${pipRows ? `<table class="hl-table"><thead><tr><th>Person</th><th>Stage</th><th>Next step</th><th>Due</th></tr></thead><tbody>${pipRows}</tbody></table>` : `<p class="px-mute">No follow-ups yet.</p>`}</section>
+      <section class="hl-sec"><h2>Waiting for your yes</h2>${candRows ? `<p class="hl-note">Confirm via <code>khudi people stage-confirm &lt;id&gt; --source user-said</code></p><table class="hl-table"><thead><tr><th>ID</th><th>Person</th><th>Proposed</th><th>Source</th></tr></thead><tbody>${candRows}</tbody></table>` : `<p class="px-mute">No pending candidates.</p>`}</section>
     </div></div>`;
     return;
   }
@@ -489,7 +489,7 @@ function render() {
   const mqRows = (SNAP.merge_queue || []).map(m =>
     `<tr><td data-label="ID"><code>${esc(m.id)}</code></td><td data-label="Candidate A">${esc(m.left_name)} (<code>${esc(m.left_id)}</code>)</td><td data-label="Candidate B">${esc(m.right_name)} (<code>${esc(m.right_id)}</code>)</td><td data-label="Score">${esc(m.score)}</td></tr>`
   ).join("");
-  main.innerHTML = `<div class="cx-page"><h1>Graph &amp; Privacy Checks</h1>${strip}<div class="hl-grid">
+  main.innerHTML = `<div class="cx-page"><h1>Checks</h1>${strip}<div class="hl-grid">
     <section class="hl-sec"><h2>Intro Gaps (${fmt(c.gaps)})</h2>${gapRows ? `<table class="hl-table"><thead><tr><th>Person</th><th>Headline</th><th>Warmth</th><th>Gap</th></tr></thead><tbody>${gapRows}</tbody></table>` : `<p class="px-mute">No graph-isolated contacts within 4 hops.</p>`}</section>
     <section class="hl-sec"><h2>Merge Queue &amp; Suppression</h2>${mqRows ? `<table class="hl-table"><thead><tr><th>ID</th><th>Candidate A</th><th>Candidate B</th><th>Score</th></tr></thead><tbody>${mqRows}</tbody></table>` : `<p class="px-mute">No pending merge candidates.</p>`}<p class="hl-note" style="margin-top:14px">${fmt(c.dnc_hashes)} salted SHA-256 hashes stored in <code>dnc_hash</code>. Emails and hashes never appear in Hub exports.</p></section>
   </div></div>`;

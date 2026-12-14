@@ -6,7 +6,7 @@ Read this before planning anything, and before any outward-facing work. It holds
 
 **The cap of 15 is a prompt-budget limit, never a reason to delete.** Overflow moves down to Topic Playbooks (`playbooks.md`, L1), and Case Law (`log.md`, L2) keeps everything forever.
 
-1. **Answer first, in short clear lines, with one next step.** Say each fact once; packs, not nags. (from: 2026-01-01-starter-answer-first)
+1. **Answer first, in short clear lines, with one next step.** Say each fact once. (from: 2026-01-01-starter-answer-first)
    - **Limits:** applies to briefs, updates, and decisions; open-ended brainstorming or storytelling can breathe.
    - **Counterexample:** none recorded yet.
 2. **Verify before speaking.** Open the source, date live facts, search your own brain before asking, and label guesses as guesses. (from: 2026-01-01-starter-verify-first)

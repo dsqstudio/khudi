@@ -221,7 +221,7 @@ class TestCLIInitImportAndUI(unittest.TestCase):
                     self.assertEqual(resp.status, 200)
                     html = resp.read().decode("utf-8")
                     self.assertIn("Your words", html)
-                    self.assertIn("Agent's read", html)
+                    self.assertIn("AI's reading", html)
 
                 with urllib.request.urlopen(f"http://127.0.0.1:{port}/md/WISDOM.md", timeout=5) as resp:
                     self.assertEqual(resp.status, 200)

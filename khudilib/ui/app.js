@@ -249,8 +249,8 @@ function entryHTML(e) {
     voiceTag = `<span class="v-user">Your words</span>`;
     voice1 = `<blockquote class="user-voice">${inline(body)}<span class="who">— ${esc(who)}</span></blockquote>`;
   } else if (memoField) {
-    voiceTag = `<span class="v-house">House baseline</span>`;
-    voice1 = `<div class="house"><span class="lbl">House text · starter baseline — not your words</span>${inline(memoField[1])}</div>`;
+    voiceTag = `<span class="v-house">Starter</span>`;
+    voice1 = `<div class="house"><span class="lbl">A suggested starter, not your words</span>${inline(memoField[1])}</div>`;
   } else if (/none/i.test(e.qnote)) {
     voice1 = `<p class="nq">No verbatim quote on file.</p>`;
   }
@@ -319,8 +319,8 @@ function drawLog() {
   const userN = shown.filter(e => e.quote.length > 0).length;
   const houseN = shown.length - userN;
   const f = ["task", "lane", "tag", "type", "status"].filter(k => F[k]).map(k => `${k} ${esc(F[k])}`).concat(F.q ? [`"${esc(F.q)}"`] : []);
-  $("#log-answer").innerHTML = `<b>${recent}</b> decided in the last 14 days (newest ${esc(day(newest.id))}) · <b>${act}</b> active (${userN} your words, ${houseN} house baseline)` +
-    (f.length ? ` for ${f.join(", ")}` : " overall") + `<span class="hl-why">Source of truth retrieved on demand via <code>khudi hydrate</code> (L2 means context cadence, never lower priority).</span>`;
+  $("#log-answer").innerHTML = `<b>${recent}</b> new in the last 14 days (newest ${esc(day(newest.id))}) · <b>${act}</b> active (${userN} your words, ${houseN} starters)` +
+    (f.length ? ` for ${f.join(", ")}` : " overall") + ``;
   $("#count").textContent = `${shown.length} of ${E.length} case-law entries` + (shown.length < E.length ? " (filtered)" : "");
   const TOP = 6, filtered = shown.length < E.length;
   if (!shown.length) {
@@ -401,7 +401,7 @@ async function main() {
   let lint = null; try { lint = await fetch("/lint.json", {cache: "no-cache"}).then(r => r.ok ? r.json() : null); } catch (e) {}
   const sec = (id, title, answer, body, cls = "") => `<section class="px-card hl-sec ${cls}" id="${id}"><h2>${title}</h2><p class="hl-answer"${id === "log" ? ' id="log-answer"' : ""}>${answer}</p>${body}</section>`;
   app.innerHTML = `<div class="hl-grid">
-${sec("principles", "Core Principles (L0)", `<b>${l0.count}</b> universal principles always loaded into every prompt; distilled from Case Law (precedent, not dogma; click any <code>From</code> link to jump to its card below)`, l0.html, "hl-wide")}
+${sec("principles", "Core Principles (L0)", `<b>${l0.count}</b> principles, each linked to the words it came from`, l0.html, "hl-wide")}
 ${sec("log", "Case Law (L2)", "", `
   <div class="filters"><input id="f-q" type="search" placeholder="search case law (quote, read, call, tags)" aria-label="search">
   ${opts("task", uniq("task"))}${opts("lane", uniq("lanes"))}${opts("tag", TAGS)}${opts("type", uniq("type"))}${opts("status", uniq("status"))}</div>
@@ -411,8 +411,8 @@ ${sec("playbooks", "Topic Playbooks (L1)", `<b>${pbN}</b> personal topic playboo
 ${sec("corrections", "Superseded &amp; corrected", `<b>${pairs.length}</b> corrections on file, <b>${supN}</b> entries superseded` + (pairs[0] ? `; latest: <a href="#e-${esc(pairs[0].id)}">${inline(pairs[0].head)}</a> (${esc(day(pairs[0].id))})` : ""),
   pairs.length ? `<table class="hl-table"><thead><tr><th class="hl-w-d">Date</th><th>Now</th><th>Replaces</th></tr></thead><tbody>${pairs.slice(0, 12).map(e =>
     `<tr><td data-label="">${esc(day(e.id))}</td><td data-label="Now">${idlink(e.id)} ${inline(e.head)}</td><td data-label="Replaces">${e.sup.length ? e.sup.map(idlink).join(", ") : '<span class="px-mute">correction</span>'}</td></tr>`).join("")}</tbody></table>` : '<p class="empty">None yet.</p>')}
-${sec("health", "Dreams &amp; lint", `<b>${lint && lint.warnings != null ? lint.warnings : "—"}</b> open lint warnings · <b>${dBlocks.length}</b> dreaming passes; latest: ${inline(lastPass)}`,
-  `<p class="hl-note">Lint = <code>khudi lint</code>, count only (run in terminal for details). Dreams = synthesis changelog, newest first.</p>
+${sec("health", "Dreams", `<b>${dBlocks.length}</b> reflections${dBlocks.length ? `; latest: ${inline(lastPass)}` : " so far"} · <b>${lint && lint.warnings != null ? lint.warnings : "—"}</b> things to tidy`,
+  `<p class="hl-note">Newest first. <code>khudi lint</code> in a terminal lists anything to tidy.</p>
   <details class="hl-sub"><summary>Dreams changelog</summary><div class="md dreams">${md(dIntro, {skipH1: true})}${dBlocks.map(b => md(b)).join("")}</div></details>`)}
 ${sec("open-loops", "Live tasks · open loops", `<b>${loops.activeRows.length}</b> active loop${loops.activeRows.length === 1 ? "" : "s"} in <code>open-loops.md</code>` + (loops.doneRows.length ? ` · <b>${loops.doneRows.length}</b> recently closed` : ""), loopsBody, "hl-wide")}
 ${sec("index", "Index · tag → case law", `<b>${tagsN}</b> tags; a tag filters Case Law`, `<details class="hl-sub"><summary>All tags</summary><div class="md idx">${md(I, {skipH1: true, li: idxLi})}</div></details>`, "hl-wide")}

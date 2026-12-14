@@ -75,7 +75,7 @@ def _export_hub_json(brain_dir: Path, prof_cfg: dict) -> dict:
     except FileNotFoundError:
         warns, ids = ["core brain files missing"], set()
     dream = dreaming_status(brain_dir) if brain_dir.is_dir() else {"due": False, "last_dream": None, "new_entries": 0}
-    bk = backup_status(brain_dir) if brain_dir.is_dir() else {"due": False, "detail": "n/a"}
+    bk = backup_status(brain_dir) if brain_dir.is_dir() else {"due": False, "detail": "n/a", "last_backup": None}
     try:
         cx, soc = export_people(brain_dir), export_social_loop(brain_dir)
     except PeopleError:  # an old contacts file is waiting to be repaired; `khudi doctor` explains
@@ -105,7 +105,7 @@ def _export_hub_json(brain_dir: Path, prof_cfg: dict) -> dict:
                 "health": "up" if cx.get("present") else "warn",
                 "description": "Who you know, how you met, and who can introduce you.",
                 "summary": (
-                    f"{cx['counts'].get('people', 0)} people · {cx['counts'].get('orgs', 0)} organisations · {cx['counts'].get('rooms', 0)} events"
+                    f"{cx['counts'].get('people', 0)} people · {cx['counts'].get('orgs', 0)} organisations · {cx['counts'].get('rooms', 0)} event{'' if cx['counts'].get('rooms') == 1 else 's'}"
                     if cx.get("present")
                     else "Nobody yet. Tell your AI about someone you met"
                 ),
@@ -136,7 +136,7 @@ def _export_hub_json(brain_dir: Path, prof_cfg: dict) -> dict:
             "badge": "Reflection",
             "health": "warn" if (dream["due"] or bk["due"] or warns) else "up",
             "description": "When your AI last looked for patterns, and when you last backed up.",
-            "summary": f"{'Reflection due' if dream['due'] else 'Reflected'} ({dream['new_entries']} new) · {bk['detail']}",
+            "summary": f"{'reflection due' if dream['due'] else 'last reflection ' + dream['last_dream'] if dream['last_dream'] else 'no reflection yet'} · {dream['new_entries']} new · {'backed up' if bk['last_backup'] else 'never backed up'}",
             "links": [{"label": "See details", "path": "/wisdoms/#health"}],
         }
     )

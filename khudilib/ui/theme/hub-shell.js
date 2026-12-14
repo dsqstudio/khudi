@@ -3,7 +3,7 @@
   "use strict";
   var D = document, H = D.documentElement, YEAR = 31536000;
   var THEME = "nocturnal", MODES = ["light", "dark"];
-  var MODE_LABEL = { light: "☀ Desert Sand", dark: "☾ Sea Night" };
+  var MODE_LABEL = { light: ["☀", "Desert Sand"], dark: ["☾", "Sea Night"] };
   function ck(n) {
     var m = D.cookie.match(new RegExp("(?:^|; )" + n + "=([^;]*)"));
     return m ? decodeURIComponent(m[1]) : null;
@@ -31,7 +31,7 @@
   var ui = {};
   function sync() {
     if (!ui.mode) return;
-    ui.mode.textContent = MODE_LABEL[st.mode];
+    ui.mode.innerHTML = MODE_LABEL[st.mode][0] + '<span class="hub-mode-name"> ' + MODE_LABEL[st.mode][1] + "</span>";
     ui.mode.title = st.mode === "light" ? "Desert Sand — switch to Sea Night" : "Sea Night — switch to Desert Sand";
     ui.mode.setAttribute("aria-pressed", st.mode === "dark" ? "true" : "false");
   }

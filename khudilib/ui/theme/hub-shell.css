@@ -102,4 +102,5 @@ tbody tr:hover td{background:var(--px-soft)}
   .hub-links{display:flex;flex:1;min-width:0;overflow-x:auto;gap:12px;margin-right:4px;scrollbar-width:none}
   .hub-links::-webkit-scrollbar{display:none}
   .hub-nav-link{white-space:nowrap}
+  .hub-mode-name{display:none}
 }

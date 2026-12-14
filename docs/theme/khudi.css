@@ -122,7 +122,7 @@ body {
 }
 
 .content h1 {
-  font-size: clamp(2.1rem, 3.6vw, 2.75rem);
+  font-size: clamp(3rem, 4vw, 3.8rem); /* mdBook sets 1rem to 10px */
   line-height: 1.12;
   margin-top: 0.2rem;
   padding-bottom: 0.75rem;
@@ -130,12 +130,12 @@ body {
 }
 
 .content h2 {
-  font-size: 1.55rem;
+  font-size: 2.5rem;
   margin-top: 2.6rem;
 }
 
 .content h3 {
-  font-size: 1.18rem;
+  font-size: 1.95rem;
   font-weight: 500;
 }
 
