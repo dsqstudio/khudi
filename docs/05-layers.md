@@ -1,0 +1,112 @@
+# 5 · Make and share a layer
+
+You have worked out a good way to do something. Planning the week's meals. Preparing a client report. Grading lab notes. It took a month of corrections, and now your AI does it beautifully.
+
+A friend asks: *can I have that?*
+
+You could send them the instructions. Their AI would read them and then fail, because the instructions mention a script they do not have, which needs a program they never installed, in a folder that exists only on your computer.
+
+A **layer** is how you send the whole thing.
+
+## What is in one
+
+```text
+meal-plan/
+├── layer.toml                  name, description, programs it needs
+├── README.md                   for people
+├── skills/meal-plan/SKILL.md   for the AI: why, limits, how, what to hand back
+├── tools/meal_plan.py          the part that must be exact
+└── tests/test_meal_plan.py     proof that it works
+```
+
+The idea is borrowed with love from [Spacemacs](https://www.spacemacs.org/), a community that worked out years ago that people do not want a hundred settings. They want to type one name and have everything for that kind of work.
+
+## Make one
+
+Ask your AI:
+
+> **Turn how we plan meals into a layer I can share.**
+
+Or start by hand:
+
+```bash
+khudi layer new meal-plan       # a small layer that already works
+khudi layer check ./meal-plan   # what is left to do
+khudi layer add ./meal-plan     # use it yourself, from this folder
+khudi run meal-plan notes.md    # run its tool
+```
+
+`new` gives you a working tool with passing tests, and a `TODO` wherever a decision is yours. `check` reads it like a careful stranger: leftover TODOs, private details, paths that exist only on your computer, skills without a clear description, failing tests.
+
+## Write for someone who was not there
+
+The hardest part is not the code. It is remembering that the reader knows nothing: not you, not your project, not what "the usual way" means.
+
+A good skill says four things:
+
+1. **Why it exists**, and the mistake an AI usually makes here.
+2. **What must always hold**, with real numbers.
+3. **How to run it**, exactly.
+4. **What a good result looks like**, with one short example.
+
+Resist the twenty-step checklist. A capable AI with a reason will handle things you never thought of. With a checklist, it follows the words and misses the point.
+
+And keep *yourself* out of it. The layer holds the craft. Your own preferences stay in your brain, and Khudi brings the two together when you use it. That is what makes a layer worth sharing: your friend gets the craft, and their own taste on top.
+
+## Programs, with a little help from Nix
+
+If a tool needs another program, name it:
+
+```toml
+[requires.bins]
+rg = "ripgrep"
+ffmpeg = "ffmpeg"
+```
+
+Left is the command, right is its name in [nixpkgs](https://search.nixos.org/packages), the largest collection of ready-to-run software there is.
+
+When someone runs `khudi run meal-plan` and has those programs, nothing special happens. If one is missing and they have [Nix](https://nixos.org/download), Khudi fetches it for that run only. Nothing is installed, and nothing else on their computer changes. Without Nix, Khudi tells them what to install. It never installs anything without asking.
+
+## Share it
+
+```bash
+cd meal-plan && git init && git add -A && git commit -m "meal-plan 0.1.0"
+gh repo create meal-plan --public --source=. --push
+gh repo edit --add-topic khudi-layer
+```
+
+Your friend types one line:
+
+```bash
+khudi layer add your-name/meal-plan
+```
+
+The `khudi-layer` topic is how people find it with `khudi layer find`. A private repository works just as well for a family or a team.
+
+## Use other people's, safely
+
+```bash
+khudi layer find cooking
+khudi layer update
+```
+
+A layer steers your AI and runs programs on your computer, so **read it first**, or ask your AI to. Khudi helps:
+
+- **No quiet replacements.** If a layer has a skill with the same name as one of yours, it is refused, and you are told which. If you want the swap, say so with `--override`. An update that starts doing this is undone.
+- **Your own version always wins.** Save it in `brain/skills/<name>/`.
+- **Its pages are fenced off.** A layer can add a page to `khudi ui`, and that page cannot read your memory or contacts.
+- **Exact versions.** `khudi.lock` records the commit you have. Nothing changes until you update.
+- **Two people can use one name.** The second `meal-plan` becomes `their-name-meal-plan`.
+
+## The one file that is your setup
+
+```toml
+# ~/.khudi/khudi.toml
+[khudi]
+active_profile = "default"
+layers = ["writing", "research", "your-friend/meal-plan", "~/layers/garden"]
+```
+
+Edit it by hand or with `khudi layer add`. Either way, `khudi sync` makes every AI app match it. Add a comment, and it stays. Put it in your dotfiles. On a new computer, this file, `khudi.lock`, and your brain are all it takes.
+
+Next: [keeping it safe](06-keep-it-yours.md).

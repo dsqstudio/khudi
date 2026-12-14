@@ -35,18 +35,16 @@ def build_core(
 ) -> tuple[str, set[str]]:
     """Return (block, ids it covers). Principles always fit; log entries fill the rest by type, newest first."""
     wisdom = _parse_wisdom_file(brain_dir / "WISDOM.md") if (brain_dir / "WISDOM.md").is_file() else []
-    log = _parse_log_file(brain_dir / "log.md") if (brain_dir / "log.md").is_file() else []
     standing = [
         o
-        for o in log
-        if o.status != "superseded"
-        and o.entry_type in _PRIORITY
+        for o in _active_log(brain_dir)
+        if o.entry_type in _PRIORITY
         and not o.id.startswith(STARTER_PREFIX)  # starters are already stated by WISDOM.md
         and _in_scope(o, scope)
     ]
     standing.sort(key=lambda o: o.date, reverse=True)
     standing.sort(key=lambda o: _PRIORITY[o.entry_type])
-    topics = playbook_topics(brain_dir)
+    names = topics(brain_dir)
     if not wisdom and not standing:
         return "", set()
 
@@ -57,17 +55,16 @@ def build_core(
         for o in wisdom:
             lines.append(f"{o.id.split(':', 1)[1]}. {_clip(_CITE_TAIL.sub('', o.body), 260)}")
             ids.add(o.id)
-    if topics:
+    if names:
         lines.append(
-            "Topic playbooks: " + ", ".join(topics) + ". When a request touches one, even loosely, "
-            "load it first with `khudi hydrate --task <topic> \"<request>\"` (or MCP `khudi_hydrate` with `task`)."
+            "Topics: " + ", ".join(names) + ". When a request touches one, even loosely, "
+            "load what is settled first with `khudi hydrate --task <topic> \"<request>\"` (or MCP `khudi_hydrate` with `task`)."
         )
     used = len("\n".join(lines).encode("utf-8")) + 320  # room for the closing lines below
     left_out = 0
     entries: list[str] = []
     for o in standing:
-        m = _CALL.search(o.body)
-        line = f"- {o.entry_type}: {_clip(m.group(1) if m else o.title)} [{o.id}]"
+        line = f"- {o.entry_type}: {_clip(_call_of(o))} [{o.id}]"
         size = len(line.encode("utf-8")) + 1
         if left_out or used + size > budget_bytes:
             left_out += 1  # stop at the first overflow so priority order stays honest
@@ -80,23 +77,40 @@ def build_core(
         lines.extend(entries)
     if left_out:
         lines.append(f"({left_out} more entries not listed: search with `khudi hydrate \"<topic>\"`.)")
-    lines.append("When the user corrects you or states a lasting preference, log it with `khudi append`: their exact words, then your labelled reading.")
+    lines.append("When the user corrects you or states a lasting preference, run `khudi remember \"<their exact words>\" --call \"<what to do from now on>\"` (or MCP `khudi_append`).")
     return "\n".join(lines), ids
 
 
-def playbook_topics(brain_dir: Path) -> list[str]:
-    """Topic names from playbooks.md, as accepted by `khudi hydrate --task`."""
-    p = brain_dir / "playbooks.md"
-    return [o.tasks[0] for o in _parse_playbooks_file(p) if len(o.tasks[0]) <= 40] if p.is_file() else []
+def _active_log(brain_dir: Path) -> list[BrainObject]:
+    p = brain_dir / "log.md"
+    return [o for o in _parse_log_file(p) if o.status != "superseded"] if p.is_file() else []
 
 
-def playbook_text(brain_dir: Path, task: str | None) -> str:
-    """One topic's full playbook: recall snippets are clipped, settled rulings must not be."""
+def _call_of(o: BrainObject) -> str:
+    m = _CALL.search(o.body)
+    return m.group(1) if m else o.title
+
+
+def topics(brain_dir: Path) -> list[str]:
+    """Topics the user has settled something about: playbook headings first, then topics used in the log."""
     p = brain_dir / "playbooks.md"
-    if not task or not p.is_file():
+    named = [o.tasks[0] for o in _parse_playbooks_file(p)] if p.is_file() else []
+    logged = [t for o in _active_log(brain_dir) if not o.id.startswith(STARTER_PREFIX) for t in o.tasks]
+    return [t for t in dict.fromkeys([*named, *logged]) if t != "global" and len(t) <= 40][:40]
+
+
+def topic_text(brain_dir: Path, topic: str | None) -> str:
+    """Everything settled on one topic: its playbook in full, then log entries the playbook does not cite yet."""
+    want = (topic or "").strip().lower()
+    if not want:
         return ""
-    want = f"playbook:{task.strip().lower()}"
-    return next((f"{o.title}\n{o.body}" for o in _parse_playbooks_file(p) if o.id == want), "")
+    p = brain_dir / "playbooks.md"
+    book = next((o for o in _parse_playbooks_file(p) if o.tasks[0] == want), None) if p.is_file() else None
+    out = [f"Playbook: {want}\n{book.body}"] if book else []
+    loose = [o for o in _active_log(brain_dir) if want in o.tasks and not (book and o.id in book.body)]
+    if loose:
+        out.append(f"In the log on {want}:\n" + "\n".join(f"- {o.entry_type}: {_clip(_call_of(o))} [{o.id}]" for o in reversed(loose[-40:])))
+    return "\n\n".join(out)
 
 
 def core_digest(block: str) -> str:

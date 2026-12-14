@@ -12,7 +12,12 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
 from khudilib import __version__  # noqa: E402
-from khudilib.harnesses import collect_skill_folders, render_always_on_rule  # noqa: E402
+from khudilib.harnesses import render_always_on_rule  # noqa: E402
+from khudilib.layers import parse_layer_toml  # noqa: E402
+from khudilib.names import BUNDLED_LAYERS, CORE_SKILLS  # noqa: E402
+
+
+SUMMARY = "Your AI learns how you like things done, in your own words, and takes it to every AI app you use. Plain files you own."
 
 
 def sync_plugin_dir() -> Path:
@@ -30,9 +35,9 @@ def sync_plugin_dir() -> Path:
     rules_dst.mkdir(parents=True, exist_ok=True)
 
     skill_dirs: list[str] = []
-    for _, src_dir in collect_skill_folders(["agent", "packs"]):
-        shutil.copytree(src_dir, skills_dst / src_dir.name)
-        skill_dirs.append(f"./plugin/skills/{src_dir.name}")
+    for name in CORE_SKILLS:
+        shutil.copytree(REPO_ROOT / "core" / name, skills_dst / name, ignore=shutil.ignore_patterns("__pycache__"))
+        skill_dirs.append(f"./plugin/skills/{name}")
 
     for manifest_rel in (
         Path(".grok-plugin/plugin.json"),
@@ -44,36 +49,48 @@ def sync_plugin_dir() -> Path:
             data = json.loads(mp.read_text(encoding="utf-8"))
             data["version"] = __version__
             data["skills"] = skill_dirs
+            data["description"] = SUMMARY
             if manifest_rel == Path(".cursor-plugin/plugin.json"):
                 data["logo"] = "./assets/khudi-icon.png"
             mp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
     mkt = REPO_ROOT / ".claude-plugin" / "marketplace.json"
-    if mkt.is_file():
-        mdata = json.loads(mkt.read_text(encoding="utf-8"))
-        for p in mdata.get("plugins", []):
-            p["version"] = __version__
-        mkt.write_text(json.dumps(mdata, indent=2) + "\n", encoding="utf-8")
+    mdata = json.loads(mkt.read_text(encoding="utf-8"))
+    mdata["metadata"]["description"] = "Khudi, AI memory that is yours, and its optional layers. By dsq.studio."
+    main_plugin = next(p for p in mdata["plugins"] if p["name"] == "khudi")
+    main_plugin.update(version=__version__, description=SUMMARY, keywords=["khudi", "memory", "preferences", "layers", "mcp"])
+    layers = []
+    for name in BUNDLED_LAYERS:
+        meta = parse_layer_toml(REPO_ROOT / "layers" / name)
+        layers.append(
+            {
+                "name": f"khudi-{name}",
+                "source": f"./layers/{name}",
+                "description": f"Optional Khudi layer. {meta['description']}",
+                "version": __version__,
+                "category": "productivity",
+                "homepage": "https://dsqstudio.github.io/khudi/",
+                "strict": False,
+            }
+        )
+    mdata["plugins"] = [main_plugin, *layers]
+    mkt.write_text(json.dumps(mdata, indent=2) + "\n", encoding="utf-8")
 
     shutil.copy2(REPO_ROOT / "assets" / "khudi-icon.png", assets_dst / "khudi-icon.png")
 
     manifest = {
         "name": "khudi",
-        "displayName": "Khudi: Self-Aligning AI Memory & Portable Layers",
+        "displayName": "Khudi: AI memory that is yours",
         "version": __version__,
-        "description": (
-            "Two-Voice local memory (Core Principles (L0), Topic Playbooks (L1), Case Law (L2)), SQLite FTS5 hydration, "
-            "Dreaming self-reflection, Social Codex graph, Consensus research, "
-            "portable layers, and weekly backup nudges across AI apps."
-        ),
+        "description": SUMMARY,
         "logo": "assets/khudi-icon.png",
         "author": {"name": "dsq.studio", "url": "https://dsq.studio"},
         "homepage": "https://dsqstudio.github.io/khudi/",
         "repository": "https://github.com/dsqstudio/khudi",
         "suggestedPrompts": [
-            "Set up Khudi, ask permission to scan past transcripts, and walk me through onboarding",
-            "Check my Khudi wisdoms and run a peer-reviewed Consensus research check on this claim",
-            "Initialise my Social Codex and build a 60-second pre-room brief for my next meetup",
+            "Set up Khudi with me",
+            "Remember this: ",
+            "What do you know about how I like things done?",
         ],
     }
     (pdir / "plugin.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
@@ -94,13 +111,12 @@ def sync_plugin_dir() -> Path:
         encoding="utf-8",
     )
 
+    extra = ", ".join(f"`khudi-{x}`" for x in BUNDLED_LAYERS)
     plugin_readme = (
-        "# Khudi Plugin Bundle\n\n"
-        "Self-aligning, self-improving AI memory and portable skills by dsq.studio (MPL-2.0).\n\n"
-        "- **Install on Claude Code 2.1.275+:** `/plugin install khudi --marketplace dsqstudio/khudi`\n"
-        "- **MCP Server:** runs locally via `uvx khudi mcp` (15 tools across Memory, Open Loops, Dreaming, Social Codex, Doctor, and Layers, plus MCP Resources and Prompts).\n"
-        "- **Storage:** plain Markdown and local SQLite in `~/.khudi/`.\n"
-        "- **Docs:** https://dsqstudio.github.io/khudi/\n"
+        f"# Khudi\n\n{SUMMARY}\n\n"
+        "Install it in Claude Code: `/plugin install khudi --marketplace dsqstudio/khudi`\n\n"
+        f"This plugin is the memory. Optional layers are separate plugins: {extra}.\n\n"
+        "Docs: https://dsqstudio.github.io/khudi/\n"
     )
     (pdir / "README.md").write_text(plugin_readme, encoding="utf-8")
     return pdir
@@ -113,14 +129,14 @@ def sync_wheel_data(*, clean: bool = False) -> Path:
     if clean:
         return bundle
     bundle.mkdir(parents=True, exist_ok=True)
-    for folder in ("agent", "packs", "stubs"):
-        shutil.copytree(REPO_ROOT / folder, bundle / folder)
+    for folder in ("core", "layers", "stubs"):
+        shutil.copytree(REPO_ROOT / folder, bundle / folder, ignore=shutil.ignore_patterns("__pycache__"))
     return bundle
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Sync Khudi marketplace plugin/ bundle and optional PyPI wheel data")
-    ap.add_argument("--wheel-data", action="store_true", help="Also copy agent/, packs/, and stubs/ into khudilib/_bundle/")
+    ap.add_argument("--wheel-data", action="store_true", help="Also copy core/, layers/, and stubs/ into khudilib/_bundle/")
     ap.add_argument("--clean-wheel-data", action="store_true", help="Remove temporary khudilib/_bundle/")
     args = ap.parse_args(argv)
 

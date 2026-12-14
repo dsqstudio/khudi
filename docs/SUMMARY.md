@@ -1,23 +1,11 @@
 # Summary
 
-[Introduction](00-introduction.md)
+[Why Khudi](00-introduction.md)
 
-# Getting Started
-
-- [01 · Day 0: Install, Setup & Import Your Past](01-getting-started.md)
-- [02 · Your First Hour: Skills, Slash Commands & Prompts](02-first-hour-skills-and-prompts.md)
-
-# How Alignment Compounds
-
-- [03 · Your First Week: Two-Voice Memory](03-two-voice-memory.md)
-- [04 · End of Week 1: Dreaming & Self-Correction](04-dreaming-and-reflection.md)
-
-# Living With Khudi
-
-- [05 · Everyday Superpowers: Codex, Research, Writing & Calm Briefs](05-everyday-superpowers.md)
-- [06 · Making It Yours: Layers, Tools & Skill Migration](06-making-it-yours.md)
-- [07 · Keeping It Safe: Syncing, Backups & Updates](07-sync-backups-and-updates.md)
-
-# Deeper Context
-
-- [08 · Philosophy & Architecture Under the Hood](08-philosophy-and-architecture.md)
+- [1 · Start](01-getting-started.md)
+- [2 · How it remembers](02-how-it-remembers.md)
+- [3 · Dreaming](03-dreaming.md)
+- [4 · Batteries included](04-batteries.md)
+- [5 · Make and share a layer](05-layers.md)
+- [6 · Keep it yours](06-keep-it-yours.md)
+- [7 · Under the hood](07-under-the-hood.md)

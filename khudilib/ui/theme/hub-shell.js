@@ -42,15 +42,15 @@
     bar.className = "hub-bar";
     bar.setAttribute("aria-label", "Khudi editorial bar");
     var p = typeof location !== "undefined" ? location.pathname : "";
-    var crumb = p.indexOf("/wisdoms") === 0 ? "wisdoms" : (p.indexOf("/codex") === 0 ? "codex" : (p.indexOf("/social") === 0 ? "social" : (p.indexOf("/layers") === 0 ? "layers" : "hub")));
+    var crumb = p.indexOf("/wisdoms") === 0 ? "memory" : (p.indexOf("/people") === 0 ? "people" : (p.indexOf("/social") === 0 ? "social" : (p.indexOf("/layers") === 0 ? "layers" : "hub")));
     var navLinks = [
       ["/", "Hub"],
-      ["/wisdoms/", "Wisdoms"],
-      ["/codex/", "Codex"],
-      ["/social/", "Social Loop"]
+      ["/wisdoms/", "Memory"],
+      ["/people/", "People"],
+      ["/social/", "Social loop"]
     ].map(function (item) {
       var active = (item[0] === "/" && p === "/") || (item[0] !== "/" && p.indexOf(item[0].slice(0, -1)) === 0);
-      return '<a class="hub-nav-link' + (active ? " is-active" : "") + '" href="' + item[0] + '">' + item[1] + "</a>";
+      return '<a data-path="' + item[0] + '" class="hub-nav-link' + (active ? " is-active" : "") + '" href="' + item[0] + '">' + item[1] + "</a>";
     }).join("");
     bar.innerHTML =
       '<a class="hub-home" href="/">خودی · khudi</a>' +
@@ -67,6 +67,13 @@
       sync();
     });
     sync();
+    fetch("/api/hub.json").then(function (r) { return r.json(); }).then(function (d) {
+      var on = (d.apps || []).map(function (a) { return a.slug; });
+      [["/people/", "people"], ["/social/", "social"]].forEach(function (x) {
+        var a = bar.querySelector('[data-path="' + x[0] + '"]');
+        if (a && on.indexOf(x[1]) < 0) a.hidden = true;
+      });
+    }).catch(function () {});
   }
 
   if (D.readyState === "loading") D.addEventListener("DOMContentLoaded", mount);

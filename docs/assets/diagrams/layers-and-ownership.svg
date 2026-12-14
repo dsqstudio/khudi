@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 500" width="960" height="500" role="img" aria-label="What you keep, share and update: back up your private brain, share Khudi layers, and let the shared core update. Private skills win over layers, and layers win over the core">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 500" width="960" height="500" role="img" aria-label="What you keep, share and update: back up your brain, share layers, and let the core update. Your own skills win over layers, and layers win over the core">
   <defs>
     <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B1320"/><stop offset="1" stop-color="#233A54"/></linearGradient>
     <linearGradient id="sand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E0C79D"/><stop offset="1" stop-color="#C6A576"/></linearGradient>
@@ -23,30 +23,30 @@
   <text x="40" y="84">When two skills share a name, the higher dune wins.</text>
   <path d="M0 148Q240 120 500 144T960 146V500H0Z" fill="url(#sand)"/>
   <g>
-    <text x="40" y="190" class="name" style="fill:#2A211B">Private brain</text>
+    <text x="40" y="190" class="name" style="fill:#2A211B">Your brain</text>
     <text x="40" y="216" class="mono" style="fill:#5B3A1E">~/.khudi/profiles/&lt;name&gt;/brain/</text>
-    <text x="382" y="190" style="fill:#2A211B">Your words, principles, people and open loops,</text>
-    <text x="382" y="212" style="fill:#2A211B">plus any skill you have made your own.</text>
+    <text x="382" y="190" style="fill:#2A211B">Your words, your principles, your people,</text>
+    <text x="382" y="212" style="fill:#2A211B">and your own version of any skill.</text>
     <text x="920" y="190" class="name end" style="fill:#2A211B">Back it up</text>
     <text x="920" y="213" class="end" style="fill:#2A211B">never share it</text>
   </g>
   <path d="M0 266Q240 268 500 262T960 254V500H0Z" fill="#6B5547"/>
   <g>
-    <text x="40" y="308" class="name" style="fill:#F4EDE0">Khudi layers</text>
-    <text x="40" y="334" class="mono" style="fill:#F0CB8C">khudi layer add you/my-layer</text>
-    <text x="382" y="308" style="fill:#F4EDE0">Skills with the scripts and binaries they need,</text>
+    <text x="40" y="308" class="name" style="fill:#F4EDE0">Layers</text>
+    <text x="40" y="334" class="mono" style="fill:#F0CB8C">khudi layer add you/meal-plan</text>
+    <text x="382" y="308" style="fill:#F4EDE0">A skill with the tools it needs to work,</text>
     <text x="382" y="330" style="fill:#F4EDE0">so a friend can run it, not just read it.</text>
     <text x="920" y="308" class="name end" style="fill:#F4EDE0">Share it</text>
-    <text x="920" y="331" class="end" style="fill:#F4EDE0">one command</text>
+    <text x="920" y="331" class="end" style="fill:#F4EDE0">one line</text>
   </g>
   <path d="M0 384Q240 360 500 380T960 380V500H0Z" fill="#33302F"/>
   <g>
-    <text x="40" y="426" class="name" style="fill:#F4EDE0">Shared core</text>
+    <text x="40" y="426" class="name" style="fill:#F4EDE0">Core</text>
     <text x="40" y="452" class="mono" style="fill:#E3BC78">khudi update</text>
-    <text x="382" y="426" style="fill:#F4EDE0">24 built-in skills that work across your AI apps.</text>
-    <text x="382" y="448" style="fill:#F4EDE0">Updates never touch your private brain.</text>
+    <text x="382" y="426" style="fill:#F4EDE0">Memory, in every AI app you use.</text>
+    <text x="382" y="448" style="fill:#F4EDE0">Updates never touch what is above.</text>
     <text x="920" y="426" class="name end" style="fill:#F4EDE0">Let it update</text>
-    <text x="920" y="449" class="end" style="fill:#F4EDE0">review first</text>
+    <text x="920" y="449" class="end" style="fill:#F4EDE0">when you say yes</text>
   </g>
   </g>
 </svg>

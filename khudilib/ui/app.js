@@ -180,7 +180,7 @@ function parseLog(t) {
 function personLink(name) {
   if (!CODEX_PEOPLE) return esc(name);
   const id = CODEX_PEOPLE.get(String(name).trim().toLowerCase());
-  const href = id ? `/codex/#/p/${encodeURIComponent(id)}` : "/codex/#/people";
+  const href = id ? `/people/#/p/${encodeURIComponent(id)}` : "/people/#/people";
   return `<a href="${href}">${esc(name)}</a>`;
 }
 
@@ -364,7 +364,7 @@ async function main() {
   catch (err) { app.innerHTML = `<p class="err">Could not load: ${esc(err.message)}</p>`; return; }
   OL = await get("open-loops.md").catch(() => "");
   try {
-    const cx = await fetch("/api/codex.json", {cache: "no-cache"}).then(r => r.ok ? r.json() : null);
+    const cx = await fetch("/api/people.json", {cache: "no-cache"}).then(r => r.ok ? r.json() : null);
     if (cx && cx.present && Array.isArray(cx.people)) {
       CODEX_PEOPLE = new Map();
       for (const p of cx.people) if (p && p.id && p.name) CODEX_PEOPLE.set(String(p.name).trim().toLowerCase(), p.id);

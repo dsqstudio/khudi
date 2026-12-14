@@ -7,7 +7,9 @@ import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
-from .config import REPO_ROOT, data_root
+from .config import REPO_ROOT, data_root, khudi_home
+from .layers import collect_skills
+from .names import BUNDLED_LAYERS, CORE_SKILLS, RENAMED_SKILLS
 
 
 @dataclass(frozen=True)
@@ -64,70 +66,23 @@ def detect_harnesses() -> list[tuple[HarnessSpec, bool, Path]]:
     return out
 
 
-def collect_skill_folders(
-    packs: list[str] | None = None,
-    *,
-    disabled_skills: set[str] | list[str] | tuple[str, ...] | None = None,
-    layer_skill_dirs: list[Path | str] | tuple[Path | str, ...] | None = None,
-    extra_skill_dirs: list[Path | str] | tuple[Path | str, ...] | None = None,
-) -> list[tuple[str, Path]]:
-    """Return [(projected_skill_name, source_dir)] with Shared < community layers < Private brain/skills/."""
-    selected = packs or ["agent", "packs"]
-    disabled = {d.removeprefix("khudi-") for d in (disabled_skills or ())}
-    root_base = data_root()
-    resolved: dict[str, Path] = {}
-    for pack in selected:
-        p = Path(pack).expanduser()
-        root = p.resolve() if (p.is_absolute() and p.is_dir()) else (root_base / pack)
-        if not root.is_dir():
-            continue
-        for skill_md in sorted(root.glob("*/SKILL.md")):
-            resolved[skill_md.parent.name] = skill_md.parent.resolve()
-
-    # Community layers override Shared if matching, while still yielding to Private brain/skills/.
-    for ldir in layer_skill_dirs or ():
-        lroot = Path(ldir).expanduser()
-        if not lroot.is_dir():
-            continue
-        for skill_md in sorted(lroot.glob("*/SKILL.md")):
-            resolved[skill_md.parent.name] = skill_md.parent.resolve()
-
-    # Private user overrides / custom skills in brain/skills/ always win by name.
-    for extra in extra_skill_dirs or ():
-        eroot = Path(extra).expanduser()
-        if not eroot.is_dir():
-            continue
-        for skill_md in sorted(eroot.glob("*/SKILL.md")):
-            resolved[skill_md.parent.name] = skill_md.parent.resolve()
-
-    return [
-        (f"khudi-{name}", sdir)
-        for name, sdir in sorted(resolved.items())
-        if name not in disabled
-    ]
-
-
 def render_always_on_rule(khudi_bin: Path | str, *, cursor_frontmatter: bool = False) -> str:
-    """Render concise always-on alignment rule referencing the local khudi binary."""
+    """The short rule each AI app always loads. It names only core commands, so it is true for every setup."""
     header = (
-        "---\n"
-        "description: Khudi always-on alignment — hydrate active rules/wisdoms before acting and surface Dreaming/Backup/Update nudges.\n"
-        "alwaysApply: true\n"
-        "---\n\n"
+        "---\ndescription: Khudi, the user's own memory. Read it before acting, and log corrections as they happen.\nalwaysApply: true\n---\n\n"
         if cursor_frontmatter
         else ""
     )
-    return (
-        header
-        + "# Khudi Alignment Rule\n\n"
-        + f"1. **Start with the user's memory:** if no hook has given you a `<khudi-context>` block this session, run `{khudi_bin} hydrate \"<topic>\"` (or MCP `khudi_hydrate`) before planning, drafting, or recommending. It prints Core Principles, standing rules, and matching memory. Run it again when the topic changes. If `[khudi] First-time setup` or `[khudi] Day-0 onboarding ready` appears, offer the short setup chat (`khudi-onboarding`) once the user's current request is done.\n"
-        + f"   **Log corrections as they happen:** when the user corrects you or states a lasting preference, record it with `{khudi_bin} append`, quoting their exact words and labelling your own reading.\n"
-        + "2. **Respect active rules:** never break an active `meta: rule` entry without explicit user instruction in the current turn, and cite `YYYY-MM-DD-slug` IDs you lean on.\n"
-        + "3. **Dreaming is autonomous and separate:** if `[khudi] Dreaming due` appears, never run Dreaming inline during live work; run a separate self-reflective Dreaming pass (`khudi-dreaming-autonomous` — nightly ~18:10 local, Sunday full pass, and same-day correction pass) tracking per-profile state via `khudi dream --status | --mark-done | --handback <reason>` (never advance cutoffs on failed runs).\n"
-        + f"4. **Update & Backup hints:** if `[khudi] Update available` appears, tell the user what changed and ask before updating; if `[khudi] Backup reminder` appears, gently remind them every 7 days that sync is not backup and verify an encrypted `rclone` or `tar` snapshot + tested restore of `~/.khudi/` (plus `khudi codex snapshot`).\n"
-        + "5. **Sovereign ownership:** Khudi belongs to the user, not the reverse. Shared starter wisdoms and built-in skills are a launchpad — gladly celebrate and help whenever the user bends defaults, puts Private custom skills or overrides in `~/.khudi/profiles/<name>/brain/skills/<name>/SKILL.md` (which survive `khudi update`), or supersedes starter rules.\n"
-        + "6. **Use the core capabilities proactively:** reach for **Social Codex** (`khudi codex person-add|room-add|touch|proof-add|intro|brief|gaps|snapshot` with mandatory `--source`, candidate-vs-confirmed stages, and fail-closed salted DNC) whenever real relationships, organisations, events, or warm intros come up; use **Layer & Tool Generation** (`khudi-layer-authoring` / `khudi-make-the-tool`) when a task repeats; use **Consensus Research** (`khudi-consensus-research`) on empirical or scientific claims.\n"
-    )
+    return header + f"""# Khudi: the user's own memory
+
+1. **Read first.** If no hook has given you a `<khudi-context>` block this session, run `{khudi_bin} hydrate "<topic>"` (or MCP `khudi_hydrate`) before you plan, draft, or recommend. When the topic changes to one of the listed playbooks, load it with `--task <topic>`.
+2. **Follow what it says.** Never break a `rule` entry unless the user says so now. Cite the entry ID you rely on.
+3. **Log corrections as they happen.** When the user corrects you or states a lasting preference, run `{khudi_bin} remember "<their exact words>" --call "<what to do from now on>"`. Keep their words and your reading apart. Skip one-off requests.
+4. **Only the user changes their principles.** You may propose an edit to `WISDOM.md`. Make it only after they say yes.
+5. **Dreaming is separate.** On `[khudi] Dreaming due`, run `khudi-dream` in its own session or a background agent, never in the middle of their work.
+6. **Pass on notices briefly.** Mention `[khudi]` setup, backup, and update notices once, after the current request is done. Never update without asking.
+7. **It is theirs.** Help the user change, replace, or remove anything here. Extra abilities are optional layers: `{khudi_bin} layer list --all`.
+"""
 
 
 HOOK_EVENTS = ("SessionStart", "UserPromptSubmit")
@@ -204,89 +159,97 @@ def _resolve_command_prefix(prefer_copy: bool) -> str:
     return "uvx khudi" if prefer_copy else "khudi"
 
 
+MARKER = ".khudi"  # sits in each skill folder Khudi copies, so it only ever replaces its own
+
+
+def _record_path() -> Path:
+    return khudi_home() / "installed.json"
+
+
+def _read_record() -> dict[str, dict[str, str]]:
+    """{skills folder: {skill: link target}} for links Khudi made, since a link cannot carry a marker file."""
+    try:
+        data = json.loads(_record_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _is_ours(dst: Path, links: dict[str, str]) -> bool:
+    """True for a skill Khudi installed: its links, its marked copies, and shipped names from before 0.7."""
+    if dst.is_symlink():
+        target = Path(os.path.realpath(dst))
+        roots = (REPO_ROOT, data_root(), khudi_home())
+        return links.get(dst.name) == os.readlink(dst) or any(target.is_relative_to(r.resolve()) for r in roots) or dst.name in _SHIPPED
+    return (dst / MARKER).is_file() or dst.name in _SHIPPED
+
+
+_SHIPPED = {
+    f"khudi-{n}" for n in (*CORE_SKILLS, *RENAMED_SKILLS, *(s for skills in BUNDLED_LAYERS.values() for s in skills))
+}
+
+
+def _drop(dst: Path) -> None:
+    if dst.is_symlink():
+        dst.unlink()
+    else:
+        shutil.rmtree(dst)
+
+
 def sync_skills_to_harnesses(
-    packs: list[str] | None = None,
+    brain_dir: Path | None = None,
     *,
     force_all: bool = False,
     install_hooks: bool = True,
-    disabled_skills: set[str] | list[str] | tuple[str, ...] | None = None,
-    layer_skill_dirs: list[Path | str] | tuple[Path | str, ...] | None = None,
-    extra_skill_dirs: list[Path | str] | tuple[Path | str, ...] | None = None,
-    remove_skills: set[str] | list[str] | tuple[str, ...] | None = None,
+    disabled_skills: set[str] | list[str] | tuple[str, ...] = (),
 ) -> dict[str, dict]:
-    """Project skills, always-on rules, and hooks into detected harnesses without touching brain/."""
-    disabled = {d.removeprefix("khudi-") for d in (disabled_skills or ())}
-    skills = collect_skill_folders(
-        packs,
-        disabled_skills=disabled,
-        layer_skill_dirs=layer_skill_dirs,
-        extra_skill_dirs=extra_skill_dirs,
-    )
-    active_names = {proj for proj, _ in skills}
-    stale_names = {f"khudi-{d}" for d in disabled} | {f"khudi-{r.removeprefix('khudi-')}" for r in (remove_skills or ())}
-    prefer_copy = data_root() != REPO_ROOT
-    khudi_bin = _resolve_command_prefix(prefer_copy)
+    """Install the active skills, rule, and hooks into each detected AI app, and clear Khudi's stale ones."""
+    skills = collect_skills(brain_dir, disabled_skills)
+    active = {name for name, _ in skills}
+    copy = data_root() != REPO_ROOT
+    khudi_bin = _resolve_command_prefix(copy)
     report: dict[str, dict] = {}
+    record = _read_record()
     for spec in HARNESSES:
         detected, skills_dir, rule_file = resolve_harness_paths(spec)
-        if not detected and not force_all:
-            report[spec.id] = {
-                "label": spec.label,
-                "detected": False,
-                "synced": 0,
-                "path": str(skills_dir),
-                "rule_path": str(rule_file),
-                "hook_installed": False,
-            }
+        info = {"label": spec.label, "detected": detected or force_all, "synced": 0, "path": str(skills_dir), "rule_path": "", "hook_installed": False, "kept": []}
+        report[spec.id] = info
+        if not info["detected"]:
             continue
 
         skills_dir.mkdir(parents=True, exist_ok=True)
-        for stale_name in sorted(stale_names - active_names):
-            stale = skills_dir / stale_name
-            if stale.is_symlink():
-                stale.unlink()
-            elif stale.exists():
-                shutil.rmtree(stale)
-        count = 0
-        mode = "symlink"
-        for proj_name, src_dir in skills:
-            dst = skills_dir / proj_name
-            if dst.is_symlink():
-                if not prefer_copy and dst.resolve() == src_dir.resolve():
-                    count += 1
+        links = record.get(str(skills_dir)) or {}
+        for old in sorted(skills_dir.iterdir()):
+            if old.name not in active and (old.is_symlink() or old.is_dir()) and _is_ours(old, links):
+                _drop(old)
+        for name, src in skills:
+            dst = skills_dir / name
+            if dst.is_symlink() or dst.exists():
+                if not _is_ours(dst, links):
+                    info["kept"].append(name)  # the user's own skill of that name stays
                     continue
-                dst.unlink()
-            elif dst.exists():
-                shutil.rmtree(dst)
-            if prefer_copy:
-                shutil.copytree(src_dir, dst)
-                mode = "copy"
-            else:
-                try:
-                    os.symlink(src_dir, dst, target_is_directory=True)
-                except OSError:
-                    shutil.copytree(src_dir, dst)
-                    mode = "copy"
-            count += 1
+                if not copy and dst.is_symlink() and dst.resolve() == src.resolve():
+                    info["synced"] += 1
+                    continue
+                _drop(dst)
+            try:
+                if copy:
+                    raise OSError
+                os.symlink(src, dst, target_is_directory=True)
+            except OSError:
+                shutil.copytree(src, dst, ignore=shutil.ignore_patterns("__pycache__"))
+                (dst / MARKER).write_text("Installed by `khudi sync`, which replaces this folder.\n", encoding="utf-8")
+            info["synced"] += 1
+        record[str(skills_dir)] = {n: os.readlink(skills_dir / n) for n, _ in skills if n not in info["kept"] and (skills_dir / n).is_symlink()}
 
-        rule_written = False
-        hook_ok = False
         if install_hooks:
-            rule_written = write_rule(
-                rule_file, render_always_on_rule(khudi_bin, cursor_frontmatter=spec.cursor_frontmatter)
-            )
+            if write_rule(rule_file, render_always_on_rule(khudi_bin, cursor_frontmatter=spec.cursor_frontmatter)):
+                info["rule_path"] = str(rule_file)
             if spec.id == "codex":  # earlier versions wrote a file Codex never reads
                 (_resolve_root(spec) / "rules" / "khudi.md").unlink(missing_ok=True)
             if spec.id == "claude":
-                hook_ok = install_claude_hook(_resolve_root(spec) / "settings.json", khudi_bin)
-
-        report[spec.id] = {
-            "label": spec.label,
-            "detected": True,
-            "synced": count,
-            "mode": mode,
-            "path": str(skills_dir),
-            "rule_path": str(rule_file) if rule_written else "",
-            "hook_installed": hook_ok,
-        }
+                info["hook_installed"] = install_claude_hook(_resolve_root(spec) / "settings.json", khudi_bin)
+    if any(record.values()) or _record_path().is_file():
+        _record_path().parent.mkdir(parents=True, exist_ok=True)
+        _record_path().write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
     return report

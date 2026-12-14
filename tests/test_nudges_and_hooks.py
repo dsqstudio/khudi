@@ -46,8 +46,8 @@ class TestNudgesAndHooks(unittest.TestCase):
             st1 = dreaming_status(brain, today=datetime.date(2026, 12, 10))
             self.assertTrue(st1["due"])
             self.assertIn("[khudi] Dreaming due", st1["message"])
-            self.assertIn("separate self-reflective", st1["message"])
-            self.assertIn("khudi-dreaming-autonomous", st1["message"])
+            self.assertIn("separate reflection session", st1["message"])
+            self.assertIn("khudi-dream", st1["message"])
             self.assertEqual(st1["uncovered_evenings"], 9)
             self.assertNotIn("offer a separate", st1["message"])
 
@@ -112,24 +112,20 @@ class TestNudgesAndHooks(unittest.TestCase):
                 (home / ".codex/AGENTS.md").write_text("My own Codex notes.\n", encoding="utf-8")
                 (home / ".codex/rules/khudi.md").write_text("old", encoding="utf-8")
 
-                rep1 = sync_skills_to_harnesses(["agent", "packs"], force_all=True, install_hooks=True)
+                rep1 = sync_skills_to_harnesses(force_all=True, install_hooks=True)
                 self.assertEqual(set(rep1.keys()), {h.id for h in HARNESSES})
-                self.assertTrue((home / ".claude/skills/khudi-consensus-research/SKILL.md").is_file())
+                self.assertTrue((home / ".claude/skills/khudi-remember/SKILL.md").is_file())
                 claude_rule = (home / ".claude/rules/khudi.md").read_text(encoding="utf-8")
-                self.assertIn("Backup reminder", claude_rule)
-                self.assertIn("Sovereign ownership", claude_rule)
-                self.assertIn("khudi-dreaming-autonomous", claude_rule)
-                self.assertNotIn("Layer 1", claude_rule)
-                self.assertNotIn("Layer 2", claude_rule)
-                self.assertIn("khudi dream", claude_rule)
-                self.assertNotIn("offer a dedicated reflection", claude_rule)
+                self.assertIn("hydrate", claude_rule)
+                self.assertIn("remember", claude_rule)
+                self.assertIn("Only the user changes their principles", claude_rule)
                 self.assertTrue((home / ".cursor/rules/khudi.mdc").is_file())
                 self.assertIn("alwaysApply: true", (home / ".cursor/rules/khudi.mdc").read_text(encoding="utf-8"))
                 self.assertTrue((home / ".gemini/config/rules/khudi.md").is_file())
                 # Codex reads AGENTS.md, so Khudi keeps its own marked block there and leaves the rest alone
                 codex_rule = (home / ".codex/AGENTS.md").read_text(encoding="utf-8")
                 self.assertTrue(codex_rule.startswith("My own Codex notes."))
-                self.assertIn("# Khudi Alignment Rule", codex_rule)
+                self.assertIn("# Khudi: the user's own memory", codex_rule)
                 self.assertFalse((home / ".codex/rules/khudi.md").exists())
                 self.assertTrue((home / ".t3/rules/khudi.md").is_file())
                 self.assertTrue((home / ".hermes/rules/khudi.md").is_file())
@@ -142,7 +138,7 @@ class TestNudgesAndHooks(unittest.TestCase):
                 self.assertIn("hook", settings["hooks"]["UserPromptSubmit"][0]["hooks"][0]["command"])
 
                 # Second sync must remain idempotent (no duplicate UserPromptSubmit hook)
-                sync_skills_to_harnesses(["agent", "packs"], force_all=True, install_hooks=True)
+                sync_skills_to_harnesses(force_all=True, install_hooks=True)
                 settings2 = json.loads((home / ".claude/settings.json").read_text(encoding="utf-8"))
                 self.assertEqual(len(settings2["hooks"]["UserPromptSubmit"]), 1)
                 self.assertEqual(len(settings2["hooks"]["SessionStart"]), 1)
@@ -360,7 +356,7 @@ class TestNudgesAndHooks(unittest.TestCase):
             self.assertEqual(o2["stage"], "complete")
 
     def test_per_profile_dream_state_doctor_and_wheel_update(self) -> None:
-        from khudilib.codex import init_codex
+        from khudilib.people import init_people
         from khudilib.doctor import run_doctor
         from khudilib.nudges import load_dream_state, record_dream_done
         from khudilib.updater import apply_update
@@ -412,14 +408,14 @@ class TestNudgesAndHooks(unittest.TestCase):
                 stale_ib.write_text("# Inbox\n\n### 2026-12-01-x · Pending\n", encoding="utf-8")
                 old_ts = (datetime.datetime.now(tz=datetime.timezone.utc) - datetime.timedelta(hours=48)).timestamp()
                 os.utime(stale_ib, (old_ts, old_ts))
-                init_codex(brain_a)
+                init_people(brain_a)
 
                 _, lines = run_doctor(dir_override=str(brain_a))
                 joined = "\n".join(lines)
                 self.assertNotIn("+hook", joined)
                 self.assertIn("Unmerged inbox 'inbox-laptop.md'", joined)
                 self.assertIn("Weekly log spike: author 'noisybot'", joined)
-                self.assertIn("Codex snapshot:", joined)
+                self.assertIn("People snapshot:", joined)
                 self.assertIn("no snapshot yet", joined)
             finally:
                 if old_home is not None:

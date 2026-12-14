@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 
 from . import wisdoms as W
-from .codex import find_dnc_hits
+from .people import PeopleError, find_dnc_hits
 
 
 class AppendError(Exception):
@@ -55,10 +55,68 @@ def check_privacy_and_secrets(brain_dir: Path, text: str) -> list[str]:
             hits.append(label)
     if W.PAN_RE.search(prose) or any(_luhn(re.sub(r"\D", "", m)) for m in _CARD_CAND_RE.findall(prose)):
         hits.append("possible card/account number")
-    dnc_hits = find_dnc_hits(brain_dir, text)
+    try:
+        dnc_hits = find_dnc_hits(brain_dir, text)
+    except PeopleError as exc:  # without the do-not-contact list, refuse rather than risk logging someone on it
+        raise AppendError(f"cannot check the do-not-contact list. {exc}") from exc
     if dnc_hits:
         hits.append(f"do-not-contact identifier matched ({len(dnc_hits)} hit(s))")
     return list(dict.fromkeys(hits))
+
+
+KINDS = ("rule", "taste", "decision", "wisdom")
+
+
+def remember(
+    brain_dir: Path,
+    quote: str,
+    call: str,
+    *,
+    kind: str = "taste",
+    topic: str = "global",
+    read: str = "",
+    scope: str = "global",
+    by: str = "agent",
+    source: str = "chat",
+    supersedes: str = "",
+    dry_run: bool = False,
+    inbox: str | None = None,
+) -> tuple[str, list[str], list[str]]:
+    """Build a Two-Voice entry from its parts and append it. Returns the same as append_entry."""
+
+    def flat(text: str) -> str:
+        return " ".join(text.replace("·", "-").split())
+
+    words, call_line = flat(quote).strip('"“”'), flat(call)
+    if not words or not call_line:
+        raise AppendError("give the user's exact words and --call, what to do from now on")
+    if kind not in KINDS:
+        raise AppendError(f"kind must be one of: {', '.join(KINDS)}")
+    topics = [t for t in (re.sub(r"[^a-z0-9-]+", "-", x.strip().lower()).strip("-") for x in topic.split(",")) if t] or ["global"]
+    slug = "-".join(re.findall(r"[a-z0-9]+", call_line.lower())[:6]) or "note"
+    base = f"{datetime.date.today().isoformat()}-{slug}"
+    title = call_line if len(call_line) <= 70 else call_line[:67].rsplit(" ", 1)[0] + "..."
+    for n in range(1, 50):
+        eid = base if n == 1 else f"{base}-{n}"
+        lines = [
+            f"### {eid} · {title}",
+            f"meta: {kind} · task: {', '.join(topics)} · scope: {flat(scope) or 'global'} · lanes: all · tags: {', '.join(topics)} · people: — · status: active",
+            f"by: {flat(by)} · source: {flat(source)} · supersedes: {supersedes.strip() or '—'}",
+            f'> "{words}" — User',
+            f"**Call:** {call_line}",
+        ]
+        if read.strip():
+            lines.append(f"**Read:** *Agent's read — interpretation, not the user's words.* {flat(read)}")
+        text = "\n".join(lines)
+        try:
+            if supersedes.strip() and not inbox:
+                res = supersede_entry(brain_dir, supersedes, replacement_entry=text, dry_run=dry_run)
+                return eid, res["warnings"], [res["superseded_id"]]
+            return append_entry(brain_dir, text, dry_run=dry_run, inbox=inbox)
+        except AppendError as exc:
+            if "already exists" not in str(exc):
+                raise
+    raise AppendError(f"too many entries called {base} today")
 
 
 def append_entry(

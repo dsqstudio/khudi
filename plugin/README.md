@@ -1,8 +1,9 @@
-# Khudi Plugin Bundle
+# Khudi
 
-Self-aligning, self-improving AI memory and portable skills by dsq.studio (MPL-2.0).
+Your AI learns how you like things done, in your own words, and takes it to every AI app you use. Plain files you own.
 
-- **Install on Claude Code 2.1.275+:** `/plugin install khudi --marketplace dsqstudio/khudi`
-- **MCP Server:** runs locally via `uvx khudi mcp` (15 tools across Memory, Open Loops, Dreaming, Social Codex, Doctor, and Layers, plus MCP Resources and Prompts).
-- **Storage:** plain Markdown and local SQLite in `~/.khudi/`.
-- **Docs:** https://dsqstudio.github.io/khudi/
+Install it in Claude Code: `/plugin install khudi --marketplace dsqstudio/khudi`
+
+This plugin is the memory. Optional layers are separate plugins: `khudi-people`, `khudi-day`, `khudi-writing`, `khudi-research`, `khudi-craft`, `khudi-upkeep`.
+
+Docs: https://dsqstudio.github.io/khudi/

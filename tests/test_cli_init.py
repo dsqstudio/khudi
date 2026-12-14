@@ -17,7 +17,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from khudilib.harnesses import collect_skill_folders  # noqa: E402
+from khudilib.names import BUNDLED_LAYERS, CORE_SKILLS  # noqa: E402
 from khudilib.importer import import_history  # noqa: E402
 from khudilib.server import KhudiUIHandler  # noqa: E402
 from khudilib.updater import apply_update, check_update  # noqa: E402
@@ -39,7 +39,7 @@ class TestCLIInitImportAndUI(unittest.TestCase):
             }
 
             r_init = subprocess.run(
-                [str(REPO_ROOT / "khudi"), "init", "--profile", "studio"],
+                [str(REPO_ROOT / "khudi"), "init", "--profile", "studio", "--all"],
                 capture_output=True,
                 text=True,
                 env=env,
@@ -52,9 +52,9 @@ class TestCLIInitImportAndUI(unittest.TestCase):
                 self.assertTrue((brain / f).exists(), msg=f"missing {f}")
 
             self.assertTrue((home / ".khudi/khudi.toml").exists())
-            self.assertTrue((home / ".claude/skills/khudi-two-voice-wisdoms/SKILL.md").exists())
-            self.assertTrue((home / ".gemini/antigravity/skills/khudi-dreaming-autonomous/SKILL.md").exists())
-            self.assertTrue((home / ".gemini/antigravity/skills/khudi-inbox-triage/SKILL.md").exists())
+            self.assertTrue((home / ".claude/skills/khudi-remember/SKILL.md").exists())
+            self.assertTrue((home / ".gemini/antigravity/skills/khudi-dream/SKILL.md").exists())
+            self.assertTrue((home / ".gemini/antigravity/skills/khudi-inbox/SKILL.md").exists())
 
             # Fresh initialized brain must lint cleanly (exit 0)
             r_lint = subprocess.run(
@@ -78,9 +78,7 @@ class TestCLIInitImportAndUI(unittest.TestCase):
             self.assertEqual(r_sync.returncode, 0, msg=r_sync.stdout + r_sync.stderr)
             self.assertEqual((brain / "people.md").read_text(encoding="utf-8"), "# Custom note\n")
 
-            # Doctor should succeed and report all built-in active skills (24)
-            base_count = len(collect_skill_folders(["agent", "packs"]))
-            self.assertEqual(base_count, 24)
+            base_count = len(CORE_SKILLS) + sum(len(x) for x in BUNDLED_LAYERS.values())
             r_doc = subprocess.run(
                 [str(REPO_ROOT / "khudi"), "doctor", "--profile", "studio"],
                 capture_output=True,
@@ -94,9 +92,9 @@ class TestCLIInitImportAndUI(unittest.TestCase):
             self.assertIn(f"Skills: {base_count} active", r_doc.stdout)
 
             # Layer 2 overrides and custom skills in brain/skills/ win over Layer 1 cleanly
-            override_dir = brain / "skills" / "clear-writing"
+            override_dir = brain / "skills" / "write"
             override_dir.mkdir(parents=True)
-            (override_dir / "SKILL.md").write_text("---\nname: clear-writing\n---\nUser custom override body.\n", encoding="utf-8")
+            (override_dir / "SKILL.md").write_text("---\nname: write\n---\nUser custom override body.\n", encoding="utf-8")
             custom_dir = brain / "skills" / "my-cooking"
             custom_dir.mkdir(parents=True)
             (custom_dir / "SKILL.md").write_text("---\nname: my-cooking\n---\nPersonal pantry skill.\n", encoding="utf-8")
@@ -109,9 +107,9 @@ class TestCLIInitImportAndUI(unittest.TestCase):
                 timeout=20,
             )
             self.assertEqual(r_sync2.returncode, 0, msg=r_sync2.stdout + r_sync2.stderr)
-            self.assertIn("User custom override body", (home / ".claude/skills/khudi-clear-writing/SKILL.md").read_text(encoding="utf-8"))
+            self.assertIn("User custom override body", (home / ".claude/skills/khudi-write/SKILL.md").read_text(encoding="utf-8"))
             self.assertTrue((home / ".claude/skills/khudi-my-cooking/SKILL.md").exists())
-            self.assertNotIn("User custom override body", (REPO_ROOT / "agent/clear-writing/SKILL.md").read_text(encoding="utf-8"))
+            self.assertNotIn("User custom override body", (REPO_ROOT / "layers/writing/skills/write/SKILL.md").read_text(encoding="utf-8"))
 
             r_doc2 = subprocess.run(
                 [str(REPO_ROOT / "khudi"), "doctor", "--profile", "studio"],
@@ -121,7 +119,7 @@ class TestCLIInitImportAndUI(unittest.TestCase):
                 timeout=20,
             )
             self.assertEqual(r_doc2.returncode, 0, msg=r_doc2.stdout + r_doc2.stderr)
-            self.assertIn(f"Skills: {base_count + 1} active (2 in brain/skills/)", r_doc2.stdout)
+            self.assertIn(f"Skills: {base_count + 1} active ({len(BUNDLED_LAYERS)} layer(s); 2 in brain/skills/)", r_doc2.stdout)
 
     def test_import_chatgpt_claude_and_markdown(self) -> None:
         with tempfile.TemporaryDirectory(prefix="khudi-imp-") as tmp:
@@ -209,13 +207,11 @@ class TestCLIInitImportAndUI(unittest.TestCase):
                     hub_html = resp.read().decode("utf-8")
                     self.assertIn("khudi hub", hub_html.lower())
                     self.assertIn("/wisdoms/", hub_html)
-                    self.assertIn("/codex/", hub_html)
-                    self.assertIn("/social/", hub_html)
 
                 with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/hub.json", timeout=5) as resp:
                     hub_data = json.loads(resp.read().decode("utf-8"))
                     slugs = [a["slug"] for a in hub_data["apps"]]
-                    self.assertEqual(slugs, ["wisdoms", "codex", "social", "health"])
+                    self.assertEqual(slugs, ["wisdoms", "health"])  # people appears with its layer
 
                 with urllib.request.urlopen(f"http://127.0.0.1:{port}/theme/themes.json", timeout=5) as resp:
                     themes = json.loads(resp.read().decode("utf-8"))
@@ -229,7 +225,7 @@ class TestCLIInitImportAndUI(unittest.TestCase):
 
                 with urllib.request.urlopen(f"http://127.0.0.1:{port}/md/WISDOM.md", timeout=5) as resp:
                     self.assertEqual(resp.status, 200)
-                    self.assertIn("Precedent, not law", resp.read().decode("utf-8"))
+                    self.assertIn("Only you change it", resp.read().decode("utf-8"))
 
                 with urllib.request.urlopen(f"http://127.0.0.1:{port}/lint.json", timeout=5) as resp:
                     data = json.loads(resp.read().decode("utf-8"))
@@ -239,18 +235,18 @@ class TestCLIInitImportAndUI(unittest.TestCase):
                     urllib.request.urlopen(f"http://127.0.0.1:{port}/md/people.md", timeout=5)
                 self.assertEqual(err.exception.code, 404)
 
-                # Codex UI before codex.sqlite exists
-                with urllib.request.urlopen(f"http://127.0.0.1:{port}/codex/", timeout=5) as resp:
+                # People page before people.sqlite exists
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/people/", timeout=5) as resp:
                     self.assertEqual(resp.status, 200)
-                    self.assertIn("codex", resp.read().decode("utf-8").lower())
-                with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/codex.json", timeout=5) as resp:
+                    self.assertIn("people", resp.read().decode("utf-8").lower())
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/people.json", timeout=5) as resp:
                     cj = json.loads(resp.read().decode("utf-8"))
                     self.assertFalse(cj["present"])
 
-                # Populate codex.sqlite and verify read-only export (never exposes email)
+                # Populate people.sqlite and verify read-only export (never exposes email)
                 import sqlite3
-                cdb = sqlite3.connect(brain / "codex.sqlite")
-                cdb.executescript((REPO_ROOT / "packs/codex/schema.sql").read_text(encoding="utf-8"))
+                cdb = sqlite3.connect(brain / "people.sqlite")
+                cdb.executescript((REPO_ROOT / "layers/people/skills/people/schema.sql").read_text(encoding="utf-8"))
                 cdb.execute(
                     "INSERT INTO person (id, name, headline, location, warmth, verify_status, email) "
                     "VALUES ('p_test', 'Sam Example', 'Builder', 'Sydney', 3, 'VERIFIED', 'sam@example.com')"
@@ -258,7 +254,7 @@ class TestCLIInitImportAndUI(unittest.TestCase):
                 cdb.commit()
                 cdb.close()
 
-                with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/codex.json", timeout=5) as resp:
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/people.json", timeout=5) as resp:
                     raw = resp.read().decode("utf-8")
                     cj2 = json.loads(raw)
                     self.assertTrue(cj2["present"])

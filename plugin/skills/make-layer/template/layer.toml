@@ -1,0 +1,9 @@
+[layer]
+name = "{{name}}"
+version = "0.1.0"
+description = "TODO: one line on what this does for someone."
+
+# Programs your tools call, as program = "nixpkgs name".
+# `khudi run` fetches any that are missing when Nix is installed.
+[requires.bins]
+python3 = "python3"

@@ -4,7 +4,6 @@ from __future__ import annotations
 import datetime
 import json
 import os
-import re
 import shutil
 import sqlite3
 import sys
@@ -12,8 +11,9 @@ from collections import Counter
 from pathlib import Path
 
 from .config import REPO_ROOT, config_path, khudi_home, resolve_paths
-from .harnesses import HARNESSES, collect_skill_folders, resolve_harness_paths
-from .layers import layer_skill_dirs, list_installed_layers
+from .harnesses import HARNESSES, resolve_harness_paths
+from .layers import collect_skills, list_installed_layers
+from .migrate import NEW_DB, OLD_DB
 from .nudges import dreaming_status
 from .store import sqlite_vec_available
 from .updater import check_update
@@ -86,19 +86,19 @@ def _weekly_author_spikes(brain_dir: Path, threshold: int = 20) -> list[tuple[st
     return [(a, c) for a, c in counts.most_common() if c > threshold]
 
 
-def _codex_snapshot_status(brain_dir: Path, max_age_days: int = 7) -> tuple[str, str] | None:
-    """Check codex.sqlite snapshot age if codex.sqlite exists."""
-    codex_db = brain_dir / "codex.sqlite"
-    if not codex_db.is_file():
+def _people_snapshot_status(brain_dir: Path, max_age_days: int = 7) -> tuple[str, str] | None:
+    """Check people.sqlite snapshot age if people.sqlite exists."""
+    people_db = brain_dir / "people.sqlite"
+    if not people_db.is_file():
         return None
-    snap = brain_dir / "snapshots" / "codex-latest.sqlite"
+    snap = brain_dir / "snapshots" / "people-latest.sqlite"
     if not snap.is_file():
-        return "WARN", "codex.sqlite present but no snapshot yet (run `khudi codex snapshot`)"
+        return "WARN", "people.sqlite present but no snapshot yet (run `khudi people snapshot`)"
     mtime = datetime.datetime.fromtimestamp(snap.stat().st_mtime, tz=datetime.timezone.utc)
     age_days = (datetime.datetime.now(tz=datetime.timezone.utc) - mtime).total_seconds() / 86400.0
     if age_days > max_age_days:
-        return "WARN", f"codex snapshot is {int(age_days)}d old (run `khudi codex snapshot`)"
-    return "ok", f"codex snapshot fresh ({int(age_days)}d old)"
+        return "WARN", f"people snapshot is {int(age_days)}d old (run `khudi people snapshot`)"
+    return "ok", f"people snapshot fresh ({int(age_days)}d old)"
 
 
 def _check_fts5() -> tuple[bool, str]:
@@ -143,17 +143,10 @@ def run_doctor(profile: str | None = None, dir_override: str | None = None) -> t
     cfg_exists = config_path().exists()
     lines.append(f"[{'ok' if cfg_exists else 'info'}] Config: {config_path()} ({'present' if cfg_exists else 'not created yet; run khudi init'})")
     lines.append(f"[{'ok' if brain_dir.is_dir() else 'FAIL'}] Profile '{prof_name}' brain: {brain_dir}")
-    packs = prof_cfg.get("skill_packs", ["agent", "packs"])
     disabled = list(prof_cfg.get("disabled_skills") or ())
     user_skills_dir = brain_dir / "skills"
     custom_skills = sorted(p.parent.name for p in user_skills_dir.glob("*/SKILL.md")) if user_skills_dir.is_dir() else []
-    ls_dirs = layer_skill_dirs()
-    active_skills = collect_skill_folders(
-        packs,
-        disabled_skills=disabled,
-        layer_skill_dirs=ls_dirs,
-        extra_skill_dirs=[user_skills_dir],
-    )
+    active_skills = collect_skills(brain_dir, disabled)
     installed_layers = list_installed_layers()
     extras: list[str] = []
     if installed_layers:
@@ -204,14 +197,15 @@ def run_doctor(profile: str | None = None, dir_override: str | None = None) -> t
     for spec in HARNESSES:
         detected, sdir, rule_file = resolve_harness_paths(spec)
         if detected:
-            synced = len(list(sdir.glob("khudi-*"))) if sdir.is_dir() else 0
-            rule_flag = "+rule" if rule_file.is_file() else ""
+            synced = sum((sdir / name / "SKILL.md").is_file() for name, _ in active_skills)
+            has_rule = rule_file.is_file() and "# Khudi" in rule_file.read_text(encoding="utf-8", errors="replace")
+            rule_flag = "+rule" if has_rule else ""
             hook_flag = "+hook" if spec.id == "claude" and _claude_has_khudi_hook(rule_file.parent.parent / "settings.json") else ""
             detected_list.append(f"{spec.label} ({synced} skills{rule_flag}{hook_flag})")
     if detected_list:
-        lines.append(f"[ok] Harnesses: {', '.join(detected_list)}")
+        lines.append(f"[ok] AI apps: {', '.join(detected_list)}")
     else:
-        lines.append("[info] Harnesses: none auto-detected (~/.claude, ~/.cursor, ~/.gemini/antigravity, ~/.codex, ~/.t3, ~/.hermes, ~/.openclaw, ~/.rakazo)")
+        lines.append("[info] AI apps: none found (~/.claude, ~/.cursor, ~/.gemini/antigravity, ~/.codex, ~/.t3, ~/.hermes, ~/.openclaw, ~/.rakazo)")
 
     if brain_dir.is_dir():
         dr = dreaming_status(brain_dir)
@@ -226,9 +220,12 @@ def run_doctor(profile: str | None = None, dir_override: str | None = None) -> t
         for author, cnt in _weekly_author_spikes(brain_dir):
             lines.append(f"[WARN] Weekly log spike: author '{author}' logged {cnt} entries in the last 7 days (>20/wk)")
 
-        cx_snap = _codex_snapshot_status(brain_dir)
+        if (brain_dir / OLD_DB).is_file():
+            what = "could not be upgraded, so contacts are unavailable" if not (brain_dir / NEW_DB).exists() else f"is an old copy, {NEW_DB} is in use"
+            lines.append(f"[WARN] {brain_dir / OLD_DB} {what}")
+        cx_snap = _people_snapshot_status(brain_dir)
         if cx_snap is not None:
-            lines.append(f"[{cx_snap[0]}] Codex snapshot: {cx_snap[1]}")
+            lines.append(f"[{cx_snap[0]}] People snapshot: {cx_snap[1]}")
 
     bk_state, bk_msg = _backup_status(brain_dir)
     lines.append(f"[{bk_state}] Backup: {bk_msg}")

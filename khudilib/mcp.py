@@ -12,34 +12,32 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
-from . import codex as codex_mod
+from . import people as people_mod
 from . import doctor as doctor_mod
 from . import nudges as nudges_mod
 from . import wisdoms as wisdoms_mod
-from .append import AppendError, append_entry, supersede_entry
+from .append import KINDS, AppendError, append_entry, remember, supersede_entry
 from .config import data_root, resolve_paths, save_profile_config
-from .harnesses import collect_skill_folders, sync_skills_to_harnesses
-from .layers import layer_skill_dirs, layer_tool_dirs, list_installed_layers
+from .harnesses import sync_skills_to_harnesses
+from .layers import LayerError, add_layer, collect_skills, layer_on, layer_tool_dirs, list_installed_layers, skill_roots
+from .names import BUNDLED_LAYERS
 from .nudges import backup_status, collect_nudges, dreaming_status, onboarding_status
 from .session import build_turn_query, load_session, record_turn
-from .core import build_core, core_digest, playbook_text
+from .core import build_core, core_digest, topic_text
 from .store import SQLiteFTSStore, detect_workspace_scope, format_context, sync_from_brain
 from .wisdoms import lint as run_lint
 
 SUPPORTED_PROTOCOL_VERSIONS = ("2024-11-05", "2025-03-26")
 
 SERVER_INSTRUCTIONS = (
-    "Khudi is a local-first, sovereign Markdown and SQLite memory harness. "
-    "Workflow for MCP clients: "
-    "1) Call khudi_status at session start (or khudi_init if no brain exists yet). "
-    "2) Call khudi_hydrate before planning, drafting, or recommending to retrieve active rules, wisdoms, "
-    "playbooks, open loops, and skills (pass session_id across turns for rotation). "
-    "3) Record user preferences, decisions, or corrections with khudi_append (Two-Voice format) and retire "
-    "outdated entries with khudi_supersede. "
-    "4) Manage active tasks via khudi_open_loops, read specific brain files via khudi_brain_read or "
-    "khudi://brain/* resources, track autonomous Dreaming via khudi_dream, and query or update the Social Codex "
-    "via khudi_codex_* tools (always citing source provenance and respecting dnc_hash privacy). "
-    "5) Run offline health checks with khudi_lint, khudi_doctor, and khudi_layers."
+    "Khudi is the user's own memory, kept in plain files on their computer. "
+    "1) Call khudi_hydrate before planning, drafting, or recommending. It returns their Core Principles, standing "
+    "rules, and matching memory. Pass session_id on later turns, and task=<topic> to load a whole topic playbook. "
+    "2) When the user corrects you or states a lasting preference, call khudi_append with their exact words and what "
+    "to do from now on. When they change their mind, call khudi_supersede. "
+    "3) Never change WISDOM.md without their yes. "
+    "4) If there is no brain yet, offer khudi_init. "
+    "Extra tools appear when an optional layer is on (khudi_layers shows which)."
 )
 
 ALLOWED_BRAIN_FILES = (
@@ -115,12 +113,12 @@ _RESOURCE_BRAIN_MAP = {
 PROMPTS = [
     {
         "name": "khudi_onboarding",
-        "description": "60-second Day-0 Khudi onboarding workflow: check status, initialise brain, ask permission for Day-0 Seed Dreaming, and introduce Memory, Open Loops, Codex, and Layers.",
+        "description": "Set up Khudi with the user: three questions, optional layers, and optional import of past chats.",
         "arguments": [],
     },
     {
         "name": "khudi_morning_brief",
-        "description": "Generate a grounded morning brief from active wisdoms, open-loops.md live tasks, week-ahead.md pivots, and Dreaming/Codex status.",
+        "description": "Generate a grounded morning brief from active wisdoms, open-loops.md live tasks, week-ahead.md pivots, and Dreaming/People status.",
         "arguments": [],
     },
     {
@@ -129,8 +127,8 @@ PROMPTS = [
         "arguments": [],
     },
     {
-        "name": "khudi_codex_pre_room",
-        "description": "Prepare a 60-second source-cited pre-room brief and warm-intro path check for a person in the Social Codex.",
+        "name": "khudi_people_pre_room",
+        "description": "Prepare a 60-second source-cited pre-room brief and warm-intro path check for a person.",
         "arguments": [
             {
                 "name": "target",
@@ -146,9 +144,9 @@ TOOLS = [
         "name": "khudi_init",
         "title": "Initialise Khudi Brain",
         "description": (
-            "Initialise a sovereign Khudi brain directory with starter stubs (`WISDOM.md`, `playbooks.md`, "
-            "`log.md`, `index.md`, `dreams.md`, `open-loops.md`, `week-ahead.md`, `people.md`), write profile "
-            "config, optionally sync skills to detected local harnesses, and build the SQLite FTS5 index. "
+            "Create the user's Khudi brain: empty files for principles, topic playbooks, the log, its index, and "
+            "dreams. Can also turn on optional bundled layers, install skills into AI apps found on this computer, "
+            "and build the search index. Ask the user which layers they want; memory alone is the default. "
             "Use when `khudi_status` or `khudi_hydrate` reports no brain yet, or when onboarding a new client. "
             "Existing personal brain files are never overwritten (safe to re-run to refresh stubs and index). "
             "Do not use just to check status; call `khudi_status` instead. Strictly local; makes zero network calls."
@@ -174,6 +172,11 @@ TOOLS = [
                     "description": "When true, also project skills/rules to detected local desktop harnesses; harmless no-op in headless containers (default: true).",
                     "default": True,
                 },
+                "layers": {
+                    "type": "array",
+                    "items": {"type": "string", "enum": list(BUNDLED_LAYERS)},
+                    "description": "Optional bundled layers the user chose. Leave out for memory only.",
+                },
             },
         },
     },
@@ -181,8 +184,8 @@ TOOLS = [
         "name": "khudi_hydrate",
         "title": "Hydrate Khudi Context",
         "description": (
-            "Retrieve compact (~1.5 KB) active wisdoms, playbooks, log entries, open loops, skills, community "
-            "layers, and local tools relevant to a user's prompt or task from local SQLite FTS5. Automatically "
+            "Return the user's Core Principles, standing rules, and topic names, the full playbook for `task`, and "
+            "matching log entries, skills, and tools from the local index. Automatically "
             "excludes `status: superseded` entries, pins matching hard rules (`meta: rule`), rotates non-rule hits "
             "when `session_id` is supplied, badges cross-workspace hints, and appends offline Onboarding, Dreaming, "
             "and Backup nudges when due. Use before planning, drafting, or recommending. Do not use to read an "
@@ -235,8 +238,8 @@ TOOLS = [
         "name": "khudi_append",
         "title": "Append Two-Voice Entry",
         "description": (
-            "Atomically validate and append one new Two-Voice entry to `log.md` under an exclusive `flock` file "
-            "lock. Use whenever the user states a preference, makes a decision, corrects your behaviour, or locks a "
+            "Add one entry to the user's log. Give `quote` (their exact words) and `call` (what to do from now on), "
+            "or a complete Markdown `entry`. Use whenever the user states a preference, makes a decision, corrects your behaviour, or locks a "
             "rule. Preserves the user's exact quote separately from the labelled agent `**Read:**` interpretation. "
             "Do not use to retire or modify an existing entry; call `khudi_supersede` instead. Do not use for "
             "short-lived tasks or errands; call `khudi_open_loops` instead. Returns the accepted entry ID or exact "
@@ -253,11 +256,21 @@ TOOLS = [
             "type": "object",
             "additionalProperties": False,
             "properties": {
+                "quote": {"type": "string", "minLength": 1, "description": "The user's exact words."},
+                "call": {"type": "string", "minLength": 1, "description": "What to do from now on, in one sentence."},
+                "kind": {
+                    "type": "string",
+                    "enum": list(KINDS),
+                    "description": "rule = never break, taste = preference, decision = settled choice (default: taste).",
+                },
+                "topic": {"type": "string", "description": "Topic such as writing or money, comma-separated for several (default: global)."},
+                "read": {"type": "string", "description": "Your interpretation, stored apart from the user's words."},
+                "scope": {"type": "string", "description": "Limit the entry to one project, for example repo/my-app (default: global)."},
                 "entry": {
                     "type": "string",
                     "minLength": 1,
                     "description": (
-                        "Complete Markdown block starting with '### YYYY-MM-DD-slug · headline', followed by "
+                        "Instead of quote and call: complete Markdown block starting with '### YYYY-MM-DD-slug · headline', followed by "
                         "'meta: <decision|taste|rule|wisdom> · task: ... · lanes: ... · status: active', "
                         "'by: <agent> · source: <where> · supersedes: —', user quote '> \"...\" — User', "
                         "'**Call:**', and '**Read:** *...interpretation, not the user\\'s words.* ...'."
@@ -269,7 +282,6 @@ TOOLS = [
                     "default": False,
                 },
             },
-            "required": ["entry"],
         },
     },
     {
@@ -529,18 +541,18 @@ TOOLS = [
         },
     },
     {
-        "name": "khudi_codex_query",
-        "title": "Query Social Codex",
+        "name": "khudi_people_query",
+        "title": "Query People",
         "description": (
-            "Run read-only queries against the local Social Codex (`codex.sqlite`): one-page source-cited person "
+            "Run read-only queries against the local people database (`people.sqlite`): one-page source-cited person "
             "brief (`brief`), weighted warm-intro shortest paths (`intro`), isolated contacts with no warm path "
             "(`gaps`), salted Do-Not-Contact suppression check (`dnc_check`), open duplicate candidates "
             "(`merge_queue`), or aggregate counts and Social Capital Loop stage summary (`summary`). Use before "
-            "meetings, intros, or outreach. Do not use to mutate records; call `khudi_codex_record` instead. "
+            "meetings, intros, or outreach. Do not use to mutate records; call `khudi_people_record` instead. "
             "Strictly read-only, offline, and never exposes raw email addresses or DNC hashes."
         ),
         "annotations": {
-            "title": "Query Social Codex",
+            "title": "Query People",
             "readOnlyHint": True,
             "destructiveHint": False,
             "idempotentHint": True,
@@ -553,7 +565,7 @@ TOOLS = [
                 "action": {
                     "type": "string",
                     "enum": ["brief", "intro", "gaps", "dnc_check", "merge_queue", "summary"],
-                    "description": "Read-only Codex query to execute.",
+                    "description": "Read-only People query to execute.",
                 },
                 "target": {
                     "type": "string",
@@ -596,18 +608,18 @@ TOOLS = [
         },
     },
     {
-        "name": "khudi_codex_record",
-        "title": "Record Social Codex Entity",
+        "name": "khudi_people_record",
+        "title": "Record People Entity",
         "description": (
-            "Initialise `codex.sqlite` (`init`) or record/update a source-cited `person`, `org`, `room`, `edge`, "
-            "or `touch` in the local Social Codex under exclusive `flock`. Every mutation requires a non-empty "
+            "Initialise `people.sqlite` (`init`) or record/update a source-cited `person`, `org`, `room`, `edge`, "
+            "or `touch` in the local people database under exclusive `flock`. Every mutation requires a non-empty "
             "`source` provenance string (URL or `'user-said'`), and `person` writes enforce fail-closed `dnc_hash` "
             "suppression checks. Use when logging new contacts, organisations, events, introductions, or touchpoints. "
-            "Do not use for proof artifacts, pipeline stages, or snapshots (`khudi_codex_proof_stage`) or destructive "
-            "privacy/merge operations (`khudi_codex_privacy`). Strictly local and offline."
+            "Do not use for proof artifacts, pipeline stages, or snapshots (`khudi_people_proof_stage`) or destructive "
+            "privacy/merge operations (`khudi_people_privacy`). Strictly local and offline."
         ),
         "annotations": {
-            "title": "Record Social Codex Entity",
+            "title": "Record People Entity",
             "readOnlyHint": False,
             "destructiveHint": False,
             "idempotentHint": False,
@@ -673,7 +685,7 @@ TOOLS = [
                 "url": {"type": "string", "description": "Event page URL (for 'room')."},
                 "src": {"type": "string", "minLength": 1, "description": "Source entity name/ID (for 'edge'; e.g. 'self')."},
                 "dst": {"type": "string", "minLength": 1, "description": "Destination entity name/ID (for 'edge')."},
-                "edge_type": {"type": "string", "minLength": 1, "description": "Edge type from Codex schema (e.g. 'knows', 'intro_path', 'colleague', 'attended', 'role_at')."},
+                "edge_type": {"type": "string", "minLength": 1, "description": "Edge type from the People schema (e.g. 'knows', 'intro_path', 'colleague', 'attended', 'role_at')."},
                 "degree": {
                     "type": "integer",
                     "minimum": 1,
@@ -700,17 +712,17 @@ TOOLS = [
         },
     },
     {
-        "name": "khudi_codex_proof_stage",
-        "title": "Manage Codex Proof, Stages & Snapshots",
+        "name": "khudi_people_proof_stage",
+        "title": "Manage People Proof, Stages & Snapshots",
         "description": (
             "Manage Social Capital Loop proof artifacts (`proof_add`, `proof_verify`), relationship pipeline stages "
             "(`stage_set`, `stage_confirm`), and verified atomic SQLite backup snapshots (`snapshot`) in "
-            "`codex.sqlite`. Use to record/verify proof evidence, advance or confirm pipeline stages, or create a "
-            "Syncthing-safe snapshot. Do not use for creating people/orgs/edges (`khudi_codex_record`) or privacy "
-            "deletions (`khudi_codex_privacy`). Strictly local and offline."
+            "`people.sqlite`. Use to record/verify proof evidence, advance or confirm pipeline stages, or create a "
+            "Syncthing-safe snapshot. Do not use for creating people/orgs/edges (`khudi_people_record`) or privacy "
+            "deletions (`khudi_people_privacy`). Strictly local and offline."
         ),
         "annotations": {
-            "title": "Manage Codex Proof, Stages & Snapshots",
+            "title": "Manage People Proof, Stages & Snapshots",
             "readOnlyHint": False,
             "destructiveHint": False,
             "idempotentHint": False,
@@ -758,18 +770,18 @@ TOOLS = [
         },
     },
     {
-        "name": "khudi_codex_privacy",
-        "title": "Manage Codex Privacy & Merges",
+        "name": "khudi_people_privacy",
+        "title": "Manage People Privacy & Merges",
         "description": (
-            "Execute high-trust, destructive or irreversible Social Codex privacy and deduplication actions: "
+            "Execute high-trust, destructive or irreversible People privacy and deduplication actions: "
             "add a per-DB salted Do-Not-Contact suppression hash (`dnc_add`), hard-delete a person and all "
             "plaintext rows/history with `PRAGMA secure_delete` plus salted DNC tombstone (`forget`), or merge a "
             "duplicate person record into a canonical record (`merge`). Use ONLY on explicit user confirmation. "
-            "Do not use for routine edits or lookups; call `khudi_codex_query` or `khudi_codex_record` instead. "
+            "Do not use for routine edits or lookups; call `khudi_people_query` or `khudi_people_record` instead. "
             "Strictly local and offline."
         ),
         "annotations": {
-            "title": "Manage Codex Privacy & Merges",
+            "title": "Manage People Privacy & Merges",
             "readOnlyHint": False,
             "destructiveHint": True,
             "idempotentHint": False,
@@ -897,35 +909,23 @@ def _seed_brain_stubs(brain_dir: Path) -> list[str]:
     return created
 
 
-def _resolved_skill_dirs(packs: list[str]) -> list[Path]:
-    root = data_root()
-    out: list[Path] = []
-    for p in packs:
-        ep = Path(p).expanduser()
-        cand = ep.resolve() if (ep.is_absolute() and ep.is_dir()) else (root / p)
-        if cand.is_dir():
-            out.append(cand)
-    # Installed layers override shared packs (matching harnesses.py: brain/skills > layers > shared packs)
-    return layer_skill_dirs() + out
+def _sync_store(store: SQLiteFTSStore, brain_dir: Path, disabled: set[str] | list[str] = ()) -> dict:
+    return sync_from_brain(
+        store, brain_dir, skill_dirs=skill_roots(), tool_dirs=layer_tool_dirs(), disabled_skills=set(disabled)
+    )
 
 
-def _sync_store(
-    store: SQLiteFTSStore,
-    brain_dir: Path,
-    packs: list[str],
-    disabled: set[str] | list[str] | tuple[str, ...] | None = None,
-) -> dict:
-    kwargs: dict[str, Any] = {
-        "skill_dirs": _resolved_skill_dirs(packs),
-        "tool_dirs": layer_tool_dirs(),
-    }
-    try:
-        sig = inspect.signature(sync_from_brain)
-        if "disabled_skills" in sig.parameters and disabled is not None:
-            kwargs["disabled_skills"] = set(disabled)
-    except (TypeError, ValueError):
-        pass
-    return sync_from_brain(store, brain_dir, **kwargs)
+# Tools that belong to an optional layer are offered only while that layer is on.
+_LAYER_TOOLS = {"khudi_people_": "people", "khudi_open_loops": "day", "khudi_morning_brief": "day"}
+
+
+def _layer_for(name: str) -> str:
+    return next((layer for prefix, layer in _LAYER_TOOLS.items() if name.startswith(prefix)), "")
+
+
+def _offered(items: list[dict]) -> list[dict]:
+    on = {layer: layer_on(layer) for layer in set(_LAYER_TOOLS.values())}
+    return [t for t in items if on.get(_layer_for(t["name"]), True)]
 
 
 def _dream_status_for_brain(brain_dir: Path) -> dict:
@@ -1193,16 +1193,8 @@ def _build_status_payload(
     prof_cfg: dict,
 ) -> dict[str, Any]:
     initialised = brain_dir.is_dir() and (brain_dir / "log.md").is_file()
-    packs = prof_cfg.get("skill_packs", ["agent", "packs"])
     disabled = list(prof_cfg.get("disabled_skills") or ())
-    ls_dirs = layer_skill_dirs()
-    user_skills_dir = brain_dir / "skills"
-    active_skills = collect_skill_folders(
-        packs,
-        disabled_skills=disabled,
-        layer_skill_dirs=ls_dirs,
-        extra_skill_dirs=[user_skills_dir],
-    )
+    active_skills = collect_skills(brain_dir, disabled)
     layers = list_installed_layers()
     onb = onboarding_status(brain_dir)
     dream = _dream_status_for_brain(brain_dir) if initialised else {
@@ -1255,6 +1247,11 @@ def handle_tool_call(
             True,
         )
 
+    name = name.replace("khudi_codex_", "khudi_people_")  # names used before 0.7
+    layer = _layer_for(name)
+    if layer and not layer_on(layer):
+        return f"error: '{name}' belongs to the '{layer}' layer, which is off. Ask the user, then run `khudi layer add {layer}`.", True
+
     if name == "khudi_init":
         prof_arg = str(arguments.get("profile") or "").strip() or None
         sync_h = bool(arguments.get("sync_harnesses", True))
@@ -1264,21 +1261,20 @@ def handle_tool_call(
             prof_name = profile_name
             bdir, dpath, pcfg = brain_dir, db_path, prof_cfg
         created = _seed_brain_stubs(bdir)
-        packs = pcfg.get("skill_packs", ["agent", "packs"])
         disabled = list(pcfg.get("disabled_skills") or ())
-        cfg_file = save_profile_config(prof_name, bdir, dpath, disabled_skills=disabled, set_active=True)
+        cfg_file = save_profile_config(prof_name, bdir, dpath, set_active=True)
+        for layer in arguments.get("layers") or []:
+            try:
+                add_layer(str(layer), bdir)
+            except LayerError as e:
+                return f"error: {e}", True
         synced_harnesses: list[str] = []
         if sync_h:
-            rep = sync_skills_to_harnesses(
-                packs,
-                disabled_skills=disabled,
-                layer_skill_dirs=layer_skill_dirs(),
-                extra_skill_dirs=[bdir / "skills"],
-            )
+            rep = sync_skills_to_harnesses(bdir, disabled_skills=disabled)
             synced_harnesses = [info["label"] for info in rep.values() if info.get("detected")]
         store = SQLiteFTSStore(dpath)
         try:
-            idx = _sync_store(store, bdir, packs, disabled=disabled)
+            idx = _sync_store(store, bdir, disabled)
         finally:
             store.close()
         msg = [
@@ -1304,7 +1300,6 @@ def handle_tool_call(
         sess_key = str(arguments.get("session_id") or "")
         sess = load_session(sess_key) if sess_key else {"recent_ids": [], "seen_ids": [], "recent_queries": []}
         effective_q = build_turn_query(query, sess) if sess_key else query
-        packs = prof_cfg.get("skill_packs", ["agent", "packs"])
         disabled = {d.removeprefix("khudi-") for d in (prof_cfg.get("disabled_skills") or ())}
         if not brain_dir.is_dir():
             nudges = collect_nudges(brain_dir, allow_network=False)
@@ -1314,7 +1309,7 @@ def handle_tool_call(
             return msg, False
         store = SQLiteFTSStore(db_path)
         try:
-            _sync_store(store, brain_dir, packs, disabled=disabled)
+            _sync_store(store, brain_dir, disabled)
             hits = store.search(
                 effective_q,
                 task=task,
@@ -1329,7 +1324,7 @@ def handle_tool_call(
             out = format_context(hits, query=query, scope=scope)
             if core and (not sess_key or sess.get("core") != digest):
                 out = f"{core}\n\n{out}"
-            playbook = playbook_text(brain_dir, task)
+            playbook = topic_text(brain_dir, task)
             if playbook:
                 out = f"{playbook}\n\n{out}"
             if sess_key:
@@ -1342,10 +1337,16 @@ def handle_tool_call(
             store.close()
 
     if name == "khudi_append":
-        entry = str(arguments.get("entry", ""))
+        entry = str(arguments.get("entry") or "")
         dry_run = bool(arguments.get("dry_run", False))
         try:
-            eid, warns, sups = append_entry(brain_dir, entry, dry_run=dry_run)
+            if entry:
+                eid, warns, sups = append_entry(brain_dir, entry, dry_run=dry_run)
+            else:
+                given = {k: str(arguments[k]) for k in ("kind", "topic", "read", "scope") if arguments.get(k)}
+                eid, warns, sups = remember(
+                    brain_dir, str(arguments.get("quote") or ""), str(arguments.get("call") or ""), dry_run=dry_run, source="chat (MCP)", **given
+                )
         except AppendError as e:
             return f"refused: {e}", True
         lines = [f"{'dry run ok' if dry_run else 'appended'}: {eid}"]
@@ -1481,14 +1482,14 @@ def handle_tool_call(
         st = _dream_handback_for_brain(brain_dir, reason)
         return json.dumps(st, indent=2), False
 
-    if name == "khudi_codex_query":
+    if name == "khudi_people_query":
         action = str(arguments.get("action") or "").strip().lower()
         try:
             if action == "brief":
                 target = str(arguments.get("target") or "").strip()
                 if not target:
                     return "error: 'target' is required for action='brief'", True
-                return json.dumps(codex_mod.person_brief(brain_dir, target), indent=2), False
+                return json.dumps(people_mod.person_brief(brain_dir, target), indent=2), False
             if action == "intro":
                 target = str(arguments.get("target") or "").strip()
                 if not target:
@@ -1496,13 +1497,13 @@ def handle_tool_call(
                 start = str(arguments.get("start") or "e_self").strip() or "e_self"
                 max_depth = max(1, min(6, int(arguments.get("max_depth", 4))))
                 max_paths = max(1, min(10, int(arguments.get("max_paths", 3))))
-                paths = codex_mod.shortest_paths(
+                paths = people_mod.shortest_paths(
                     brain_dir, target, start=start, max_depth=max_depth, max_paths=max_paths
                 )
                 return json.dumps({"start": start, "target": target, "paths": paths}, indent=2), False
             if action == "gaps":
                 max_depth = max(1, min(6, int(arguments.get("max_depth", 4))))
-                gaps = codex_mod.find_gaps(brain_dir, max_depth=max_depth)
+                gaps = people_mod.find_gaps(brain_dir, max_depth=max_depth)
                 return json.dumps({"count": len(gaps), "gaps": gaps}, indent=2), False
             if action == "dnc_check":
                 nm = str(arguments.get("name") or "")
@@ -1510,14 +1511,14 @@ def handle_tool_call(
                 pu = str(arguments.get("profile_url") or "")
                 if not (nm.strip() or em.strip() or pu.strip()):
                     return "error: supply at least one of 'name', 'email', or 'profile_url' for dnc_check", True
-                suppressed = codex_mod.dnc_check(brain_dir, name=nm, email=em, profile_url=pu)
+                suppressed = people_mod.dnc_check(brain_dir, name=nm, email=em, profile_url=pu)
                 return json.dumps({"suppressed": suppressed}, indent=2), False
             if action == "merge_queue":
-                items = codex_mod.list_merge_queue(brain_dir)
+                items = people_mod.list_merge_queue(brain_dir)
                 return json.dumps({"count": len(items), "merge_queue": items}, indent=2), False
             if action == "summary":
-                snap = codex_mod.export_codex_snapshot(brain_dir)
-                loop = codex_mod.export_social_loop(brain_dir)
+                snap = people_mod.export_people(brain_dir)
+                loop = people_mod.export_social_loop(brain_dir)
                 return json.dumps(
                     {
                         "present": snap["present"],
@@ -1528,20 +1529,20 @@ def handle_tool_call(
                     indent=2,
                 ), False
             return "error: 'action' must be one of brief, intro, gaps, dnc_check, merge_queue, summary", True
-        except codex_mod.CodexError as e:
-            return f"codex error: {e}", True
+        except people_mod.PeopleError as e:
+            return f"people error: {e}", True
 
-    if name == "khudi_codex_record":
+    if name == "khudi_people_record":
         action = str(arguments.get("action") or "").strip().lower()
         try:
             if action == "init":
-                db = codex_mod.init_codex(brain_dir)
-                return f"Initialised Social Codex at {db}", False
+                db = people_mod.init_people(brain_dir)
+                return f"Initialised People at {db}", False
             source = str(arguments.get("source") or "").strip()
             if not source:
-                return "error: 'source' (URL or 'user-said') is required for Codex writes", True
+                return "error: 'source' (URL or 'user-said') is required for People writes", True
             if action == "person":
-                pid = codex_mod.add_person(
+                pid = people_mod.add_person(
                     brain_dir,
                     name=str(arguments.get("name") or ""),
                     source=source,
@@ -1561,7 +1562,7 @@ def handle_tool_call(
                 )
                 return json.dumps({"person_id": pid, "name": str(arguments.get("name") or "").strip()}, indent=2), False
             if action == "org":
-                oid = codex_mod.add_org(
+                oid = people_mod.add_org(
                     brain_dir,
                     name=str(arguments.get("name") or ""),
                     source=source,
@@ -1572,7 +1573,7 @@ def handle_tool_call(
                 )
                 return json.dumps({"org_id": oid, "name": str(arguments.get("name") or "").strip()}, indent=2), False
             if action == "room":
-                rid = codex_mod.add_room(
+                rid = people_mod.add_room(
                     brain_dir,
                     name=str(arguments.get("name") or ""),
                     source=source,
@@ -1586,7 +1587,7 @@ def handle_tool_call(
                 )
                 return json.dumps({"room_id": rid, "name": str(arguments.get("name") or "").strip()}, indent=2), False
             if action == "edge":
-                src_id, dst_id = codex_mod.add_edge(
+                src_id, dst_id = people_mod.add_edge(
                     brain_dir,
                     src=str(arguments.get("src") or ""),
                     dst=str(arguments.get("dst") or ""),
@@ -1598,7 +1599,7 @@ def handle_tool_call(
                 )
                 return json.dumps({"src_id": src_id, "dst_id": dst_id, "edge_type": arguments.get("edge_type")}, indent=2), False
             if action == "touch":
-                tid = codex_mod.log_touch(
+                tid = people_mod.log_touch(
                     brain_dir,
                     person=str(arguments.get("person") or ""),
                     channel=str(arguments.get("channel") or ""),
@@ -1611,21 +1612,21 @@ def handle_tool_call(
                 )
                 return json.dumps({"touch_id": tid}, indent=2), False
             return "error: 'action' must be one of init, person, org, room, edge, touch", True
-        except codex_mod.CodexError as e:
-            return f"codex error: {e}", True
+        except people_mod.PeopleError as e:
+            return f"people error: {e}", True
 
-    if name == "khudi_codex_proof_stage":
+    if name == "khudi_people_proof_stage":
         action = str(arguments.get("action") or "").strip().lower()
         try:
             if action == "snapshot":
                 out_raw = str(arguments.get("out_path") or "").strip()
-                res = codex_mod.snapshot_codex(brain_dir, out_path=Path(out_raw) if out_raw else None)
+                res = people_mod.snapshot_people(brain_dir, out_path=Path(out_raw) if out_raw else None)
                 return json.dumps(res, indent=2), False
             source = str(arguments.get("source") or "").strip()
             if not source:
                 return f"error: 'source' is required for action='{action}'", True
             if action == "proof_add":
-                pid = codex_mod.add_proof(
+                pid = people_mod.add_proof(
                     brain_dir,
                     title=str(arguments.get("title") or ""),
                     evidence_ref=str(arguments.get("evidence_ref") or ""),
@@ -1642,7 +1643,7 @@ def handle_tool_call(
                 proof_id = arguments.get("proof_id")
                 if isinstance(proof_id, bool) or not isinstance(proof_id, int) or proof_id < 1:
                     return "error: 'proof_id' must be a positive integer", True
-                res = codex_mod.verify_proof(
+                res = people_mod.verify_proof(
                     brain_dir,
                     proof_id,
                     source=source,
@@ -1651,7 +1652,7 @@ def handle_tool_call(
                 )
                 return json.dumps(res, indent=2), False
             if action == "stage_set":
-                res = codex_mod.set_stage(
+                res = people_mod.set_stage(
                     brain_dir,
                     person=str(arguments.get("person") or ""),
                     stage=str(arguments.get("stage") or ""),
@@ -1666,13 +1667,13 @@ def handle_tool_call(
                 hist_id = arguments.get("hist_id")
                 if isinstance(hist_id, bool) or not isinstance(hist_id, int) or hist_id < 1:
                     return "error: 'hist_id' must be a positive integer", True
-                res = codex_mod.confirm_stage(brain_dir, hist_id, source=source, actor="mcp")
+                res = people_mod.confirm_stage(brain_dir, hist_id, source=source, actor="mcp")
                 return json.dumps(res, indent=2), False
             return "error: 'action' must be one of proof_add, proof_verify, stage_set, stage_confirm, snapshot", True
-        except codex_mod.CodexError as e:
-            return f"codex error: {e}", True
+        except people_mod.PeopleError as e:
+            return f"people error: {e}", True
 
-    if name == "khudi_codex_privacy":
+    if name == "khudi_people_privacy":
         action = str(arguments.get("action") or "").strip().lower()
         try:
             if action == "dnc_add":
@@ -1683,14 +1684,14 @@ def handle_tool_call(
                 if not val:
                     return "error: 'value' is required for dnc_add", True
                 reason = str(arguments.get("reason") or "request").strip() or "request"
-                h = codex_mod.dnc_add(brain_dir, kind=kind, value=val, reason=reason)
+                h = people_mod.dnc_add(brain_dir, kind=kind, value=val, reason=reason)
                 return json.dumps({"action": "dnc_add", "kind": kind, "hash_prefix": h[:16], "reason": reason}, indent=2), False
             if action == "forget":
                 target = str(arguments.get("target") or "").strip()
                 if not target:
                     return "error: 'target' is required for forget", True
                 reason = str(arguments.get("reason") or "request").strip() or "request"
-                res = codex_mod.forget_person(brain_dir, target, reason=reason, actor="mcp")
+                res = people_mod.forget_person(brain_dir, target, reason=reason, actor="mcp")
                 return json.dumps(res, indent=2), False
             if action == "merge":
                 keep = str(arguments.get("keep") or "").strip()
@@ -1698,11 +1699,11 @@ def handle_tool_call(
                 source = str(arguments.get("source") or "").strip()
                 if not keep or not drop or not source:
                     return "error: 'keep', 'drop', and 'source' are all required for merge", True
-                res = codex_mod.merge_people(brain_dir, keep, drop, source=source, actor="mcp")
+                res = people_mod.merge_people(brain_dir, keep, drop, source=source, actor="mcp")
                 return json.dumps(res, indent=2), False
             return "error: 'action' must be one of dnc_add, forget, merge", True
-        except codex_mod.CodexError as e:
-            return f"codex error: {e}", True
+        except people_mod.PeopleError as e:
+            return f"people error: {e}", True
 
     if name == "khudi_doctor":
         prof_arg = str(arguments.get("profile") or "").strip() or None
@@ -1728,17 +1729,10 @@ def handle_tool_call(
         else:
             prof_name = profile_name
             bdir, pcfg = brain_dir, prof_cfg
-        packs = pcfg.get("skill_packs", ["agent", "packs"])
         disabled = list(pcfg.get("disabled_skills") or ())
-        ls_dirs = layer_skill_dirs()
         user_skills_dir = bdir / "skills"
         custom_skills = sorted(p.parent.name for p in user_skills_dir.glob("*/SKILL.md")) if user_skills_dir.is_dir() else []
-        active_skills = collect_skill_folders(
-            packs,
-            disabled_skills=disabled,
-            layer_skill_dirs=ls_dirs,
-            extra_skill_dirs=[user_skills_dir],
-        )
+        active_skills = collect_skills(bdir, disabled)
         layers = list_installed_layers()
         lines = [
             f"khudi_layers (profile '{prof_name}')",
@@ -1758,7 +1752,7 @@ def handle_tool_call(
             )
         return "\n".join(lines), False
 
-    return f"unknown tool: {name}. Call tools/list to see all {len(TOOLS)} supported Khudi tools.", True
+    return f"unknown tool: {name}. Call tools/list to see the tools that are on.", True
 
 
 def _handle_resource_read(
@@ -1812,12 +1806,12 @@ def _handle_prompt_get(name: str, arguments: dict[str, Any]) -> tuple[dict[str, 
                         "content": {
                             "type": "text",
                             "text": (
-                                "Walk me through the 60-second Day-0 Khudi onboarding:\n"
-                                "1. Call `khudi_status` to check whether my brain is initialised.\n"
-                                "2. If uninitialised, call `khudi_init`.\n"
-                                "3. Ask permission before scanning any past transcripts for Day-0 Seed Dreaming.\n"
-                                "4. Introduce Memory (`WISDOM.md`/`log.md`), Live Tasks (`open-loops.md`), Social Codex, "
-                                "Layers (`khudi_layers`), and the local Web Hub (`khudi ui`)."
+                                "Set up Khudi with me:\n"
+                                "1. Call `khudi_status`. If there is no brain yet, ask which optional layers I want "
+                                "(memory alone is fine), then call `khudi_init`.\n"
+                                "2. Ask me three short questions: how I like answers to sound, what is draining my week, "
+                                "and what is strictly off limits. Log each answer with `khudi_append`.\n"
+                                "3. Ask before you look at any past chats. Only import them if I say yes."
                             ),
                         },
                     }
@@ -1838,7 +1832,7 @@ def _handle_prompt_get(name: str, arguments: dict[str, Any]) -> tuple[dict[str, 
                                 "Build my grounded Morning Brief using Khudi tools:\n"
                                 "1. Call `khudi_hydrate` with query `'morning brief priorities'`.\n"
                                 "2. Call `khudi_open_loops` with `action='list'` and `khudi_brain_read` on `week-ahead.md`.\n"
-                                "3. Call `khudi_dream` with `action='status'` and `khudi_codex_query` with `action='summary'`.\n"
+                                "3. Call `khudi_dream` with `action='status'` and `khudi_people_query` with `action='summary'`.\n"
                                 "4. Synthesise today's top priorities, due open loops, schedule pivots, and any pending nudges concisely."
                             ),
                         },
@@ -1860,7 +1854,8 @@ def _handle_prompt_get(name: str, arguments: dict[str, Any]) -> tuple[dict[str, 
                                 "Run a separate, autonomous self-reflective Dreaming pass:\n"
                                 "1. Call `khudi_dream` with `action='status'` to inspect the last cutoff and new entries.\n"
                                 "2. Read `log.md`, `WISDOM.md`, `playbooks.md`, `index.md`, and `dreams.md` via `khudi_brain_read`.\n"
-                                "3. Identify durable patterns, supersede stale entries with `khudi_supersede`, and run `khudi_lint`.\n"
+                                "3. Find the patterns, supersede stale entries with `khudi_supersede`, and run `khudi_lint`. Show me any change "
+                                "to my principles and ask \"Is this you?\" before you make it.\n"
                                 "4. Record completion with `khudi_dream(action='mark_done', summary=...)` or record any blocker "
                                 "with `khudi_dream(action='handback', reason=...)` without advancing cutoffs."
                             ),
@@ -1870,7 +1865,7 @@ def _handle_prompt_get(name: str, arguments: dict[str, Any]) -> tuple[dict[str, 
             },
             None,
         )
-    if name == "khudi_codex_pre_room":
+    if name == "khudi_people_pre_room":
         target = str(arguments.get("target") or "").strip()
         if not target:
             return None, "Missing required prompt argument: target"
@@ -1884,8 +1879,8 @@ def _handle_prompt_get(name: str, arguments: dict[str, Any]) -> tuple[dict[str, 
                             "type": "text",
                             "text": (
                                 f"Prepare a 60-second source-cited pre-room brief for '{target}':\n"
-                                f"1. Call `khudi_codex_query` with `action='brief'` and `target='{target}'`.\n"
-                                f"2. Call `khudi_codex_query` with `action='intro'` and `target='{target}'`.\n"
+                                f"1. Call `khudi_people_query` with `action='brief'` and `target='{target}'`.\n"
+                                f"2. Call `khudi_people_query` with `action='intro'` and `target='{target}'`.\n"
                                 "3. Call `khudi_hydrate` for any related wisdoms or rules.\n"
                                 "4. Present: who they are (with sources), warmth and last touch, best warm intro bridge, "
                                 "and 2 crisp conversation openers."
@@ -1940,7 +1935,7 @@ def handle_request(
         return {"jsonrpc": "2.0", "id": req_id, "result": {}}
 
     if method == "tools/list":
-        return {"jsonrpc": "2.0", "id": req_id, "result": {"tools": TOOLS}}
+        return {"jsonrpc": "2.0", "id": req_id, "result": {"tools": _offered(TOOLS)}}
 
     if method == "tools/call":
         params = req.get("params")
@@ -2012,7 +2007,7 @@ def handle_request(
         return {"jsonrpc": "2.0", "id": req_id, "result": res}
 
     if method == "prompts/list":
-        return {"jsonrpc": "2.0", "id": req_id, "result": {"prompts": PROMPTS}}
+        return {"jsonrpc": "2.0", "id": req_id, "result": {"prompts": _offered(PROMPTS)}}
 
     if method == "prompts/get":
         params = req.get("params") if isinstance(req.get("params"), dict) else {}

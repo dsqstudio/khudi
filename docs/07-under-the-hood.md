@@ -1,0 +1,86 @@
+# 7 · Under the hood
+
+For people who like to know how things work, and for AI agents reading this to find out.
+
+Khudi is one Python package that uses only the standard library. There is no server and no background process. Your files are the truth, and everything else can be rebuilt from them.
+
+```mermaid
+flowchart TB
+    You["You, talking to any AI app"] --> Apps["Claude Code · Cursor · Codex · Antigravity · others"]
+    Apps -->|"session start: principles, rules, topics"| Core["khudi hook · khudi hydrate · khudi mcp"]
+    Apps -->|"a correction"| Rem["khudi remember"]
+    Rem --> Brain["Your brain<br/>log.md · playbooks.md · WISDOM.md"]
+    Brain --> Core
+    Dream["Dreaming, a separate session"] <--> Brain
+    Toml["khudi.toml + khudi.lock"] --> Sync["khudi sync"]
+    Sync -->|"skills, rule, hooks"| Apps
+    Brain --> UI["khudi ui"]
+```
+
+## How each app is connected
+
+`khudi sync` gives every AI app it finds three things: the skills that are on, one short rule ("read the user's memory first, and log corrections"), and, in Claude Code, two hooks.
+
+| App | Skills | Rule |
+| :--- | :--- | :--- |
+| Claude Code | `~/.claude/skills/` | `~/.claude/rules/khudi.md`, plus `SessionStart` and `UserPromptSubmit` hooks |
+| Cursor | `~/.cursor/skills/` | `~/.cursor/rules/khudi.mdc` |
+| Codex | `~/.codex/skills/` | a marked block in `~/.codex/AGENTS.md` |
+| Antigravity | `~/.gemini/antigravity/skills/` | `~/.gemini/config/rules/khudi.md` |
+| T3 Code, Hermes, OpenClaw, Rakazo | their `skills/` folder | their `rules/` folder |
+
+It replaces only what it put there itself. If you already have a skill with the same name, yours stays.
+
+## What the AI is given
+
+At the start of a session, and again after a long conversation is compacted: all Core Principles, then standing entries from the log (rules first, then tastes, then decisions, newest first) up to about 8 KB, then the names of your topics. On each prompt after that, only matching entries it has not seen. If nothing matches, nothing is added.
+
+`khudi hydrate --task <topic>` prints everything settled on one topic. Search is SQLite's built-in full-text search. Entries from other projects count for less and are marked. Age never lowers a rule: only you retire it.
+
+There is no meaning-based (vector) search. Giving the AI the topic names and letting it choose has worked better in our tests than keyword search, and needs nothing installed. `BrainStore` in `khudilib/store.py` is the place to add one.
+
+## Which skill wins
+
+`your brain/skills/` beats **layers**, later layers beat earlier ones, and layers beat the **core**. A community layer needs your `--override` before it may replace anything.
+
+## Keeping the log honest
+
+Entries are added under a file lock, so two sessions cannot collide. `khudi lint` remembers a fingerprint of every earlier line and warns if one changes. The one allowed edit marks an entry as superseded. It also checks that every line in the other files points to an entry that exists.
+
+## Commands
+
+| | |
+| :--- | :--- |
+| `khudi init` | Create your brain and choose layers. `--with a,b`, `--all`, `--starters`, `--profile` |
+| `khudi remember "words" --call "..."` | Log a correction or preference |
+| `khudi hydrate "question"` | What an AI sees before it answers. `--task <topic>` for one topic |
+| `khudi starters` | Eight suggested principles, and `add` for the ones you agree with |
+| `khudi ui` | Your memory in the browser, read-only, on this computer |
+| `khudi layer` | `add`, `remove`, `list`, `update`, `find`, `new`, `check`, `install-deps` |
+| `khudi run <layer>` | Run a layer's tool |
+| `khudi people` | Contacts, events, and introductions (the `people` layer) |
+| `khudi import` | Learn from past chats. `--discover` looks, `--auto` reads |
+| `khudi dream` | When the last reflection was, and marking one done |
+| `khudi sync` | Make every AI app match `khudi.toml` |
+| `khudi update` | Check for a new version |
+| `khudi doctor`, `khudi lint` | Is it connected, and is it consistent |
+| `khudi append`, `khudi merge-inbox` | Full entries from a file, and entries from a second computer |
+| `khudi hook`, `khudi mcp` | Used by AI apps |
+
+Add `--help` to any of them.
+
+## MCP
+
+`khudi mcp` serves the same things over the Model Context Protocol, for apps that cannot run commands. It offers 10 tools for memory, one more with the `day` layer, and four with `people`. Nothing it does goes online.
+
+The `Dockerfile` in the repository exists so that the Glama directory can inspect this server. You do not need it.
+
+## Privacy
+
+Everything stays in `~/.khudi/` (or wherever `KHUDI_HOME` points). `khudi ui` listens only on your own computer and turns away websites that try to reach it. Keys, passwords, and card or account numbers are refused by the log. Your contacts file is protected by your computer's own permissions, not encrypted, so encrypt the disk.
+
+What your AI reads, its maker receives, just like anything else you type into that app. Khudi cannot change that. It keeps the original with you.
+
+## Taking part
+
+The code is at [github.com/dsqstudio/khudi](https://github.com/dsqstudio/khudi), under MPL-2.0. Good first contributions: a layer of your own, an app we do not connect yet, or a correction of ours that missed what you meant.

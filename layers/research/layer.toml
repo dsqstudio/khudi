@@ -1,0 +1,4 @@
+[layer]
+name = "research"
+version = "1.0.0"
+description = "Check claims against peer-reviewed studies and primary sources before repeating them."

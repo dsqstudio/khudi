@@ -2,18 +2,36 @@
 
 All notable releases of Khudi (`dsq.studio`) are documented here so `khudi update` can show clearly what improved for newer models and workflows.
 
-## v0.6.1
+## v0.7.0
 
-* **Your rules now reach the AI every session:** Core Principles, standing rules and tastes, and topic names are sent whole at session start and again after compaction, instead of only when a prompt shared a keyword with them. `khudi hydrate --task <topic>` prints that topic's full playbook. Run `khudi sync` once to add the new Claude Code `SessionStart` hook.
-* **Codex reads Khudi now:** the rule lives in a marked block inside `~/.codex/AGENTS.md`; your own text there is left alone.
-* **Import reads real Antigravity chats** and skips machine-written turns in Claude Code logs. Sources that yield nothing are reported.
-* **Safer layers and Hub:** a layer cannot replace an existing skill without `--override`, same-named layers from two owners stay apart, layer pages are sandboxed, and the Hub rejects foreign host names.
-* **24 Single-Job Skills (`12 agent/` + `12 packs/`):** split multi-duty guides into crisp, zero-context single-job skills: added `outbox-and-gates`, `dreaming-autonomous`, `wisdom-distillation`, `cli-and-tool-testing`, and `negative-space-and-retro` under `agent/`, and `social-capital-loop`, `inbox-triage`, `morning-brief`, `calendar-and-loops`, `migrate-my-skills`, `layer-authoring`, and `weekly-maintenance` under `packs/` (replacing `agent/dreaming`, `packs/calm-attention`, and `packs/pack-authoring`).
-* **Clear Layering & Privacy Tiers:** separated the overloaded term "Layer" cleanly. **Shared / Private / Live tasks** now name the three privacy and storage tiers, while a **Layer** strictly means a compartmentalised package folder or repo (`skills/` + optional `tools/`, `stubs/`, `ui/`, `pack.toml`). Kept `Dockerfile` strictly for Glama MCP directory grading and removed container hosting framing so Khudi stays clearly local-first.
-* **15-Tool MCP Server + Resources & Prompts (`khudi mcp`):** expanded the stdio MCP server from 6 to **15 tools** (plus MCP Resources and Prompts) so shell-less MCP clients can read and write Memory, Open Loops, Dreaming state, Codex, Doctor, and Layers without needing bash.
-* **Tracked Dreaming (`khudi dream`) & Multi-Device Hygiene (`khudi merge-inbox`):** added per-profile Dreaming state tracking in `~/.khudi/profiles/<name>/dream-state.json` (`khudi dream --status | --mark-done | --handback`) with pull-based nudges during hydrated chats (automated `~18:10` / Sunday runs use your tool's own scheduler or cron), separate Core Principles (L0) Approver/Contrarian review, and `khudi merge-inbox` to fold per-device `inbox-<host>.md` appends safely.
-* **Social Codex Fidelity & Safe Sync (`khudi codex snapshot`):** exposed all 5 stages of the Social Capital Loop (`Warmth`, `Proof`, `Bridge`, `Option`, `Win`), enforced sourced evidence for warmth and verified Proof gates (`proof-add`, `proof-verify`), fixed Dijkstra path weights (`knows` d1=1.0, d2=3.0, excluding `member_of`), hardened `forget` with `secure_delete` and per-DB salted DNC hashes (`dnc-check`), prevented non-clobbering writes, and added atomic `khudi codex snapshot` for Syncthing.
-* **Simplified `khudi-layer-example`:** replaced the household sample with a clean, neutral `weekly-review` layer (`pack.toml`, `skills/weekly-review/SKILL.md`, `tools/weekly_review.py` with dry-run/`--go`, and `tests/test_weekly_review.py`).
+**Memory first. Everything else is yours to choose.**
+
+Upgrade: `uv tool upgrade khudi && khudi sync`. Your setup moves over by itself, the originals are kept in `~/.khudi/backups/pre-0.7/`, and your log is not touched. If you use several computers, upgrade them all before you sync.
+
+### Your AI now starts from what you settled
+* **Principles, standing rules, and tastes reach the AI at the start of every session.** Before, they appeared only when your request happened to share a word with them. In our test of 15 everyday requests, the right preference used to arrive 4 times. It now arrives every time.
+* **Topics are chosen by meaning.** The AI sees the names of your topics and opens the right one: `khudi hydrate --task home`.
+* **`khudi remember "your words" --call "what to do from now on"`** logs a correction in one line.
+* **Only you change your principles.** Dreaming suggests, shows its evidence, and asks "Is this you?"
+
+### Layers
+* **Memory is the core, and everything else is optional:** `people`, `day`, `writing`, `research`, `craft`, and `upkeep`. `khudi init` asks. New brains start without our opinions: `khudi starters` offers eight.
+* **`khudi.toml` is the whole setup.** With the new `khudi.lock`, it rebuilds your Khudi on another computer at the same versions. Your comments stay.
+* **`khudi run <layer>`** runs a layer's tool wherever it is installed, and fetches missing programs for that run if you have Nix.
+* **`khudi layer new`, `check`, and `find`** to make, test, and discover layers. Settings live in `layer.toml`. Older `pack.toml` files still work.
+* **Safer:** a layer cannot replace a skill you have unless you say `--override`, two layers with one name stay apart, and layer pages in `khudi ui` cannot read your memory.
+
+### New names
+* `khudi codex` is now `khudi people`, so nobody mixes it up with OpenAI Codex. The old command still works.
+* Skills have short names: `remember`, `recall`, `dream`, `write`, `inbox`, `brief`, and so on. Your own versions are renamed to match.
+* Community skills keep their author's name, without the `khudi-` prefix.
+* In plugin marketplaces, `khudi` is the memory, and each bundled layer is its own plugin, such as `khudi-writing`.
+
+### Fixed
+* Codex now receives Khudi's rule, in a marked block in `~/.codex/AGENTS.md`.
+* Importing past chats reads real Antigravity conversations, and leaves out text written by machines in Claude Code ones.
+* `khudi ui` turns away requests from other websites.
+* People blocked with 0.6 stay blocked.
 
 ## v0.6.0
 

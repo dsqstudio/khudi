@@ -1,4 +1,4 @@
-"""Read-only HTTP server for the Khudi Two-Voice Hub UI & Codex UI (zero external deps)."""
+"""Read-only HTTP server for the Khudi Khudi Hub (zero external deps)."""
 from __future__ import annotations
 
 import functools
@@ -9,9 +9,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote
 
-from . import codex as codex_mod
-from .codex import export_codex_snapshot, export_social_loop
-from .layers import list_installed_layers
+from . import people as people_mod
+from .people import PeopleError, export_people, export_social_loop
+from .layers import layer_on, list_installed_layers
 from .nudges import backup_status, dreaming_status
 from .wisdoms import lint as run_lint
 
@@ -23,9 +23,11 @@ mimetypes.add_type("image/svg+xml", ".svg")
 
 
 def _scrub_dnc(brain_dir: Path, text: str) -> str:
-    """Apply DNC scrubbing defensively when codex.scrub_dnc_text is available."""
-    fn = getattr(codex_mod, "scrub_dnc_text", None)
-    return fn(brain_dir, text) if callable(fn) else text
+    """Apply DNC scrubbing defensively when people.scrub_dnc_text is available."""
+    try:
+        return people_mod.scrub_dnc_text(brain_dir, text)
+    except PeopleError as exc:
+        return f"Hidden: the do-not-contact list cannot be read. {exc}\n"
 
 
 def _count_live_open_loops(brain_dir: Path) -> int | None:
@@ -74,77 +76,81 @@ def _export_hub_json(brain_dir: Path, prof_cfg: dict) -> dict:
         warns, ids = ["core brain files missing"], set()
     dream = dreaming_status(brain_dir) if brain_dir.is_dir() else {"due": False, "last_dream": None, "new_entries": 0}
     bk = backup_status(brain_dir) if brain_dir.is_dir() else {"due": False, "detail": "n/a"}
-    cx = export_codex_snapshot(brain_dir)
-    soc = export_social_loop(brain_dir)
+    try:
+        cx, soc = export_people(brain_dir), export_social_loop(brain_dir)
+    except PeopleError:  # an old contacts file is waiting to be repaired; `khudi doctor` explains
+        cx, soc = {"present": False}, {"present": False, "stages": {}}
+
+    def stage(name: str) -> str:
+        n = soc["stages"].get(name)
+        return "—" if n is None else str(n)
 
     apps = [
         {
             "slug": "wisdoms",
-            "name": "Wisdoms",
-            "badge": "Two-Voice",
+            "name": "Memory",
+            "badge": "Two voices",
             "health": "warn" if warns else "up",
-            "description": "Your verbatim decisions, corrections, and tastes alongside each agent's labelled read, playbooks, and dreaming passes.",
-            "summary": f"{len(ids)} log entries · {len(warns)} lint warning(s)",
-            "links": [{"label": "Open Wisdoms", "path": "/wisdoms/"}],
-        },
-        {
-            "slug": "codex",
-            "name": "Codex",
-            "badge": "6-tab Graph",
-            "health": "up" if cx.get("present") else "warn",
-            "description": "Local SQLite relationship, organisation, Dijkstra warm-intro path, pipeline confirmation, and event-room explorer.",
-            "summary": (
-                f"{cx['counts'].get('people', 0)} people · {cx['counts'].get('orgs', 0)} orgs · "
-                f"{cx['counts'].get('rooms', 0)} rooms · {cx['counts'].get('intros', 0)} intros"
-                if cx.get("present")
-                else "Not initialised yet (run khudi codex init)"
-            ),
-            "links": [
-                {"label": "People", "path": "/codex/#/people"},
-                {"label": "Intros", "path": "/codex/#/intro"},
-                {"label": "Rooms", "path": "/codex/#/rooms"},
-            ],
-        },
-        {
-            "slug": "social",
-            "name": "Social Loop",
-            "badge": "Warmth → Win",
-            "health": "up" if soc.get("present") else "warn",
-            "description": "Platform-agnostic Social Capital Loop tracking Warmth, Proof, Bridge, Option, and Win without false claims.",
-            "summary": (
-                f"{soc['stages'].get('warmth') if soc['stages'].get('warmth') is not None else '—'} warmth · "
-                f"{soc['stages'].get('proof') if soc['stages'].get('proof') is not None else '—'} proof · "
-                f"{soc['stages'].get('bridge') if soc['stages'].get('bridge') is not None else '—'} bridges · "
-                f"{soc['stages'].get('option') if soc['stages'].get('option') is not None else '—'} options · "
-                f"{soc['stages'].get('win') if soc['stages'].get('win') is not None else '—'} wins"
-                if soc.get("present")
-                else "Waiting for Codex database (run khudi codex init)"
-            ),
-            "links": [{"label": "Open Social Loop", "path": "/social/"}],
-        },
-        {
-            "slug": "health",
-            "name": "Dreaming & Hygiene",
-            "badge": "Reflection",
-            "health": "warn" if (dream["due"] or bk["due"] or warns) else "up",
-            "description": "Separate self-reflective Dreaming cadence, weekly backup posture, lint health, and local brain integrity.",
-            "summary": (
-                f"Dreaming {'due' if dream['due'] else 'clean'} ({dream['new_entries']} new) · Backup: {bk['detail']}"
-            ),
-            "links": [{"label": "Dreams & Lint", "path": "/wisdoms/#health"}],
+            "description": "Your own words on one side, your AI's reading on the other, and the principles they add up to.",
+            "summary": f"{len(ids)} entries" + (f" · {len(warns)} to tidy" if warns else ""),
+            "links": [{"label": "Open memory", "path": "/wisdoms/"}],
         },
     ]
-    live_loops = _count_live_open_loops(brain_dir)
+    if layer_on("people"):
+        apps += [
+            {
+                "slug": "people",
+                "name": "People",
+                "badge": "People layer",
+                "health": "up" if cx.get("present") else "warn",
+                "description": "Who you know, how you met, and who can introduce you.",
+                "summary": (
+                    f"{cx['counts'].get('people', 0)} people · {cx['counts'].get('orgs', 0)} organisations · {cx['counts'].get('rooms', 0)} events"
+                    if cx.get("present")
+                    else "Nobody yet. Tell your AI about someone you met"
+                ),
+                "links": [
+                    {"label": "People", "path": "/people/#/people"},
+                    {"label": "Introductions", "path": "/people/#/intro"},
+                    {"label": "Events", "path": "/people/#/rooms"},
+                ],
+            },
+            {
+                "slug": "social",
+                "name": "Social loop",
+                "badge": "People layer",
+                "health": "up" if soc.get("present") else "warn",
+                "description": "Warmth, proof, bridges, options, and wins, each with its own evidence.",
+                "summary": (
+                    " · ".join(f"{stage(k)} {label}" for k, label in (("warmth", "warm"), ("proof", "proof"), ("bridge", "bridges"), ("option", "options"), ("win", "wins")))
+                    if soc.get("present")
+                    else "Starts with your first contact"
+                ),
+                "links": [{"label": "Open the loop", "path": "/social/"}],
+            },
+        ]
+    apps.append(
+        {
+            "slug": "health",
+            "name": "Dreaming and upkeep",
+            "badge": "Reflection",
+            "health": "warn" if (dream["due"] or bk["due"] or warns) else "up",
+            "description": "When your AI last looked for patterns, and when you last backed up.",
+            "summary": f"{'Reflection due' if dream['due'] else 'Reflected'} ({dream['new_entries']} new) · {bk['detail']}",
+            "links": [{"label": "See details", "path": "/wisdoms/#health"}],
+        }
+    )
+    live_loops = _count_live_open_loops(brain_dir) if layer_on("day") else None
     if live_loops is not None:
         apps.append(
             {
                 "slug": "open-loops",
-                "name": "Live Tasks",
-                "badge": "Open Loops",
+                "name": "Open loops",
+                "badge": "Day layer",
                 "health": "up",
-                "description": "Active keep-up board for pending tickets, buys, hunts, diary holds, sends, and waits.",
-                "summary": f"{live_loops} active loop(s) in open-loops.md",
-                "links": [{"label": "Open Live Tasks", "path": "/wisdoms/#open-loops"}],
+                "description": "Errands, tickets, and replies you are waiting on.",
+                "summary": f"{live_loops} open",
+                "links": [{"label": "Open the list", "path": "/wisdoms/#open-loops"}],
             }
         )
     layers_summary: list[dict] = []
@@ -187,7 +193,7 @@ def _export_hub_json(brain_dir: Path, prof_cfg: dict) -> dict:
 
 
 class KhudiUIHandler(BaseHTTPRequestHandler):
-    """Serve static Hub UI + Codex UI assets + whitelisted read-only brain data."""
+    """Serve static the Hub + whitelisted read-only brain data."""
 
     def __init__(self, *args, brain_dir: Path, prof_cfg: dict, **kwargs) -> None:
         self.brain_dir = brain_dir
@@ -220,6 +226,12 @@ class KhudiUIHandler(BaseHTTPRequestHandler):
             self._send_bytes(b"Forbidden host\n", "text/plain; charset=utf-8", HTTPStatus.FORBIDDEN)
             return
         path = unquote(self.path.split("?", 1)[0])
+        if path == "/codex" or path.startswith("/codex/"):  # bookmarks from before 0.7
+            self.send_response(HTTPStatus.MOVED_PERMANENTLY)
+            self.send_header("Location", "/people/")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
 
         if path in ("/", "/index.html"):
             self._send_bytes((UI_ROOT / "index.html").read_bytes(), "text/html; charset=utf-8")
@@ -229,8 +241,8 @@ class KhudiUIHandler(BaseHTTPRequestHandler):
             self._send_bytes((UI_ROOT / "wisdoms.html").read_bytes(), "text/html; charset=utf-8")
             return
 
-        if path in ("/codex", "/codex/", "/codex/index.html"):
-            self._send_bytes((UI_ROOT / "codex.html").read_bytes(), "text/html; charset=utf-8")
+        if path in ("/people", "/people/", "/people/index.html"):
+            self._send_bytes((UI_ROOT / "people.html").read_bytes(), "text/html; charset=utf-8")
             return
 
         if path in ("/social", "/social/", "/social/index.html"):
@@ -242,8 +254,8 @@ class KhudiUIHandler(BaseHTTPRequestHandler):
             self._send_bytes(payload, "application/json; charset=utf-8")
             return
 
-        if path == "/api/codex.json":
-            payload = json.dumps(export_codex_snapshot(self.brain_dir), sort_keys=True).encode("utf-8")
+        if path == "/api/people.json":
+            payload = json.dumps(export_people(self.brain_dir), sort_keys=True).encode("utf-8")
             self._send_bytes(payload, "application/json; charset=utf-8")
             return
 
@@ -327,10 +339,10 @@ class KhudiUIHandler(BaseHTTPRequestHandler):
 
 
 def serve_ui(brain_dir: Path, prof_cfg: dict, *, host: str = "127.0.0.1", port: int = 8420) -> int:
-    """Start the local Two-Voice Hub & Codex UI HTTP server until Ctrl-C."""
+    """Start the local Hub until Ctrl-C."""
     handler = functools.partial(KhudiUIHandler, brain_dir=brain_dir, prof_cfg=prof_cfg)
     httpd = ThreadingHTTPServer((host, port), handler)
-    print(f"khudi ui listening on http://{host}:{port}/ (codex: http://{host}:{port}/codex/ · social: http://{host}:{port}/social/ · brain: {brain_dir})")
+    print(f"Khudi Hub: http://{host}:{port}/ (brain: {brain_dir})")
     print("Read-only view. Press Ctrl-C to stop.")
     try:
         httpd.serve_forever()

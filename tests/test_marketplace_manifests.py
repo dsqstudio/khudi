@@ -1,4 +1,4 @@
-"""Tests for Tier-1 marketplace manifests, MCP annotations, plugin/ bundle sync, and --focus modes."""
+"""Tests for Tier-1 marketplace manifests, MCP annotations, plugin/ bundle sync, and layer choice."""
 from __future__ import annotations
 
 import json
@@ -14,7 +14,7 @@ sys.path.insert(0, str(REPO_ROOT))
 
 from khudilib import __version__  # noqa: E402
 from khudilib.config import _parse_simple_toml  # noqa: E402
-from khudilib.harnesses import collect_skill_folders  # noqa: E402
+from khudilib.names import BUNDLED_LAYERS, CORE_SKILLS  # noqa: E402
 from khudilib.mcp import PROMPTS, RESOURCES, TOOLS  # noqa: E402
 
 
@@ -30,10 +30,10 @@ class TestMarketplaceAndFocus(unittest.TestCase):
             "khudi_brain_read",
             "khudi_open_loops",
             "khudi_dream",
-            "khudi_codex_query",
-            "khudi_codex_record",
-            "khudi_codex_proof_stage",
-            "khudi_codex_privacy",
+            "khudi_people_query",
+            "khudi_people_record",
+            "khudi_people_proof_stage",
+            "khudi_people_privacy",
             "khudi_doctor",
             "khudi_layers",
         ]
@@ -47,7 +47,7 @@ class TestMarketplaceAndFocus(unittest.TestCase):
             "khudi_lint",
             "khudi_status",
             "khudi_brain_read",
-            "khudi_codex_query",
+            "khudi_people_query",
             "khudi_doctor",
             "khudi_layers",
         }
@@ -62,7 +62,7 @@ class TestMarketplaceAndFocus(unittest.TestCase):
             self.assertEqual(ann["readOnlyHint"], t["name"] in ro_expected, msg=f"{t['name']} readOnlyHint mismatch")
             self.assertEqual(
                 ann["destructiveHint"],
-                t["name"] == "khudi_codex_privacy",
+                t["name"] == "khudi_people_privacy",
                 msg=f"{t['name']} destructiveHint mismatch",
             )
             schema = t.get("inputSchema") or {}
@@ -135,47 +135,20 @@ class TestMarketplaceAndFocus(unittest.TestCase):
         self.assertTrue((REPO_ROOT / "plugin" / agy_m["logo"]).is_file())
         self.assertTrue((REPO_ROOT / "plugin" / "rules" / "AGENTS.md").is_file())
 
-        # Every skill in plugin/skills/<name>/SKILL.md matches agent/ + packs/ byte-for-byte (24 built-in skills)
-        expected_24 = {
-            # 12 agent/
-            "bench-collaboration",
-            "clear-writing",
-            "cli-and-tool-testing",
-            "dreaming-autonomous",
-            "hub-dataviz",
-            "make-the-tool",
-            "negative-space-and-retro",
-            "outbox-and-gates",
-            "smart-recall",
-            "two-voice-wisdoms",
-            "verify-first",
-            "wisdom-distillation",
-            # 12 packs/
-            "calendar-and-loops",
-            "codex",
-            "consensus-research",
-            "inbox-triage",
-            "layer-authoring",
-            "migrate-my-skills",
-            "morning-brief",
-            "onboarding",
-            "own-your-tech",
-            "social-capital-loop",
-            "starter-wisdoms",
-            "weekly-maintenance",
-        }
-        src_skills = {src.name: src for _, src in collect_skill_folders(["agent", "packs"])}
-        self.assertEqual(set(src_skills.keys()), expected_24)
-        self.assertEqual(len(src_skills), 24)
-        bundle_skills = sorted((REPO_ROOT / "plugin" / "skills").glob("*/SKILL.md"))
-        self.assertEqual({p.parent.name for p in bundle_skills}, set(src_skills.keys()))
-        for bmd in bundle_skills:
-            orig = src_skills[bmd.parent.name] / "SKILL.md"
-            self.assertEqual(bmd.read_bytes(), orig.read_bytes(), msg=f"Drift in {bmd}")
-        self.assertEqual(len(parsed[".grok-plugin/plugin.json"]["skills"]), len(src_skills))
+        # The main plugin is the memory. Each bundled layer is a plugin of its own.
+        bundle = {p.parent.name: p for p in (REPO_ROOT / "plugin" / "skills").glob("*/SKILL.md")}
+        self.assertEqual(set(bundle), set(CORE_SKILLS))
+        for name, path in bundle.items():
+            self.assertEqual(path.read_bytes(), (REPO_ROOT / "core" / name / "SKILL.md").read_bytes(), msg=f"Drift in {path}")
+        self.assertEqual(len(parsed[".grok-plugin/plugin.json"]["skills"]), len(CORE_SKILLS))
+        plugins = {p["name"]: p for p in parsed[".claude-plugin/marketplace.json"]["plugins"]}
+        self.assertEqual(set(plugins), {"khudi", *(f"khudi-{x}" for x in BUNDLED_LAYERS)})
+        for layer, skills in BUNDLED_LAYERS.items():
+            src = REPO_ROOT / plugins[f"khudi-{layer}"]["source"]
+            self.assertEqual({p.parent.name for p in src.glob("skills/*/SKILL.md")}, set(skills))
         self.assertEqual(parsed[".claude-plugin/plugin.json"]["version"], __version__)
 
-    def test_disabled_skills_and_brain_skill_overrides(self) -> None:
+    def test_chosen_layers_disabled_and_private_skills(self) -> None:
         with tempfile.TemporaryDirectory(prefix="khudi-layer-") as tmp:
             home = Path(tmp)
             env = {
@@ -185,53 +158,25 @@ class TestMarketplaceAndFocus(unittest.TestCase):
                 "XDG_DATA_HOME": str(home / ".local/share"),
                 "KHUDI_NO_UPDATE_CHECK": "1",
             }
-            (home / ".claude").mkdir()
-            r1 = subprocess.run(
-                [str(REPO_ROOT / "khudi"), "init"],
-                capture_output=True,
-                text=True,
-                env=env,
-                check=True,
-                timeout=20,
-            )
-            self.assertIn("Khudi initialized", r1.stdout)
+            (home / ".claude" / "skills" / "khudi-mine").mkdir(parents=True)
+
+            def khudi(*args: str) -> None:
+                subprocess.run([str(REPO_ROOT / "khudi"), *args], capture_output=True, text=True, env=env, check=True, timeout=20)
+
             skills_dir = home / ".claude" / "skills"
-            self.assertTrue((skills_dir / "khudi-codex").exists())
-            self.assertTrue((skills_dir / "khudi-consensus-research").exists())
-            self.assertTrue((skills_dir / "khudi-bench-collaboration").exists())
+            khudi("init", "--with", "craft")
+            self.assertTrue((skills_dir / "khudi-delegate").exists())
+            self.assertFalse((skills_dir / "khudi-people").exists())
 
-            # Disabling a skill in khudi.toml removes stale link on sync
             cfg_path = home / ".khudi" / "khudi.toml"
-            cfg_txt = cfg_path.read_text(encoding="utf-8").replace(
-                "disabled_skills = []",
-                'disabled_skills = ["bench-collaboration"]',
-            )
-            cfg_path.write_text(cfg_txt, encoding="utf-8")
-            custom_skill = home / ".khudi" / "profiles" / "default" / "brain" / "skills" / "fitness-plan"
-            custom_skill.mkdir(parents=True)
-            (custom_skill / "SKILL.md").write_text("---\nname: fitness-plan\n---\nPersonal fitness skill.\n", encoding="utf-8")
-
-            subprocess.run(
-                [str(REPO_ROOT / "khudi"), "sync"],
-                capture_output=True,
-                text=True,
-                env=env,
-                check=True,
-                timeout=20,
-            )
-            self.assertFalse((skills_dir / "khudi-bench-collaboration").exists())
+            cfg_path.write_text(cfg_path.read_text(encoding="utf-8") + 'disabled_skills = ["delegate"]\n', encoding="utf-8")
+            custom = home / ".khudi/profiles/default/brain/skills/fitness-plan"
+            custom.mkdir(parents=True)
+            (custom / "SKILL.md").write_text("---\nname: fitness-plan\n---\nPersonal fitness skill.\n", encoding="utf-8")
+            khudi("sync")
+            self.assertFalse((skills_dir / "khudi-delegate").exists())
             self.assertTrue((skills_dir / "khudi-fitness-plan").exists())
-
-            # Legacy --focus flag stays accepted without error
-            subprocess.run(
-                [str(REPO_ROOT / "khudi"), "sync", "--focus", "both"],
-                capture_output=True,
-                text=True,
-                env=env,
-                check=True,
-                timeout=20,
-            )
-            self.assertTrue((skills_dir / "khudi-bench-collaboration").exists())
+            self.assertTrue((skills_dir / "khudi-mine").is_dir())  # not Khudi's, so not Khudi's to delete
 
 
 if __name__ == "__main__":

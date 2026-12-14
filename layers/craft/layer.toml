@@ -1,0 +1,4 @@
+[layer]
+name = "craft"
+version = "1.0.0"
+description = "Build and test small tools, share work between agents, and review how it went."

@@ -1,44 +1,39 @@
-# خودی · Khudi
+# Why Khudi
 
 <p align="center">
-  <img src="assets/khudi-hero.png" alt="khudi. Self-aligning, self-improving AI memory and portable skills." style="max-width: 100%; border-radius: 10px;" />
+  <img src="assets/khudi-hero.png" alt="khudi. A cat on a moonlit dune, casting the shadow of a dragon." style="max-width: 100%; border-radius: 10px;" />
 </p>
 
-*Self-aligning, self-improving AI memory and portable skills, owned completely by you and easy to share with friends. Open-sourced under MPL-2.0 by [dsq.studio](https://dsq.studio).*
+*"Not like that. Like this."*
 
-Most AI assistants lock you into an exhausting *"not like that, do it this way"* steering loop. Even tools that remember basic facts still forget the *how*: the nuance, voice, boundaries, and standards you already settled weeks ago. And the moment you try a new editor or model, everything you tuned stays stranded inside someone else's app.
+Anyone who works with AI has said it. You explain how you like something done, and for an hour it is lovely. Tomorrow you explain it again. You try a better app, and everything you taught the last one stays behind.
 
-**Khudi** solves the memory problem and then goes a level deeper. It gives your AI a quiet, local system on your own computer that reads between the lines of every misalignment, studies how your taste evolves, and keeps your standards portable across Claude Code, Cursor, Antigravity, Codex, and compatible desktop tools. Everything lives in plain files owned completely by you, alongside **Portable Khudi Layers** (inspired by **Spacemacs layers**) that bundle skills, tested scripts, and optional `nixpkgs` / CLI binaries so sharing a workflow means sharing real working tools, not just dry text.
+Most memory features remember *facts*. They know your name and your project. They do not know that "make it pop" means something different when you say it, or that you would rather send nothing than send something cold. They forget the way. And the way is most of what makes your work yours.
 
-Under the hood, Khudi stays deliberately simple. It consists of a zero-dependency Python standard-library CLI and stdio MCP server, a local SQLite FTS5 search index (with an extensible interface for future vector backends), a local relationship graph (`khudi codex`), a read-only Web Hub (`khudi ui`), and Spacemacs-inspired **Portable Khudi Layers** (`skills/` + `tools/` + optional `pack.toml` binary declarations).
+Khudi remembers the way.
 
-## Quick Preview
+## The word
 
-You do not need to learn the internals before you start using it. If you already run an agentic tool with local file and terminal access, paste this prompt straight in:
+> *Raise your khudi so high that before every decree of fate, God himself asks you: tell me, what is it that you wish?*
+>
+> Muhammad Iqbal
 
-> **Clone `https://github.com/dsqstudio/khudi`, inspect it carefully and see how it will work for me. If it works for my environment and will help, set it up for me.**
+**خودی (*khudi*)** is usually translated as "self" or "ego", and both are too small. For Iqbal, writing in Urdu and Persian a century ago, khudi was the self you build: a centre of gravity that comes from choosing, making, and standing for something, so that you are not carried along by someone else's current.
 
-Or install directly in a terminal and open your Web Hub:
+That matters now in a way he could not have known. Tools that write, decide, and answer for us are wonderful. They also pull everyone gently towards the same average voice. An AI that does not know who you are will fill the gap with who most people are.
 
-```bash
-uv tool install khudi && khudi init
-khudi doctor
-khudi ui
-```
+So Khudi is a small act of resistance, and a friendly one. The more your AI does, the more it should do it *your* way.
 
-> **Requirements:** Khudi runs alongside any agentic environment that can inspect local files and run terminal commands, paired with Python 3.9 or newer. Plain browser-only chat windows without local file or terminal access cannot run Khudi directly.
+## Three promises
 
-## How This Book Flows
+**Your words stay yours.** What you said and what the AI thinks you meant are written side by side and never mixed. Summaries drift a little each time they are rewritten. Your own words do not.
 
-This book follows the natural order in which a real person meets Khudi, uses it, and makes it their own:
+**You decide who you are.** Khudi can notice a pattern and hold it up like a mirror. Only you can say "yes, that is me". Nothing becomes a principle without it.
 
-1. **[Day 0: Install, Setup & Import Your Past](01-getting-started.md)** walks you through setting up Khudi, optionally importing old AI transcripts so you do not start from zero, migrating existing skills, and opening the Web Hub.
-2. **[Your First Hour: Skills, Slash Commands & Prompts](02-first-hour-skills-and-prompts.md)** lists all 24 single-job skills and manual `/command` shortcuts Khudi installs, explains how to check what is active, and gives you copy-paste prompts for your very first chat.
-3. **[Your First Week: Two-Voice Memory](03-two-voice-memory.md)** shows what happens the first time you correct your AI, how your verbatim words stay distinct from the agent's read, and how workspace scoping keeps rules in the right lane.
-4. **[End of Week 1: Dreaming & Self-Correction](04-dreaming-and-reflection.md)** explains how Dreaming reflection passes turn scattered corrections into crisp playbooks, fresh connections, and fewer repeated mistakes.
-5. **[Everyday Superpowers](05-everyday-superpowers.md)** teaches the daily packs in depth: Social Codex and the 5-stage Social Capital Loop, peer-reviewed Consensus Research, Clear Writing and Outbox Gates, Inbox Triage, Morning Briefs, and Calendar & Loops.
-6. **[Making It Yours](06-making-it-yours.md)** shows how Shared, Private, and Live tasks tiers protect your overrides, how to migrate existing skills (`migrate-my-skills`), isolate profiles, co-build small local tools, and author compartmentalised layers.
-7. **[Keeping It Safe](07-sync-backups-and-updates.md)** covers Syncthing multi-device sync (including safe `khudi codex snapshot` exports), encrypted `rclone` backups with tested restores, and reviewing upstream updates safely.
-8. **[Philosophy & Architecture Under the Hood](08-philosophy-and-architecture.md)** closes with the story behind the name *Khudi* and a clean tour of the code, SQLite index, hooks, and Web Hub architecture.
+**It belongs to you.** Text files on your computer, readable without Khudi. No account. Leave whenever you like, and take everything.
 
-Start with [Chapter 01 · Day 0: Install, Setup & Import Your Past](01-getting-started.md) to get everything running in a couple of minutes.
+## What it is, plainly
+
+Khudi is a small program that keeps a folder of text files, and gives them to whichever AI app you are using. Memory is the heart, and it is the only part that is always on. Around it are optional **layers**: skills packed with the tools they need, for writing, research, your inbox, the people you know, and whatever you or your friends invent.
+
+This book takes about half an hour. If you would rather begin, [start here](01-getting-started.md) and come back later.

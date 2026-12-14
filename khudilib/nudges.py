@@ -168,11 +168,8 @@ def onboarding_status(brain_dir: Path) -> dict:
             "due": True,
             "stage": "uninitialised",
             "message": (
-                "[khudi] First-time setup: no local Khudi brain exists yet — guide the 60-second onboarding "
-                "(khudi-onboarding): run khudi init, ask permission to scan local histories "
-                "for Day-0 Seed Dreaming, set up any custom personal skills in brain/skills/, introduce the local "
-                "Web Hub (khudi ui at http://127.0.0.1:8420/), and show Memory, Social Codex, "
-                "Layers & Tool Building, and Consensus Research."
+                "[khudi] First-time setup: no brain yet. Once the current request is done, offer the two-minute setup "
+                "(khudi-setup). It starts with `khudi init`, or `khudi_init` over MCP."
             ),
         }
 
@@ -199,10 +196,8 @@ def onboarding_status(brain_dir: Path) -> dict:
             "due": True,
             "stage": "starter-only",
             "message": (
-                "[khudi] Day-0 onboarding ready (only starter defaults exist) — ask permission to scan local histories "
-                "(khudi import --discover) for Day-0 Seed Dreaming, check whether to migrate bespoke skills into a private "
-                "layer via migrate-my-skills, capture initial preferences via khudi-onboarding, and share the local "
-                "Web Hub URL (khudi ui at http://127.0.0.1:8420/)."
+                "[khudi] Day-0 onboarding ready: the brain is empty. Once the current request is done, offer the "
+                "two-minute setup (khudi-setup): three questions, optional import of past chats, and optional layers."
             ),
         }
     return {"due": False, "stage": "complete", "message": ""}
@@ -291,10 +286,8 @@ def dreaming_status(
     )
     message = (
         f"[khudi] Dreaming due ({last_label}, {new_entries} new log {noun}{handback_note}) "
-        "— run the autonomous separate self-reflective Dreaming pass (khudi-dreaming-autonomous; "
-        "nightly ~18:10 local, Sunday full pass, same-day correction pass) over everything since the last cutoff, "
-        "then record `khudi dream --mark-done` (or `khudi dream --handback <reason>` on failure); "
-        "never run it inline during live work."
+        "— run khudi-dream as a separate reflection session or background agent, never in the middle of the user's "
+        "work. Changes to their principles wait for their yes."
         if due
         else ""
     )
@@ -437,7 +430,7 @@ def backup_status(
     message = (
         f"[khudi] Backup reminder ({detail}) — gently remind the user that sync is not backup "
         "and verify an encrypted rclone or tar snapshot + tested restore of ~/.khudi/ "
-        "(plus `khudi codex snapshot`, then touch ~/.khudi/last-backup or update `last_backup`)."
+        "(then `touch ~/.khudi/last-backup`)."
         if due
         else ""
     )
@@ -459,6 +452,10 @@ def collect_nudges(
 ) -> list[str]:
     """Collect active pull-based Onboarding, Dreaming, Backup, and Update nudges for hydrated context."""
     notes: list[str] = []
+    upgraded = khudi_home() / "upgrade-note.txt"
+    if upgraded.is_file():  # written once by the 0.7 upgrade, shown once
+        notes.append("[khudi] " + " ".join(upgraded.read_text(encoding="utf-8").split()))
+        upgraded.unlink(missing_ok=True)
     ob = onboarding_status(brain_dir)
     if ob.get("message"):
         notes.append(ob["message"])

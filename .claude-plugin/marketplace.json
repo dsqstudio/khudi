@@ -5,23 +5,77 @@
     "url": "https://dsq.studio"
   },
   "metadata": {
-    "description": "Official dsq.studio marketplace for Khudi self-aligning AI memory, portable layers, and 15-tool MCP tools."
+    "description": "Khudi, AI memory that is yours, and its optional layers. By dsq.studio."
   },
   "plugins": [
     {
       "name": "khudi",
       "source": "./",
-      "description": "Self-aligning, self-improving AI memory and portable skills + tools layers: Two-Voice Markdown memory, SQLite FTS5 hydration, Social Codex, Consensus research, and layer authoring.",
-      "version": "0.6.1",
+      "description": "Your AI learns how you like things done, in your own words, and takes it to every AI app you use. Plain files you own.",
+      "version": "0.7.0",
       "category": "productivity",
       "homepage": "https://dsqstudio.github.io/khudi/",
       "keywords": [
         "khudi",
-        "wisdoms",
-        "codex",
-        "consensus",
+        "memory",
+        "preferences",
+        "layers",
         "mcp"
       ]
+    },
+    {
+      "name": "khudi-people",
+      "source": "./layers/people",
+      "description": "Optional Khudi layer. Remember who you know, how you met, and who can introduce you. Kept on your computer.",
+      "version": "0.7.0",
+      "category": "productivity",
+      "homepage": "https://dsqstudio.github.io/khudi/",
+      "strict": false
+    },
+    {
+      "name": "khudi-day",
+      "source": "./layers/day",
+      "description": "Optional Khudi layer. Inbox, calendar, and one short brief in the morning.",
+      "version": "0.7.0",
+      "category": "productivity",
+      "homepage": "https://dsqstudio.github.io/khudi/",
+      "strict": false
+    },
+    {
+      "name": "khudi-writing",
+      "source": "./layers/writing",
+      "description": "Optional Khudi layer. Emails and letters in your voice, kept as drafts until you say send.",
+      "version": "0.7.0",
+      "category": "productivity",
+      "homepage": "https://dsqstudio.github.io/khudi/",
+      "strict": false
+    },
+    {
+      "name": "khudi-research",
+      "source": "./layers/research",
+      "description": "Optional Khudi layer. Check claims against peer-reviewed studies and primary sources before repeating them.",
+      "version": "0.7.0",
+      "category": "productivity",
+      "homepage": "https://dsqstudio.github.io/khudi/",
+      "strict": false
+    },
+    {
+      "name": "khudi-craft",
+      "source": "./layers/craft",
+      "description": "Optional Khudi layer. Build and test small tools, share work between agents, and review how it went.",
+      "version": "0.7.0",
+      "category": "productivity",
+      "homepage": "https://dsqstudio.github.io/khudi/",
+      "strict": false
+    },
+    {
+      "name": "khudi-upkeep",
+      "source": "./layers/upkeep",
+      "description": "Optional Khudi layer. Weekly backups, restore checks, and updates.",
+      "version": "0.7.0",
+      "category": "productivity",
+      "homepage": "https://dsqstudio.github.io/khudi/",
+      "strict": false
     }
   ]
 }

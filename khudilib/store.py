@@ -265,7 +265,7 @@ class SQLiteFTSStore(BrainStore):
             "wisdom": 0.55,
             "playbook": 0.40,
             "loop": 0.30,
-            "codex": 0.25,
+            "people": 0.25,
             "cluster": 0.25,
             "horizon": 0.20,
             "brief": 0.20,
@@ -698,31 +698,31 @@ def _parse_brief_file(path: Path, brain_dir: Path) -> BrainObject:
     )
 
 
-def _parse_codex_db(codex_db: Path) -> list[BrainObject]:
-    """Read compact, email/phone/DNC-free entity cards from codex.sqlite."""
+def _parse_people_db(people_db: Path) -> list[BrainObject]:
+    """Read compact, email/phone/DNC-free entity cards from people.sqlite."""
     out: list[BrainObject] = []
-    src = str(codex_db)
-    brain_dir = codex_db.parent
+    src = str(people_db)
+    brain_dir = people_db.parent
     try:
-        from . import codex as _codex
+        from . import people as _people
         from . import wisdoms as _wisdoms
     except Exception:  # pragma: no cover - defensive import fallback
-        _codex = None
+        _people = None
         _wisdoms = None
 
-    def _scrub_codex(raw: object) -> str:
+    def _scrub_people(raw: object) -> str:
         txt = str(raw or "")
         if not txt:
             return ""
         if _wisdoms is not None:
             txt = _wisdoms.EMAIL_RE.sub("[REDACTED-EMAIL]", txt)
             txt = _wisdoms.PHONE_RE.sub("[REDACTED-PHONE]", txt)
-        if _codex is not None:
-            txt = _codex.scrub_dnc_text(brain_dir, txt)
+        if _people is not None:
+            txt = _people.scrub_dnc_text(brain_dir, txt)
         return txt
 
     try:
-        conn = sqlite3.connect(f"file:{codex_db.resolve()}?mode=ro", uri=True)
+        conn = sqlite3.connect(f"file:{people_db.resolve()}?mode=ro", uri=True)
         conn.row_factory = sqlite3.Row
     except sqlite3.Error:
         return out
@@ -733,14 +733,14 @@ def _parse_codex_db(codex_db: Path) -> list[BrainObject]:
                 "SELECT person_id, title, org_name FROM role WHERE is_current = 1 ORDER BY id DESC"
             ).fetchall():
                 label = f"{r['title']} @ {r['org_name']}" if r["org_name"] else str(r["title"])
-                roles_by_person.setdefault(str(r["person_id"]), []).append(_scrub_codex(label))
+                roles_by_person.setdefault(str(r["person_id"]), []).append(_scrub_people(label))
         except sqlite3.OperationalError:
             pass
 
         pipe_by_entity: dict[str, tuple[str, str]] = {}
         try:
             for r in conn.execute("SELECT entity_id, stage, next_step FROM pipeline").fetchall():
-                pipe_by_entity[str(r["entity_id"])] = (str(r["stage"] or ""), _scrub_codex(r["next_step"] or ""))
+                pipe_by_entity[str(r["entity_id"])] = (str(r["stage"] or ""), _scrub_people(r["next_step"] or ""))
         except sqlite3.OperationalError:
             pass
 
@@ -751,7 +751,7 @@ def _parse_codex_db(codex_db: Path) -> list[BrainObject]:
             ).fetchall():
                 pid = str(r["person_id"])
                 if pid not in last_touch:
-                    last_touch[pid] = (str(r["touched_at"] or ""), _scrub_codex(r["summary"] or ""))
+                    last_touch[pid] = (str(r["touched_at"] or ""), _scrub_people(r["summary"] or ""))
         except sqlite3.OperationalError:
             pass
 
@@ -768,15 +768,15 @@ def _parse_codex_db(codex_db: Path) -> list[BrainObject]:
             name = str(p["name"] or "").strip()
             if not name:
                 continue
-            if _codex is not None and _codex.find_dnc_hits(brain_dir, f"{name}\n{p['profile_url'] or ''}"):
+            if _people is not None and _people.find_dnc_hits(brain_dir, f"{name}\n{p['profile_url'] or ''}"):
                 continue
             bits: list[str] = [name]
             if roles_by_person.get(pid):
                 bits.append(roles_by_person[pid][0])
             elif p["headline"]:
-                bits.append(_scrub_codex(p["headline"]))
+                bits.append(_scrub_people(p["headline"]))
             if p["location"]:
-                bits.append(_scrub_codex(p["location"]))
+                bits.append(_scrub_people(p["location"]))
             bits.append(f"warmth {int(p['warmth'] or 0)}/3")
             stage, next_step = pipe_by_entity.get(pid, ("", ""))
             if stage:
@@ -787,15 +787,15 @@ def _parse_codex_db(codex_db: Path) -> list[BrainObject]:
             if t_sum:
                 bits.append(f"last touch ({t_at}): {t_sum[:140]}")
             if p["notes"]:
-                bits.append(_scrub_codex(p["notes"])[:160])
-            tags = ["codex", "person"]
+                bits.append(_scrub_people(p["notes"])[:160])
+            tags = ["people", "person"]
             if stage:
                 tags.append(stage.lower())
             out.append(
                 BrainObject(
-                    id=f"codex:{pid}",
-                    kind="codex",
-                    title=f"Codex: {name}",
+                    id=f"people:{pid}",
+                    kind="people",
+                    title=f"Person: {name}",
                     body=" · ".join(bits),
                     source=src,
                     date=t_at[:10] if re.match(r"^\d{4}-\d{2}-\d{2}", t_at) else "",
@@ -818,19 +818,19 @@ def _parse_codex_db(codex_db: Path) -> list[BrainObject]:
                 continue
             bits = [name]
             if o["sector"]:
-                bits.append(_scrub_codex(o["sector"]))
+                bits.append(_scrub_people(o["sector"]))
             if o["website"]:
-                bits.append(_scrub_codex(o["website"]))
+                bits.append(_scrub_people(o["website"]))
             if o["notes"]:
-                bits.append(_scrub_codex(o["notes"])[:160])
-            tags = ["codex", "org"]
+                bits.append(_scrub_people(o["notes"])[:160])
+            tags = ["people", "org"]
             if o["sector"]:
                 tags.append(str(o["sector"]).lower())
             out.append(
                 BrainObject(
-                    id=f"codex:{oid}",
-                    kind="codex",
-                    title=f"Codex Org: {name}",
+                    id=f"people:{oid}",
+                    kind="people",
+                    title=f"Org: {name}",
                     body=" · ".join(bits),
                     source=src,
                     status="active",
@@ -854,22 +854,22 @@ def _parse_codex_db(codex_db: Path) -> list[BrainObject]:
             if r["starts_at"]:
                 bits.append(str(r["starts_at"]))
             if r["location"]:
-                bits.append(_scrub_codex(r["location"]))
+                bits.append(_scrub_people(r["location"]))
             if r["room_kind"]:
                 bits.append(str(r["room_kind"]))
             if r["door_status"]:
                 bits.append(f"door: {r['door_status']}")
             if r["notes"]:
-                bits.append(_scrub_codex(r["notes"])[:160])
-            tags = ["codex", "room"]
+                bits.append(_scrub_people(r["notes"])[:160])
+            tags = ["people", "room"]
             if r["room_kind"]:
                 tags.append(str(r["room_kind"]).lower())
             starts = str(r["starts_at"] or "")
             out.append(
                 BrainObject(
-                    id=f"codex:{rid}",
-                    kind="codex",
-                    title=f"Codex Room: {name}",
+                    id=f"people:{rid}",
+                    kind="people",
+                    title=f"Room: {name}",
                     body=" · ".join(bits),
                     source=src,
                     date=starts[:10] if re.match(r"^\d{4}-\d{2}-\d{2}", starts) else "",
@@ -893,7 +893,7 @@ def sync_from_brain(
     tool_dirs: list[Path] | None = None,
     disabled_skills: set[str] | list[str] | tuple[str, ...] | None = None,
 ) -> dict[str, int]:
-    """Incrementally index WISDOM.md, playbooks.md, log.md, index.md clusters, open-loops, week-ahead, briefs, codex, skills, and tools."""
+    """Incrementally index WISDOM.md, playbooks.md, log.md, index.md clusters, open-loops, week-ahead, briefs, people, skills, and tools."""
     disabled_norm = {str(d).removeprefix("khudi-").strip() for d in (disabled_skills or ()) if str(d).strip()}
     files: list[tuple[Path, str, Path]] = []
     for fname, fkind in (
@@ -946,16 +946,16 @@ def sync_from_brain(
             if tp.suffix in (".py", ".sh", ".md", ".sql", ".js") or os.access(tp, os.X_OK):
                 files.append((tp, "tool", troot))
 
-    codex_db = brain_dir / "codex.sqlite"
-    has_codex = codex_db.is_file()
+    people_db = brain_dir / "people.sqlite"
+    has_people = people_db.is_file()
 
     existing_meta = {
         row["source"]: (row["sha256"], row["mtime_ns"])
         for row in store.conn.execute("SELECT source, sha256, mtime_ns FROM sources_meta").fetchall()
     }
     live_sources = {str(p) for p, _, _ in files}
-    if has_codex:
-        live_sources.add(str(codex_db))
+    if has_people:
+        live_sources.add(str(people_db))
     removed = 0
     for stale in set(existing_meta) - live_sources:
         store.delete_by_source(stale)
@@ -1007,10 +1007,10 @@ def sync_from_brain(
         updated += 1
         total_objs += len(objs)
 
-    if has_codex:
-        csrc = str(codex_db)
-        cst = codex_db.stat()
-        wal = brain_dir / "codex.sqlite-wal"
+    if has_people:
+        csrc = str(people_db)
+        cst = people_db.stat()
+        wal = brain_dir / "people.sqlite-wal"
         if wal.is_file():
             wst = wal.stat()
             wal_size = wst.st_size
@@ -1022,7 +1022,7 @@ def sync_from_brain(
         prev = existing_meta.get(csrc)
         if not prev or prev[0] != fp:
             store.delete_by_source(csrc)
-            cobjs = _parse_codex_db(codex_db)
+            cobjs = _parse_people_db(people_db)
             for obj in cobjs:
                 store.upsert(obj)
             with store.conn:

@@ -48,8 +48,8 @@
   <circle cx="848" cy="172" r="30" fill="#F1E7D0"/>
   <text x="848" y="242" class="name mid">Core Principles</text>
   <text x="848" y="265" class="mono mid">WISDOM.md · L0</text>
-  <text x="848" y="293" class="mid">The few that go in</text>
-  <text x="848" y="314" class="mid">every prompt.</text>
+  <text x="848" y="293" class="mid">The few that open</text>
+  <text x="848" y="314" class="mid">every session.</text>
   <path d="M0 392Q210 350 470 388T960 366V470H0Z" fill="#5A4A42"/>
   <path d="M0 418Q260 372 560 414T960 396V470H0Z" fill="url(#sand)"/>
   <path d="M848 330V346Q848 358 836 358H124Q112 358 112 346V332" fill="none" stroke="#8CCFC9" stroke-width="1.6" stroke-dasharray="5 5" marker-end="url(#tip)"/>

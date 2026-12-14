@@ -199,7 +199,7 @@ by: builder · source: test · supersedes: —
             self.assertIn("must label interpretation", str(ctx2.exception))
 
     def test_append_privacy_dnc_gates_and_merge_inbox(self) -> None:
-        from khudilib.codex import dnc_add
+        from khudilib.people import dnc_add
 
         with tempfile.TemporaryDirectory(prefix="khudi-mi-") as tmp:
             b = Path(tmp) / "brain"

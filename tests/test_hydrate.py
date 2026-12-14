@@ -234,7 +234,7 @@ class TestHydrateAndMCP(unittest.TestCase):
             self.assertIn("content", lint_resp["result"])
 
     def test_unified_recall_disabled_skills_and_precedence(self) -> None:
-        from khudilib.codex import add_org, add_person, add_room, dnc_add, log_touch, set_stage
+        from khudilib.people import add_org, add_person, add_room, dnc_add, log_touch, set_stage
 
         with tempfile.TemporaryDirectory(prefix="khudi-unif-") as tmp:
             t = Path(tmp)
@@ -312,7 +312,7 @@ class TestHydrateAndMCP(unittest.TestCase):
                 )
                 self.assertGreater(stats["objects_indexed"], 8)
 
-                # Incremental sync is a no-op (including codex.sqlite)
+                # Incremental sync is a no-op (including people.sqlite)
                 stats2 = sync_from_brain(
                     store,
                     brain,
@@ -331,9 +331,9 @@ class TestHydrateAndMCP(unittest.TestCase):
                 self.assertTrue(any(h.obj.kind == "horizon" for h in store.search("Hobart design summit", limit=5)))
                 self.assertTrue(any(h.obj.kind == "brief" for h in store.search("Harbour keynote slides", limit=5)))
                 codex_hits = store.search("Maya Lin compiler latency", limit=5)
-                self.assertTrue(any(h.obj.kind == "codex" for h in codex_hits))
+                self.assertTrue(any(h.obj.kind == "people" for h in codex_hits))
                 # Strictly zero email or dnc_hash in codex objects
-                for cobj in store.list_objects(kind="codex"):
+                for cobj in store.list_objects(kind="people"):
                     self.assertNotIn("maya.private@example.com", cobj.body)
                     self.assertNotIn("blocked@example.com", cobj.body)
 

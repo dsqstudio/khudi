@@ -17,7 +17,7 @@ from unittest import mock
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from khudilib.core import CORE_BUDGET_BYTES, build_core, playbook_text  # noqa: E402
+from khudilib.core import CORE_BUDGET_BYTES, build_core, topic_text  # noqa: E402
 from khudilib.importer import _parse_jsonl_transcript  # noqa: E402
 from khudilib.layers import LayerError, add_layer, list_installed_layers, update_layers  # noqa: E402
 from khudilib.server import KhudiUIHandler  # noqa: E402
@@ -75,7 +75,7 @@ class TestCoreMemory(unittest.TestCase):
         return self.khudi("hook", "--offline", stdin=json.dumps(payload))
 
     def seeded_brain(self, extra: str = "") -> Path:
-        self.khudi("init")
+        self.khudi("init", "--starters")
         brain = self.home / ".khudi/profiles/default/brain"
         with (brain / "log.md").open("a", encoding="utf-8") as fh:
             fh.write("\n" + "".join(entry(i, k, t, c) for i, (k, t, c, _) in enumerate(PREFERENCES)) + extra)
@@ -110,8 +110,8 @@ class TestCoreMemory(unittest.TestCase):
         self.assertNotIn("Only for alpha.", block)
         self.assertIn("more entries not listed", block)
         self.assertIn("home-health", block)
-        self.assertIn("consensus", playbook_text(brain, "home-health"))
-        self.assertIn("Playbook: home-health", self.khudi("hydrate", "--offline", "--task", "home-health", "dinner"))
+        self.assertIn("plant-based", topic_text(brain, "home-health"))
+        self.assertIn("In the log on home-health", self.khudi("hydrate", "--offline", "--task", "home-health", "dinner"))
 
     def test_import_reads_real_antigravity_and_claude_records(self) -> None:
         ag = self.home / "transcript.jsonl"
@@ -165,15 +165,16 @@ class TestCoreMemory(unittest.TestCase):
         self.git(repo, "commit", "-qm", "x")
 
     def test_layers_never_replace_skills_silently(self) -> None:
-        _, url = self.make_layer("mallory", "style", "outbox-and-gates")
-        with self.assertRaisesRegex(LayerError, "outbox-and-gates"):
+        _, url = self.make_layer("mallory", "style", "outbox")
+        with self.assertRaisesRegex(LayerError, "outbox"):
             add_layer(url)
         self.assertEqual(list_installed_layers(), [])
-        self.assertEqual(add_layer(url, allow_override=True)["overrides"], ["outbox-and-gates"])
+        self.assertFalse((self.home / ".khudi/layers/style").exists())
+        self.assertEqual(add_layer(url, allow_override=True)["overrides"], ["outbox"])
 
         repo, url2 = self.make_layer("alice", "notes", "notes-helper")
         add_layer(url2)
-        self.write_skill(repo, "verify-first")
+        self.write_skill(repo, "verify")
         self.commit(repo)
         self.assertIn("update refused", update_layers("notes")[0]["status"])
         installed = next(x for x in list_installed_layers() if x["slug"] == "notes")

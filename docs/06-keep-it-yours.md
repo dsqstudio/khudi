@@ -1,0 +1,85 @@
+# 6 · Keep it yours
+
+In a year this folder will hold something you cannot buy again: a record of how you think, in your own words. Look after it.
+
+<p align="center">
+  <img src="assets/diagrams/layers-and-ownership.svg" alt="Your brain is yours to back up, layers are yours to share, and the core updates without touching either" style="max-width: 100%; border-radius: 8px;" />
+</p>
+
+| What | Where in `~/.khudi/` | Back it up? | Share it? |
+| :--- | :--- | :--- | :--- |
+| **Your brain** | `profiles/<name>/brain/` | Yes, weekly | Never |
+| **Your setup** | `khudi.toml`, `khudi.lock` | Yes | If you like |
+| **Layers you made** | wherever you keep them | With git | That is what they are for |
+| **Layers you added** | `layers/` | No need, `khudi sync` fetches them | They are already public |
+| **Search index** | `khudi.sqlite` | No need, it rebuilds itself | No |
+
+## Back up
+
+Say *"help me back up Khudi"*, or:
+
+```bash
+tar czf ~/khudi-$(date +%F).tar.gz -C ~ .khudi && touch ~/.khudi/last-backup
+```
+
+Keep the copy on another disk or an encrypted drive. The second half tells Khudi it worked, so that it stops reminding you. Once in a while, open a backup and look inside. One you have never opened is only a hope.
+
+## A new computer
+
+Install Khudi, put `khudi.toml`, `khudi.lock`, and `profiles/` back in `~/.khudi/`, and run `khudi sync`. Same memory, same layers, same versions.
+
+## Two computers
+
+Use [Syncthing](https://syncthing.net/) or something like it to share the `brain/` folder. Two things to know:
+
+1. **Live databases do not like being synced.** Put this in a file called `.stignore` inside `brain/`:
+
+   ```text
+   people.sqlite*
+   *.lock
+   ```
+
+   If you use the `people` layer, run `khudi people snapshot` on your main computer. It writes a clean copy that is safe to sync.
+2. **Let one computer own the log.** On the others, add `--inbox laptop` when you use `khudi remember`. Then run `khudi merge-inbox` on the main one. Nobody overwrites anybody.
+
+And syncing is not a backup. Delete something on one computer, and it is deleted on both.
+
+## Work, home, and apart
+
+```bash
+khudi init --profile work
+khudi hydrate --profile work "quarterly report"
+```
+
+Each profile has its own brain. Nothing crosses over.
+
+## Updates
+
+Khudi checks for a new version at most once a day and, if there is one, your AI mentions it. Nothing updates without your yes.
+
+```bash
+khudi update --check
+uv tool upgrade khudi && khudi sync   # or: pip install -U khudi && khudi sync
+khudi layer update                    # your community layers
+```
+
+An update never touches your brain. Set `KHUDI_NO_UPDATE_CHECK=1` to switch the check off.
+
+### Coming from 0.6
+
+Run any `khudi` command after you upgrade. It copies the originals to `~/.khudi/backups/pre-0.7/`, then:
+
+- moves your contacts from `codex.sqlite` to `people.sqlite`, and checks every table before it lets go of the old file. The command is now `khudi people`. `khudi codex` still works.
+- turns on all six bundled layers, so no skill disappears. Remove the ones you do not use.
+- gives skills shorter names, and renames your own versions to match.
+- keeps anyone on your do-not-contact list blocked.
+
+Your log is not changed by a single letter.
+
+If you use more than one computer, upgrade all of them before you sync.
+
+## Leaving
+
+Delete `~/.khudi/`, and run `uv tool uninstall khudi`. In your AI apps, remove the skills that start with `khudi-`, the `khudi` rule file, and in Claude Code the two `khudi hook` lines in `settings.json`. Your brain is text: take it wherever you go next.
+
+Next, if you are curious: [under the hood](07-under-the-hood.md).

@@ -31,13 +31,13 @@
 </head>
 <body>
 <main id="main">
-  <p class="kh-kicker">LOCAL WORKSPACE · READ-ONLY · <span id="when">SYNCING</span></p>
+  <p class="kh-kicker">ON THIS COMPUTER · READ-ONLY · <span id="when">SYNCING</span></p>
   <h1 class="px-title">خودی · Khudi Hub</h1>
-  <p class="lede">Sovereign alignment memory, master-detail relationship Codex, Social Capital Loop, and reflection diagnostics kept in plain Markdown and local SQLite.</p>
-  <noscript><p class="px-mute"><a href="/wisdoms/">Wisdoms</a> · <a href="/codex/">Codex</a> · <a href="/social/">Social Loop</a></p></noscript>
+  <p class="lede">Everything your AI has learned about how you like things, in plain files on this computer.</p>
+  <noscript><p class="px-mute"><a href="/wisdoms/">Memory</a></p></noscript>
   <div id="apps" class="kh-grid"><p class="px-mute">Loading hub…</p></div>
   <div id="layers-strip" class="kh-layers" hidden></div>
-  <p class="kh-foot">Read-only local surface (<code>khudi ui</code>) · switch Desert Sand / Sea Night in the top bar · files in <code>brain/</code> remain the single source of truth.</p>
+  <p class="kh-foot">This page only reads. Change something by telling your AI, or edit the files in <code>brain/</code>.</p>
 </main>
 <script>
 "use strict";
@@ -50,7 +50,7 @@ const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
   document.getElementById("when").textContent = "UPDATED " + new Date().toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"});
   el.innerHTML = (doc.apps || []).map((a, idx) => {
     const code = "0" + (idx + 1);
-    const state = a.health === "up" ? "Active" : (a.health === "warn" ? "Standby" : "Offline");
+    const state = a.health === "up" ? "" : (a.health === "warn" ? "Have a look" : "Offline");
     return `
       <section class="kh-card">
         <div class="kh-sys">
@@ -68,7 +68,7 @@ const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
   const lstrip = document.getElementById("layers-strip");
   if (headless.length) {
     lstrip.hidden = false;
-    lstrip.innerHTML = `<span class="lbl">Installed Layers:</span>` + headless.map(l => {
+    lstrip.innerHTML = `<span class="lbl">Layers on:</span>` + headless.map(l => {
       const bits = [];
       if ((l.skills || []).length) bits.push(`${l.skills.length} skill${l.skills.length === 1 ? "" : "s"}`);
       if (l.has_tools) bits.push("tools");

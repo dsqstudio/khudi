@@ -1,15 +1,13 @@
-# Your Khudi Brain (Private tier — never ships)
+# Your brain
 
-This directory holds your personal memory, preferences, and working maps. It stays on your machine (or in your private encrypted backup) and is never shared when you share Khudi skills or installable layers.
+Plain files on your computer. They are never shared when you share a layer, and no update touches them. Back this folder up.
 
-## Files
-- `WISDOM.md` — **L0**: up to 15 global principles that apply everywhere (precedent, not dogma, with `Limits:` and `Counterexample:`).
-- `playbooks.md` — **L1**: task-specific playbooks (<=20 lines per section).
-- `log.md` — **L2**: canonical, append-only log of decisions, tastes, corrections, and rules. Write only via `khudi append`.
-- `index.md` — Retrieval map from tags, tasks, people, superseded pointers, and cross-lane clusters to `log.md` IDs.
-- `dreams.md` — Autonomous Dreaming changelog (nightly, Sunday full pass, and same-day correction passes).
-- `people.md` — Warm relationship notes and people context (protect privacy).
-- `week-ahead.md` — Rolling +/-4 day horizon, travel pivots, and kit/schedule notes.
-- `open-loops.md` — **Live tasks tier**: active keep-up board for pending tickets, buys, hunts, waits, and sends.
-- `skills/` — Personal skills specific to this profile (always override shared skills).
-- `tools/` — Small single-purpose scripts built for your real workflows.
+- `WISDOM.md`: Core Principles (L0), read every session
+- `playbooks.md`: Topic Playbooks (L1), read when you work on that topic
+- `log.md`: Case Law (L2), every decision in your own words
+- `index.md`: finds entries by tag, topic, and person
+- `dreams.md`: what each reflection changed
+- `skills/`: your own skills, which win over everything else
+- `tools/`: your own small scripts
+
+Layers may add files here, such as `people.md` or `open-loops.md`.

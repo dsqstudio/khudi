@@ -1,7 +1,7 @@
 [book]
 title = "خودی · Khudi"
 authors = ["dsq.studio"]
-description = "Self-aligning, self-improving AI memory and portable skills, owned completely by you."
+description = "Your AI learns how you like things done, in your own words, and takes it to every AI app you use."
 language = "en"
 src = "docs"
 
@@ -22,10 +22,16 @@ enable = true
 level = 1
 
 [output.html.redirect]
-"/01-philosophy.html" = "08-philosophy-and-architecture.html"
-"/02-two-voice-wisdoms.html" = "03-two-voice-memory.html"
-"/03-dreaming.html" = "04-dreaming-and-reflection.html"
-"/04-make-the-tool.html" = "06-making-it-yours.html"
-"/05-packs-and-profiles.html" = "06-making-it-yours.html"
+"/01-philosophy.html" = "00-introduction.html"
+"/02-first-hour-skills-and-prompts.html" = "04-batteries.html"
+"/02-two-voice-wisdoms.html" = "02-how-it-remembers.html"
+"/03-two-voice-memory.html" = "02-how-it-remembers.html"
+"/04-dreaming-and-reflection.html" = "03-dreaming.html"
+"/04-make-the-tool.html" = "05-layers.html"
+"/05-everyday-superpowers.html" = "04-batteries.html"
+"/05-packs-and-profiles.html" = "05-layers.html"
+"/06-making-it-yours.html" = "05-layers.html"
 "/06-onboarding.html" = "01-getting-started.html"
-"/07-authoring-packs.html" = "06-making-it-yours.html"
+"/07-authoring-packs.html" = "05-layers.html"
+"/07-sync-backups-and-updates.html" = "06-keep-it-yours.html"
+"/08-philosophy-and-architecture.html" = "07-under-the-hood.html"

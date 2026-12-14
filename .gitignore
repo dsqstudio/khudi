@@ -39,3 +39,4 @@ leak-denylist.txt
 *.pem
 *.key
 cookies.txt
+.ruff_cache/

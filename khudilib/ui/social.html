@@ -27,14 +27,14 @@
 "use strict";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtVal = v => (v === null || v === undefined) ? "—" : esc(v);
-const personLink = (id, name) => id ? `<a href="/codex/#/p/${encodeURIComponent(id)}"><strong>${esc(name)}</strong></a>` : `<strong>${esc(name)}</strong>`;
+const personLink = (id, name) => id ? `<a href="/people/#/p/${encodeURIComponent(id)}"><strong>${esc(name)}</strong></a>` : `<strong>${esc(name)}</strong>`;
 
 fetch("/api/social.json", {cache: "no-cache"})
   .then(r => r.json())
   .then(d => {
     const el = document.getElementById("social-app");
     if (!d.present) {
-      el.innerHTML = `<section class="hl-sec"><h2>Not initialised yet</h2><p class="hl-answer">Initialise your Codex first to view your Social Capital Loop:</p><pre><code>./khudi codex init</code></pre></section>`;
+      el.innerHTML = `<section class="hl-sec"><h2>Not initialised yet</h2><p class="hl-answer">Add your first person to view your Social Capital Loop:</p><pre><code>./khudi people init</code></pre></section>`;
       return;
     }
     const s = d.stages || {};
@@ -65,7 +65,7 @@ fetch("/api/social.json", {cache: "no-cache"})
       const p = (b.paths || [])[0];
       const chain = p ? p.hops.map(h => `${esc(h.from_name)} [${esc(h.edge_type)}] → ${esc(h.to_name)}`).join(" · ") : "—";
       const note = b.uses_shared_org ? "Includes shared-org hop" : "Interpersonal hops";
-      return `<tr><td data-label="Target"><a href="/codex/#/intro/${encodeURIComponent(b.id)}"><strong>${esc(b.name)}</strong></a></td><td data-label="Potential Route">${chain}</td><td data-label="Basis">${note}</td></tr>`;
+      return `<tr><td data-label="Target"><a href="/people/#/intro/${encodeURIComponent(b.id)}"><strong>${esc(b.name)}</strong></a></td><td data-label="Potential Route">${chain}</td><td data-label="Basis">${note}</td></tr>`;
     }).join("");
     const exposureRows = (bb.exposure || []).map(ex => {
       const p = (ex.paths || [])[0];
@@ -100,7 +100,7 @@ fetch("/api/social.json", {cache: "no-cache"})
         <section class="hl-sec">
           <h2>1. Warmth (Two-Way Sourced)</h2>
           <p class="hl-note">${esc(reasons.warmth || "—")}</p>
-          ${warmRows ? `<table class="hl-table"><thead><tr><th>Name</th><th>Context</th><th>Warmth</th><th>Source</th></tr></thead><tbody>${warmRows}</tbody></table>` : `<p class="px-mute">No verified two-way warmth (&ge;2) yet. Log two-way touches via <code>./khudi codex touch</code>.</p>`}
+          ${warmRows ? `<table class="hl-table"><thead><tr><th>Name</th><th>Context</th><th>Warmth</th><th>Source</th></tr></thead><tbody>${warmRows}</tbody></table>` : `<p class="px-mute">No verified two-way warmth (&ge;2) yet. Log two-way touches via <code>./khudi people touch</code>.</p>`}
           ${engagedRows ? `<details class="hl-sub"><summary>One-way Engaged (${d.engaged.length} — separate from two-way Warmth)</summary><table class="hl-table"><thead><tr><th>Name</th><th>Kind</th><th>Source</th></tr></thead><tbody>${engagedRows}</tbody></table></details>` : ""}
           ${unverifiedWarmRows ? `<details class="hl-sub"><summary>Unverified Warmth (${d.unverified_warmth.length} — excluded until sourced)</summary><table class="hl-table"><thead><tr><th>Name</th><th>Warmth</th><th>Reason</th></tr></thead><tbody>${unverifiedWarmRows}</tbody></table></details>` : ""}
         </section>
@@ -108,7 +108,7 @@ fetch("/api/social.json", {cache: "no-cache"})
         <section class="hl-sec">
           <h2>2. Proof (Verified Gate)</h2>
           <p class="hl-note">${esc(reasons.proof || "—")}</p>
-          ${proofRows ? `<table class="hl-table"><thead><tr><th>Title</th><th>Kind</th><th>Evidence</th><th>Verified by</th></tr></thead><tbody>${proofRows}</tbody></table>` : `<p class="px-mute">No verified proof artifacts yet. Add and verify links, screenshots, or citations via <code>./khudi codex proof-add</code> and <code>proof-verify</code>.</p>`}
+          ${proofRows ? `<table class="hl-table"><thead><tr><th>Title</th><th>Kind</th><th>Evidence</th><th>Verified by</th></tr></thead><tbody>${proofRows}</tbody></table>` : `<p class="px-mute">No verified proof artifacts yet. Add and verify links, screenshots, or citations via <code>./khudi people proof-add</code> and <code>proof-verify</code>.</p>`}
           ${pendingProofRows ? `<details class="hl-sub"><summary>Unverified Proof Candidates (${d.pending_proofs.length})</summary><table class="hl-table"><thead><tr><th>Title</th><th>Kind</th><th>Evidence</th></tr></thead><tbody>${pendingProofRows}</tbody></table></details>` : ""}
         </section>
 
@@ -132,7 +132,7 @@ fetch("/api/social.json", {cache: "no-cache"})
         <section class="hl-sec">
           <h2>5. Win (Confirmed Outcomes Only)</h2>
           <p class="hl-note">${esc(reasons.win || "—")}</p>
-          ${winRows ? `<table class="hl-table"><thead><tr><th>Entity</th><th>Stage</th><th>Confirmed source</th></tr></thead><tbody>${winRows}</tbody></table>` : `<p class="px-mute">No confirmed outcomes yet. Confirm via <code>./khudi codex stage-set ... --stage outcome</code> and <code>stage-confirm</code>.</p>`}
+          ${winRows ? `<table class="hl-table"><thead><tr><th>Entity</th><th>Stage</th><th>Confirmed source</th></tr></thead><tbody>${winRows}</tbody></table>` : `<p class="px-mute">No confirmed outcomes yet. Confirm via <code>./khudi people stage-set ... --stage outcome</code> and <code>stage-confirm</code>.</p>`}
           ${activePipeRows ? `<details class="hl-sub"><summary>Active &amp; Non-Win Pipeline (${d.active_pipeline.length} — active is not a Win)</summary><table class="hl-table"><thead><tr><th>Entity</th><th>Stage</th><th>Next step</th></tr></thead><tbody>${activePipeRows}</tbody></table></details>` : ""}
         </section>
       </div>`;

@@ -3,7 +3,7 @@
   "name": "io.github.dsqstudio/khudi",
   "title": "Khudi",
   "description": "Self-aligning, self-improving AI memory, portable layers & local Codex MCP in plain files.",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "websiteUrl": "https://dsqstudio.github.io/khudi/",
   "repository": {
     "url": "https://github.com/dsqstudio/khudi",
@@ -13,7 +13,7 @@
     {
       "registryType": "pypi",
       "identifier": "khudi",
-      "version": "0.6.1",
+      "version": "0.7.0",
       "transport": {
         "type": "stdio"
       }

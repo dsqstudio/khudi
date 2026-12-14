@@ -392,7 +392,7 @@ def _load_custom_denylist() -> list[str]:
 
 def check_leaks(d: Path) -> list[str]:
     """Scan core markdown files for accidental emails, phones, PANs, secrets, or DNC identifiers."""
-    from .codex import find_dnc_hits
+    from .people import find_dnc_hits
 
     warns: list[str] = []
     custom = _load_custom_denylist()
@@ -511,8 +511,9 @@ def lint(
             if c not in ids:
                 w.append(f"{f}: cites {c}, which is not in log.md")
         if f == "index.md":
+            settled = (datetime.date.today() - datetime.timedelta(days=7)).isoformat()
             for eid, (_, m) in ids.items():
-                if m.get("status") == "active" and eid not in txt:
+                if m.get("status") == "active" and eid not in txt and eid[:10] < settled:  # newer ones wait for Dreaming
                     w.append(f"{eid}: active, but missing from index.md")
         w += [x for i, l in enumerate(txt.splitlines(), 1) for x in style([l], f"{f}:{i}", pronoun_name=pronoun_name, preferred=preferred_pronouns)]
 
