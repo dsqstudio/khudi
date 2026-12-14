@@ -135,7 +135,7 @@ Simplified Technical English was made so that nobody could misread an aircraft m
 | **Too long** | "I just wanted to reach out and touch base regarding where we have landed on a few of the items relating to the hall." |
 | **Right** | "We've paid the deposit for the hall. They need the number of guests by Thursday so that they can hold the larger room. Could you send me yours by Wednesday?" |
 
-The test is simple: could they act on it after reading it once, without asking you anything?
+The test is simple: could they act on it after reading it once, without asking you anything? Questions need this most. "Which one suits you?" makes them look back for what "one" is, and "Which Saturday suits you?" does not.
 
 - The user's own spelling and punctuation habits. If you know nothing about them, use the spelling of the messages in the thread, and a serial comma where it helps.
 - Natural contractions. Prefer **could** or **would** to **should**.

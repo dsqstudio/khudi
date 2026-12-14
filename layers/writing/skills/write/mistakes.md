@@ -1,4 +1,4 @@
-# What goes wrong: 26 classes
+# What goes wrong: 27 classes
 
 Ban the whole class, not only the example. Read the draft against this list before you show it.
 
@@ -30,3 +30,4 @@ Ban the whole class, not only the example. Read the draft against this list befo
 | 24 | **Internal leak** | Private labels, scores, file names, or a comparison with someone who left | Delete them. Write in the reader's world |
 | 25 | **Hollow intro** | A label removed, and now a name with no role | Say who they are to this reader |
 | 26 | **Telegram** | "Deposit paid. Hall TBC. Numbers?" It looks quick, and the reader has to guess the rest | Whole sentences. Say fewer things, and say each one fully |
+| 27 | **Which what?** | "Which one suits you?", "Is that OK?", with the thing itself two sentences back | Name it in the question: "Which Saturday suits you?" |

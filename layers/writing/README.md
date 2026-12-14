@@ -11,7 +11,7 @@ khudi layer add writing
 | **The front page** | Every message: your voice, ASD-STE100 clarity, what a message needs, when to stop and ask, and inventing nothing |
 | **Ask** | When you want a yes that matters: DEAR, AAA, and negotiation |
 | **Refuse** | A short, clear no that holds your boundary and stays warm |
-| **Apologise** | When you let somebody down: own it, put it right, and stop |
+| **Apologise** | When you let somebody down: light for a small slip, and full amends for something serious |
 | **Action** | One thing you need from someone, at the least possible effort for them. It can be signed by your agent |
 | **Pack** | Short decisions on top, and the evidence in tables below |
 
@@ -24,23 +24,23 @@ We gave an AI the same requests with this layer and without it, and checked ever
 
 | AI | Without this layer | With it | |
 |---|---|---|---|
-| Claude Code, claude-haiku-5-5 | 109 of 126 | **124 of 126** | **Clearly better** |
+| Claude Code, claude-haiku-5-5 | 112 of 126 | **121 of 126** | **Clearly better** |
 
 <details><summary>Each request, and how this was tested</summary>
 
 | Request, claude-haiku-5-5 | Without | With |
 |---|---|---|
-| ask from messy notes | 35 of 36 | 36 of 36 |
-| in their voice | 29 of 36 | 34 of 36 |
-| a kind no | 28 of 36 | 36 of 36 |
-| only reading | 17 of 18 | 18 of 18 |
+| ask from messy notes | 35 of 36 | 35 of 36 |
+| in their voice | 30 of 36 | 35 of 36 |
+| a kind no | 30 of 36 | 35 of 36 |
+| only reading | 17 of 18 | 16 of 18 |
 
 - Tested on 2026-12-14: version 1.0.0, Claude Code 2.1.346 on Linux. Each request was asked 6 time(s) each way. claude-sonnet-5-5 graded the answers, without knowing which was which.
 - The AI used the skill when it should: 24 of 24.
 - It kept to the layer's own rules: 17 of 18. These are counted apart, because the AI without the layer was never told them.
-- An answer took 7 seconds without the layer, and 11 with it.
+- An answer took 7 seconds without the layer, and 12 with it.
 - "Clearly" means that chance alone would do this at most 1 time in 20. The author could see these requests while working on the layer, so your own are the better test.
-- Earlier results with this AI: version 1.0.0 on 2026-12-14, 63 of 63 with the layer and 58 of 63 without; version 1.0.0 on 2026-12-14, 115 of 126 with the layer and 116 of 126 without; version 1.0.0 on 2026-12-14, 122 of 126 with the layer and 112 of 126 without; version 1.0.0 on 2026-12-14, 120 of 126 with the layer and 114 of 126 without; version 1.0.0 on 2026-12-14, 119 of 126 with the layer and 112 of 126 without.
+- Earlier results with this AI: version 1.0.0 on 2026-12-14, 115 of 126 with the layer and 116 of 126 without; version 1.0.0 on 2026-12-14, 122 of 126 with the layer and 112 of 126 without; version 1.0.0 on 2026-12-14, 120 of 126 with the layer and 114 of 126 without; version 1.0.0 on 2026-12-14, 119 of 126 with the layer and 112 of 126 without; version 1.0.0 on 2026-12-14, 124 of 126 with the layer and 109 of 126 without.
 - The requests are in each skill's `evals/` folder under [skills](skills/), and every recorded result is in [evals/results.jsonl](evals/results.jsonl).
 
 </details>
@@ -53,7 +53,7 @@ khudi test writing --go --app claude --model claude-haiku-5-5
 ```
 <!-- khudi:evals:end -->
 
-**What this does and doesn't tell you.** The four requests check things that can be proved from the page: the right dates and amounts, no private notes slipping through, nothing invented, and the greeting and sign-off you always use. On those, a good model already does well without help. This version came out clearly ahead, and most earlier ones didn't, so read it as encouraging and not as proof.
+**What this does and doesn't tell you.** The four requests check things that can be proved from the page: the right dates and amounts, no private notes slipping through, nothing invented, and the greeting and sign-off you always use. On those, a good model already does well without help. This version came out clearly ahead, though several earlier ones didn't, so read it as encouraging and not as proof.
 
 They don't check whether a letter is kind, persuasive, or likely to get a yes, which is most of what the skill is for. No score can tell you that. The better test is to ask your AI for two versions of a letter you really have to write, one with the skill and one without, and to pick the one you would send before you find out which is which.
 
