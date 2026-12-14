@@ -41,7 +41,7 @@ Your version is saved in `brain/skills/<name>/`. It replaces the original in all
 ```bash
 khudi test meeting-notes                 # shows what it would ask, and spends nothing
 khudi test meeting-notes --go            # runs it, on your own AI account
-khudi test meeting-notes --go --model haiku     # the same, with a smaller and cheaper AI
+khudi test meeting-notes --go --model <name>    # the same, with a smaller and cheaper model
 ```
 
 `meeting-notes` can be a skill, a layer, or a folder. If you have your own version of someone else's skill, Khudi compares all three: without it, with the original, and with yours. Every answer is saved in `~/.khudi/evals/`, on your computer only, and reading a few of them will teach you more than the score does.
@@ -89,6 +89,6 @@ A test runs in a room of its own: a temporary folder, with your home folder, you
 
 How tightly the room closes depends on your computer and on the app. Khudi builds it with [bubblewrap](https://github.com/containers/bubblewrap) on Linux, or uses the app's own sandbox where that is strong enough. If it can't close the room, it stops and tells you, and goes ahead only when you add `--open`. Do that for skills you trust. The room has no lock on the internet, because the AI has to reach its own service, so whether a skill's programs can go online is up to the app. Some apps also tell the AI who you are, such as your name or email address, because that comes with your account. Wherever you run it, read a stranger's skill first.
 
-Any AI app that can answer one request from the command line will do, and you can [describe one that Khudi doesn't know](08-under-the-hood.md#any-ai-app) in three lines.
+Any AI app that can answer one request from the command line will do, and you can [describe one that Khudi doesn't know](08-under-the-hood.md#any-ai-app) in a few lines.
 
 Next: [pack it up and share it](06-layers.md).

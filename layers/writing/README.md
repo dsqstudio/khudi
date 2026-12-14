@@ -51,12 +51,10 @@ khudi test writing --go --app claude --model claude-haiku-5-5
 ```
 <!-- khudi:evals:end -->
 
-**What this does and doesn't tell you.** These numbers belong to an earlier version. The skill has since become much fuller, with the DEAR, AAA, and negotiation craft spelled out, and hasn't been tested again yet.
+**What this does and doesn't tell you.** The four requests check things that can be proved from the page: the right dates and amounts, no private notes slipping through, nothing invented, and the greeting and sign-off you always use. On those, a good model already does well without help, and the skill makes no clear difference.
 
-These four requests check things that can be proved from the page: the right dates and amounts, no private notes slipping through, nothing invented, and the greeting and sign-off you always use. They don't check whether a letter is kind, persuasive, or likely to get a yes, which is most of what the skill is for, and only one of the four is the sort of difficult letter where it has the most to offer.
+They don't check whether a letter is kind, persuasive, or likely to get a yes, which is most of what the skill is for. No score can tell you that. The better test is to ask your AI for two versions of a letter you really have to write, one with the skill and one without, and to pick the one you would send before you find out which is which.
 
-Even for what they do check, treat the result as encouraging and no more. We improved the skill while looking at these same requests, and reworded one of them after a longer run had come out level (115 of 126 with the skill, 116 without). A fair verdict needs requests it has never seen.
-
-The tests did teach us something along the way. The most common slip was adding small, warm, untrue things, such as "I learnt a great deal". The skill now asks for nothing to be invented, and in the last run that fault appeared in all six thank-you notes without the skill and in none of them with it.
+The requests were also used while the skill was being improved, and one of them was reworded along the way, so your own requests are the fairer test.
 
 Whether a letter sounds like *you* is something only you can judge, and your corrections are what teaches it.

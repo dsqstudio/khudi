@@ -62,7 +62,7 @@ This one follows Robin, who is also invented, through twelve entries from events
 | Codex | gpt-6.2-sol | 9 of 9 | 9 of 9 | 12 → 10 → 10 | yes | nothing |
 <!-- dream:end -->
 
-The habit is described in different words each time, and the skill that the AI follows doesn't mention it. An earlier version of this check used an example that was also in the skill, so we threw that result away. We also loosened one of the nine checks after GPT settled the replaced rule in a way we hadn't thought of, with a new ruling that carried the right wording on. One invented person and one run for each model is a small test, and it can't tell you how Dreaming will do after a year of your own life.
+The habit is described in different words each time, and the skill that the AI follows doesn't mention it. One of the nine checks was widened after the first Codex run, which had settled the replaced rule correctly but in a way that the script didn't recognise. One invented person and one run for each model is a small test, and it can't tell you how Dreaming will do after a year of your own life.
 
 ## What these numbers leave out
 
