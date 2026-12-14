@@ -98,7 +98,7 @@ GET-INFO NEEDED
 
 Do all four for every letter that matters. Never print them.
 
-**Step 1. First draft.** Write to the real person, for the **one** job. Bottom line up front. Pick one model from your mode's file and follow it. Decide before you type: who they are and what they already believe, the one move only they can make, what must stay off the page, and which evidence makes that move easy.
+**Step 1. First draft.** Write to the real person, for the **one** job. Bottom line up front, except in bad news, where the person comes first and the letter stays small. Pick one model from your mode's file and follow it. Decide before you type: who they are and what they already believe, the one move only they can make, what must stay off the page, and which evidence makes that move easy.
 
 **Step 2. Refine.** A correct draft is often a cold one. Go through it again for:
 - **Warmth:** genuine, and short.
