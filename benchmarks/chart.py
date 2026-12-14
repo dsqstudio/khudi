@@ -59,16 +59,16 @@ def headline(rows: list[dict]) -> str:
     total = {a: [sum(r[a][0] for r in rows), sum(r[a][1] for r in rows)] for a in ("without", "with")}
     low, high = share(total["without"]), share(total["with"])
     return (
-        f"**{high / low:.1f} times as often, the AI does it your way.** In new Claude Code chats, {high:.0%} of answers followed what the user had settled before, "
-        f"against {low:.0%} without Khudi. Same AI, same requests. [See every request, and run it yourself](benchmarks/README.md)"
+        f"We told Khudi thirty things about an invented user, then asked for twelve everyday things in new Claude Code chats. With Khudi, {high:.0%} of the answers respected "
+        f"what that person had already settled. An AI that was never told can only guess, and it guessed right {low:.0%} of the time. [How we measured it, and what it leaves out](benchmarks/README.md)"
     )
 
 
 def table(rows: list[dict]) -> str:
-    out = ["| AI | Without Khudi | With Khudi | |", "|---|---|---|---|"]
-    out += [f"| {r['app']}, {MODELS.get(r['model'], r['model'])} | {r['without'][0]} of {r['without'][1]} ({share(r['without']):.0%}) | **{r['with'][0]} of {r['with'][1]} ({share(r['with']):.0%})** | {r['verdict']} |" for r in rows]
+    out = ["| AI | Without Khudi | With Khudi |", "|---|---|---|"]
+    out += [f"| {r['app']}, {MODELS.get(r['model'], r['model'])} | {r['without'][0]} of {r['without'][1]} ({share(r['without']):.0%}) | **{r['with'][0]} of {r['with'][1]} ({share(r['with']):.0%})** |" for r in rows]
     n = rows[0]["runs"]
-    out += ["", f"Tested on {rows[0]['date']} with Khudi {rows[0]['khudi']}, {n} tries for each request. \"Clearly\" means that luck alone would do this at most 1 time in 20.", "", "| What Maya once said | What she asks now | Without | With |", "|---|---|---|---|"]
+    out += ["", f"Tested on {rows[0]['date']} with Khudi {rows[0]['khudi']}, {n} tries for each request.", "", "| What Maya once said | What she asks now | Without | With |", "|---|---|---|---|"]
     for i, q in enumerate(rows[0]["requests"]):
         cells = [f"{sum(sum(r['requests'][i][a]) for r in rows)} of {sum(len(r['requests'][i][a]) for r in rows)}" for a in ("without", "with")]
         out.append(f"| \"{q['settled']}\" | {q['request']} | {cells[0]} | {cells[1]} |")

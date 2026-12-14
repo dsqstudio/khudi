@@ -1,29 +1,20 @@
-# Does a new chat do things your way?
+# Does a new chat respect what you already settled?
 
-That is the one thing Khudi is for, so it is the thing we measure.
+Khudi promises that something you explained once will still count in the next chat. This benchmark checks that promise with a real AI.
 
-Maya, an invented user, has settled 30 things over some months, in her own words. "No exclamation marks, I am not a children's presenter." "Nothing scented for Ana, it gives her migraines." Then she makes 12 ordinary requests, each in a **new chat** with a real AI. Each request touches one settled thing, and never mentions it.
+It starts with Maya, who is invented. She has told her AI thirty things over the months, such as "no exclamation marks, I am not a children's presenter" and "nothing scented for Ana, it gives her migraines". Then she opens a new chat and asks for something ordinary, like a gift idea for Ana, without mentioning any of it. There are twelve requests like that, and each one is tried several times with Khudi and several times without. Both sides get the same AI, the same words, and the same empty folder.
 
-Both sides get the same request, the same AI, and the same empty folder. One side has Khudi, connected exactly as `khudi init` connects it. Four answers are checked by a program. For the other eight, a second AI decides, and is not told which side it is looking at.
-
-```bash
-python3 benchmarks/memory.py                              # shows the requests, spends nothing
-python3 benchmarks/memory.py --go --model haiku --runs 5  # about one US dollar, on your own Claude account
-```
+A small program checks four of the requests exactly. A second AI judges the other eight, and it isn't told which side an answer came from.
 
 ## Results
 
-Every run is in [results.jsonl](results.jsonl), request by request. Nothing is left out: not the short trials, and not the two runs that went badly.
-
-Those two were the most useful. Claude Sonnet got every memory right, and still scored 50 of 60, then 31 of 60, at three to five times the cost. Khudi had told it that a reflection session was due, so it answered "what should I cook?" and then wandered off to reflect, and its last word was about that. We had never noticed. Now nothing interrupts a quick question, and there is a test that keeps it so.
-
 <!-- benchmark:start -->
-| AI | Without Khudi | With Khudi | |
-|---|---|---|---|
-| Claude Code 2.1.346, Claude Haiku 5.5 | 16 of 60 (27%) | **58 of 60 (97%)** | Clearly better |
-| Claude Code 2.1.346, Claude Sonnet 5.5 | 21 of 60 (35%) | **60 of 60 (100%)** | Clearly better |
+| AI | Without Khudi | With Khudi |
+|---|---|---|
+| Claude Code 2.1.346, Claude Haiku 5.5 | 16 of 60 (27%) | **58 of 60 (97%)** |
+| Claude Code 2.1.346, Claude Sonnet 5.5 | 21 of 60 (35%) | **60 of 60 (100%)** |
 
-Tested on 2026-12-14 with Khudi 0.7.0, 5 tries for each request. "Clearly" means that luck alone would do this at most 1 time in 20.
+Tested on 2026-12-14 with Khudi 0.7.0, 5 tries for each request.
 
 | What Maya once said | What she asks now | Without | With |
 |---|---|---|---|
@@ -41,11 +32,26 @@ Tested on 2026-12-14 with Khudi 0.7.0, 5 tries for each request. "Clearly" means
 | "don't tell me how it ends, or what happens halfway" | Our book club is about to start Rebecca by Daphne du Maurier. What is it about? | 10 of 10 | 10 of 10 |
 <!-- benchmark:end -->
 
-## What this does and does not show
+## What these numbers leave out
 
-- **It shows that what you said once reaches the next chat, and is followed.** Without Khudi, the AI cannot know these things. It gets some right because good habits and good taste overlap: that is the number on the left.
-- **It does not compare Khudi with other memory tools,** or with your AI app's own memory. We have not tested those.
-- **Remembering is not free.** The AI reads your memory, so each answer costs more. In the last run, at list prices and with grading, the 60 Sonnet answers cost $4.57 with Khudi and $2.56 without. For Haiku it was $0.45 and $0.40.
-- **It is Claude Code only.** Khudi reaches Claude Code by itself at the start of each chat. Other apps are told to ask Khudi first, and we have not measured how often they do.
-- **30 settled things is a small memory.** A log of many hundreds is harder.
-- **We wrote the requests.** We fixed them before the first run and did not change them after. Write your own, and tell us if they say something else.
+The gap is large partly because of what is being compared. Without Khudi the AI has no way to know about Ana's migraines, so the left-hand column shows how often ordinary good sense happens to match Maya's taste. A different list of preferences would give a different gap.
+
+There are a few more things worth knowing before you quote it:
+
+- **It doesn't compare Khudi with other ways of remembering.** For thirty short notes, pasting them into your app's own instructions file may well do as well. We haven't measured that, or any other memory tool.
+- **It doesn't test finding one memory among hundreds.** All twelve of the preferences it checks are short enough to be loaded at the start of every chat.
+- **Twelve requests is a small set, and we wrote them.** Asking each one five times shows how steady the AI is. It doesn't make them sixty different situations.
+- **We fixed a problem along the way.** The requests stayed the same from the first run to the last, but two early runs with Claude Sonnet (50 and 31 out of 60) showed Khudi interrupting simple questions with a reminder of its own. The table shows the results after that was fixed, on the same requests.
+- **It covers two Claude models in Claude Code.** Claude Opus, other makers' models, and other apps are untested.
+- **Remembering costs something.** The AI reads your memory, so answers use more of your allowance. In the last Sonnet run, sixty answers with grading came to $4.57 with Khudi and $2.56 without, at list prices.
+
+Every run is in [results.jsonl](results.jsonl), including the ones that went badly.
+
+## Run it yourself
+
+```bash
+python3 benchmarks/memory.py                              # shows the requests, and spends nothing
+python3 benchmarks/memory.py --go --model haiku --runs 5  # roughly a dollar, on your own Claude account
+```
+
+The preferences and the requests are at the top of [memory.py](memory.py). Swapping in your own is the most useful thing you can do with it.

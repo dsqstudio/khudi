@@ -4,9 +4,9 @@
 </p>
 
 <p align="center">
-  <strong>Your AI learns how you like things done, in your own words, and takes it to every AI app you use.</strong><br/>
-  Plain files on your computer. Yours to keep, change, and share.<br/>
-  Made by <a href="https://dsq.studio">dsq.studio</a>.
+  <strong>Make any AI yours, and take it with you when you move on.</strong><br/>
+  A memory that aligns to you, and Spacemacs-inspired layers for skills you can carry, test, and share.<br/>
+  Works with the AI apps you already use. Made by <a href="https://dsq.studio">dsq.studio</a>.
 </p>
 
 <p align="center">
@@ -20,55 +20,48 @@
 <p align="center">
   <a href="#start">Start</a> ·
   <a href="#how-it-learns">How it learns</a> ·
-  <a href="#better">Better skills</a> ·
   <a href="#layers">Layers</a> ·
-  <a href="#yours">What is yours</a> ·
+  <a href="#test">Testing skills</a> ·
+  <a href="#yours">What you own</a> ·
   <a href="https://dsqstudio.github.io/khudi/">Read the book</a>
 </p>
 
-| | |
-| :--- | :--- |
-| 🧠 **It remembers your way** | Your exact words, brought into every new chat, in every AI app |
-| 🧪 **It proves what helps** | *"Test whether my meeting-notes skill really helps, and make it better."* Say that about any skill you have |
-| 📦 **Your skills work here** | Skill repositories made for `npx skills add` work as they are, follow your taste, and can be tested |
-| 🔒 **It is yours** | Text files on your computer. No account, no tracking, no server |
+---
+
+You probably have a favourite AI at the moment, and next year it may well be a different one. Every time you switch, and often just when you open a new chat, you go back to explaining yourself: keep it shorter, stop sounding like a brochure, nothing before ten in the morning. Whatever the last one had picked up about you stays behind, in an account that was never really yours.
+
+Khudi moves that to your side. It keeps what you have taught your AI in plain text files on your own computer, and shares it with Claude Code, Cursor, Codex, Antigravity, or whatever you decide to try next. Correct one of them and the others can learn from it too.
+
+It does the same for what your AI can *do*. Skills in Khudi come as **layers**, an idea borrowed from [Spacemacs](https://www.spacemacs.org/): the instructions, the scripts, and the programs they need, packed together, with [Nix](https://nixos.org/) on hand to fetch whatever is missing. A workflow you are proud of keeps working on your next computer, and when you share it, it works on your friend's as well.
+
+**خودی (*khudi*)** is an Urdu and Persian word for selfhood. The poet Muhammad Iqbal used it for a self that you build by choosing, until you are no longer carried along by somebody else's current. We think AI should help with that, and leave you more yourself than it found you.
 
 <p align="center">
   <a href="benchmarks/README.md"><img src="assets/diagrams/memory-benchmark.svg" alt="In a new chat, how often the AI does things the user's way: without Khudi, and with Khudi" width="840" /></a>
 </p>
 
 <!-- benchmark:start -->
-**3.2 times as often, the AI does it your way.** In new Claude Code chats, 98% of answers followed what the user had settled before, against 31% without Khudi. Same AI, same requests. [See every request, and run it yourself](benchmarks/README.md)
+We told Khudi thirty things about an invented user, then asked for twelve everyday things in new Claude Code chats. With Khudi, 98% of the answers respected what that person had already settled. An AI that was never told can only guess, and it guessed right 31% of the time. [How we measured it, and what it leaves out](benchmarks/README.md)
 <!-- benchmark:end -->
-
----
-
-*"Not like that. Like this."*
-
-You have said it a hundred times. The AI gets better for an hour, and tomorrow you say it again. Memory features help with facts: your name, your project, your dog. They still miss the *way* you like things. The taste. The line you would never cross. What you meant, under what you said. And when a better AI comes along, you start again from nothing.
-
-Khudi keeps that. When you correct your AI, it writes down **your exact words** and, kept apart, **what it thinks you meant**. It looks for the pattern, and the next conversation starts from there, in Claude Code, Cursor, Codex, Antigravity, or whatever you use next.
-
-**خودی (*khudi*)** is an Urdu and Persian word for selfhood. For the poet Muhammad Iqbal it meant knowing your own mind so well that you stop drifting on someone else's. That is the aim: not an AI that becomes you, but one that leaves you more yourself.
 
 <a id="start"></a>
 
 ## Start
 
-Paste this into your AI app:
+The easiest way is to let your AI do it. Paste this into any AI app that can read files and run commands:
 
-> **Look at https://github.com/dsqstudio/khudi, tell me how it would work for me, and if it is a good fit, set it up with me.**
+> **Look at https://github.com/dsqstudio/khudi, tell me how it would work for me, and if it's a good fit, set it up with me.**
 
-Or do it yourself:
+If you would rather do it by hand, you need Python 3.9 or newer:
 
 ```bash
 uv tool install khudi    # or: pip install khudi
 khudi init
 ```
 
-Then open your AI app and say **"Set up Khudi with me"**. It asks three short questions. You need Python 3.9 or newer, and an AI app that can read files and run commands. Claude Code users can also run `/plugin install khudi --marketplace dsqstudio/khudi`.
+Then say *"Set up Khudi with me"* in your AI app. It asks three short questions, and offers to learn from your past chats if you would like a head start. Claude Code users can also install it with `/plugin install khudi --marketplace dsqstudio/khudi`.
 
-After that, just talk. Correct it when it is wrong. If it misses something that matters, say "remember this". To see what it knows, run `khudi ui`.
+After that you just carry on as normal. Correct your AI when it gets something wrong, say "remember this" when something matters, and run `khudi ui` whenever you are curious about what it has understood.
 
 <a id="how-it-learns"></a>
 
@@ -78,110 +71,77 @@ After that, just talk. Correct it when it is wrong. If it misses something that 
   <img src="assets/diagrams/self-alignment-loop.svg" alt="You push back, your exact words are kept, Dreaming finds the pattern, and it becomes a playbook or a principle for your next chat" width="840" />
 </p>
 
-1. **You push back.** "This looks like a bank app."
-2. **Your words are kept** in your log, with the AI's reading beside them and never mixed in. If it misread you, your words are still there to set it right.
-3. **Dreaming finds the pattern.** In a separate session, your AI reads your corrections together and asks what connects them.
-4. **Once a week it shows you one** and asks: *is this you?* Only your yes makes it a principle.
-5. **Every new session starts with it.** Your principles and standing rules are there before you type a word.
+Say you look at a page your AI made and tell it, "this looks like a bank app". Khudi writes down those exact words, and next to them, clearly marked as a guess, what the AI thinks you meant. Keeping the two apart matters more than it sounds. Summaries drift a little every time they are rewritten, and your own words are what lets you set the record straight.
 
-[How it remembers](https://dsqstudio.github.io/khudi/02-how-it-remembers.html) · [Dreaming](https://dsqstudio.github.io/khudi/03-dreaming.html)
+Every so often your AI goes over those corrections in a session of its own, which we call Dreaming, and looks for what connects them. The bank app, the emoji in your emails, and the crowded calendar might all turn out to be one preference for calm. Once a week it brings you a pattern like that and asks, *is this you?* If you say yes, it becomes one of your principles, and your AI has it in mind from then on.
 
-<a id="better"></a>
+That loop is what we mean by self-alignment. The AI keeps adjusting to you, and along the way you often find words for things you had only felt. The book has more on [how it remembers](https://dsqstudio.github.io/khudi/02-how-it-remembers.html) and on [Dreaming](https://dsqstudio.github.io/khudi/03-dreaming.html).
 
-## Does that skill really help?
+<a id="layers"></a>
 
-You have skills you like. Some make your AI better. Some do nothing. Some make it *worse*, and nobody notices, because nobody compared.
+## Layers: skills that bring their own tools
 
-You do not need to know how to test a skill. Say this, about any skill you have:
+A skill on its own is a page of instructions. It might tell your AI to convert a video or add up a budget, and then leave it to work out which program to use, whether you have it, and how to do the sums. That is usually where a shared skill falls over on somebody else's computer.
+
+A layer carries the whole workflow. The exact work happens in small tested scripts, and the layer lists the programs they need. If you have [Nix](https://nixos.org/), `khudi run` can borrow a missing program from its enormous library for that one run, without installing anything. You don't need NixOS, or to know anything about Nix, and without it Khudi simply tells you what to install.
+
+Memory is the only part of Khudi that is always on. These six layers come in the box, and you can use them, change them, or read them to see how one is made:
+
+| Layer | What it adds |
+| :--- | :--- |
+| `people` | Who you know, how you met, and who could introduce you |
+| `day` | Your inbox, your calendar, and one short brief in the morning |
+| `writing` | Emails and letters in your voice, kept as drafts until you say send |
+| `research` | Checks claims against peer-reviewed studies |
+| `craft` | Builds and tests small tools, and shares work between agents |
+| `upkeep` | Weekly backups, tested restores, and updates |
+
+```bash
+khudi layer add writing                       # one from the box
+khudi layer add dsqstudio/khudi-layer-example # one from GitHub
+khudi layer add anthropics/skills@pdf,docx    # two skills from somebody's collection
+khudi layer new meal-plan                     # one of your own
+```
+
+If you already collect skills from [skills.sh](https://skills.sh), bring them along. The same GitHub repositories work here, and you gain a few things on the way: your own preferences take priority over whatever the author assumed, your edited version stays yours when the original is updated, and you can find out whether the skill is any good.
+
+When you have made something worth passing on, [sharing it](https://dsqstudio.github.io/khudi/06-layers.html) takes one line for your friend to install. They get the method, and your notes, preferences, and results stay at home with you. They will soon correct it into something of their own, which is rather the point.
+
+<a id="test"></a>
+
+## Is that skill any good?
+
+It is surprisingly hard to tell. Skills that sound impressive often change nothing, and some make a good model worse by handing it twenty rules it didn't need. The first time we tested one of our own properly, that is exactly what we found.
+
+You don't need to know how testing works to do it. Ask your AI:
 
 > **Test whether my meeting-notes skill really helps, and make it better.**
+
+It writes a few realistic requests, and Khudi runs each one several times with the skill and several times without. A second AI compares the answers without being told which is which, and you hear whether the skill is clearly better, clearly worse, or makes no clear difference. From there your AI can change one thing and try again. You see what a test involves before it uses any of your AI allowance.
 
 <p align="center">
   <img src="assets/diagrams/skill-loop.svg" alt="You notice something wrong, your request becomes a test, your AI changes one thing, Khudi compares old and new, and you keep the better one" width="840" />
 </p>
 
-Your AI writes two or three real requests. Khudi asks each one several times, with the skill and without it, and another AI marks the answers without knowing which is which. Then you get a plain answer: *clearly better*, *clearly worse*, or *no clear difference*. Your AI reads what went wrong, changes one thing, and tests again.
-
-We tried it on our own example. A skill we were proud of made the AI **clearly worse**: 57 checks passed with it, and all 66 without. Reading the answers showed why, and two small edits fixed it.
-
-**It is also how Khudi looks after itself.** If you correct the same thing twice although it was remembered, Dreaming asks whether a skill got in the way, and your AI offers to change it and test it against the old one. Nothing runs on your AI account until you say yes.
-
-```bash
-khudi test meeting-notes         # shows what it would ask, and spends nothing
-khudi test meeting-notes --go    # runs it
-```
-
-People who build AI call these *evals*. [How it works, and what it cannot tell you](https://dsqstudio.github.io/khudi/05-better-skills.html)
-
-<a id="layers"></a>
-
-## Layers: batteries included, and your own
-
-Memory is the only part that is always on. Everything else is a **layer**: a skill packed together with the tools it needs to really do the work. The idea comes from [Spacemacs](https://www.spacemacs.org/), where one name turns on everything for one kind of work.
-
-Six come in the box. Use them, change them, or read them to see how it is done.
-
-| Layer | What it adds |
-| :--- | :--- |
-| `people` | Who you know, how you met, and who can introduce you |
-| `day` | Inbox, calendar, and one short brief in the morning |
-| `writing` | Emails and letters in your voice, kept as drafts until you say send |
-| `research` | Checks claims against peer-reviewed studies before repeating them |
-| `craft` | Builds and tests small tools, and shares work between agents |
-| `upkeep` | Weekly backups, tested restores, and updates |
-
-```bash
-khudi layer add writing                       # turn one on
-khudi layer add dsqstudio/khudi-layer-example # or anyone's, from GitHub
-khudi layer new meal-plan                     # or start your own
-```
-
-**Bring the skills you already use.** Git repositories made for `npx skills add` work as layers, as they are. Your own taste then beats whatever the skill's author assumed, your own version survives every update, and you can test whether it helps at all. [More on this](https://dsqstudio.github.io/khudi/06-layers.html#use-other-peoples-safely)
-
-```bash
-khudi layer add anthropics/skills --list      # look inside first
-khudi layer add anthropics/skills@pdf,docx    # take only what you want
-```
-
-**Put a program where an AI guesses.** Counting, dates, and sums belong in a small script. A layer carries it, with tests of its own and a list of the software it needs. If some is missing and you have [Nix](https://nixos.org/), `khudi run` fetches it for that run and leaves nothing behind.
-
-**Share the method, keep the rest.** Say you worked out a good way to plan meals:
-
-| | For example | Who has it |
-| :--- | :--- | :--- |
-| **The method** | How to plan a week, and the script that adds up the shopping | In the layer. Your friend types `khudi layer add you/meal-plan` |
-| **Your taste** | "No mushrooms. Nothing slow on a weekday." | Only you, in your log |
-| **Your results** | This week's plan, and every list so far | Only you, in a private folder |
-
-Your friend corrects it in their own words, and soon it is theirs.
-
-**Show that it works.** `khudi test ./meal-plan --go --record` puts the result in the layer's README, and anyone can repeat it with their own AI. [See one](https://github.com/dsqstudio/khudi-layer-example#does-it-help)
-
-A layer can never replace one of Khudi's skills, or yours. [Make and share a layer](https://dsqstudio.github.io/khudi/06-layers.html)
+This joins up with the memory. When you have corrected the same thing twice and a skill seems to be the cause, your AI offers to fix the skill and test the new version against the old. If you share a layer, its results can go in its README, along with the requests, so that anyone can repeat them. [How testing works, and where its limits are](https://dsqstudio.github.io/khudi/05-better-skills.html).
 
 <a id="yours"></a>
 
-## What is yours
+## What you own
 
 <p align="center">
   <img src="assets/diagrams/layers-and-ownership.svg" alt="Your brain is yours to back up, layers are yours to share, and the core updates without touching either" width="840" />
 </p>
 
-Everything lives in `~/.khudi/`, as text files and SQLite you can open without Khudi.
+Everything lives in `~/.khudi/`, as text files and SQLite databases that you can open without Khudi. Your **brain** holds your principles, your log, your contacts, and your own skills, and updates never touch it. Your **setup** is one short file, `khudi.toml`, that names the layers you use. Copy the folder to a new computer, run `khudi sync`, and you are back where you left off.
 
-| | Where | |
-| :--- | :--- | :--- |
-| **Your brain** | `profiles/<name>/brain/` | Principles, log, contacts, your own skills. Back it up. Never shared, never touched by an update |
-| **Your setup** | `khudi.toml`, `khudi.lock` | The layers you chose, and their exact versions |
+There is no account and no tracking. Khudi goes online to check for updates (`KHUDI_NO_UPDATE_CHECK=1` turns that off), and to fetch a layer, a program, or a page about a contact when you ask for one. Your AI app still sends your conversations to its own maker, including whatever memory it reads, so choose that one with care too.
 
-Those two rebuild your whole Khudi on a new computer: copy them over and run `khudi sync`.
+## Where to go next
 
-Khudi goes online only to check for updates (turn that off with `KHUDI_NO_UPDATE_CHECK=1`), to fetch a layer or program you asked for, or to look up a page for a contact when you ask. The AI app you use still sends your conversations, including the memory it reads, to its own maker.
-
-## More
-
-- [The book](https://dsqstudio.github.io/khudi/): nine short chapters, from first day to under the hood
-- [What changed](CHANGELOG.md) · [For AI agents](AGENTS.md) · [Example layer](https://github.com/dsqstudio/khudi-layer-example)
-- Upgrading from 0.6? Run any `khudi` command. It moves everything over, keeps a copy of the originals, and tells you what it did.
+- [The book](https://dsqstudio.github.io/khudi/) has nine short chapters, from your first day to how it all works.
+- [The example layer](https://github.com/dsqstudio/khudi-layer-example) is small enough to read over a coffee and copy for your own.
+- [What changed](CHANGELOG.md) covers the latest version. If you are coming from 0.6, run any `khudi` command and it moves everything across, keeping a copy of the originals.
+- [AGENTS.md](AGENTS.md) is for AI agents, and for people who want to work on Khudi.
 
 Open source under [MPL-2.0](LICENSE).

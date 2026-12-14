@@ -16,7 +16,7 @@ SECRET_RE = re.compile(
 TAILNET_RE = re.compile(r"\b[a-z0-9-]+\.ts\.net\b", re.I)
 LOCAL_HOME_RE = re.compile(r"(?:/home/(?!user\b)[a-zA-Z0-9._-]+/|/Users/(?!user\b)[a-zA-Z0-9._-]+/)")
 
-SKIP_DIRS = {".git", "__pycache__", "book-out", ".ruff_cache"}
+SKIP_DIRS = {".git", "__pycache__", "book-out", ".ruff_cache", "build", "dist"}
 SKIP_SUFFIXES = {".woff2", ".png", ".jpg", ".jpeg", ".gif", ".ico", ".sqlite", ".pyc"}
 
 

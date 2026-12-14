@@ -47,6 +47,8 @@ khudi test writing --go --app claude --model claude-haiku-5-5
 ```
 <!-- khudi:evals:end -->
 
-**How to read this.** The first time we tested `write`, it made no difference at all: 55 of 63 checks with it, and 55 without. (That was before we recorded results here, so it is not in the list above.) Reading the answers showed why. The AI kept adding small, warm, untrue things, such as "I learnt a great deal", and our long list of mistakes to avoid never mentioned that one. We added one rule, *invent nothing*. Without the skill the AI still did it in all six thank-you notes. With it, in none.
+**How much to trust this.** Treat it as encouraging, and no more than that. We improved the skill while looking at these same four requests, and reworded one of them after a longer run had come out level (115 of 126 with the skill, 116 without). The last result is good, but a fair verdict needs requests the skill has never seen, and we haven't run those yet.
 
-One run on the way said "clearly better" by luck, and a longer one took it back. That is why every full run of a version counts. And no test here can tell you whether a letter sounds like *you*. That part comes from your own corrections.
+What the tests did do was teach us something. A capable AI writes a decent email on its own, and its most common slip was adding small, warm, untrue things, such as "I learnt a great deal". The skill now asks it to invent nothing, and in the last run that fault appeared in all six thank-you notes without the skill and in none of them with it.
+
+Whether a letter sounds like *you* is something only you can judge, and your corrections are what teaches it.

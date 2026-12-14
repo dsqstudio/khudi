@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "khudi"
 version = "0.7.0"
-description = "AI memory that is yours: it learns how you like things done, and works in every AI app you use."
+description = "Make any AI yours, and take it with you: a memory that aligns to you, and Spacemacs-inspired layers for skills you can carry, test, and share."
 readme = "README.md"
 license = "MPL-2.0"
 requires-python = ">=3.9"

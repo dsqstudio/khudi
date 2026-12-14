@@ -17,7 +17,7 @@ from khudilib.layers import parse_layer_toml  # noqa: E402
 from khudilib.names import BUNDLED_LAYERS, CORE_SKILLS  # noqa: E402
 
 
-SUMMARY = "Your AI learns how you like things done, in your own words, and takes it to every AI app you use. Plain files you own."
+SUMMARY = "Make any AI yours, and take it with you: a memory that aligns to you, and Spacemacs-inspired layers for skills you can carry, test, and share."
 
 
 def sync_plugin_dir() -> Path:

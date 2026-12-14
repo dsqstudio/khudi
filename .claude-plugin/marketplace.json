@@ -11,7 +11,7 @@
     {
       "name": "khudi",
       "source": "./",
-      "description": "Your AI learns how you like things done, in your own words, and takes it to every AI app you use. Plain files you own.",
+      "description": "Make any AI yours, and take it with you: a memory that aligns to you, and Spacemacs-inspired layers for skills you can carry, test, and share.",
       "version": "0.7.0",
       "category": "productivity",
       "homepage": "https://dsqstudio.github.io/khudi/",

@@ -24,13 +24,11 @@ That matters now in a way he could not have known. Tools that write, decide, and
 
 So Khudi is a small act of resistance, and a friendly one. The more your AI does, the more it should do it *your* way.
 
-## Four promises
+## Three promises
 
 **Your words stay yours.** What you said and what the AI thinks you meant are written side by side and never mixed. Summaries drift a little each time they are rewritten. Your own words do not.
 
 **You decide who you are.** Khudi can notice a pattern and hold it up like a mirror. Only you can say "yes, that is me". Nothing becomes a principle without it.
-
-**Better means tested.** When a skill needs changing, the new version has to beat the old one on your own requests. No one has to take our word for it, or yours.
 
 **It belongs to you.** Text files on your computer, readable without Khudi. No account. Leave whenever you like, and take everything.
 

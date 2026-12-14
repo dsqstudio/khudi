@@ -1,14 +1,12 @@
 # 5 · Find out if a skill helps, and make it better
 
-You found a skill that promises to make your AI brilliant at something. Or you wrote one, and it *feels* better. Is it?
+Skills are easy to collect and hard to judge. One of them promises to make your AI brilliant at something, you install it, and the next few answers look good. Would they have looked just as good without it? Today's models are capable enough that many skills change very little, and a few get in the way, because a clever model was doing fine until somebody handed it twenty rules.
 
-Most people never find out. Some skills help. Some do nothing. And some make your AI worse, because a clever model was doing fine until it was handed twenty rules.
-
-There is a simple way to know. **Ask the same thing with the skill and without it, a few times, and compare the answers.** People who build AI call this an *eval*. You do not need the word, and you do not need to know how. Tell your AI:
+You can find out by asking for the same thing with the skill and without it, a few times each, and comparing what comes back. People who build AI call this an *eval*. You can leave the details to your AI:
 
 > **Test whether my meeting-notes skill really helps, and make it better.**
 
-Use the name of any skill you have. It does not need to come from Khudi.
+Any skill you have will do, whether or not it came from Khudi.
 
 ## What happens
 
@@ -16,30 +14,27 @@ Use the name of any skill you have. It does not need to come from Khudi.
   <img src="assets/diagrams/skill-loop.svg" alt="You notice something wrong, it becomes a test, your AI changes one thing, Khudi compares old and new, and you keep the better one" style="max-width: 100%; border-radius: 8px;" />
 </p>
 
-1. **It writes two or three real requests.** The best one is the one that just went wrong.
-2. **It shows you what the test will use.** Testing uses your own AI account, so nothing runs before you say yes.
-3. **Khudi asks your AI each request three times with the skill and three times without**, each in a fresh, empty folder. Another AI then marks the answers, and is not told which is which.
-4. **You get a plain answer:** *clearly better*, *clearly worse*, or *no clear difference*.
-5. **Your AI reads what failed, changes one thing, and tests again.** You keep the version that is truly better.
+Your AI starts by writing two or three realistic requests. If something went wrong recently, that makes the best one. It then shows you how many answers the test will need, since they come out of your own AI allowance, and waits for you to agree.
 
-The words are careful. "Clearly" means that luck alone would give a difference this large at most 1 time in 20. AI answers vary from one try to the next, so 76 out of 78 against 78 out of 78 is *not* a win, and Khudi says so.
+Khudi asks each request three times with the skill and three times without it, every time in a fresh folder. A second AI marks the answers without being told which is which, and the result comes back in plain words: *clearly better*, *clearly worse*, or *no clear difference*.
 
-## A true story
+Then your AI reads the answers that went wrong, changes one thing in the skill, and tests it again. You keep whichever version did better.
 
-Khudi has an [example layer](https://github.com/dsqstudio/khudi-layer-example) that does a weekly review of your notes. Its author was proud of it. The first fair test showed that it made the AI **worse**.
+AI answers vary from one try to the next, so a small lead often means nothing. Khudi only says "clearly" when luck alone would produce a difference that large at most 1 time in 20. A score of 78 out of 78 against 76 out of 78 looks like a win, and gets called no clear difference.
 
-Reading the answers showed why. The skill told the AI to ask which folder to look in, when the notes were right there. And it said "forgotten" without explaining what that meant. Two sentences later, the fault was gone. Nobody would have found it by looking at the skill, because the skill looked fine.
+## An example
 
-## How Khudi keeps getting better at this
+Khudi has an [example layer](https://github.com/dsqstudio/khudi-layer-example) that helps with a weekly review of your notes. It looked sensible to the people who wrote it, and the first fair test showed that it was making the AI worse.
 
-You do not have to remember to do any of it.
+The answers explained why. The skill told the AI to ask which folder to look in, although the notes were right there, and it used the word "forgotten" without saying what counted as forgotten. Both were quick to fix once somebody had seen them, and neither was easy to spot by reading the skill.
 
-- **You correct your AI** while it uses a skill. Your words go in the log, as always, and they beat the skill from then on.
-- **You correct the same thing again.** [Dreaming](03-dreaming.md) notices that the memory arrived, and a skill got in its way. It leaves a note.
-- **Your AI asks you,** at a calm moment: *"You corrected this twice. Shall I change the skill, and test it against the old one?"*
-- **You say yes.** Your real request becomes a private test. From then on, every change to that skill has to pass it.
+## How this joins up with your memory
 
-So the skill slowly learns what you meant, and each step is checked. Your version is saved in `brain/skills/<name>/`. It wins over the original in every app, and an update never touches it.
+When you correct your AI, your words go into your log and take priority over any skill from then on. That is usually the end of it.
+
+Sometimes you find yourself making the same correction again. [Dreaming](03-dreaming.md) looks for those, and when it seems that a skill got in the way, it leaves a note. At a calm moment your AI brings it up: *"You've corrected this twice. Shall I change the skill, and test it against the old one?"* If you agree, the request that went wrong becomes a private test, and you can use it again the next time you change that skill.
+
+Your version is saved in `brain/skills/<name>/`. It replaces the original in all your apps, and updates leave it alone.
 
 ## Do it yourself
 
@@ -49,7 +44,7 @@ khudi test meeting-notes --go            # runs it, on your own AI account
 khudi test meeting-notes --go --model haiku     # the same, with a smaller and cheaper AI
 ```
 
-`meeting-notes` can be a skill, a layer, or a folder. If you have your own version of someone else's skill, Khudi compares all three: without it, with the original, and with yours. Every answer is saved in `~/.khudi/evals/`, on your computer only. Read a few. They teach you more than the score.
+`meeting-notes` can be a skill, a layer, or a folder. If you have your own version of someone else's skill, Khudi compares all three: without it, with the original, and with yours. Every answer is saved in `~/.khudi/evals/`, on your computer only, and reading a few of them will teach you more than the score does.
 
 The requests are one small file, in the skill's folder:
 
@@ -76,16 +71,20 @@ Save it as `evals/evals.json` beside the skill's `SKILL.md`. To test a skill you
 
 The file follows the open [Agent Skills](https://agentskills.io/skill-creation/evaluating-skills) layout, with a few optional extras, so it is not tied to Khudi.
 
-## What a test cannot tell you
+## How a test can mislead you
 
-- **It only knows the requests you gave it.** You improve a skill while looking at the same few, so finish with one new request it has never seen.
-- **Small differences stay hidden.** "No clear difference" can mean the skill does nothing, or that it helps a little. More requests, and harder ones, tell you more.
-- **The grader is an AI too, and can be wrong.** Every mark comes with its reason, so you can look.
-- **It judges what can be checked.** Whether a letter sounds like you is still for you to say.
-- **Claude Code gives the cleanest test:** your own rules and skills are kept out of it. Codex and Cursor work too, but also load yours, and the result says so.
+It is easier than you might think to fool yourself with these, even when you mean well.
+
+- **You improve the skill while looking at the same few requests**, so in the end it may only have learned those. Finish with a new request that the skill has never seen, and believe that one.
+- **Changing a request starts a new test.** If you reword one because the skill did badly on it, an improvement afterwards may come from the wording.
+- **Testing again and again will produce a lucky win sooner or later.** Khudi adds together every full run of the same version, but it can't know why you ran another.
+- **The grader is an AI as well.** Every mark comes with its reason, so you can check the ones that surprise you.
+- **Some things can't be scored.** Whether a letter sounds like you is still yours to judge.
+
+The fairest results come from Claude Code, where Khudi can keep your own rules and skills out of the test. Codex and Cursor load them on both sides, and the result says so.
 
 ## Is it safe?
 
-With Claude Code, a test runs in its own temporary folder. It cannot read your home folder, your memory, or your contacts. Claude Code does tell the AI your email address, the same on both sides. The skill's programs cannot write anywhere else or go online, and a skill that tries to change the app's settings is refused. Codex and Cursor have no way to close off your files as tightly, so with those, only test skills you trust. Whatever the app, read a stranger's skill before you run it.
+With Claude Code, a test runs in its own temporary folder. It cannot read your home folder, your memory, or your contacts, though Claude Code does tell the AI your email address. The skill's programs can't write anywhere else or go online, and a skill that tries to change the app's settings is refused. Codex and Cursor have no way to close off your files as tightly, so with those, only test skills you trust. Whichever app you use, read a stranger's skill before you run it.
 
 Next: [pack it up and share it](06-layers.md).

@@ -2,7 +2,7 @@
   "name": "khudi",
   "displayName": "Khudi: AI memory that is yours",
   "version": "0.7.0",
-  "description": "Your AI learns how you like things done, in your own words, and takes it to every AI app you use. Plain files you own.",
+  "description": "Make any AI yours, and take it with you: a memory that aligns to you, and Spacemacs-inspired layers for skills you can carry, test, and share.",
   "logo": "assets/khudi-icon.png",
   "author": {
     "name": "dsq.studio",

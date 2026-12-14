@@ -85,7 +85,7 @@ When someone runs `khudi run meal-plan` and has those programs, nothing special 
 
 ## Show that it helps
 
-Most shared skills come with a promise. Yours can come with a result.
+If you have [tested your skill](05-better-skills.md), you can show people what you found.
 
 ```bash
 khudi test ./meal-plan                 # what it would ask. Spends nothing
@@ -94,9 +94,7 @@ khudi test ./meal-plan --go --record   # runs it, and shows the result in the RE
 
 The README then says how the AI did without your layer and with it, request by request, and how it was tested: which AI, which version of the layer, on what day. Anyone can run the same requests with their own AI, because the requests are in the layer. `khudi layer check` notices if the numbers in the README were changed by hand, or if the layer has changed since the test.
 
-If you run the same version more than once, every full run counts. You cannot pick the best one by accident, or on purpose.
-
-"No clear difference" is worth publishing too. It tells a reader that their AI already does this well, and it makes people believe you the next time. [How testing works, and how to make a skill better](05-better-skills.md).
+If you run the same version more than once, Khudi adds the runs together, so that nobody publishes a lucky one by accident. "No clear difference" is worth publishing as well: it tells a reader that their AI may already do this well, and it makes your next result easier to believe.
 
 For every new version, in this order: change `version` in `layer.toml`, test and record, `khudi layer check`, then push.
 

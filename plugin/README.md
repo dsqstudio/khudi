@@ -1,6 +1,6 @@
 # Khudi
 
-Your AI learns how you like things done, in your own words, and takes it to every AI app you use. Plain files you own.
+Make any AI yours, and take it with you: a memory that aligns to you, and Spacemacs-inspired layers for skills you can carry, test, and share.
 
 Install it in Claude Code: `/plugin install khudi --marketplace dsqstudio/khudi`
 
