@@ -80,6 +80,6 @@ If you use more than one computer, upgrade all of them before you sync.
 
 ## Leaving
 
-Delete `~/.khudi/`, and run `uv tool uninstall khudi`. In your AI apps, remove the skills that start with `khudi-`, the `khudi` rule file or block, and any `khudi hook` lines in the app's settings. Your brain is only text, so you can take it wherever you go next.
+Delete `~/.khudi/`, and run `uv tool uninstall khudi`. In your AI apps, remove the skills that start with `khudi-`, the `khudi` rule file or block, and any `khudi hook` lines in the app's settings. For Codex, also run `codex mcp remove khudi`. Your brain is only text, so you can take it wherever you go next.
 
 Next, if you are curious: [under the hood](08-under-the-hood.md).

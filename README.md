@@ -23,6 +23,7 @@
   <a href="#layers">Layers</a> ·
   <a href="#test">Testing skills</a> ·
   <a href="#yours">What you own</a> ·
+  <a href="#faq">Questions</a> ·
   <a href="https://dsqstudio.github.io/khudi/">Read the book</a>
 </p>
 
@@ -35,6 +36,20 @@ Khudi moves that to your side. It keeps what you have taught your AI in plain te
 It does the same for what your AI can *do*. Skills in Khudi come as **layers**, an idea borrowed from [Spacemacs](https://www.spacemacs.org/): the instructions, the scripts, and the programs they need, packed together and managed for you, with [Nix](https://nixos.org/) on hand to fetch whatever is missing. A workflow you are proud of keeps working on your next computer, and when you share it, it works on your friend's as well.
 
 **خودی (*khudi*)** is an Urdu and Persian word for selfhood. The poet Muhammad Iqbal used it for a self that you build by choosing, until you are no longer carried along by somebody else's current. We think AI should help with that, and leave you more yourself than it found you.
+
+## What it looks like
+
+You are working in one app, and it writes *"We are thrilled to announce an exciting new chapter!"* about your bakery. You tell it what you think, the way you would tell anyone:
+
+> That sounds like a press release. I never want to sound like that, just say it plainly.
+
+It fixes the sentence, and Khudi keeps what you said. The next day you open a different app, with a different company's model, and ask for something new: *"Our bakery opens on 3 June at 7 in the morning. Write the post for our page."*
+
+| Without Khudi | With Khudi |
+| :--- | :--- |
+| **We open on 3 June!** Our bakery opens its doors on **3 June at 7 in the morning**. Come by, say hello and be among the first through the door. We can't wait to meet you. See you on the 3rd! | Our bakery opens on 3 June at 7 in the morning. Come and see us. |
+
+Those are real answers. The correction was made in Codex, and the post was written by Claude.
 
 <p align="center">
   <a href="benchmarks/README.md"><img src="assets/diagrams/memory-benchmark.svg" alt="In a new chat, how often the AI does things the user's way: without Khudi, and with Khudi" width="840" /></a>
@@ -151,6 +166,68 @@ This joins up with the memory. When you have corrected the same thing twice and 
 Everything lives in `~/.khudi/`, as text files and SQLite databases that you can open without Khudi. Your **brain** holds your principles, your log, your contacts, and your own skills, and updates never touch it. Your **setup** is one short file, `khudi.toml`, that names the layers you use. Copy the folder to a new computer, run `khudi sync`, and you are back where you left off.
 
 There is no account and no tracking. Khudi goes online to check for updates (`KHUDI_NO_UPDATE_CHECK=1` turns that off), and to fetch a layer, a program, or a page about a contact when you ask for one. Your AI app still sends your conversations to its own maker, including whatever memory it reads, so choose that one with care too.
+
+<a id="faq"></a>
+
+## Questions people ask
+
+<details>
+<summary><b>Why not just write my preferences into AGENTS.md or CLAUDE.md?</b></summary>
+<br/>
+
+That is a good way to start, and for a short list it may be all you need. We haven't measured one against the other. Khudi uses the same kind of file to reach your apps, and it takes over the parts that get tiresome: it notices a correction and writes it down for you, keeps your exact words beside the rule, brings the same memory to every app, and folds a growing list into something short enough to be read.
+</details>
+
+<details>
+<summary><b>My AI app already has a memory. What is different?</b></summary>
+<br/>
+
+You can keep using it. Khudi's memory is in files that you can open, correct, back up, and take with you to another app. It also keeps what you said apart from what the AI made of it, so a misunderstanding can be traced and put right.
+</details>
+
+<details>
+<summary><b>Do I have to be a programmer?</b></summary>
+<br/>
+
+No. Your AI can install it for you, and after that you only talk. You do need an AI app that can read files and run commands on your computer, such as Claude Code, Cursor, Codex, or Antigravity. A chat website can't reach your files, though Khudi can learn from a ChatGPT or Claude export if you have one.
+</details>
+
+<details>
+<summary><b>Does anything leave my computer?</b></summary>
+<br/>
+
+Khudi sends nothing about you anywhere. Your AI app does send what it reads to its own maker, and that includes the memory it was given, just as it does with everything else in a chat.
+</details>
+
+<details>
+<summary><b>Will it use up my AI allowance?</b></summary>
+<br/>
+
+A little. Your memory is read at the start of each chat, and Khudi keeps that part to about 8 KB, which is a page or two of text. Looking things up and Dreaming use some as well. Testing a skill uses the most, so Khudi always shows you how many answers it needs before it starts.
+</details>
+
+<details>
+<summary><b>What if it learns something wrong?</b></summary>
+<br/>
+
+Tell your AI, in your own words, and the new entry replaces the old one. Nothing becomes a principle until you say yes, and you can ask for anything to be erased.
+</details>
+
+<details>
+<summary><b>Does it work on Windows? Do I need Nix?</b></summary>
+<br/>
+
+It runs on Linux and macOS, and on Windows through WSL. You don't need Nix. If you have it, Khudi uses it to borrow missing programs, and if you don't, it tells you what to install.
+</details>
+
+<details>
+<summary><b>How do I get rid of it?</b></summary>
+<br/>
+
+Delete `~/.khudi/` and uninstall the program. The book lists [the few lines to remove from your apps](https://dsqstudio.github.io/khudi/07-keep-it-yours.html#leaving). Your memory is plain text, so you can keep it, with or without Khudi.
+</details>
+
+Is your question missing? [Ask it here](https://github.com/dsqstudio/khudi/issues).
 
 ## Where to go next
 

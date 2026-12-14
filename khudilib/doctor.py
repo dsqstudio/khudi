@@ -15,7 +15,7 @@ from pathlib import Path
 from . import __version__
 from .config import REPO_ROOT, config_path, khudi_home, resolve_paths
 from .core import build_core
-from .harnesses import HARNESSES, HOOK_EVENTS, khudi_hooks, outdated_rules, published, resolve_harness_paths
+from .harnesses import HARNESSES, HOOK_EVENTS, khudi_command, khudi_hooks, mcp_connected, outdated_rules, published, resolve_harness_paths
 from .layers import collect_skills, list_installed_layers
 from .migrate import NEW_DB, OLD_DB
 from .nudges import dreaming_status
@@ -202,6 +202,8 @@ def run_doctor(profile: str | None = None, dir_override: str | None = None) -> t
                 lines.append(f"[info] {spec.label} looks your memory up when it needs it, and does not start with it: {why}")
             if any(s.id == spec.id for s, _ in outdated):
                 lines.append(f"[WARN] {spec.label} starts with an older copy of your memory, in {rule_file}. Run `khudi sync`, and check that the file can be written")
+            if spec.mcp_add and not mcp_connected(spec):
+                lines.append(f"[WARN] {spec.label} may not be able to save your corrections, because its sandbox protects your home folder. Connect it: {' '.join(spec.mcp_add)} -- {khudi_command()} mcp")
             if spec.hook:
                 works, wrong = _check_claude_hook(rule_file.parent.parent / "settings.json")
                 hook_flag = "+hook" if works else ""

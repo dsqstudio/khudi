@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import __version__
-from .config import REPO_ROOT, active_brain, data_root, khudi_home
+from .config import REPO_ROOT, _parse_simple_toml, active_brain, data_root, khudi_home
 from .layers import collect_skills
 from .names import SHIPPED_BEFORE_07
 
@@ -26,6 +26,7 @@ class HarnessSpec:
     skills_dir: str
     rule_path: str
     cursor_frontmatter: bool = False
+    mcp_add: tuple[str, ...] = ()  # its commands run in a sandbox that cannot save to Khudi's folder, and this connects `khudi mcp`, which can
     hook: bool = False  # it runs `khudi hook` when a chat opens. Every other app finds the same memory in its rule file
 
 
@@ -39,7 +40,7 @@ HARNESSES: tuple[HarnessSpec, ...] = (
         "~/.gemini/antigravity/skills",
         "~/.gemini/config/rules/khudi.md",
     ),
-    HarnessSpec("codex", "Codex", ("~/.codex", "~/.agents"), "~/.codex/skills", "~/.codex/AGENTS.md"),
+    HarnessSpec("codex", "Codex", ("~/.codex", "~/.agents"), "~/.codex/skills", "~/.codex/AGENTS.md", mcp_add=("codex", "mcp", "add", "khudi")),
     HarnessSpec("t3", "T3 Code", ("~/.t3", "~/.t3code", "~/.config/t3code"), "{root}/skills", "{root}/rules/khudi.md"),
     HarnessSpec("hermes", "Hermes", ("~/.hermes", "~/.config/hermes"), "{root}/skills", "{root}/rules/khudi.md"),
     HarnessSpec("openclaw", "OpenClaw", ("~/.openclaw", "~/.config/openclaw"), "{root}/skills", "{root}/rules/khudi.md"),
@@ -95,7 +96,7 @@ def render_always_on_rule(khudi_bin: Path | str, *, cursor_frontmatter: bool = F
 
 1. **Read first.** {read_first}
 2. **The user comes first.** What they have settled beats any skill, layer, or habit of yours, wherever the two disagree. Never break a `rule` entry unless they say so now.
-3. **Log corrections as they happen.** When the user corrects you or states a lasting preference, run `{khudi_bin} remember "<their exact words>" --call "<what to do from now on>"`. Keep their words and your reading apart. If you got something wrong, add what you had done (`--did`), why (`--cause`), and what you will do before the next such task (`--next`). Skip one-off requests.
+3. **Log corrections as they happen.** When the user corrects you or states a lasting preference, run `{khudi_bin} remember "<their exact words>" --call "<what to do from now on>"` (or MCP `khudi_append`, which also works where a sandbox blocks commands). Keep their words and your reading apart. If you got something wrong, add what you had done (`--did`), why (`--cause`), and what you will do before the next such task (`--next`). Skip one-off requests.
 4. **Only the user changes their principles.** You may propose an edit to `WISDOM.md`. Make it only after they say yes.
 5. **Dreaming is separate.** On `[khudi] Dreaming due`, finish what the user asked first. Then run `khudi-dream` in a background agent or its own session, and do not report on it in this chat.
 6. **Pass on notices briefly.** Mention `[khudi]` setup, backup, and update notices once, after the current request is done. Never update without asking.
@@ -273,6 +274,31 @@ def _write_rule(rule_file: Path, text: str) -> bool:
     return True
 
 
+def mcp_connected(spec: HarnessSpec) -> bool:
+    """Does this app already start `khudi mcp`, with a program that is still there?"""
+    try:
+        config = _parse_simple_toml((_resolve_root(spec) / "config.toml").read_text(encoding="utf-8"))
+        program = str(config["mcp_servers"]["khudi"]["command"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    return bool(shutil.which(program))
+
+
+def connect_mcp(spec: HarnessSpec, khudi_bin: str) -> bool:
+    """Connect `khudi mcp` with the app's own command. A settings file that is kept elsewhere is left to its owner."""
+    root = _resolve_root(spec)
+    if mcp_connected(spec):
+        return True
+    if not shutil.which(spec.mcp_add[0]) or (root / "config.toml").is_symlink() or root.name != ".codex":
+        return False
+    home = ["--env", f"KHUDI_HOME={khudi_home()}"] if os.environ.get("KHUDI_HOME") else []
+    try:
+        subprocess.run([*spec.mcp_add, *home, "--", *shlex.split(khudi_bin), "mcp"], env={**os.environ, "CODEX_HOME": str(root)}, capture_output=True, stdin=subprocess.DEVNULL, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return mcp_connected(spec)
+
+
 def khudi_command() -> str:
     """How an AI app should start this same Khudi: by full path, because apps often do not share the terminal's PATH."""
     repo_bin = (REPO_ROOT / "khudi").resolve()
@@ -414,6 +440,8 @@ def _sync_one(
             record.setdefault(_RULES, {})[str(rule_file)] = spec.id
         else:
             info["rule_note"] = f"left {rule_file} alone: it is managed elsewhere, or its khudi:start and khudi:end lines were changed"
+        if spec.mcp_add:
+            info["saves"] = connect_mcp(spec, khudi_bin)
         if spec.id == "codex":  # earlier versions wrote a file Codex never reads
             (_resolve_root(spec) / "rules" / "khudi.md").unlink(missing_ok=True)
         if spec.hook:

@@ -23,11 +23,13 @@ flowchart TB
 
 How the memory gets there depends on what the app offers. Where an app can run a command when a chat opens and when you send a message (a *hook*), Khudi uses that, and it can then also bring entries that match each message. Everywhere else, your principles, standing rules, and topic names are written into the app's rule file, and renewed each time something is settled. If that file is a link, or sits in a git repository that doesn't ignore it, the memory is left out so that it can't be published by accident, and the AI looks it up instead. Some dotfile tools, such as yadm, keep their repository where Khudi can't see it. If you use one, don't add these rule files to it. Only the profile in use is written there, and `khudi doctor` tells you which way each app works.
 
+Some apps run commands in a sandbox that can read your home folder and not write to it. Looking things up still works there, because Khudi builds its index in memory. To save a correction, the AI uses Khudi's MCP server, which runs outside the sandbox and can do only what its few tools allow. `khudi init` connects it to Codex for you (`codex mcp remove khudi` undoes that). If a save is ever blocked, the AI is told that nothing was saved, and what to do.
+
 | App | Skills | Rule |
 | :--- | :--- | :--- |
 | Claude Code | `~/.claude/skills/` | `~/.claude/rules/khudi.md`, plus `SessionStart` and `UserPromptSubmit` hooks |
 | Cursor | `~/.cursor/skills/` | `~/.cursor/rules/khudi.mdc` |
-| Codex | `~/.codex/skills/` | a marked block in `~/.codex/AGENTS.md` |
+| Codex | `~/.codex/skills/` | a marked block in `~/.codex/AGENTS.md`, plus `khudi mcp` for saving |
 | Antigravity | `~/.gemini/antigravity/skills/` | `~/.gemini/config/rules/khudi.md` |
 | T3 Code, Hermes, OpenClaw, Rakazo | their `skills/` folder | their `rules/` folder |
 

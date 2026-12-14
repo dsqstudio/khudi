@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -195,6 +196,47 @@ class FirstDay(Isolated):
         (brain / "people.sqlite").write_bytes(b"not a database, but long enough to look like one" * 40)
         self.khudi("hydrate", "gifts", ok=None)
         self.assertFalse(self.memory_in(codex))
+
+    def test_a_sandbox_that_only_lets_us_read(self) -> None:
+        self.khudi("init")
+        self.khudi("remember", "no scent", "--call", "Give Ana nothing scented.", "--topic", "gifts")
+        home = self.home / ".khudi"
+        shut = [p for p in (home, *home.rglob("*")) if not p.is_symlink()]
+        modes = {p: p.stat().st_mode for p in shut}
+        try:
+            for p in reversed(shut):
+                p.chmod(0o555 if p.is_dir() else 0o444)
+            self.assertIn("nothing scented", self.khudi("hydrate", "--task", "gifts", "a present").stdout)
+            blocked = self.khudi("remember", "no orange", "--call", "Avoid orange.", ok=False)
+            self.assertEqual(blocked.returncode, 2)
+            self.assertIn("NOT SAVED", blocked.stderr)
+            self.assertNotIn("Traceback", blocked.stderr)
+        finally:
+            for p, mode in modes.items():
+                p.chmod(mode)
+
+    def test_codex_is_connected_so_that_it_can_save(self) -> None:
+        root = self.home / ".codex"
+        root.mkdir()
+        fake = self.home / "bin"
+        fake.mkdir()
+        (fake / "codex").write_text('#!/bin/sh\n[ "$1 $2 $3" = "mcp add khudi" ] || exit 1\nwhile [ "$1" != "--" ]; do shift; done\nprintf \'\\n[mcp_servers.khudi]\\ncommand = "%s"\\nargs = ["mcp"]\\n\' "$2" >> "$CODEX_HOME/config.toml"\n', encoding="utf-8")
+        (fake / "codex").chmod(0o755)
+        (root / "config.toml").write_text('model = "x"\n', encoding="utf-8")
+        self.env["PATH"] = f"{fake}{os.pathsep}{self.env['PATH']}"
+        self.assertIn("saving over MCP", self.khudi("init").stdout)
+        self.khudi("sync")
+        text = (root / "config.toml").read_text(encoding="utf-8")
+        self.assertEqual(text.count("[mcp_servers.khudi]"), 1)
+        self.assertTrue(text.startswith('model = "x"'))
+        self.assertNotIn("may not be able to save", self.khudi("doctor").stdout)
+        # Settings that live in somebody's dotfiles are left to their owner, who is told what to add.
+        (root / "config.toml").replace(self.home / "dot.toml")
+        (self.home / "dot.toml").write_text('model = "x"\n', encoding="utf-8")
+        (root / "config.toml").symlink_to(self.home / "dot.toml")
+        self.khudi("sync")
+        self.assertEqual((self.home / "dot.toml").read_text(encoding="utf-8"), 'model = "x"\n')
+        self.assertIn("codex mcp add khudi -- ", self.khudi("doctor").stdout)
 
     def test_the_edge_of_a_principle_reaches_the_ai(self) -> None:
         self.khudi("init")

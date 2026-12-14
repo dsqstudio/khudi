@@ -84,11 +84,19 @@ class SQLiteFTSStore(BrainStore):
 
     def __init__(self, db_path: str | Path) -> None:
         self.db_path = Path(db_path)
-        if str(db_path) != ":memory:":
-            self.db_path.parent.mkdir(parents=True, exist_ok=True)
-        self.conn = sqlite3.connect(str(db_path))
-        self.conn.row_factory = sqlite3.Row
         self.has_vec = sqlite_vec_available()
+        try:
+            if str(db_path) != ":memory:":
+                self.db_path.parent.mkdir(parents=True, exist_ok=True)
+            self._open(str(db_path))
+        except (sqlite3.OperationalError, OSError):
+            if os.access(self.db_path if self.db_path.exists() else self.db_path.parent, os.W_OK):
+                raise  # something else is wrong with it
+            self._open(":memory:")  # an app's sandbox may only let us read. The index is rebuilt from the text files
+
+    def _open(self, where: str) -> None:
+        self.conn = sqlite3.connect(where)
+        self.conn.row_factory = sqlite3.Row
         self._init_schema()
 
     def close(self) -> None:

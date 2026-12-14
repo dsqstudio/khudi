@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import errno
 import io
 import json
 import os
@@ -40,7 +41,7 @@ from .people import (
     snapshot_people,
     verify_proof,
 )
-from .config import ConfigError, active_brain, config_path, data_root, enabled_layers, resolve_paths, save_profile_config, split_choice
+from .config import ConfigError, active_brain, config_path, data_root, enabled_layers, khudi_home, resolve_paths, save_profile_config, split_choice
 from .core import STARTER_PREFIX, build_core, core_digest, topic_text
 from . import evals as ev
 from .curate import curate
@@ -130,7 +131,7 @@ def _sync_all(args: argparse.Namespace) -> dict[str, dict]:
 def _print_sync(report: dict[str, dict]) -> None:
     found = [i for i in report.values() if i["detected"]]
     for info in found:
-        extras = " + ".join(x for x, on in (("rule", info["rule_path"]), ("hooks", info["hook_installed"])) if on)
+        extras = " + ".join(x for x, on in (("rule", info["rule_path"]), ("hooks", info["hook_installed"]), ("saving over MCP", info.get("saves"))) if on)
         print(f"  {info['label']}: {info['synced']} skills{' + ' + extras if extras else ''}")
         if info.get("rule_note"):
             print(f"    {info['rule_note']}")
@@ -1128,7 +1129,7 @@ def cmd_people(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="khudi", description="Khudi: your AI learns how you like things done, in your own words. Start with `khudi init`.")
     p.add_argument("--version", action="version", version=f"khudi {__version__}")
-    sub = p.add_subparsers(dest="cmd", required=True)
+    sub = p.add_subparsers(dest="cmd")
 
     def add_common(sp: argparse.ArgumentParser) -> None:
         sp.add_argument("--profile", help="Profile name (default: active profile in khudi.toml)")
@@ -1516,6 +1517,12 @@ def main(argv: list[str] | None = None) -> int:
         if words[:1] == ["hook"]:
             return 0  # even a mistyped hook must not block the user's message
         raise e
+    if args.cmd is None:
+        started = resolve_paths(None, None)[1].is_dir()
+        print("Khudi: memory and skills for your AI, kept on your computer.\n")
+        print("  Say this in your AI app:  \"What do you know about how I like things done?\"" if started else "  khudi init       set it up (about a minute)")
+        print("  khudi ui         see your memory in the browser\n  khudi doctor     check that every app is connected\n  khudi layer list --all   skills you can add\n  khudi --help     everything else")
+        return 0
     if args.cmd == "hook":
         return _run_hook(args)
     # These only read the brain or add to it, so they keep working while an upgrade waits for the user.
@@ -1533,6 +1540,15 @@ def main(argv: list[str] | None = None) -> int:
         return code
     except (PeopleError, LayerError, ConfigError) as e:
         print(f"error: {e}", file=sys.stderr)
+        return 2
+    except OSError as e:
+        if e.errno not in (errno.EROFS, errno.EACCES, errno.EPERM):
+            raise
+        print(
+            f"NOT SAVED: this app does not let commands write to {khudi_home()}. Use the MCP tool khudi_append if you have it. "
+            "Otherwise ask the user to let this one command run outside the sandbox. To settle it for good, the user can run `khudi sync` in a terminal.",
+            file=sys.stderr,
+        )
         return 2
 
 
