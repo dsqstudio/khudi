@@ -44,7 +44,7 @@ def add_starters(brain_dir: Path, names: list[str]) -> list[str]:
     added: list[str] = []
     for name in chosen:
         eid = PREFIX + name
-        if eid in (brain_dir / "log.md").read_text(encoding="utf-8"):
+        if re.search(rf"(?m)^### {re.escape(eid)}\b", (brain_dir / "log.md").read_text(encoding="utf-8")):
             continue
         append_entry(brain_dir, have[name]["entry"], require_read_label=False)
         text = wisdom.read_text(encoding="utf-8").rstrip()

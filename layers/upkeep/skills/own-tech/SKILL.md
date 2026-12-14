@@ -1,9 +1,10 @@
 ---
 name: own-tech
 description: >-
-  Use when the user wants to back up, sync, leave a service, or keep their
-  data on their own machines. Plain formats, safe scripts, and restores that
-  have been tested.
+  Use when the user wants to back up, sync, leave a service, set up mail,
+  calendar, storage, or a domain they control, or keep their data on their own
+  machines. Plain formats, shell-safe scripts, Unix pipelines, no lock-in, and
+  restores that have been tested.
 ---
 # Own your tech
 
@@ -23,7 +24,7 @@ You should never have to ask permission from a SaaS vendor to read your own note
 | Plane | Sovereign Principle | Practical Choice |
 |---|---|---|
 | **Mail & Calendar** | Own transport and keep rules/tone outside provider filters | Standard IMAP/SMTP and CalDAV, or well-behaved provider connectors; keep triage rules in Khudi Private tier |
-| **Storage & Multi-Device Sync** | Peer-to-peer sync with conflict visibility; never sync live WAL DBs | Syncthing over `brain/` with `.stignore` excluding `*.sqlite*` and `*.lock`, plus `khudi people snapshot` |
+| **Storage & Multi-Device Sync** | Peer-to-peer sync with conflict visibility; never sync live WAL DBs | Syncthing over `brain/` with `.stignore` excluding the live files only, `people.sqlite*` and `*.lock` (a wider `*.sqlite*` would also stop the snapshot that is meant to travel), plus `khudi people snapshot` |
 | **Backups** | Versioned, encrypted, off-site (**sync is not backup**) | Weekly `rclone` crypt copy or `tar` archive to separate physical/off-site storage |
 | **Domain & Identity** | Never tie personal/business identity to a vendor subdomain | Own your domain name and DNS records so changing mail or web hosts never breaks your address |
 | **Runtime & Scripting** | Reproducible, inspectable local tooling | Plain POSIX shell / stdlib Python / optional Nix; avoid heavy runtime lock-in for simple tasks |
@@ -64,8 +65,8 @@ tar -czf "$HOME/Backups/khudi-$(date +%F).tar.gz" -C "$HOME" .khudi && touch ~/.
 
 Periodically (for example during `khudi-upkeep`):
 1. Restore the latest `rclone` or `tar` archive into a **temporary directory** (`mktemp -d`).
-2. Verify SQLite integrity: `sqlite3 /tmp/restore-test/.../people.sqlite "PRAGMA quick_check;"`.
-3. Verify Markdown brain health: `khudi doctor --dir /tmp/restore-test/.../brain`.
+2. Verify SQLite integrity: `test -s <restore>/brain/people.sqlite && sqlite3 <restore>/brain/people.sqlite "PRAGMA quick_check;"`. Without `test -s`, `sqlite3` creates a missing file and calls it `ok`.
+3. Verify Markdown brain health: `khudi doctor --dir <restore>/brain`.
 4. Clean up the temporary directory (`rm -rf`).
 
 `khudi doctor` and Khudi's 7-day nudge check `~/.khudi/last-backup` so you get one calm weekly reminder if backups go stale.

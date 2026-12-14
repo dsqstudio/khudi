@@ -1,10 +1,12 @@
 ---
 name: people
 description: >-
-  Use when the user mentions someone they met, asks who someone is, wants an
-  introduction, prepares for an event or meeting, or asks to forget a person.
-  Keeps a private contact record on their computer, with a source for every
-  fact.
+  Use when the user mentions someone they met, asks who someone is, wants a
+  warm introduction, prepares for an event or meeting, tracks an organisation,
+  market, or opportunity, or asks to forget a person. A private local graph of
+  people, organisations, and event rooms, with a source on every fact, the
+  shortest real introduction path, and a do-not-contact list that fails
+  closed.
 ---
 # People: who you know, how you met, who can introduce you
 
@@ -83,7 +85,7 @@ khudi people snapshot
 
 ---
 
-**Warmth** runs from 0 to 3: 0 cold, 1 met once, 2 warm, 3 close. Only a two-way exchange raises it, so a like, a view, or an email nobody answered is `--direction one_way`. That is also what you get if you leave the option out.
+**Warmth** runs from 0 to 3: 0 cold, 1 a real two-way exchange, 2 warm, 3 close. Logging a two-way `touch` lifts it to 1 and never higher. Set 2 or 3 with `person-add --warmth`, when the user says so or the record clearly shows it, and give the evidence (`--source`). A like, a view, or an email nobody answered is `--direction one_way`. It lifts nothing, and it is what you get if you leave the option out. (`khudi-social-loop` uses the *word* `warm` more widely, for anyone with a two-way exchange in the last 90 days. The number says how close, the word says how recent.)
 
 ---
 

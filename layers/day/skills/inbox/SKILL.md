@@ -2,8 +2,10 @@
 name: inbox
 description: >-
   Use when the user asks to triage, clean, or check their email, find what
-  needs a reply, spot a scam, or unsubscribe from lists. Protects real people
-  and invitations first.
+  needs a reply, handle a paid-work thread, spot spam or a scam, or
+  unsubscribe from lists. Protects real people and invitations first, in five
+  lanes plus Machine, checks for false zeros, and follows the full one-click
+  unsubscribe protocol (RFC 8058).
 ---
 # Inbox: protect people, clear the noise
 

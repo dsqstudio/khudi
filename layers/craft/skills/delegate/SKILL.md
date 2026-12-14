@@ -1,9 +1,10 @@
 ---
 name: delegate
 description: >-
-  Use when a task is big enough to share between several agents. Splits the
-  work, gives each a clear brief, checks what comes back, and speaks to the
-  user with one voice.
+  Use when a task is big enough to share between several agents or subagents.
+  Splits independent work, gives each a thin brief with pointers to the
+  primary sources, resumes rather than restarts, keeps Coordinator, Actor, and
+  Critic apart, checks what comes back, and speaks to the user with one voice.
 ---
 # Delegate, and keep one voice
 
@@ -14,7 +15,7 @@ Many focused specialists outperform one overloaded generalist, provided the user
 | Role | Owns | Never does |
 |---|---|---|
 | **Coordinator (Front Door)** | Triage, horizon/open-loops continuity, thin downward briefs, cross-lane synthesis, send-confirmation gate, and one clear reply to the user | Soloing deep domain research or code builds; letting raw specialist chatter spam the user |
-| **Actor (Specialist / Builder)** | Domain depth (ledger, calendar, research, clear writing, sysadmin, social watch) or deterministic tool building (`make-tool`) on owned files/lanes | Self-certifying final user-facing taste or silently changing another lane's contract |
+| **Actor (Specialist / Builder)** | Domain depth (ledger, calendar, research, clear writing, sysadmin, social watch) or deterministic tool building (`khudi-make-tool`) on owned files/lanes | Self-certifying final user-facing taste or silently changing another lane's contract |
 | **Critic (Fresh-Eyes Auditor)** | Adversarial, zero-history review *after* an Actor claims done on high-risk, external, or multi-step work | Implementing fixes itself or rubber-stamping a peer for politeness |
 
 - When craft and code meet (for example a specialist workflow turned into a script or dashboard), the domain **Specialist** owns workflow judgement and the **Builder** owns implementation, schema, and tests.
@@ -46,7 +47,7 @@ Keep upward handoffs concise (at most 4–5 lines):
 ## 4. Source-Linked Verbatim Handoffs & No Unverified Trust
 
 - **Never sand off verbatim specifics:** pass exact user quotes, figures, dates, and primary pointers (`file:line`, `messageId`, URL) instead of vague paraphrases so each specialist extracts what its lane needs without guessing.
-- **Treat every peer summary as a pointer, not truth (`verify`):** open the primary email, file, event, or command output before positioning, drafting externally, or merging. If a summary and the primary source disagree, the primary source wins.
+- **Treat every peer summary as a pointer, not truth (`khudi-verify`):** open the primary email, file, event, or command output before positioning, drafting externally, or merging. If a summary and the primary source disagree, the primary source wins.
 - **Evidence-backed cross-critique:** challenge weak assumptions with real data and source links. The Coordinator synthesises *after* critique and verification, never before.
 
 ## 5. Anti-Patterns to Block

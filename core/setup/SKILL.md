@@ -27,12 +27,12 @@ If they came with a real task, do the task first.
 
 ## The conversation
 
-**1. Create the brain.** If `khudi` is not installed, use `uv tool install khudi` (or `pip install khudi`). Then run `khudi init`. Without a terminal it turns on memory only, which is right: layers come later in this chat. Tell them where it lives: `~/.khudi/profiles/default/brain/`.
+**1. Create the brain.** If `khudi` is not installed, use `uv tool install khudi` (or `pip install khudi`). Then run `khudi init`. Without a terminal it turns on memory only, which is right: layers come later in this chat. Tell them where it lives: `~/.khudi/profiles/default/brain/`. If they want work and home kept apart, `khudi init --profile work` makes a second brain, and nothing crosses over. Then run `khudi doctor`, and fix any warning about an AI app before you go on, because it means their memory will not arrive there.
 
 **2. Ask three questions, one at a time.** Log each useful answer before you ask the next.
 
 1. "How do you like answers to sound? Short or detailed, plain or technical, any spelling or words you dislike?"
-2. "What do AI tools keep getting wrong for you?" This is the important one. Ask what they do instead.
+2. "What do AI tools keep getting wrong for you?" This is the important one. Ask what they do instead. If nothing comes, ask what is draining their week right now.
 3. "What should an AI never do for you without asking?"
 
 ```bash
@@ -60,7 +60,22 @@ Turn one on with `khudi layer add <name>`. These are examples as much as feature
 
 **5. Offer starting principles.** `khudi starters` lists eight that others have found useful. Read them out in a line each and add only those they agree with: `khudi starters add answer-first verify-first`. An empty page is a good answer too. Their own principles will come from their own corrections.
 
-**6. Offer to learn from past chats.** "I can look for things you have corrected before. It stays on this computer, and I will show you what I find before I keep any of it. Shall I?" Only after a yes:
+**Show them that it bends.** A starting principle is a launchpad, not a law, and neither is any skill. When they push back on one, be glad: that is the system working. Nothing is deleted, and the entry says exactly which part changed:
+
+```markdown
+### 2026-05-18-prose-in-design-memos · Prose instead of bullets in design memos
+meta: taste · task: writing · scope: global · lanes: all · tags: style, writing · people: — · status: active
+by: agent · source: chat · supersedes: 2026-01-01-starter-answer-first (bullet clause only)
+> "for design memos I prefer two tight paragraphs to bullets. still put the verdict first" — User
+**Call:** In design memos, open with the verdict, then two short paragraphs. No bullet lists.
+**Read:** *Agent's read — interpretation, not the user's words.* Answer-first still holds. Only the habit of using bullets is gone, and only here.
+```
+
+- To change a skill, save their version in `brain/skills/<name>/` and run `khudi sync`. It wins in every app.
+- To switch one off, add its name to `disabled_skills` in `khudi.toml` and run `khudi sync`.
+- To replace a whole way of working, make a layer (`khudi-make-layer`).
+
+**6. Offer to learn from past chats.** "I can look for things you have corrected before. It stays on this computer, passwords and email addresses are taken out, and I will show you what I find before I keep any of it. Shall I?" Only after a yes:
 
 ```bash
 khudi import --discover   # which apps have chats; reads no content
@@ -71,6 +86,8 @@ khudi import --auto --sources claude,cursor   # only these
 Then use `khudi-distil` on `import-staging.md` in their brain folder. Show the five strongest findings and keep the ones they confirm.
 
 **7. Offer to bring their existing rules and skills.** If they already have custom instructions in an AI app, offer `khudi-migrate`.
+
+**8. Tell them about Dreaming.** "Every so often I go over your corrections in a session of my own and look for what connects them. Once a week I show you one pattern and ask if it is you." If their app can schedule tasks, offer to set it up now: a nightly pass in the early evening, and the full one on Sundays (`khudi-dream`). Without a schedule it starts by itself when enough has piled up.
 
 ## How to leave them
 

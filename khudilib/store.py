@@ -394,6 +394,8 @@ def _parse_wisdom_file(path: Path) -> list[BrainObject]:
     for line in txt.splitlines():
         m = re.match(r"^(\d+)\.\s+(.*)$", line)
         if not m:
+            if out and re.match(r"^\s+\S", line):  # its limits and counterexample belong to it
+                out[-1].body += "\n" + line.strip()
             continue
         num, body = m.group(1), m.group(2).strip()
         cites = W.CITE.findall(body)

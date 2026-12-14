@@ -1,8 +1,10 @@
 ---
 name: upkeep
 description: >-
-  Use once a week, or when the user asks for a check-up. Backs up, tests a
-  restore, tidies open loops, runs the Sunday reflection, and offers updates.
+  Use once a week, or when the user asks for a check-up. Merges and snapshots,
+  backs up, tests a restore, tidies open loops and stale contact claims,
+  confirms that the nightly Dreaming passes ran, runs the Sunday one, checks
+  links and leaks, and offers updates for approval.
 ---
 # Weekly upkeep
 
@@ -32,7 +34,7 @@ Sync (Syncthing, Drive, Dropbox) is **not** a backup.
    ```
 2. **Tested-restore check (at least monthly, or whenever backup scripts change):**
    - Extract the latest archive into a temporary directory (`mktemp -d`).
-   - Run `sqlite3 "<restore>/people.sqlite" "PRAGMA quick_check;"` (if the `people` layer is used) and `khudi doctor --dir "<restore>/brain"`.
+   - If the `people` layer is used, run `test -s "<restore>/brain/people.sqlite" && sqlite3 "<restore>/brain/people.sqlite" "PRAGMA quick_check;"`. The `test -s` matters: `sqlite3` quietly creates a missing file and then calls it `ok`. Then run `khudi doctor --dir "<restore>/brain"`.
    - Confirm `ok`, then remove the temporary directory.
 
 ---
@@ -52,7 +54,8 @@ See what is waiting:
 ```bash
 khudi dream --status
 ```
-- If nightly passes were missed, the Sunday pass covers them. Run it with `khudi-dream`, in its own session. It ends with one pattern to show the user, and any new principle waits for their yes.
+- Confirm that the nightly passes succeeded, with no backlog of uncovered evenings. If some were missed, the Sunday pass covers the ground, *and* you find out why: a broken schedule stays broken until somebody looks. Say so in the report.
+- Run the **full Sunday pass** with `khudi-dream`, in its own session: consolidation, links across lanes, and a separate Contrarian who attacks every proposed principle. It ends with one pattern to show the user, and any new principle waits for their yes.
 - Record completion via `khudi dream --mark-done` (or `khudi dream --handback "<reason>"` if a blocker remains; never advance cutoffs on failed passes).
 
 ---

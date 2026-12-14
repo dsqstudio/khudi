@@ -1,9 +1,11 @@
 ---
 name: research
 description: >-
-  Use when a question touches health, food, sleep, fitness, psychology,
-  climate, economics, or any claim that something works. Checks peer-reviewed
-  studies before answering, and says how strong they are.
+  Use when a question touches science, health, food, sleep, fitness,
+  psychology, neuroscience, climate, economics, or any claim that something
+  works. Checks peer-reviewed studies through Consensus (consensus.app) and
+  primary databases before answering, weighs them on the evidence ladder, and
+  says how strong they are.
 ---
 # Research: what the evidence says
 

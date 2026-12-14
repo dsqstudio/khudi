@@ -55,11 +55,14 @@ def curate(
     text: str = "",
     topic: str = "",
     skill: str = "",
+    limits: str = "",
+    counterexample: str = "",
     sources: list[str] | None = None,
     user_confirmed: bool = False,
     dry_run: bool = False,
 ) -> str:
     """Make one edit and return what was done. Raises AppendError with the reason when it is refused."""
+    edge = [(k, " ".join(v.split())) for k, v in (("Limits", limits), ("Counterexample", counterexample)) if v.strip()]
     line, ids = " ".join(text.split()), [s.strip() for s in sources or [] if s.strip()]
     if not (brain_dir / "log.md").is_file():
         raise AppendError("there is no brain yet")
@@ -74,7 +77,7 @@ def curate(
                 raise AppendError(f"'sources' must name active log entries. Not found: {', '.join(missing) or 'none were given'}")
         elif action in ("dream_note", "settle") and not line:
             raise AppendError("'text' is required")
-        if line and (hits := check_privacy_and_secrets(brain_dir, text)):
+        if line and (hits := check_privacy_and_secrets(brain_dir, " ".join([text, limits, counterexample]))):
             raise AppendError(f"not written: {', '.join(hits)}")
 
         if action == "playbook":
@@ -91,6 +94,7 @@ def curate(
             old = path.read_text(encoding="utf-8") if path.is_file() else "# Dreams\n"
             if skill.strip():  # about one skill, not about the user
                 line = f"skill {skill.strip().removeprefix('khudi-')}: {line}"
+            line += "".join(f" {k}: {v}" for k, v in edge)
             new, done = _under(old, SUGGESTED[3:], f"- {line} (from: {', '.join(ids)})"), "suggested. A later session will show it to the user"
         elif action == "settle":
             if not (n := _settle(brain_dir, lambda x: line.lower() in x.lower(), dry_run=dry_run)):
@@ -104,15 +108,17 @@ def curate(
             n = len(W.cited_lines("WISDOM.md", old))
             if n >= W.L0_MAX:
                 raise AppendError(f"there are already {W.L0_MAX} principles. Agree with the user which one to sharpen or let go")
-            new, done = f"{old.rstrip()}\n{'' if n else chr(10)}{n + 1}. {line} (from: {', '.join(ids)})", f"added principle {n + 1}"
+            new, done = f"{old.rstrip()}\n{'' if n else chr(10)}{n + 1}. {line} (from: {', '.join(ids)})" + "".join(f"\n   - **{k}:** {v}" for k, v in edge), f"added principle {n + 1}"
         elif action == "index":
             path = brain_dir / "index.md"
             old = new = path.read_text(encoding="utf-8") if path.is_file() else "# Index\n"
             todo = [i for i in active if i not in old]
             for eid in todo:
-                for key, heading in (("tags", "By tag"), ("task", "By topic")):
+                for key, heading in (("tags", "By tag"), ("task", "By topic"), ("people", "By person")):
                     for word in [w.strip() for w in active[eid].get(key, "").split(",") if w.strip() and w.strip() != "—"]:
-                        row = re.search(rf"(?m)^- \*\*{re.escape(word)}\*\*: .*$", new)
+                        # Only within this section: a topic and a tag often share a name
+                        part = re.search(rf"(?ms)^## {heading}[ \t]*$.*?(?=^## |\Z)", new)
+                        row = re.compile(rf"(?m)^- \*\*{re.escape(word)}\*\*: .*$").search(new, part.start(), part.end()) if part else None
                         new = new[: row.end()] + f", {eid}" + new[row.end() :] if row and eid not in row.group(0) else (new if row else _under(new, heading, f"- **{word}**: {eid}"))
             done = f"indexed {len(todo)} entries"
         elif action == "dream_note":
@@ -124,7 +130,7 @@ def curate(
         if dry_run:
             return f"dry run ok, nothing written: would be {done}"
         if action == "principle" and path.is_file():
-            shutil.copy2(path, path.with_name("WISDOM.md.bak"))
+            shutil.copy2(path, path.with_name(f"WISDOM.md.bak-{datetime.datetime.now():%Y%m%d-%H%M%S}"))
         if new != old:
             _write(path, new)
         if action == "principle":

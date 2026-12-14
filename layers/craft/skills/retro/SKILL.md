@@ -2,8 +2,9 @@
 name: retro
 description: >-
   Use when the user asks what went wrong, what they missed, or what to stop
-  doing, or when something has gone suspiciously quiet. Looks for silence and
-  stalls, and removes before it adds.
+  doing, for an audit, a retrospective, or a contrarian review, or when
+  something has gone suspiciously quiet. Looks for silence, stalls, and false
+  zeros, traces the whole pipeline, and widens or removes before it adds.
 ---
 # Look back, and for what is missing
 

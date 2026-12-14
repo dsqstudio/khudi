@@ -1,14 +1,18 @@
 ---
 name: social-loop
 description: >-
-  Use when the user wants to follow up with people, prepare for a room, see
-  which relationships are warm, or review how their community life is going.
-  Defines what counts as warmth, proof, an introduction, an open door, and a
-  win, so that nothing is claimed without evidence.
+  Use when the user wants to build social capital: follow up with people,
+  prepare for a room, see which relationships are warm, log who came, capture
+  proof, fill in the weekly scorecard, or review how their community life is
+  going. The five-aspect loop (Warmth, Proof, Bridge, Option, Win), with exact
+  statuses, freshness limits, source quality, and "do not claim" rules, so
+  that nothing is said without evidence.
 ---
-# The social loop: a ladder of evidence
+# The social capital loop: momentum backed by evidence
 
-People are not leads, and nobody here moves through stages to be closed. The loop is a ladder of *evidence*: each step asks what really happened and how you know. It exists so that an AI never tells someone they have a friend, an introduction, or an opportunity that is not real. Most relationships rest happily at Warmth, and that is a good place to be.
+This is how to build genuine **social capital** in communities, without automating outreach or making up warmth. Relationships are not a sales funnel, and people are not leads. The five parts feed one another and come in any order: one good evening can bring Warmth, Proof, and a Bridge at once, and every Win feeds Warmth again.
+
+Each part asks what really happened, and how you know. That is so that an AI never tells someone they have a friend, an introduction, or an opportunity that is not real. The stages below describe the *evidence*, never the person. Most relationships rest happily at Warmth, and that is a good place to be.
 
 > **Database CLI:** Store and query entities, edges, touches, proof artefacts, and snapshots via the `khudi-people` skill (`khudi people`).
 

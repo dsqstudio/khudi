@@ -27,7 +27,19 @@ Khudi's own optional parts are layers too. Read one when you want an example: `k
 
 You are packing a bag for a stranger. They were not in this conversation. Their AI knows nothing about you, this user, or what "the usual format" means. Everything it needs is in the bag, or it does not exist.
 
-And respect the AI that will read it. A capable model given a long checklist follows the words and misses the point. Given the *reason*, the limits, and the shape of a good answer, it handles cases you never imagined.
+And respect the AI that will read it. Most skill builders produce hollow checklists ("Step 1: understand the goal. Step 2: act"). They flatten a smart model, leave out the real thresholds, and break as soon as the situation looks a little different. Build every skill from three parts instead:
+
+1. **State of mind.** Why this work exists, what it protects for the person, and which AI reflexes go wrong here: obeying the letter, listing without explaining, calling silence "all clear", guessing instead of opening the source, leaking insider words.
+2. **Hard invariants.** The few things that must never bend, written out in full: the terms and what they mean, the list of allowed statuses, the exact thresholds and what happens at their edges, safety and privacy, a check for duplicates before every write, a dash (`—`) for unknown and never a false `0`, and strict exit codes. Use numbered steps only where the order is forced, as in a protocol or a safety gate.
+3. **A consumable output contract.** The exact files, fields, and flags, and one worked example, so that a brand-new AI can run it cold and the next tool can use the result.
+
+**Detail is not bloat.** The reader has no context, so thresholds, definitions, failure modes, and examples *are* the skill. Never trim them to look tidy.
+
+Refuse these four:
+- **Hollow templates:** "follow best practices" instead of the real limits and mistakes.
+- **A prompt doing a program's job:** asking an AI to parse a large log by hand when a short tested script does it the same way every time.
+- **Undefined shorthand:** terms, tables, or paths that only made sense in an earlier chat.
+- **Mono-blobs:** three unrelated jobs in one skill.
 
 ## Method, taste, results
 
@@ -56,7 +68,7 @@ The test: *would this still be true for someone with another life?* If not, it i
 
 **2. Start from something that works.** `khudi layer new meal-plan` writes a small layer with a working tool and passing tests. Each `TODO` is a question to answer. If they already have a skill, `khudi layer new meal-plan --from <skill>` puts it in a layer. Its tests stay behind, because they may hold the user's own words.
 
-**3. Write the skill in four parts.**
+**3. Write the skill in four parts.** They carry the three above: the state of mind goes in the first, the invariants in the second, and the output contract in the last two.
 - **Why this exists:** the problem, and the mistake an AI usually makes here.
 - **What must always hold:** real limits with real numbers. "Never more than three options", not "be concise".
 - **How to run it:** exact commands.
@@ -64,7 +76,7 @@ The test: *would this still be true for someone with another life?* If not, it i
 
 One skill, one job. The `description` decides whether an AI ever opens it, so write when to use it, in words the user would say.
 
-**4. Put exact work in a tool.** Counting, parsing, dates, and file changes belong in a small script, not in an AI's head. It prints what it would do by default and changes something only with `--go`. It saves what it makes in the folder named by `$KHUDI_LAYER_DATA`, which `khudi run` sets. It exits 0 when done, 1 when it failed, and 2 for wrong arguments. Use Python's standard library where you can.
+**4. Put exact work in a tool.** Counting, parsing, dates, and file changes belong in a small script, not in an AI's head. It prints what it would do by default and changes something only with `--go`. It saves what it makes in the folder named by `$KHUDI_LAYER_DATA`, which `khudi run` sets. It exits 0 when done, 1 when it failed, 2 for wrong arguments, and 3 when a sign-in is missing or refused (`khudi-test-tool`). Use Python's standard library where you can.
 
 **5. Name the programs it needs** in `layer.toml`, as the command and its name in [nixpkgs](https://search.nixos.org/packages):
 
@@ -105,13 +117,24 @@ gh repo edit --add-topic khudi-layer     # so `khudi layer find` can find it
 
 **For each new version,** in this order: change `version` in `layer.toml`, `khudi test . --go --record`, `khudi layer check .`, then commit and push. A result belongs to one exact version, so test last.
 
-Friends then run `khudi layer add <owner>/meal-plan`, and later `khudi layer update`. A private repository works for a team. To keep a layer on one computer, stop at step 6.
+**Prove that it arrives.** After you push, add it the way a friend would, and check it:
+
+```bash
+khudi layer add <owner>/meal-plan
+khudi layer install-deps meal-plan    # only if it needs programs. It asks first
+khudi doctor
+```
+
+Tag each version (`git tag v0.1.0 && git push --tags`), and say in `CHANGELOG.md` what changed, so that people know what an update brings.
+
+Friends then run `khudi layer add <owner>/meal-plan`, later `khudi layer update`, and `khudi layer remove meal-plan` if it is not for them. Nothing in their brain is touched. A private repository works for a team. To keep a layer on one computer, stop at step 6.
 
 ## Optional extras
 
 - **`stubs/`**: blank Markdown files copied once into the user's brain, such as an empty shopping list. Headings only, never content.
 - **`ui/index.html`**: a page shown in `khudi ui`. It loads its own files by relative address, and cannot read the user's memory or contacts.
-- **Memory:** add a short "If Khudi is installed" part to the skill: follow the rules in `<khudi-context>`, and log corrections with `khudi remember`. The layer must still make sense without it.
+- **Memory:** add a short "If Khudi is installed" part to the skill: follow the rules in `<khudi-context>`, and log corrections with `khudi remember`. Before acting, look up their taste (`khudi hydrate`). If it touches people, check the do-not-contact list (`khudi people dnc-check`), and keep anything outward as a draft.
+- **Without Khudi:** the layer must still work for someone who has never heard of it. Put every threshold, flag, and format in the skill and its tools, and give the direct command next to the `khudi run` one, such as `python3 tools/meal_plan.py notes.md` from the layer's folder.
 
 ## What must always hold
 

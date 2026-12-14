@@ -2,8 +2,9 @@
 name: dataviz
 description: >-
   Use when building or checking a local page, dashboard, or chart. Puts the
-  answer first, shows unknowns honestly, and checks it on phone, tablet, and
-  desktop.
+  computed answer first, shows unknowns as a dash and never as 0, keeps
+  private data private, and checks it in a real browser at phone, tablet, and
+  desktop width, in both themes, with readable contrast.
 ---
 # Pages that answer a question
 

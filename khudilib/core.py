@@ -30,6 +30,15 @@ def _in_scope(obj: BrainObject, scope: str | None) -> bool:
     return own == "global" or own == scope
 
 
+_EDGE = re.compile(r"(?im)^\W*(Limits|Counterexample):\W*(\S.*)$")
+
+
+def edges(body: str) -> str:
+    """Where a principle or rule stops. Without this an AI follows it too far."""
+    found = [(k.capitalize(), v.strip()) for k, v in _EDGE.findall(body)]
+    return "".join(f" {k}: {_clip(v.rstrip('.'), 160)}." for k, v in found if not v.lower().startswith(("none", "—")))
+
+
 def build_core(
     brain_dir: Path, *, scope: str | None = None, budget_bytes: int = CORE_BUDGET_BYTES
 ) -> tuple[str, set[str]]:
@@ -54,7 +63,7 @@ def build_core(
     if wisdom:
         lines.append("Core Principles (WISDOM.md):")
         for o in wisdom:
-            lines.append(f"{o.id.split(':', 1)[1]}. {_clip(_CITE_TAIL.sub('', o.body), 260)}")
+            lines.append(f"{o.id.split(':', 1)[1]}. {_clip(_CITE_TAIL.sub('', o.body.splitlines()[0]), 260)}{edges(o.body)}")
             ids.add(o.id)
     if names:
         lines.append(
@@ -65,7 +74,7 @@ def build_core(
     left_out = 0
     entries: list[str] = []
     for o in standing:
-        line = f"- {o.entry_type}: {_clip(_call_of(o))} [{o.id}]"
+        line = f"- {o.entry_type}: {_clip(_call_of(o))}{edges(o.body)} [{o.id}]"
         size = len(line.encode("utf-8")) + 1
         if left_out or used + size > budget_bytes:
             left_out += 1  # stop at the first overflow so priority order stays honest
@@ -110,7 +119,7 @@ def topic_text(brain_dir: Path, topic: str | None) -> str:
     out = [f"Playbook: {want}\n{book.body}"] if book else []
     loose = [o for o in _active_log(brain_dir) if want in o.tasks and not (book and o.id in book.body)]
     if loose:
-        out.append(f"In the log on {want}:\n" + "\n".join(f"- {o.entry_type}: {_clip(_call_of(o))} [{o.id}]" for o in reversed(loose[-40:])))
+        out.append(f"In the log on {want}:\n" + "\n".join(f"- {o.entry_type}: {_clip(_call_of(o))}{edges(o.body)} [{o.id}]" for o in reversed(loose[-40:])))
     return "\n\n".join(out)
 
 

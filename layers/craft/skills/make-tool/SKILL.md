@@ -2,8 +2,10 @@
 name: make-tool
 description: >-
   Use when a chore repeats, when steps are done by hand every time, or when
-  the user asks for a script. Agrees on the need first, then builds one small
-  script that shows what it will do before it does it.
+  the user asks for a script. Looks at the system and agrees on the need
+  first, then builds one small standard-library tool (Super KISS) that shows
+  what it will do before it does it, guards against duplicates, reads back
+  what it wrote, and protects secrets.
 ---
 # Make a small tool
 
@@ -12,7 +14,7 @@ Building a small, inspectable script is an **alignment pathway**: instead of ask
 ## 0. Meta-Analyse & Gather Requirements BEFORE Writing a Tool
 
 Do **not** jump straight into code when entering tool-building mode:
-1. **Meta-analyse the system first:** run `khudi hydrate "<workflow>"`, read `WISDOM.md`, `playbooks.md` (`## building-tools`), and inspect existing scripts (`brain/tools/` and installed layer `tools/`) so you know the user's real taste, privacy boundaries, and what already exists.
+1. **Meta-analyse the system first:** run `khudi hydrate "<workflow>"`, read `WISDOM.md`, the user's playbook topic on tools or building (`khudi hydrate --task <topic>`), and inspect existing scripts (`brain/tools/` and installed layer `tools/`) so you know the user's real taste, privacy boundaries, and what already exists.
 2. **Test the simplest aligned path:** before inventing a script, check whether deleting/merging a step, using standard Unix tools (`sqlite3`, `rg`, `awk`), or using an existing connector solves the root cleaner.
 3. **Gather requirements with the user:** present one crisp 80/20 proposal (*problem removed, proposed inputs/outputs, privacy boundary, dry-run/mutation scope*) and ask **only the 1–3 genuine forks** that change what you build. Never interrogate over facts already logged in `log.md`.
 4. **Ask to see the work before you build.** Have them walk you through the last real time. Then prove the tool by having them use it on a real task, not only by passing tests. A neat tool that nobody runs is a failure.

@@ -8,8 +8,8 @@ khudi layer add writing
 
 | Skill | What it does |
 |---|---|
-| `write` | Finds the right shape for a message, writes it the way you write, and invents nothing |
-| `outbox` | Says what a message still needs, and keeps it a draft until you approve that exact text |
+| `write` | ASD-STE100 clarity with the empathy and strategy of DEAR and AAA: picks the right voice for a message, writes it the way you write, and invents nothing |
+| `outbox` | Works out what a message needs, and keeps it a draft until you approve that exact text |
 
 ## Does it help?
 
@@ -47,7 +47,9 @@ khudi test writing --go --app claude --model claude-haiku-5-5
 ```
 <!-- khudi:evals:end -->
 
-**What this does and doesn't tell you.** These four requests check things that can be proved from the page: the right dates and amounts, no private notes slipping through, nothing invented, and the greeting and sign-off you always use. They don't check whether a letter is kind, persuasive, or likely to get a yes, which is most of what the skill is for, and only one of the four is the sort of difficult letter where it has the most to offer.
+**What this does and doesn't tell you.** These numbers belong to an earlier version. The skill has since become much fuller, with the DEAR, AAA, and negotiation craft spelled out, and hasn't been tested again yet.
+
+These four requests check things that can be proved from the page: the right dates and amounts, no private notes slipping through, nothing invented, and the greeting and sign-off you always use. They don't check whether a letter is kind, persuasive, or likely to get a yes, which is most of what the skill is for, and only one of the four is the sort of difficult letter where it has the most to offer.
 
 Even for what they do check, treat the result as encouraging and no more. We improved the skill while looking at these same requests, and reworded one of them after a longer run had come out level (115 of 126 with the skill, 116 without). A fair verdict needs requests it has never seen.
 

@@ -1,9 +1,11 @@
 ---
 name: brief
 description: >-
-  Use when the user asks what matters today, wants a morning brief or an
-  evening heads-up, or wants fewer notifications. Five clear lines, quiet
-  hours respected.
+  Use when the user asks what matters today, wants a morning brief, a
+  leave-the-house pack, a morning pulse of what changed, or an evening
+  heads-up, asks about good opportunities or events nearby, or wants fewer
+  notifications. Five exact lines, deltas only, quiet hours with clear
+  exceptions, an alarm check, and no nagging twice.
 ---
 # The morning brief
 
@@ -40,7 +42,7 @@ Keep morning attention calm by separating physical departure logistics from broa
 Covers **leaving the house only** (`<=3` `Need you:` items):
 - **Headline / Need you:** departure time, kit/bag check, and any urgent same-morning decision.
 - **Weather beat:** one short human weather read + compact hourly tuples `{HHMM, ~°C, humidity%, UV n}`. Add a sunscreen window **only when max `UV >= 6`** (`High` / `Very High`, or the user's preferred local threshold); never reprint generic UV scale legends daily. Always include `Sunrise · sunset`.
-- **Alarm & DST check:** compare named wake time against target (such as the first departure). If **alarm drift is `>10 min`**, surface a clear nudge (`Alarm: slide phone to HH:MM`). On **DST switch day only**, add a one-line clocks-change note.
+- **Alarm & DST check:** compare named wake time against the target. The target can move every day, for example when it follows nautical dawn or the first departure, and that is why a small drift matters. If **alarm drift is `>10 min`**, surface a clear nudge (`Alarm: slide phone to HH:MM`). On **DST switch day only**, add a one-line clocks-change note.
 - **Events:** chronological today stops with verified street addresses, travel estimates from the user's actual origin, and map/ticket links.
 - **No mail, money, or network dumps** in the Leave-House pack.
 
@@ -61,8 +63,8 @@ One combined **deltas-only** scan across seven exact lanes (**skip empty lanes; 
 
 ## 3. Quiet Hours (Starter Default: `22:00–07:00`), Pierce Rules & Busy-Day Trigger
 
-- **During the day, watch often and speak rarely.** Interrupt only if it is urgent, or if they can finish it in under five minutes. Everything else waits for a digest, at most once an hour. If there is nothing, send nothing.
-- **Quiet hours (starter example: `22:00–07:00` local time; adapt to user):** hold all routine updates and FYIs until the morning surface.
+- **During the day, watch often and speak rarely.** Interrupt only for something urgent, or a quick action that cannot wait for the next digest. A small chore is not a reason by itself. Everything else waits for a digest, at most once an hour. If there is nothing, send nothing.
+- **Quiet hours (starter example: `22:00–07:00` local time; adapt to user):** hold all routine updates and FYIs until the morning surface. Set the end to the user's real wake time. The morning brief and the leave-the-house pack are timed to that, and are allowed through.
 - **Pierce rules (interrupt during quiet hours ONLY for):**
   1. Urgent health or personal safety alerts.
   2. Bank or account-security alerts *(flag promptly, but never freeze cards or lock accounts solely because the user has not replied yet; wait several hours unless clearly fraudulent)*.
@@ -78,7 +80,7 @@ Give it a bold title that names the real thing. Then say who it concerns, why no
 
 > **Confirm the venue for Thursday.** Sam needs a yes by noon or the room goes. Reply "yes" to [his email](https://example.org). Harbour Lab, 18:00.
 
-One ask per item. Say each fact once, and drop any line with nothing to say. If nothing is needed, say "Nothing for you, I have it" and what you are doing. If they must fix something by hand, check everything first and give one complete list, so they sit down once.
+One ask per item. Say each fact once, and drop any of these details you have nothing for. (The five-line brief is different: there, an empty line says `none`.) When they *ask* and nothing is needed, say "Nothing for you, I have it" and what you are doing. If they must fix something by hand, check everything first and give one complete list, so they sit down once.
 
 ---
 

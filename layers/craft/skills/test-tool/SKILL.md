@@ -1,9 +1,10 @@
 ---
 name: test-tool
 description: >-
-  Use when writing, fixing, or reviewing a script or command-line tool. Covers
-  input checks, exit codes, offline tests, and proving that a change really
-  happened.
+  Use when designing, fixing, or reviewing a script or command-line tool.
+  Covers input checks before any network call, strict exit codes, stopping
+  cleanly on sign-in errors, staying quiet when there is nothing to do,
+  offline tests, and proving that a change really happened beyond a "200 OK".
 ---
 # Test a tool properly
 

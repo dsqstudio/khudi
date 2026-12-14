@@ -1,9 +1,10 @@
 ---
 name: verify
 description: >-
-  Use before saying something is done, true, or fixed, and before repeating
-  another agent's summary. Opens the source, runs the real check, and tests
-  that the check can fail.
+  Use before saying something is done, true, or fixed, before answering a
+  factual question or a question about a person, and before repeating another
+  agent's summary. Opens the primary source, traces it end to end, runs the
+  real check with a positive control, and checks again after the last edit.
 ---
 # Verify before you speak
 

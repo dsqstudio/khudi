@@ -600,6 +600,8 @@ TOOLS = [
                 "action": {"type": "string", "enum": list(CURATE_ACTIONS), "description": "Which edit to make."},
                 "text": {"type": "string", "description": "The line, principle, or note to write. For 'settle', a few words from the suggestion. Not needed for 'index'."},
                 "topic": {"type": "string", "description": "Topic name for 'playbook', in the user's own words, such as 'writing'."},
+                "limits": {"type": "string", "description": "For 'suggest' and 'principle': where it stops applying. Always think of one."},
+                "counterexample": {"type": "string", "description": "For 'suggest' and 'principle': a real case where breaking it was right, if there is one."},
                 "skill": {"type": "string", "description": "Only for 'suggest': the skill that should change, such as 'write'."},
                 "sources": {
                     "type": "array",
@@ -1410,6 +1412,8 @@ def handle_tool_call(
                 text=str(arguments.get("text") or ""),
                 topic=str(arguments.get("topic") or ""),
                 skill=str(arguments.get("skill") or ""),
+                limits=str(arguments.get("limits") or ""),
+                counterexample=str(arguments.get("counterexample") or ""),
                 sources=[str(x) for x in raw_sources] if isinstance(raw_sources, list) else [],
                 user_confirmed=arguments.get("user_confirmed") is True,
                 dry_run=bool(arguments.get("dry_run", False)),

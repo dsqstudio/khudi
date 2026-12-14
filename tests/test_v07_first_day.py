@@ -80,6 +80,27 @@ class FirstDay(Isolated):
         self.assertNotIn("Dreaming due", hook("UserPromptSubmit"))  # and once is enough
         self.assertNotIn("[khudi]", "".join(hook(e, "sdk-cli") for e in ("SessionStart", *["UserPromptSubmit"] * 4)))
 
+    def test_the_edge_of_a_principle_reaches_the_ai(self) -> None:
+        self.khudi("init")
+        a, b = self.remember("just tell me", "Answer first."), self.remember("verdict first", "Lead with the verdict.")
+        curate(self.brain, "principle", text="**Answer first.** Lead with it.", sources=[a, b], user_confirmed=True, limits="Not for stories.", counterexample="A condolence letter.")
+        self.assertIn("   - **Limits:** Not for stories.", (self.brain / "WISDOM.md").read_text(encoding="utf-8"))
+        self.assertEqual(lint(self.brain, read_only=True)[0], [])
+        core = build_core(self.brain)[0]
+        self.assertIn("1. **Answer first.** Lead with it. Limits: Not for stories. Counterexample: A condolence letter.", core)
+        self.khudi("starters", "add", "super-kiss")
+        core = build_core(self.brain)[0]
+        self.assertIn("data-loss guards are never cut", core)
+        self.assertNotIn("none recorded", core)
+
+    def test_index_files_topics_and_people_beside_tags(self) -> None:
+        self.khudi("init")
+        eid = self.remember("short please", "Keep it short.")  # its tag and its topic are both "writing"
+        self.khudi("dream", "--index")
+        index = (self.brain / "index.md").read_text(encoding="utf-8")
+        for heading in ("By tag", "By topic"):
+            self.assertIn(f"- **writing**: {eid}", index.split(f"## {heading}")[1].split("\n## ")[0])
+
     def test_a_brain_on_a_disk_that_is_away_is_never_swapped(self) -> None:
         self.khudi("init")
         away = self.home / "disk/brain"

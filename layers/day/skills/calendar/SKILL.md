@@ -2,8 +2,9 @@
 name: calendar
 description: >-
   Use when the user plans their week, has a clash, adds an event, or says they
-  are waiting on something or must not forget it. Covers the calendar, open-
-  loops.md, and week-ahead.md.
+  are waiting on something or must not forget it. Exact calendar title
+  prefixes, five verdicts for a clash, the strict states of open-loops.md, and
+  week-ahead.md for the next days and the month.
 ---
 # Calendar, open loops, and the week ahead
 
@@ -27,7 +28,7 @@ Use clean, consistent title prefixes so any scan reads accurately at a glance. T
 Hard calendar rules:
 - **An offered time is not a meeting.** Until the other person says yes, call it a hold. Never plan anything around it as if it were confirmed.
 - **Before you remove anything, name it back.** Give the exact title and date and wait for a yes. Two events with similar names are easy to confuse.
-- **Never title a live hold `DECLINED`.** A titled block still paints a busy bar and looks booked. On a true decline, **delete your own hold** or **ICS-decline** the invitation.
+- **Never title a live hold `DECLINED`.** A titled block still paints a busy bar and looks booked. On a true decline, **delete your own hold** or **ICS-decline** the invitation. The user saying "I'm not going" is the yes for that one event, once you have named it back.
 - **Do not invent legacy/internal prefixes** (such as `DASH:`) on new holds.
 - **Verify `transparency` writes:** some CalDAV/calendar APIs silently ignore or revert `"1"` (free) writes back to `"0"` (opaque/busy). Read back after writing; for a `TENTATIVE:` room overlapping a booked call, start the tentative block after the call if needed so the call stays unambiguous.
 

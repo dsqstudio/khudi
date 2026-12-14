@@ -2,8 +2,8 @@
 name: recall
 description: >-
   Use before planning, drafting, or advising, and whenever the topic changes:
-  load the user's principles, standing rules, and what they have settled on this
-  topic, then follow it.
+  load the user's principles with their limits, their standing rules, and what
+  they have settled on this topic, follow it, and cite the entries you rely on.
 ---
 # Recall what the user has settled
 
@@ -23,7 +23,7 @@ The connection is often not in the words. "What should I cook tonight" depends o
 | **Topic Playbooks (L1)** | `playbooks.md` | When you ask for the topic |
 | **Case Law (L2)** | `log.md` | When a search finds it |
 
-L0, L1, and L2 say how often something is loaded. They do not rank importance.
+L0, L1, and L2 say how often something is loaded. They do not rank importance. The limit of 15 principles is a limit on attention, not on memory: everything that was decided is still in the log.
 
 In Claude Code a hook puts this in a `<khudi-context>` block for you. Anywhere else, or if you see no such block, run this first:
 
@@ -36,8 +36,14 @@ Over MCP, call `khudi_hydrate` with `query`, and pass `session_id` on later turn
 ## How to look
 
 1. **Read the topic names and pick by meaning.** If the request touches one, even loosely, load it whole: `khudi hydrate --task home "what should I cook tonight"`.
-2. **Search again when the subject changes,** and with different words. "invoice email" and "client tone" find different things.
-3. **Say nothing about the looking.** Use what you found. Mention an entry only when it changed your answer or the user would want to know why.
+2. **Search again when the subject changes,** and with different words. Repeating one query starves you: the same few entries come back. Change the angle as the work moves on:
+   - Framing it: `khudi hydrate --task writing "invoice email to a client"`
+   - The details: `khudi hydrate --task writing "tables, sign-off, attachments"`
+   - Checking it: `khudi hydrate "how they want finished work verified"`
+
+   Short replies such as "yes" or "fix that" carry no subject. In Claude Code the hook adds your last real questions to them, and holds back what it showed already. Anywhere else, search with the subject yourself.
+3. **Read the edge, not only the rule.** A principle may have `Limits:` and a `Counterexample:`. Check them before you apply it.
+4. **Be quiet in chat, and precise on paper.** Do not announce that you looked. But name the entry IDs you relied on (`2026-05-12-warm-pages`) in plans, in handoffs to other agents, and whenever you depart from one, so that anyone can open what was really said. In chat, mention an entry when it changed your answer or the user would want to know why.
 
 ## What must always hold
 
@@ -45,10 +51,10 @@ Over MCP, call `khudi_hydrate` with `query`, and pass `session_id` on later turn
 - A `rule` is never broken unless the user says so in this conversation.
 - A `taste`, `decision`, or `wisdom` may be set aside when something is clearly better this time. Say that you did and why.
 - A newer entry that supersedes an older one wins. Old entries never fade with age alone: only the user retires them.
-- An entry marked `[other workspace: ...]` belongs to another project. Treat it as a hint, not a rule.
+- An entry marked `[other workspace: ...]` belongs to another project. Treat it as a hint, not a rule. Entries from this project come first in search, entries that hold everywhere come next, and others count for about half. Pass `--scope repo/<name>` if Khudi has the project wrong.
 - An entry points to what was said. Before an outward or costly action, open its source.
 - If two active entries disagree, do not pick silently. Follow the more specific one and tell the user in one line.
 
 ## If the command is missing
 
-Read `WISDOM.md`, then find the topic in `index.md`, then open those entries in `log.md`. Skip any with `status: superseded`.
+Read `WISDOM.md`. Find the topic or tag in `index.md`, for example with `rg -n '^- \*\*(writing|email)\*\*' index.md`, and look at its tag family too. Then open those `### <id>` entries in `log.md`. Skip any with `status: superseded`, and follow `supersedes:` to the one that counts.
