@@ -72,8 +72,8 @@ def guard_ignore_files(brain_dir: Path) -> list[str]:
                     continue
                 # The same rule for the new name, no wider: hiding more could drop contacts from a backup.
                 new = line.replace("codex-latest", "people-latest").replace("codex.", "people.")
-                if "codex" in new:  # "codex*" would also hide people.md
-                    new = re.sub(r"codex[^/]*$", "people.sqlite*", new)
+                if "codex" in new or re.search(r"people\.\*[^/]*$", new):  # "codex*" or "codex.*" would also hide people.md
+                    new = re.sub(r"(?:codex|people\.\*)[^/]*$", "people.sqlite*", new)
                 if new != line and new not in lines and new not in extra:
                     extra.append(new)
             if extra:

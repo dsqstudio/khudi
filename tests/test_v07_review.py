@@ -103,6 +103,28 @@ class Review(Isolated):
         self.assertIn("kept your own skill 'khudi-recall'", out)
         self.assertIn("my own", (mine / "SKILL.md").read_text(encoding="utf-8"))
 
+    def test_an_apps_own_skills_folder_can_be_a_layer_without_losing_the_originals(self) -> None:
+        dot = self.home / "dotfiles/skills"
+        for n in ("one", "two"):
+            self.skill(dot / n, f"original {n}")
+        (self.home / ".claude").mkdir()
+        (self.home / ".claude/skills").symlink_to(dot)
+        self.skill(self.home / ".cursor/skills/three", "original three")
+        checkout = harnesses.REPO_ROOT
+        for copying in (False, True):  # run from a checkout, and from an installed package
+            with mock.patch.object(harnesses, "REPO_ROOT", self.home if copying else checkout):
+                self.brain.mkdir(parents=True, exist_ok=True)
+                for spec in (dot.parent, self.home / ".cursor/skills"):
+                    if str(spec) not in config.enabled_layers():
+                        with mock.patch("khudilib.layers.layer_dangers", return_value=[]):
+                            add_layer(str(spec))
+                for _ in range(2):
+                    harnesses.sync_skills_to_harnesses(self.brain)
+                for f, body in ((dot / "one", "one"), (dot / "two", "two"), (self.home / ".cursor/skills/three", "three")):
+                    self.assertFalse(f.is_symlink())
+                    self.assertIn(f"original {body}", (f / "SKILL.md").read_text(encoding="utf-8"))
+                self.assertTrue((self.home / ".cursor/skills/one/SKILL.md").is_file())
+
     # 4
     def test_layers_cannot_pose_as_khudi_skills(self) -> None:
         self.khudi("init")
@@ -137,6 +159,11 @@ class Review(Isolated):
         for bad in (a, c):
             with self.assertRaisesRegex(LayerError, "is a link"):
                 add_layer(str(bad), self.brain)
+        d = self.home / "src/linked"
+        d.mkdir()
+        (d / "skills").symlink_to(self.brain)
+        with self.assertRaisesRegex(LayerError, "skills is a link"):
+            add_layer(str(d), self.brain)
         (a / "stubs/notes.md").unlink()
         (a / ".venv/bin").mkdir(parents=True)
         (a / ".venv/bin/python").symlink_to("/usr/bin/env")  # not part of what Khudi installs, so not its business
@@ -147,7 +174,7 @@ class Review(Isolated):
 
     # 6
     def test_contacts_stay_hidden_from_git(self) -> None:
-        for rule, where in (("codex*", ".gitignore"), ("codex.sqlite-wal\ncodex.sqlite", ".gitignore"), ("codex.sqlite*", ".git/info/exclude")):
+        for rule, where in (("codex*", ".gitignore"), ("codex.*", ".gitignore"), ("codex.sqlite-wal\ncodex.sqlite", ".gitignore"), ("codex.sqlite*", ".git/info/exclude")):
             with self.subTest(rule=rule, where=where):
                 brain = self.home / f"b{abs(hash((rule, where)))}"
                 brain.mkdir()
@@ -158,6 +185,8 @@ class Review(Isolated):
                     (brain / f).write_text("x", encoding="utf-8")
                 seen = subprocess.run(["git", "-C", str(brain), "status", "--porcelain"], capture_output=True, text=True).stdout
                 self.assertNotIn("people.sqlite", seen)
+                (brain / "people.md").write_text("notes", encoding="utf-8")
+                self.assertNotEqual(subprocess.run(["git", "-C", str(brain), "check-ignore", "-q", "people.md"]).returncode, 0)
         kept = self.home / "tracked"
         kept.mkdir()
         subprocess.run(["git", "init", "-q", str(kept)], check=True)
@@ -200,13 +229,14 @@ class Review(Isolated):
         clean = people.scrub_dnc_text(self.brain, text)
         self.assertEqual(clean.count("[REDACTED-DNC]"), 4)
         self.assertIn("Sam Smith stays", clean)
-        for n in ("Will", "Sam", "अमिताभ बच्चन", "アーノルド・シュワルツェネッガー"):
+        for n in ("Will", "Sam", "Sean O'Brien", "अमिताभ बच्चन", "アーノルド・シュワルツェネッガー"):
             people.dnc_add(self.brain, kind="name", value=n)
         for text, want in (
             ("what will happen, will work", "what will happen, will work"),
             ("Ask Sam for the same sample", "Ask [REDACTED-DNC] for the same sample"),
             ("Sam Ortiz's desk", "[REDACTED-DNC]'s desk"),
             ("**Sam** Ortiz", "**[REDACTED-DNC]"),
+            ("with Sean O\u2019Brien, and Sean O'Brien", "with [REDACTED-DNC], and [REDACTED-DNC]"),
             ("[2026-12-14-call-sam-ortiz]", "[2026-12-14-call-[REDACTED-DNC]]"),
             ("कल अमिताभ बच्चन मिले", "कल [REDACTED-DNC] मिले"),
             ("昨日アーノルド・シュワルツェネッガーに", "昨日[REDACTED-DNC]に"),
@@ -257,6 +287,16 @@ class Review(Isolated):
         self.assertIn("contacts file cannot be read", hook)
         self.assertIn("Core Principles", self.khudi("hydrate", "--offline", "hi").stdout)
         self.khudi("hook", "--no-such-option")  # exits 0
+
+    def test_a_read_only_app_folder_is_explained_and_does_not_stop_the_others(self) -> None:
+        (self.home / ".cursor").mkdir()
+        locked = self.home / ".claude"
+        locked.mkdir()
+        locked.chmod(0o500)
+        self.addCleanup(locked.chmod, 0o700)
+        out = self.khudi("init").stdout
+        self.assertIn("could not finish here", out)
+        self.assertTrue((self.home / ".cursor/skills/khudi-remember").exists())
 
     # smaller ones
     def test_a_symlinked_contacts_file_stays_where_the_user_put_it(self) -> None:

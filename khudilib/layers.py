@@ -288,7 +288,7 @@ def layer_dangers(layer_dir: Path) -> list[str]:
     skills = layer_skill_root(root)
     parts = [(skills / s, False) for s in _skills_in(skills)]  # copied into every AI app, so no links at all
     parts += [(root / "stubs", False), (root / "tools", True), (root / "ui", True)]
-    out: list[str] = []
+    out: list[str] = ["skills is a link: put the real folder there"] if (root / "skills").is_symlink() else []
     for part, inner_links_ok in parts:
         found = [part] if part.is_symlink() else []
         for folder, dirs, files in os.walk(part):

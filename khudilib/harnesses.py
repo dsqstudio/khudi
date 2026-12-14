@@ -225,11 +225,72 @@ def adopt_old_copies(names: set[str], backup: Path) -> None:
                 (dst / MARKER).write_text("Installed by `khudi sync`, which replaces this folder.\n", encoding="utf-8")
 
 
-def _drop(dst: Path) -> None:
+def _drop(dst: Path, sources: list[Path]) -> None:
+    """Remove a skill Khudi installed. Never an original: a source may live inside the very folder being synced."""
+    real = Path(os.path.realpath(dst))
+    if not dst.is_symlink() and any(s.is_relative_to(real) or real.is_relative_to(s) for s in sources):
+        return
     if dst.is_symlink():
         dst.unlink()
     else:
         shutil.rmtree(dst)
+
+
+def _sync_one(
+    spec: HarnessSpec,
+    info: dict,
+    skills_dir: Path,
+    rule_file: Path,
+    skills: list[tuple[str, Path]],
+    record: dict[str, dict[str, str]],
+    *,
+    copy: bool,
+    install_hooks: bool,
+    khudi_bin: str,
+) -> None:
+    """Bring one AI app up to date."""
+    skills_dir.mkdir(parents=True, exist_ok=True)
+    links = record.get(str(skills_dir)) or {}
+    originals = [Path(os.path.realpath(src)) for _, src in skills]
+    sources = {f"khudi-{src.name}": src for _, src in skills}  # before 0.7, community skills had this prefix too
+    for old in sorted(skills_dir.iterdir()):
+        if old.name not in {name for name, _ in skills} and (old.is_symlink() or old.is_dir()) and (_is_ours(old, links) or (old.name in sources and _same_skill(old, sources[old.name]))):
+            _drop(old, originals)
+    for name, src in skills:
+        dst = skills_dir / name
+        if not dst.is_symlink() and dst.exists() and dst.samefile(src):
+            info["synced"] += 1  # this app already reads the original itself
+            continue
+        if dst.is_symlink() or dst.exists():
+            if not (_is_ours(dst, links) or _same_skill(dst, src)):
+                info["kept"].append(name)  # the user's own skill of that name stays
+                continue
+            if not copy and dst.is_symlink() and dst.resolve() == src.resolve():
+                info["synced"] += 1
+                continue
+            _drop(dst, originals)
+            if dst.exists():
+                info["kept"].append(name)
+                continue
+        try:
+            if copy:
+                raise OSError
+            os.symlink(src, dst, target_is_directory=True)
+        except OSError:
+            shutil.copytree(src, dst, ignore=_skip_in_copy)
+            (dst / MARKER).write_text("Installed by `khudi sync`, which replaces this folder.\n", encoding="utf-8")
+        info["synced"] += 1
+    record[str(skills_dir)] = {n: os.readlink(skills_dir / n) for n, _ in skills if n not in info["kept"] and (skills_dir / n).is_symlink()}
+
+    if install_hooks:
+        if write_rule(rule_file, render_always_on_rule(khudi_bin, cursor_frontmatter=spec.cursor_frontmatter)):
+            info["rule_path"] = str(rule_file)
+        else:
+            info["rule_note"] = f"left {rule_file} alone: it is managed elsewhere, or its khudi:start and khudi:end lines were changed"
+        if spec.id == "codex":  # earlier versions wrote a file Codex never reads
+            (_resolve_root(spec) / "rules" / "khudi.md").unlink(missing_ok=True)
+        if spec.id == "claude":
+            info["hook_installed"] = install_claude_hook(_resolve_root(spec) / "settings.json", khudi_bin)
 
 
 def sync_skills_to_harnesses(
@@ -241,7 +302,6 @@ def sync_skills_to_harnesses(
 ) -> dict[str, dict]:
     """Install the active skills, rule, and hooks into each detected AI app, and clear Khudi's stale ones."""
     skills = collect_skills(brain_dir, disabled_skills)
-    active = {name for name, _ in skills}
     copy = data_root() != REPO_ROOT
     khudi_bin = _resolve_command_prefix(copy)
     report: dict[str, dict] = {}
@@ -252,42 +312,10 @@ def sync_skills_to_harnesses(
         report[spec.id] = info
         if not info["detected"]:
             continue
-
-        skills_dir.mkdir(parents=True, exist_ok=True)
-        links = record.get(str(skills_dir)) or {}
-        sources = {f"khudi-{src.name}": src for _, src in skills}  # before 0.7, community skills had this prefix too
-        for old in sorted(skills_dir.iterdir()):
-            if old.name not in active and (old.is_symlink() or old.is_dir()) and (_is_ours(old, links) or (old.name in sources and _same_skill(old, sources[old.name]))):
-                _drop(old)
-        for name, src in skills:
-            dst = skills_dir / name
-            if dst.is_symlink() or dst.exists():
-                if not (_is_ours(dst, links) or _same_skill(dst, src)):
-                    info["kept"].append(name)  # the user's own skill of that name stays
-                    continue
-                if not copy and dst.is_symlink() and dst.resolve() == src.resolve():
-                    info["synced"] += 1
-                    continue
-                _drop(dst)
-            try:
-                if copy:
-                    raise OSError
-                os.symlink(src, dst, target_is_directory=True)
-            except OSError:
-                shutil.copytree(src, dst, ignore=_skip_in_copy)
-                (dst / MARKER).write_text("Installed by `khudi sync`, which replaces this folder.\n", encoding="utf-8")
-            info["synced"] += 1
-        record[str(skills_dir)] = {n: os.readlink(skills_dir / n) for n, _ in skills if n not in info["kept"] and (skills_dir / n).is_symlink()}
-
-        if install_hooks:
-            if write_rule(rule_file, render_always_on_rule(khudi_bin, cursor_frontmatter=spec.cursor_frontmatter)):
-                info["rule_path"] = str(rule_file)
-            else:
-                info["rule_note"] = f"left {rule_file} alone: it is managed elsewhere, or its khudi:start and khudi:end lines were changed"
-            if spec.id == "codex":  # earlier versions wrote a file Codex never reads
-                (_resolve_root(spec) / "rules" / "khudi.md").unlink(missing_ok=True)
-            if spec.id == "claude":
-                info["hook_installed"] = install_claude_hook(_resolve_root(spec) / "settings.json", khudi_bin)
+        try:
+            _sync_one(spec, info, skills_dir, rule_file, skills, record, copy=copy, install_hooks=install_hooks, khudi_bin=khudi_bin)
+        except OSError as exc:  # one app's folder may be read-only, for example when Nix manages it
+            info["rule_note"] = f"could not finish here, and the other apps are not affected: {exc}"
     if any(record.values()) or _record_path().is_file():
         _record_path().parent.mkdir(parents=True, exist_ok=True)
         _record_path().write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")

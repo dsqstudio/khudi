@@ -198,7 +198,8 @@ def dnc_hash_key(kind: str, value: str, *, salt: str) -> str:
 
 def dnc_match_keys(kind: str, value: str, *, salt: str | None) -> set[str]:
     """Every stored form that blocks this value: salted, and the fixed prefix used by 0.6.0, which cannot be converted."""
-    forms = {value, unicodedata.normalize("NFC", value), unicodedata.normalize("NFD", value)}  # "é" can be one letter or two
+    value = value.replace("\u2019", "'")
+    forms = {value, value.replace("'", "\u2019"), unicodedata.normalize("NFC", value), unicodedata.normalize("NFD", value)}  # "é" can be one letter or two
     return {dnc_hash_key(kind, v, salt=x) for v in forms for x in (salt, "codex-dnc") if x}
 
 
