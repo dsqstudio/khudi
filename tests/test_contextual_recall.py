@@ -41,8 +41,9 @@ class TestContextualRecall(Isolated):
                 self.assertIn(self.words, out)
                 self.assertIn(self.event, out)
                 self.assertIn("Credit the photographer", out)
-                self.assertNotIn("dislikes surprises", out)
+                self.assertIn("Earlier AI interpretation (tentative): Maybe she dislikes surprises.", out)
                 self.assertNotIn("[skill:", out)
+        self.assertNotIn("dislikes surprises", self.mcp("dislikes surprises"))
         self.assertIn(self.words, self.mcp("bylines", limit=1))
         self.assertNotIn("Credit the photographer", self.mcp("bylines", limit=1))
 
@@ -125,6 +126,45 @@ class TestContextualRecall(Isolated):
         out = self.hook("bylines")
         self.assertIn("spacing", out)
         self.assertNotIn("sam.ortiz", out)
+
+    def test_no_conclusion_can_displace_evidence_or_choose_between_readings(self):
+        def case(n, reading):
+            body = f'> "Words {n}" — User\n**Did:** Event {n}.\n{reading}'
+            return SearchHit(BrainObject(str(n), "log", "Title", body, "log.md"), 1)
+
+        label = "**Read:** *Agent interpretation.*"
+        first = case(1, label + " A possible reason.")
+        second = case(2, label + " Another reason.")
+        out = format_context([first, second])
+        self.assertIn("A possible reason.", out)
+        self.assertNotIn("Another reason.", out)
+        short = format_context([first, second], budget_bytes=len(out.encode()) - 1)
+        self.assertIn("Event 2.", short)
+        self.assertNotIn("possible reason", short)
+        for reading in (label, label + " One.\n" + label + " Two.", label + " One." * 100):
+            self.assertNotIn("One.", format_context([case(1, reading)]))
+        self.assertNotIn("interpretation", format_context([case(1, label)]))
+        continued = case(1, label + " All posters.\n\n    Except the unapproved drafts.")
+        self.assertIn("in log.md", format_context([continued]))
+        self.assertNotIn("All posters", format_context([continued]))
+        first.cross_scope = True
+        self.assertNotIn("possible reason", format_context([first]))
+
+    def test_memos_and_older_quotes_do_not_leak_unlabelled_readings(self):
+        for quote in ('> "Maybe." — Customer', "quote: house text", "quote: none on file"):
+            body = f"{quote}\n**Read:** *Agent interpretation.* Perhaps.\n    Or not.\n**Did:** Printed posters."
+            hit = SearchHit(BrainObject("1", "log", "Note", body, "log.md"), 1, cross_scope=True)
+            out = format_context([hit])
+            self.assertIn("Printed posters.", out)
+            for phrase in ("User:", "Perhaps.", "Or not."):
+                self.assertNotIn(phrase, out)
+
+    def test_the_reading_respects_a_later_block(self):
+        remember(self.brain, "Try again.", "", did="I made a timetable.", read="Maybe Sam Ortiz prefers mornings.")
+        dnc_add(self.brain, kind="name", value="Sam Ortiz")
+        out = self.mcp("timetable")
+        self.assertIn("Maybe [REDACTED-DNC] prefers mornings.", out)
+        self.assertNotIn("Sam Ortiz", out)
 
     def test_record_only_entries_that_fit(self):
         hits = [SearchHit(BrainObject(str(n), "brief", "📚" * 200, "📚" * 200, "notes"), 1) for n in range(3)]

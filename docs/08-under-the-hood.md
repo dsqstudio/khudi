@@ -21,7 +21,9 @@ flowchart TB
 
 `khudi sync` gives every AI app it finds three things: the skills that are on, one short rule ("read the user's memory first, and log corrections"), and your memory.
 
-How the memory gets there depends on what the app offers. Where an app can run a command when a chat opens and when you send a message (a *hook*), Khudi uses that, and it can then also bring entries that match each message. Everywhere else, your principles, standing rules, and topic names are written into the app's rule file, and renewed each time something is settled. If that file is a link, or sits in a git repository that doesn't ignore it, the memory is left out so that it can't be published by accident, and the AI looks it up instead. Some dotfile tools, such as yadm, keep their repository where Khudi can't see it. If you use one, don't add these rule files to it. Only the profile in use is written there, and `khudi doctor` tells you which way each app works.
+Khudi installs automatic session and prompt hooks for Claude Code. Codex also supports hooks, but Khudi's Codex integration currently relies on instructions and tools. The AI has to call `khudi_hydrate` or run `khudi hydrate` to search for cases.
+
+For apps where Khudi installs no hook, it puts your principles, standing rules and topic names in the app's rule file and renews them each time something is settled. If that file is a link, or sits in a git repository that doesn't ignore it, the memory is left out so that it can't be published by accident, and the AI looks it up instead. Some dotfile tools, such as yadm, keep their repository where Khudi can't see it. If you use one, don't add these rule files to it. Only the profile in use is written there, and `khudi doctor` tells you which way each app works.
 
 Some apps run commands in a sandbox that can read your home folder and not write to it. Looking things up still works there, because Khudi builds its index in memory. To save a correction, the AI uses Khudi's MCP server, which runs outside the sandbox and can do only what its few tools allow. `khudi init` connects it to Codex for you (`codex mcp remove khudi` undoes that). If a save is ever blocked, the AI is told that nothing was saved, and what to do.
 
@@ -29,7 +31,7 @@ Some apps run commands in a sandbox that can read your home folder and not write
 | :--- | :--- | :--- |
 | Claude Code | `~/.claude/skills/` | `~/.claude/rules/khudi.md`, plus `SessionStart` and `UserPromptSubmit` hooks |
 | Cursor | `~/.cursor/skills/` | `~/.cursor/rules/khudi.mdc` |
-| Codex | `~/.codex/skills/` | a marked block in `~/.codex/AGENTS.md`, plus `khudi mcp` for saving |
+| Codex | `~/.codex/skills/` | a marked block in `~/.codex/AGENTS.md` when writable, plus `khudi mcp` for recall and saving |
 | Antigravity | `~/.gemini/antigravity/skills/` | `~/.gemini/config/rules/khudi.md` |
 | T3 Code, Hermes, OpenClaw, Rakazo | their `skills/` folder | their `rules/` folder |
 
@@ -56,7 +58,9 @@ Everything that differs between apps is in two small tables, `khudilib/harnesses
 
 The opening block carries Core Principles, topic names and up to about 8 KB of standing guidance. Rules come first, then tastes, wisdoms and decisions. Within a group, newer entries come first. When space runs short, entries already covered by a principle or playbook step back. The Claude Code hook sends this block again after compaction.
 
-`khudi hydrate --task <topic>` opens a whole topic. The ordinary lookup has a separate 1,536-byte budget for excerpts. When a playbook line or principle leads the results, Khudi can follow a source back to a case in this project or a global one. A case can also lead back to the guidance that cites it. Khudi leaves earlier guesses out of quoted evidence. Skills appear in text lookups when asked for by name or as skills. The hook leaves skills to the app.
+`khudi hydrate --task <topic>` opens a whole topic. The ordinary lookup has a separate 1,536-byte budget for excerpts. When a playbook line or principle leads the results, Khudi can follow a source back to a case in this project or a global one. A case can also lead back to the guidance that cites it. Skills appear in text lookups when asked for by name or as skills. The hook leaves skills to the app.
+
+Evidence gets the space first. If room remains, Khudi can show one earlier AI interpretation beside a quoted case from this project or your global memory. If the reading spans several lines, exceeds 240 characters or has a competing interpretation, Khudi points back to the log. The first pass of `khudi dream --cases` omits them.
 
 The hook uses the chat ID from the app. For MCP, supply the same unique `session_id` from the first lookup. The CLI uses `--session` or, for text output, `CODEX_THREAD_ID` when available. Without an ID, a follow-up cannot borrow another chat's context. A correction with no clear subject can recall the last matching case once. Khudi checks that it is still active. An acknowledgement such as "yes" needs no reminder.
 

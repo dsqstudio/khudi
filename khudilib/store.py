@@ -1114,14 +1114,41 @@ def detect_workspace_scope(cwd: str | Path | None = None) -> str:
     return f"dir/{cur.name}" if cur.name else "global"
 
 
-def _snippet(obj: BrainObject, brain_dir: Path | None) -> str:
-    """Give both sides of a correction space before the 220-character cut."""
+def _earlier_reading(lines: list[str]) -> str:
+    """A complete interpretation or a pointer. Never cut off a qualification or pick a side."""
+    pointer = "Check the earlier AI interpretation in log.md."
+    readings = []
+    in_reading = False
+    for line in lines:
+        if not line.strip():
+            continue
+        if in_reading and not re.match(r"^\*\*[^*]+:\*\*", line):
+            return pointer  # A handwritten continuation could change the meaning.
+        in_reading = line.startswith("**Read:**")
+        if not in_reading:
+            continue
+        text = line.removeprefix("**Read:**").strip()
+        label = re.match(r"^\*([^*]+)\*\s*", text)
+        if label and W.READ_LABEL.search(label[1]):
+            text = text[label.end():].strip()
+        if text:
+            readings.append(text)
+    if not readings:
+        return ""
+    if len(readings) > 1 or len(readings[0]) > 240:
+        return pointer
+    return f"Earlier AI interpretation (tentative): {readings[0]}"
+
+
+def _snippet(obj: BrainObject, brain_dir: Path | None) -> tuple[str, str]:
+    """Keep the evidence and the earlier AI's interpretation separate."""
     if brain_dir and people_problem(brain_dir):
-        return "Excerpt withheld until blocked contacts can be checked."
+        return "Excerpt withheld until blocked contacts can be checked.", ""
     # A later redaction cannot identify a clipped address, name or URL.
     body = hide_blocked(brain_dir, obj.body) if brain_dir else obj.body
     if obj.kind == "log":
-        case = W.case_evidence(body.splitlines())
+        lines = body.splitlines()
+        case = W.case_evidence(lines)
         words = case["user_quote"]
         event = case["agent_did"] or case["context"]
         if words:
@@ -1129,14 +1156,18 @@ def _snippet(obj: BrainObject, brain_dir: Path | None) -> str:
                 return text if len(text) <= n else text[:n - 1].rstrip() + "…"
 
             if not event:
-                return f'User: "{clip(words, 205)}"'
+                return f'User: "{clip(words, 205)}"', _earlier_reading(lines)
             words = clip(words, max(95, 190 - len(event)))
             label = "Agent record" if case["agent_did"] else "Context"
-            return f'User: "{words}"  {label}: {clip(event, 190 - len(words))}'
+            return f'User: "{words}"  {label}: {clip(event, 190 - len(words))}', _earlier_reading(lines)
+        # A memo or older quotation has no verified user voice to pair with a reading.
+        if any(line.startswith("**Read:**") for line in lines):
+            body = "\n".join(line for line in lines if W.QUOTE.match(line) or
+                             line.startswith(("**Memo text:**", "**Call:**", "**Did:**", "**Context:**")))
     if obj.kind in ("wisdom", "playbook"):
         body = re.sub(r"\s*\((?:from|overrules):[^)]*\)", "", body)
     text = " ".join(line.strip() for line in body.splitlines() if line.strip())
-    return text if len(text) <= 220 else text[:217].rstrip() + "..."
+    return (text if len(text) <= 220 else text[:217].rstrip() + "..."), ""
 
 
 def format_context(
@@ -1154,6 +1185,7 @@ def format_context(
     header = f"Khudi recall (past evidence{scope_note}):\n"
     blocks: list[str] = [header]
     used = len(header.encode("utf-8"))
+    reading_at = None
 
     for hit in hits:
         o = hit.obj
@@ -1172,7 +1204,7 @@ def format_context(
             if hit.cross_scope
             else ""
         )
-        snippet = _snippet(o, brain_dir)
+        snippet, reading = _snippet(o, brain_dir)
         entry = f"- [{o.id}] {o.title} ({' · '.join(meta_bits)}){cites}{cross_badge}\n  {snippet}\n"
         ebytes = len(entry.encode("utf-8"))
         if used + ebytes > budget_bytes:
@@ -1180,10 +1212,17 @@ def format_context(
             ebytes = len(entry.encode("utf-8"))
             if used + ebytes > budget_bytes:
                 continue
+        if reading_at is None and not hit.cross_scope and reading:
+            reading_at = (len(blocks), f"  {reading}\n")
         blocks.append(entry)
         used += ebytes
         if shown is not None:
             shown.append(o.id)
     if len(blocks) == 1:
         return "No active Khudi entries matched." if budget_bytes >= 32 else ""
+    # The previous AI gets one line, only after every piece of evidence has had room.
+    if reading_at:
+        index, extra = reading_at
+        if used + len(extra.encode("utf-8")) <= budget_bytes:
+            blocks[index] += extra
     return "".join(blocks).rstrip() + "\n"

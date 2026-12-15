@@ -17,7 +17,7 @@ by: agent · source: chat · supersedes: —
 **Read:** *Agent's read — interpretation, not the user's words.* Brevity is respect for the reader. Cold and short would miss the point as badly as long.
 ```
 
-The first voice is **yours**. It holds your words exactly as you said them, and what should happen from now on. The second is **the AI's**, and it is always labelled as an interpretation. A later and cleverer model can read that guess, disagree with it, and go back to what you really said.
+The first voice is **yours**. It holds your words exactly as you said them, and what should happen from now on. The second is **the AI's**. When a case comes back, Khudi can show the earlier AI's conclusion beside the evidence, clearly marked as tentative. The next AI can use it, question it or reach a different conclusion. Dreaming takes a fresh look at the evidence first, then compares it with the earlier reading.
 
 When you corrected something, the AI's side tells the rest of the story as well:
 

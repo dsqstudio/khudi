@@ -35,7 +35,9 @@ class TestCaseRecall(Isolated):
         self.assertFalse(err, text)
         self.assertIn(event, text)
         self.assertIn(words, text)
-        self.assertNotIn("Perhaps the venue", text)
+        self.assertIn("Earlier AI interpretation (tentative): Perhaps the venue was too small.", text)
+        self.assertLess(text.index(event), text.index("Perhaps the venue"))
+        self.assertNotIn("Perhaps the venue", self.khudi("dream", "--cases").stdout)
         self.assertIn(REALIGN, text)
         self.assertIn(REALIGN, SERVER_INSTRUCTIONS)
         for args in [(), ("--did", event, "--kind", "rule"), ("--did", event, "--next", "Ban small venues.")]:
@@ -60,7 +62,7 @@ class TestCaseRecall(Isolated):
         out = hook("newsletter")
         self.assertIn("Where did the neighbours go?", out)
         self.assertIn("The newsletter lost the bylines.", out)
-        self.assertNotIn("Guessed a motive", out)
+        self.assertIn("Earlier AI interpretation (tentative): Guessed a motive.", out)
         self.assertNotIn("bylines", hook("yes"))
 
     def test_mcp_can_defer_but_cannot_replace_a_rule_with_a_guess(self):
