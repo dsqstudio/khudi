@@ -54,9 +54,13 @@ Everything that differs between apps is in two small tables, `khudilib/harnesses
 
 ## What the AI is given
 
-At the start of a session, and again after a long conversation is compacted: all Core Principles, then standing entries from the log (rules first, then tastes, then wisdoms, then decisions, newest first) up to about 8 KB, then the names of your topics. When there is more than fits, entries that a principle or a playbook already speaks for step back first. On each prompt after that, only matching entries it has not seen. If nothing matches, nothing is added.
+The opening block carries Core Principles, topic names and up to about 8 KB of standing guidance. Rules come first, then tastes, wisdoms and decisions. Within a group, newer entries come first. When space runs short, entries already covered by a principle or playbook step back. The Claude Code hook sends this block again after compaction.
 
-`khudi hydrate --task <topic>` prints everything settled on one topic.
+`khudi hydrate --task <topic>` opens a whole topic. The ordinary lookup has a separate 1,536-byte budget for excerpts. When a playbook line or principle leads the results, Khudi can follow a source back to a case in this project or a global one. A case can also lead back to the guidance that cites it. Khudi leaves earlier guesses out of quoted evidence. Skills appear in text lookups when asked for by name or as skills. The hook leaves skills to the app.
+
+The hook uses the chat ID from the app. For MCP, supply the same unique `session_id` from the first lookup. The CLI uses `--session` or, for text output, `CODEX_THREAD_ID` when available. Without an ID, a follow-up cannot borrow another chat's context. A correction with no clear subject can recall the last matching case once. Khudi checks that it is still active. An acknowledgement such as "yes" needs no reminder.
+
+The local session cache expires after 45 minutes of inactivity. It is separate for each memory folder and workspace. It holds recent result IDs and can keep up to four short queries for explicit sessions and hooks. Automatic CLI thread detection saves no query text. If the cache is read-only, the lookup still works.
 
 ### How search ranks
 
@@ -70,7 +74,9 @@ Your Markdown files are the truth. `khudi.sqlite` is an index beside them that K
 
 Age is only a tiebreaker. An old rule counts as much as a new one until you retire it.
 
-There is no meaning-based (vector) search yet. Giving the AI the topic names and letting it choose covers most of what one would add, and needs nothing installed. `BrainStore` in `khudilib/store.py` is a small interface with three methods, made so that a vector backend can take its place or run beside it.
+For text recall, Khudi favours matches across several words and screens out weak matches. A single shared word in a long request can be a coincidence. Sometimes it is the only clue, and the filter will miss it. The hook stays quiet when nothing fits. Use `khudi hydrate --json` to inspect the wider search results, which can include recent entries when nothing matched. That list differs from the excerpts the AI receives.
+
+Search uses words and references. The AI supplies the judgement about meaning. It can add the subject and the decision at stake to an ambiguous query, or open a topic by name. Neither requires a separate model.
 
 ## Which skill wins
 

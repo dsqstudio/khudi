@@ -95,7 +95,7 @@ def render_always_on_rule(khudi_bin: Path | str, *, cursor_frontmatter: bool = F
     )
     return header + f"""# Khudi: the user's own memory
 
-1. **Read first.** For Dreaming, begin with the cases. Otherwise, follow this guidance. {read_first}
+1. **Read first.** For Dreaming, begin with the cases. Otherwise, follow this guidance. {read_first} If a follow-up is ambiguous and the case is missing, look again with their words, the subject and the choice at stake. Leave their motives open.
 2. **The user comes first.** What they have settled beats any skill, layer, or habit of yours, wherever the two disagree. Never break a `rule` entry unless they say so now.
 3. **Learn as you go.** {"" if memory else REALIGN + " "}Log corrections and lasting preferences with `{khudi_bin} remember "<their exact words>"` or MCP `khudi_append`. Keep the request and what happened (`--did`) with its `--source`. Put only what they settled in `--call`. If unclear, omit it and keep the case. Separate your reading (`--read`) and the mistake (`--cause`). Give a next step (`--next`) only with a settled call. Skip one-off requests.
 4. **Only the user changes their principles.** Keep suggestions in `dreams.md`. Edit `WISDOM.md` only with their explicit approval.

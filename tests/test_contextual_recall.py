@@ -1,0 +1,135 @@
+"""Exercise the text sent to the model, including cases missing from keyword search."""
+from __future__ import annotations
+
+import json
+from unittest.mock import patch
+
+from test_v07_setup_layers_migration import Isolated
+
+from khudilib.append import remember
+from khudilib.mcp import handle_tool_call
+from khudilib.people import dnc_add
+from khudilib.session import conversation, load_session, record_turn
+from khudilib.store import BrainObject, SearchHit, format_context
+
+
+class TestContextualRecall(Isolated):
+    def setUp(self):
+        super().setUp()
+        self.khudi("init")
+        self.words = "Where did the neighbours go?"
+        self.event = "I removed the bylines from the newsletter."
+        self.case, *_ = remember(self.brain, self.words, "", did=self.event, read="Maybe she dislikes surprises.")
+        self.book = self.brain / "playbooks.md"
+        self.book.write_text(f"## publishing\n- Credit the photographer on exhibition posters. (from: {self.case})\n")
+
+    def hook(self, prompt, sid="one", scope="repo/lab"):
+        return self.khudi("hook", "--offline", "--scope", scope, stdin=json.dumps({
+            "session_id": sid, "prompt": prompt, "hook_event_name": "UserPromptSubmit" if prompt else "SessionStart"
+        })).stdout
+
+    def mcp(self, query, **options):
+        out, err = handle_tool_call("khudi_hydrate", {"query": query, **options}, brain_dir=self.brain,
+                                    db_path=self.home / "db", prof_cfg={})
+        self.assertFalse(err, out)
+        return out
+
+    def test_one_hop_in_both_directions_on_each_interface(self):
+        for query in ("exhibition posters", "bylines"):
+            for out in (self.hook(query, sid=query), self.mcp(query),
+                        self.khudi("hydrate", "--offline", "--no-core", query).stdout):
+                self.assertIn(self.words, out)
+                self.assertIn(self.event, out)
+                self.assertIn("Credit the photographer", out)
+                self.assertNotIn("dislikes surprises", out)
+                self.assertNotIn("[skill:", out)
+        self.assertIn(self.words, self.mcp("bylines", limit=1))
+        self.assertNotIn("Credit the photographer", self.mcp("bylines", limit=1))
+
+    def test_follows_only_the_matching_line_and_its_live_local_sources(self):
+        other, *_ = remember(self.brain, "A different group.", "", did="I prepared a map.", scope="repo/elsewhere")
+        old, *_ = remember(self.brain, "Replace this.", "Keep it.")
+        remember(self.brain, "Gone.", "Retire it.", supersedes=old)
+        self.book.write_text(
+            f"## publishing\n- Check dimensions. (from: {other})\n"
+            f"- Credit photographers. (from: {old}, {other}, {self.case})\n"
+            f"- Add captions. (from: {other}; overrules: {self.case})\n"
+        )
+        out = self.hook("photographers")
+        self.assertIn(self.words, out)
+        for phrase in ("Replace this", "A different group", "Check dimensions", "Add captions"):
+            self.assertNotIn(phrase, out)
+        self.assertNotIn(self.words, self.hook("captions", sid="two"))
+        self.assertNotIn("Check dimensions", self.hook("Why did you do that?"))
+
+    def test_a_named_topic_beats_a_passing_mention_in_the_project(self):
+        remember(self.brain, "Check the spelling.", "", did="I published a recipe.", scope="repo/lab")
+        self.hook("bylines")
+        out = self.hook("What was my concern with publishing?")
+        self.assertIn("Credit the photographer", out)
+        self.assertIn(self.words, out)
+        self.assertNotIn("recipe", out)
+
+    def test_principle_keeps_its_limits_when_linked_from_a_quote(self):
+        (self.brain / "WISDOM.md").write_text(
+            f"1. **Preserve attribution.** (from: {self.case})\n   Limits: Honour anonymity.\n"
+        )
+        self.book.write_text("")
+        self.hook("")
+        out = self.hook("bylines")
+        self.assertIn("Honour anonymity", out)
+        self.assertIn(self.words, out)
+        self.assertIn(self.event, self.mcp("attribution"))
+
+    def test_a_follow_up_is_local_one_time_and_rechecked(self):
+        self.assertIn(self.words, self.hook("exhibition posters"))
+        question = "Is that really what I meant?"
+        self.assertNotIn(self.words, self.hook(question, sid="two"))
+        self.assertNotIn(self.words, self.hook(question, scope="repo/other"))
+        self.assertIn(self.words, self.hook(question))
+        self.assertNotIn(self.words, self.hook(question))
+        self.assertIn(self.words, self.mcp("bylines", session_id="review"))
+        self.assertIn(self.words, self.mcp(question, session_id="review"))
+        self.hook("bylines", sid="three")
+        remember(self.brain, "Use the new layout.", "Update the layout.", supersedes=self.case)
+        self.assertNotIn(self.words, self.hook(question, sid="three"))
+
+    def test_silence_new_topics_and_compaction(self):
+        for n, q in enumerate(["Thanks for that", "Yes", "Will it rain tomorrow?", "Train times",
+                               "Phone case", "dislikes surprises", "No results on this subject"]):
+            sid = str(n)
+            self.hook("bylines", sid)
+            self.assertNotIn(self.words, self.hook(q, sid), q)
+        self.hook("bylines", sid="")
+        self.assertNotIn(self.words, self.hook("Why?", sid=""))
+        self.hook("bylines")
+        self.hook("")
+        self.assertIn(self.event, self.hook("bylines"))
+
+    def test_no_prompt_is_saved_for_an_automatic_thread(self):
+        self.env["CODEX_THREAD_ID"] = "abc"
+        self.khudi("hydrate", "--offline", "private phrase exhibition posters")
+        self.assertIn(self.words, self.khudi("hydrate", "--offline", "Why?").stdout)
+        for p in (self.home / ".khudi/sessions").glob("*.json"):
+            self.assertNotIn("private phrase", p.read_text())
+        k = conversation(self.brain, "global", "abc")
+        record_turn(k, "", [self.case], now=0, focus=self.case)
+        self.assertFalse(load_session(k, now=3600)["focus"])
+        self.assertFalse(load_session(conversation(self.home, "global", "abc"), now=1)["focus"])
+        with patch("khudilib.session._sessions_dir", return_value=self.book):
+            self.assertIn(self.words, self.mcp("bylines", session_id="blocked"))
+
+    def test_redact_a_linked_passage_before_clipping(self):
+        dnc_add(self.brain, kind="email", value="sam.ortiz@example.org")
+        self.book.write_text("## publishing\n- " + "spacing " * 25 + f"contact sam.ortiz@example.org later. (from: {self.case})\n")
+        out = self.hook("bylines")
+        self.assertIn("spacing", out)
+        self.assertNotIn("sam.ortiz", out)
+
+    def test_record_only_entries_that_fit(self):
+        hits = [SearchHit(BrainObject(str(n), "brief", "📚" * 200, "📚" * 200, "notes"), 1) for n in range(3)]
+        shown = []
+        out = format_context(hits, query="📚" * 2000, shown=shown)
+        self.assertLessEqual(len(out.encode()), 1536)
+        self.assertEqual(shown, ["0"])
+        self.assertNotIn("[1]", out)

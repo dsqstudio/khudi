@@ -42,7 +42,7 @@ from .people import (
     verify_proof,
 )
 from .config import ConfigError, active_brain, config_path, data_root, enabled_layers, khudi_home, resolve_paths, save_profile_config, split_choice
-from .core import REALIGN, STARTER_PREFIX, build_core, core_digest, topic_text
+from .core import REALIGN, build_core, core_digest, topic_text
 from . import evals as ev
 from .curate import curate
 from .doctor import run_doctor
@@ -79,9 +79,10 @@ from .nudges import (
     mark_dream_handback,
 )
 from .server import serve_ui
-from .session import build_turn_query, load_session, record_turn
+from .recall import recall
+from .session import build_turn_query, conversation, load_session, record_turn
 from .starters import add_starters, starter_list
-from .store import SQLiteFTSStore, detect_workspace_scope, format_context, sync_from_brain
+from .store import SQLiteFTSStore, detect_workspace_scope, sync_from_brain
 from .updater import apply_update, check_update
 from .wisdoms import accept_line, check_leaks_tree, lint as run_lint
 
@@ -358,30 +359,30 @@ def cmd_hydrate(args: argparse.Namespace) -> int:
     disabled = _off(prof_cfg)
     raw_query = " ".join(args.query).strip()
     scope = args.scope or detect_workspace_scope()
-    sess = load_session(args.session) if args.session else {"recent_ids": [], "seen_ids": [], "recent_queries": []}
-    query = build_turn_query(raw_query, sess) if args.session else raw_query
+    thread = os.environ.get("CODEX_THREAD_ID") if not args.json else None
+    key = conversation(brain_dir, scope, args.session or thread)
+    sess = load_session(key)
     excl = {x.strip() for x in (args.exclude_ids or "").split(",") if x.strip()}
-    seen_set = set(sess.get("seen_ids") or []) | excl
-    recent_set = set(sess.get("recent_ids") or []) | excl
-
     store = SQLiteFTSStore(db_path)
     try:
         _index(store, brain_dir, prof_cfg)
-        hits = store.search(
-            query,
-            task=args.task,
-            limit=args.limit,
-            scope=scope,
-            seen_ids=seen_set,
-            recent_ids=recent_set,
-            disabled_skills=disabled,
-        )
+        if args.json:
+            hits = store.search(
+                build_turn_query(raw_query, sess) if key else raw_query,
+                task=args.task, limit=args.limit, scope=scope, disabled_skills=disabled,
+                seen_ids=set(sess["seen_ids"]) | excl, recent_ids=set(sess["recent_ids"]) | excl,
+            )
+            shown, focus = [h.obj.id for h in hits], ""
+        else:
+            out, shown, focus = recall(
+                store, brain_dir, raw_query, sess, scope=scope, task=args.task,
+                limit=args.limit, disabled=disabled, damped=excl,
+            )
     finally:
         store.close()
 
-    if args.session:
-        record_turn(args.session, raw_query, [h.obj.id for h in hits])
-
+    # Automatic thread detection needs only IDs, never a copy of the prompt.
+    record_turn(key, raw_query if args.session else "", shown, focus=focus)
     if args.json:
         if problem := people_problem(brain_dir):
             print(problem, file=sys.stderr)
@@ -404,8 +405,6 @@ def cmd_hydrate(args: argparse.Namespace) -> int:
         ]
         print(hide_blocked(brain_dir, json.dumps(payload, indent=2, ensure_ascii=False)))
     else:
-        omitted = [x for x in (sess.get("recent_ids") or []) if x not in {h.obj.id for h in hits}]
-        out = format_context(hits, query=raw_query, scope=scope, omitted_seen=omitted, brain_dir=brain_dir)
         if not args.no_core:
             core, _ = build_core(brain_dir, scope=scope)
             out = "\n\n".join(x for x in (core or REALIGN, topic_text(brain_dir, args.task), out) if x)
@@ -475,40 +474,32 @@ def cmd_hook(args: argparse.Namespace) -> int:
         return 0
     raw_prompt, stdin_sid, stdin_cwd, event = _read_hook_meta(args.query)
     scope = args.scope or detect_workspace_scope(stdin_cwd or None)
-    session_key = args.session or stdin_sid or f"scope:{scope}"
+    session_key = conversation(brain_dir, scope, args.session or stdin_sid)
     sess = load_session(session_key)
-    core, core_ids = build_core(brain_dir, scope=scope)
+    core, _ = build_core(brain_dir, scope=scope)
     digest = core_digest(core)
     starting = event == "SessionStart"  # also fires after compaction, when earlier context is gone
     if starting and brain_dir.resolve() == active_brain():
         _refresh_memory(quiet=True)  # an entry erased by hand, or another profile, reaches the apps without a hook too
     send_core = starting or sess.get("core") != digest
 
-    hits = []
+    out, shown, focus = "", [], ""
     if not starting:
-        disabled = _off(prof_cfg)
         store = SQLiteFTSStore(db_path)
         try:
             _index(store, brain_dir, prof_cfg)
-            hits = store.search(
-                build_turn_query(raw_prompt, sess)[:400],
-                limit=args.limit,
-                scope=scope,
-                seen_ids=set(sess.get("seen_ids") or []),
-                recent_ids=set(sess.get("recent_ids") or []),
-                disabled_skills=disabled,
-                summarised_ids=core_ids,
-                exclude_kinds={"skill"},  # the AI app already lists installed skills itself
+            out, shown, focus = recall(
+                store, brain_dir, raw_prompt, sess, scope=scope, limit=args.limit,
+                disabled=_off(prof_cfg), hook=True,
             )
-            hits = [h for h in hits if not h.obj.id.startswith(STARTER_PREFIX)]
         finally:
             store.close()
 
-    record_turn(session_key, raw_prompt, [h.obj.id for h in hits], core=digest)
+    record_turn(session_key, raw_prompt, shown, core=digest, focus=focus, restart=starting)
     _print_hook_context(
         [
             hide_blocked(brain_dir, core) if send_core else "",
-            hide_blocked(brain_dir, format_context(hits, query=raw_prompt[:120], scope=scope, brain_dir=brain_dir)) if hits else "",
+            hide_blocked(brain_dir, out) if shown else "",
             people_problem(brain_dir) if send_core else "",
             "\n".join(_notices(brain_dir, sess, send_core, not args.offline)),
         ],

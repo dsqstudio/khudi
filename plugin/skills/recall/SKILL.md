@@ -24,8 +24,8 @@ When they push back, look again at the request that started the work. Which assu
 | **Core Principles (L0)** | `WISDOM.md` | Whole, at the start of every session |
 | **Standing rules and tastes** | `log.md` | Listed with the principles, rules first, as many as fit |
 | **Topic names** | `playbooks.md` and `log.md` | Listed with the principles |
-| **Topic Playbooks (L1)** | `playbooks.md` | When you ask for the topic |
-| **Case Law (L2)** | `log.md` | When a search finds it |
+| **Topic Playbooks (L1)** | `playbooks.md` | A matching passage on lookup, or the whole topic on request |
+| **Case Law (L2)** | `log.md` | A direct match or a source behind the guidance |
 
 L0, L1, and L2 say how often something is loaded. They do not rank importance. The limit of 15 principles is a limit on attention, not on memory: everything that was decided is still in the log.
 
@@ -35,7 +35,7 @@ Most apps put this in a `<khudi-context>` block before the chat starts. If you s
 khudi hydrate "reply to Sam about the late invoice"
 ```
 
-Over MCP, call `khudi_hydrate` with `query`, and pass `session_id` on later turns.
+Over MCP, call `khudi_hydrate` with `query`. Use the same unique `session_id` from the first lookup if the app supplies one. The command line accepts `--session` and picks up `CODEX_THREAD_ID` when present.
 
 ## How to look
 
@@ -45,7 +45,7 @@ Over MCP, call `khudi_hydrate` with `query`, and pass `session_id` on later turn
    - The details: `khudi hydrate --task writing "tables, sign-off, attachments"`
    - Checking it: `khudi hydrate "how they want finished work verified"`
 
-   Short replies such as "yes" or "fix that" carry no subject. Some apps have a hook that adds your last real questions to them, and holds back what it showed already. If nothing arrived, search with the subject yourself.
+   On a follow-up such as "is that really better?", Khudi can bring back the last case once. If the answer still turns on an assumption, look again with the user's words and the choice in front of them. For example, try `khudi hydrate "is that really better? cutting the opening of a client letter"`. Leave the reason open. Check whether the old situation fits before changing anything.
 3. **Read the edge, not only the rule.** The result may show an excerpt of what the user said and what the agent did. If the distinction matters, open the full entry in `log.md` and follow its source. A case on its own gives no permission to act. A principle may have `Limits:` and a `Counterexample:`. Check them before you apply it.
 4. **Be quiet in chat, and precise on paper.** Do not announce that you looked. But name the entry IDs you relied on (`2026-05-12-warm-pages`) in plans, in handoffs to other agents, and whenever you depart from one, so that anyone can open what was really said. In chat, mention an entry when it changed your answer or the user would want to know why.
 

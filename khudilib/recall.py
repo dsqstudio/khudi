@@ -1,0 +1,126 @@
+"""Select the evidence actually sent to an AI, shared by the hook, CLI and MCP."""
+from __future__ import annotations
+
+import re
+from dataclasses import replace
+from pathlib import Path
+
+from . import wisdoms as W
+from .core import STARTER_PREFIX, _in_scope
+from .session import follow_up, subject
+from .store import BrainObject, SQLiteFTSStore, SearchHit, format_context
+
+_FROM = re.compile(r"\(from:\s*([^)]*)\)", re.I)
+_GUIDANCE = ("wisdom", "playbook")
+_MEMORY = (*_GUIDANCE, "log")
+
+
+def _line(obj: BrainObject, terms: set[str], source: str = "") -> BrainObject | None:
+    """Match a single line and its own sources. Never follow an 'overrules' link."""
+    lines = obj.body.splitlines() if obj.kind == "playbook" else [obj.body]
+    choices = []
+    for line in lines:
+        ids = W.CITE.findall(" ".join(group.partition(";")[0] for group in _FROM.findall(line)))
+        if source and source not in ids:
+            continue
+        overlap = len(terms.intersection(subject(_FROM.sub("", line))))
+        choices.append((overlap, replace(obj, body=line, citations=ids)))
+    if not choices:
+        return None
+    score, best = max(choices, key=lambda x: x[0])
+    if len(choices) > 1 and sum(n == score for n, _ in choices) > 1:
+        return None  # A topic name alone cannot tell us which line to apply.
+    return best
+
+
+def _pair(store: SQLiteFTSStore, first: BrainObject, terms: set[str], scope: str,
+          ranked: list[SearchHit]) -> list[BrainObject]:
+    """One hop in either direction. Re-read every ID against the current index."""
+    if first.kind == "log":
+        lines = [_line(o, terms, first.id) for o in store.citing(first.id)]
+        matches = [line for line in lines if line]
+        if len(matches) == 1:
+            return [first, matches[0]]
+        return [first]
+
+    line = _line(first, terms)
+    if not line:
+        return [first]
+    matched = [h.obj.id for h in ranked if h.obj.id in line.citations]
+    for eid in dict.fromkeys([*matched, *line.citations]):
+        if eid.startswith(STARTER_PREFIX):
+            continue
+        case = store.active(eid)
+        if case and case.kind == "log" and _in_scope(case, scope) and W.case_evidence(case.body.splitlines())["user_quote"]:
+            return [line, case]
+    return [line]
+
+
+def recall(
+    store: SQLiteFTSStore, brain_dir: Path, prompt: str, session: dict, *, scope: str,
+    limit: int, task: str | None = None, disabled=(), damped=(), hook: bool = False,
+) -> tuple[str, list[str], str]:
+    """Return context, IDs that fitted, and a case to revisit on an ambiguous next turn."""
+    terms = subject(prompt)
+    ranked = []
+    revisit = False
+    previous = None
+    if not task and session.get("focus") and follow_up(prompt):
+        obj = store.active(session["focus"])
+        if obj and _in_scope(obj, scope) and obj.kind in _MEMORY:
+            previous = obj
+    prior_topics = set(previous.tasks) - {"global"} if previous else set()
+    if terms or task:
+        # A shared project name gives scope, not a reason to pick one case
+        # from a whole project. Keep it for a deliberate topic-only lookup.
+        if len(terms) > 1:
+            terms = [t for t in terms if t != scope.rsplit("/", 1)[-1].lower()]
+        ranked = store.search(
+            " ".join(terms), task=task, scope=scope, limit=max(24, limit),
+            seen_ids=set(session["seen_ids"]) | set(damped), recent_ids=set(session["recent_ids"]) | set(damped),
+            disabled_skills=disabled, exclude_kinds={"skill"} if hook else None, for_context=True,
+        )
+        topics = set(terms) - {"global"}
+
+        # A single incidental word in a sentence is weak evidence. A named
+        # topic, a short lookup or independent matches are better anchors.
+        def relevant(h: SearchHit) -> bool:
+            o = h.obj
+            named = topics.intersection(o.tasks)
+            if o.id.startswith(STARTER_PREFIX) or (hook and o.id in session["recent_ids"] and not named):
+                return False
+            if o.kind == "skill":
+                return bool({"skill", "skills"}.intersection(terms)) or terms == o.tags[:1]
+            if not h.matched - {"time", "next", "new", "first"} and task not in o.tasks:
+                return False
+            if o.kind not in _MEMORY or task in o.tasks or prior_topics.intersection(o.tasks):
+                return True
+            return bool(named or len(h.matched) >= 2 or len(terms) <= 2)
+
+        ranked = [h for h in ranked if relevant(h)]
+        # With equal coverage, naming a topic beats a passing reference
+        # elsewhere, even if the latter has a workspace or novelty bonus.
+        ranked.sort(key=lambda h: (
+            h.obj.kind == "skill", h.cross_scope, task not in h.obj.tasks, -len(h.matched),
+            not topics.intersection(h.obj.tasks), not prior_topics.intersection(h.obj.tasks),
+        ))
+
+    if not ranked and previous and not terms:
+        ranked = [SearchHit(previous, 0)]
+        revisit = True
+
+    first = ranked[0] if ranked else None
+    focus = ""
+    if first and first.obj.kind in _MEMORY and _in_scope(first.obj, scope):
+        pair = _pair(store, first.obj, set(terms) | first.matched, scope, ranked)
+        ids = {o.id for o in pair}
+        # Keep room for other sources (briefs, people, tools). A single shared
+        # word is a poor reason to introduce a second, unrelated personal case.
+        tail = [h for h in ranked if h.obj.id not in ids and
+                (h.obj.kind not in _MEMORY or task in h.obj.tasks or len(h.matched) >= 2)]
+        ranked = [SearchHit(o, 0) for o in pair] + tail
+        # The case identifies the right line even in a multi-line playbook.
+        focus = next((o.id for o in pair if o.kind == "log"), first.obj.id)
+    shown: list[str] = []
+    text = format_context(ranked[:max(0, limit)], scope=scope, brain_dir=brain_dir, shown=shown)
+    return text, shown, focus if not revisit and focus in shown else ""

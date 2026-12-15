@@ -69,7 +69,11 @@ For that reason Khudi doesn't rely on search for the things that matter most. Ev
 
 That search is a proper one. Your text files are indexed in SQLite with its FTS5 engine and ranked by BM25, the same family of ranking that has driven search engines for decades. On top of that, rules and corrections count for more than passing tastes, entries from the project you are in come first, and nothing sinks because it is old. It all runs on your computer, and the index can be rebuilt from your text files at any time.
 
-The opening part is there in every app, as soon as a chat starts. After that your AI looks things up as the work moves on, and you can always remind it by saying *"check Khudi first"*.
+When a playbook or principle matches, Khudi can follow its reference back to an example and show a few of your words alongside what the AI did. It can go the other way too. Finding an old correction can bring back what you learnt from it later.
+
+If you ask "Is that really what I meant?", Khudi can bring the last case back once in the same chat. If you change the subject, it looks for a new match. It can miss the connection. Your AI can look again using the subject and the choice in front of you, without asking you to explain your reasons.
+
+Claude Code can run the lookup on each message. In apps without a hook, the AI needs to call Khudi. Your principles and standing guidance can also reach it through the app's rules. [See how each app connects](08-under-the-hood.md).
 
 ## Only here, or everywhere
 

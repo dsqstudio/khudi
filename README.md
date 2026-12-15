@@ -96,7 +96,9 @@ That loop is what we mean by self-alignment. The AI keeps adjusting to you, and 
 
 A lot of AI memory works by searching. You ask what to cook tonight, the search looks for notes about cooking, and it misses the one that says "we don't eat meat in this house", because the two don't share a single word.
 
-Khudi doesn't leave the important things to a search. Your principles come first, then your standing rules and as many of your tastes as fit, and all of it is in front of the AI when a chat opens, together with the names of every topic you have settled something about, so that it knows where to look for more. Behind that sits a real search engine for everything else: SQLite with FTS5, ranked by BM25, with extra weight for rules, corrections, and the project you are in. It runs on your computer with nothing to install and no model to download, and there is a place ready for a vector search if you ever want to add one.
+Your AI gets your principles, your standing rules and as many of your tastes as fit, together with the names of your topics. That gives it somewhere to look even when the words are different.
+
+Say you're making a poster for an exhibition. A note about giving people credit can bring back the time you asked, "Where did the neighbours go?" The AI had taken their names off the photographs in a newsletter. Now it can see what happened and decide whether the same care belongs on the poster. The search runs on your computer, with no model to download.
 
 <a id="layers"></a>
 

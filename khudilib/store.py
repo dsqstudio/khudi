@@ -57,6 +57,7 @@ class SearchHit:
     bm25: float = 0.0
     cross_scope: bool = False
     previously_shown: bool = False
+    matched: frozenset[str] = frozenset()
 
 
 class BrainStore(ABC):
@@ -225,6 +226,21 @@ class SQLiteFTSStore(BrainStore):
         rows = self.conn.execute(f"SELECT * FROM objects {where} ORDER BY date DESC, id ASC", params).fetchall()
         return [self._row_to_obj(r) for r in rows]
 
+    def active(self, eid: str) -> BrainObject | None:
+        row = self.conn.execute("SELECT * FROM objects WHERE id = ? AND status = 'active'", (eid,)).fetchone()
+        return self._row_to_obj(row) if row else None
+
+    def citing(self, eid: str) -> list[BrainObject]:
+        """Only a principle or playbook can explain a case. Log citations mean supersession."""
+        if not W.CITE.fullmatch(eid):
+            return []
+        rows = self.conn.execute(
+            """SELECT o.* FROM objects_fts f JOIN objects o ON o.id = f.id
+               WHERE objects_fts MATCH ? AND o.kind IN ('wisdom', 'playbook') AND o.status = 'active'
+               ORDER BY o.kind, o.id""", (f'citations : "{eid}"',)
+        )
+        return [self._row_to_obj(r) for r in rows]
+
     @staticmethod
     def _tokenize(query: str) -> list[str]:
         raw = [t.lower() for t in TOKEN_RE.findall(query) if len(t) >= 2]
@@ -234,7 +250,7 @@ class SQLiteFTSStore(BrainStore):
     @staticmethod
     def _fts_expr(tokens: list[str]) -> str:
         # Porter stemming already joins word forms; prefix matching only adds noise ("marks" -> "Markdown").
-        return " OR ".join(f'"{t}"' for t in tokens[:12])
+        return " OR ".join(f'"{t}"' for t in tokens[:32])
 
     @staticmethod
     def _recency_boost(date_str: str, today: datetime.date) -> float:
@@ -294,8 +310,8 @@ class SQLiteFTSStore(BrainStore):
         score = relevance + token_overlap + task_boost + kind_boost + type_boost
         obj_scope = (obj.scope or "global").strip() or "global"
         cross_scope = False
-        if scope and scope != "global":
-            if obj_scope == scope:
+        if scope:
+            if obj_scope == scope and scope != "global":
                 score += 2.2
             elif obj_scope == "global":
                 score += 0.5
@@ -328,27 +344,36 @@ class SQLiteFTSStore(BrainStore):
         disabled_skills: set[str] | list[str] | tuple[str, ...] | None = None,
         exclude_ids: set[str] | None = None,
         summarised_ids: set[str] | None = None,
+        for_context: bool = False,
         exclude_kinds: set[str] | None = None,
     ) -> list[SearchHit]:
         disabled_norm = {str(d).removeprefix("khudi-").strip() for d in (disabled_skills or ()) if str(d).strip()}
         tokens = self._tokenize(query)
         today = datetime.date.today()
         candidates: list[tuple[BrainObject, float]] = []
+        matched = {}
 
         if tokens:
             expr = self._fts_expr(tokens)
             rows = self.conn.execute(
                 """
-                SELECT o.*, bm25(objects_fts, 4.0, 2.5, 1.5, 1.0) AS score
+                SELECT o.*, bm25(objects_fts, 0.0, 4.0, 2.5, 1.5, 1.0) AS score,
+                       CASE WHEN ? THEN highlight(objects_fts, 3, char(1), char(2)) END AS marked
                 FROM objects_fts f
                 JOIN objects o ON o.id = f.id
                 WHERE objects_fts MATCH ? AND o.status != 'superseded'
                 ORDER BY score ASC
                 LIMIT ?
                 """,
-                (expr, max(limit * 8, 48)),
+                (for_context, expr, max(limit * 8, 48)),
             ).fetchall()
-            candidates = [(self._row_to_obj(r), float(r["score"])) for r in rows]
+            for r in rows:
+                obj = self._row_to_obj(r)
+                if for_context:
+                    matched[obj.id] = _matches(obj, r["marked"], tokens)
+                    if not matched[obj.id]:
+                        continue
+                candidates.append((obj, float(r["score"])))
 
         # If task is specified, also include direct task playbook / active entries matching task so they aren't missed
         if task:
@@ -359,12 +384,12 @@ class SQLiteFTSStore(BrainStore):
             ).fetchall()
             for r in task_rows:
                 obj = self._row_to_obj(r)
-                if obj.id not in seen_cand:
+                if obj.id not in seen_cand and (not for_context or task in obj.tasks):
                     candidates.append((obj, -0.1))
                     seen_cand.add(obj.id)
 
         # Pure fallback if query had no tokens or FTS returned nothing
-        if not candidates and exclude_kinds is None:
+        if not candidates and not for_context and exclude_kinds is None:
             rows = self.conn.execute(
                 "SELECT * FROM objects WHERE status != 'superseded' ORDER BY kind = 'wisdom' DESC, date DESC LIMIT ?",
                 (max(limit, 8),),
@@ -377,7 +402,6 @@ class SQLiteFTSStore(BrainStore):
                 continue
             if obj.id in (exclude_ids or ()) or obj.kind in (exclude_kinds or ()):
                 continue
-            # A standing instruction alone doesn't tell the agent what happened.
             if summarised_ids and obj.id in summarised_ids:
                 if obj.kind != "log" or obj.id in (recent_ids or ()):
                     continue
@@ -400,9 +424,28 @@ class SQLiteFTSStore(BrainStore):
                 seen_ids=seen_ids,
                 recent_ids=recent_ids,
             )
-            hits.append(SearchHit(obj=obj, score=sc, bm25=bm, cross_scope=cs, previously_shown=prev))
+            hits.append(SearchHit(obj=obj, score=sc, bm25=bm, cross_scope=cs, previously_shown=prev,
+                                  matched=matched.get(obj.id, frozenset())))
         hits.sort(key=lambda h: (-round(h.score, 6), -self._date_tiebreak(h.obj.date), h.obj.id))
         return hits[:limit]
+
+
+def _matches(obj: BrainObject, marked: str, tokens: list[str]) -> frozenset[str]:
+    """Use FTS's own stem matches. A field label, an ID or a guess is not evidence."""
+    if obj.kind == "log":
+        lines = []
+        for line in marked.splitlines():
+            plain = line.replace("\x01", "").replace("\x02", "")
+            if plain == f"**Call:** {W.CASE_ONLY}":
+                continue
+            if plain.startswith(('> "', '**Did:**', '**Context:**', '**Call:**', '**Memo text:**')):
+                lines.append(line.partition("** ")[2] if plain.startswith("**") else line.rsplit(" — ", 1)[0])
+        marked = "\n".join(lines)
+    elif obj.kind in ("wisdom", "playbook"):
+        marked = re.sub(r"\((?:from|overrules):[^)]*\)", "", marked)
+    labels = set(TOKEN_RE.findall(" ".join([*obj.tags, *obj.tasks]).lower())) - {"global", "correction"}
+    words = set(re.findall(r"\x01([^\x02]+)\x02", marked.lower()))
+    return frozenset(words | labels.intersection(tokens))
 
 
 def _parse_wisdom_file(path: Path) -> list[BrainObject]:
@@ -1073,22 +1116,25 @@ def detect_workspace_scope(cwd: str | Path | None = None) -> str:
 
 def _snippet(obj: BrainObject, brain_dir: Path | None) -> str:
     """Give both sides of a correction space before the 220-character cut."""
-    body = obj.body
+    if brain_dir and people_problem(brain_dir):
+        return "Excerpt withheld until blocked contacts can be checked."
+    # A later redaction cannot identify a clipped address, name or URL.
+    body = hide_blocked(brain_dir, obj.body) if brain_dir else obj.body
     if obj.kind == "log":
-        if brain_dir and people_problem(brain_dir):
-            return "Case withheld until blocked contacts can be checked."
-        # Redact before clipping, which can split a blocked name or change the end of a URL.
-        body = hide_blocked(brain_dir, obj.body) if brain_dir else obj.body
         case = W.case_evidence(body.splitlines())
         words = case["user_quote"]
         event = case["agent_did"] or case["context"]
-        if words and event:
+        if words:
             def clip(text: str, n: int) -> str:
                 return text if len(text) <= n else text[:n - 1].rstrip() + "…"
 
+            if not event:
+                return f'User: "{clip(words, 205)}"'
             words = clip(words, max(95, 190 - len(event)))
             label = "Agent record" if case["agent_did"] else "Context"
             return f'User: "{words}"  {label}: {clip(event, 190 - len(words))}'
+    if obj.kind in ("wisdom", "playbook"):
+        body = re.sub(r"\s*\((?:from|overrules):[^)]*\)", "", body)
     text = " ".join(line.strip() for line in body.splitlines() if line.strip())
     return text if len(text) <= 220 else text[:217].rstrip() + "..."
 
@@ -1099,14 +1145,13 @@ def format_context(
     query: str = "",
     budget_bytes: int = 1536,
     scope: str | None = None,
-    omitted_seen: list[str] | None = None,
+    shown: list[str] | None = None,
     brain_dir: Path | None = None,
 ) -> str:
     """Render compact ~1.5 KB context block with exact IDs, scope badges, and citations."""
-    if not hits:
-        return "No active Khudi entries matched."
     scope_note = f", scope={scope}" if scope and scope != "global" else ""
-    header = f"Khudi recall ({len(hits)} hits" + (f" for: {query}" if query else "") + f"{scope_note}):\n"
+    # The prompt is already in the conversation. Never spend the evidence budget echoing it.
+    header = f"Khudi recall (past evidence{scope_note}):\n"
     blocks: list[str] = [header]
     used = len(header.encode("utf-8"))
 
@@ -1130,18 +1175,15 @@ def format_context(
         snippet = _snippet(o, brain_dir)
         entry = f"- [{o.id}] {o.title} ({' · '.join(meta_bits)}){cites}{cross_badge}\n  {snippet}\n"
         ebytes = len(entry.encode("utf-8"))
-        if used + ebytes > budget_bytes and len(blocks) > 1:
-            break
         if used + ebytes > budget_bytes:
-            # Ensure at least 1 hit fits inside budget
-            avail = max(budget_bytes - used - 64, 80)
-            entry = f"- [{o.id}] {o.title} ({' · '.join(meta_bits)}){cites}{cross_badge}\n  {snippet[:avail]}...\n"
-            blocks.append(entry)
-            break
+            entry = f"- [{o.id}] ({o.kind}){cross_badge}\n  {snippet}\n"
+            ebytes = len(entry.encode("utf-8"))
+            if used + ebytes > budget_bytes:
+                continue
         blocks.append(entry)
         used += ebytes
-
-    if omitted_seen and used < budget_bytes - 48:
-        blocks.append(f"[earlier in session: {', '.join(omitted_seen[:5])}]\n")
-
+        if shown is not None:
+            shown.append(o.id)
+    if len(blocks) == 1:
+        return "No active Khudi entries matched." if budget_bytes >= 32 else ""
     return "".join(blocks).rstrip() + "\n"

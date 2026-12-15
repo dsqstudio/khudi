@@ -26,11 +26,12 @@ from .layers import LayerError, add_layer, collect_skills, layer_on, layer_tool_
 from .migrate import needs_migration
 from .names import BUNDLED_LAYERS
 from .nudges import backup_status, collect_nudges, dreaming_status, onboarding_status
-from .session import build_turn_query, load_session, record_turn
+from .recall import recall
+from .session import conversation, load_session, record_turn
 from .curate import ACTIONS as CURATE_ACTIONS
 from .curate import curate
 from .core import REALIGN, build_core, core_digest, topic_text
-from .store import SQLiteFTSStore, detect_workspace_scope, format_context, sync_from_brain
+from .store import SQLiteFTSStore, detect_workspace_scope, sync_from_brain
 from .wisdoms import lint as run_lint
 
 SUPPORTED_PROTOCOL_VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25")
@@ -39,7 +40,8 @@ SERVER_INSTRUCTIONS = (
     "Khudi is the user's own memory, kept in plain files on their computer. "
     "1) For Dreaming start with khudi_dream(action='cases'). Otherwise call khudi_hydrate before planning, drafting, "
     "or recommending. It returns their Core Principles, standing "
-    "rules, and matching memory. Pass session_id on later turns, and task=<topic> to load a whole topic playbook. "
+    "rules, and matching memory. Use the same session_id from the first lookup. On an ambiguous follow-up, "
+    "look again with the subject and the choice at stake. Use task=<topic> to load a whole topic playbook. "
     f"2) {REALIGN} Log corrections and lasting preferences with khudi_append. "
     "When they change their mind, call khudi_supersede. "
     "3) Never change WISDOM.md without their yes. "
@@ -217,7 +219,7 @@ TOOLS = [
                 "query": {
                     "type": "string",
                     "minLength": 1,
-                    "description": "Natural-language prompt, topic, or question keywords to match against active memory and skills.",
+                    "description": "Include the user's words. If the request depends on earlier turns, add the subject and the decision facing them. Leave their motives open.",
                 },
                 "task": {
                     "type": "string",
@@ -232,7 +234,7 @@ TOOLS = [
                 "session_id": {
                     "type": "string",
                     "minLength": 1,
-                    "description": "Optional stable conversation ID for multi-turn query expansion and variety rotation across follow-ups.",
+                    "description": "Use the same unique conversation ID from the first lookup for follow-ups. Omit it if unavailable.",
                 },
                 "limit": {
                     "type": "integer",
@@ -1339,9 +1341,8 @@ def handle_tool_call(
             return "error: 'limit' must be an integer between 1 and 20", True
         limit = max(1, min(20, raw_limit))
         scope = str(arguments.get("scope") or detect_workspace_scope())
-        sess_key = str(arguments.get("session_id") or "")
-        sess = load_session(sess_key) if sess_key else {"recent_ids": [], "seen_ids": [], "recent_queries": []}
-        effective_q = build_turn_query(query, sess) if sess_key else query
+        sess_key = conversation(brain_dir, scope, str(arguments.get("session_id") or ""))
+        sess = load_session(sess_key)
         disabled = {d.removeprefix("khudi-") for d in (prof_cfg.get("disabled_skills") or ())}
         if not brain_dir.is_dir():
             nudges = collect_nudges(brain_dir, allow_network=False)
@@ -1352,26 +1353,19 @@ def handle_tool_call(
         store = SQLiteFTSStore(db_path)
         try:
             _sync_store(store, brain_dir, disabled)
-            hits = store.search(
-                effective_q,
-                task=task,
-                limit=limit,
-                scope=scope,
-                seen_ids=set(sess.get("seen_ids") or []),
-                recent_ids=set(sess.get("recent_ids") or []),
-                disabled_skills=disabled,
+            out, shown, focus = recall(
+                store, brain_dir, query, sess, scope=scope, task=task, limit=limit, disabled=disabled,
             )
             core, _ = build_core(brain_dir, scope=scope)
             core = core or REALIGN
             digest = core_digest(core)
-            out = format_context(hits, query=query, scope=scope, brain_dir=brain_dir)
             if core and (not sess_key or sess.get("core") != digest):
                 out = f"{core}\n\n{out}"
             playbook = topic_text(brain_dir, task)
             if playbook:
                 out = f"{playbook}\n\n{out}"
             if sess_key:
-                record_turn(sess_key, query, [h.obj.id for h in hits], core=digest)
+                record_turn(sess_key, query, shown, core=digest, focus=focus)
             nudges = collect_nudges(brain_dir, allow_network=False, sparing=True, moment="start")
             if nudges:
                 out = out.rstrip() + "\n\n" + "\n".join(nudges) + "\n"
