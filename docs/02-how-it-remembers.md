@@ -29,6 +29,18 @@ When you corrected something, the AI's side tells the rest of the story as well:
 
 So the next AI learns what was asked, what was handed over, why it went wrong, and what to do first when the same moment comes round again. That is a good deal more useful than being told to "be warmer".
 
+Sometimes the AI knows it misunderstood you and has no idea why. It can still go back to the original request and reconsider what else depended on its mistake. You can carry on working.
+
+For example, perhaps you said *"Who did we leave out?"* after it cut a guest list. The AI can keep the evidence and leave the meaning open.
+
+```bash
+khudi remember "Who did we leave out?" --topic invitations \
+  --did "Asked to fit everyone at two tables. I cut the list from twelve to eight." \
+  --source "chat 12 May, invitations"
+```
+
+Leaving out `--call` here keeps this case searchable without adding a standing instruction. A later AI can find the exchange from the source, if it still has access. Khudi stores the details the AI gives it. It does not record entire conversations in the background.
+
 An entry can also say why you chose this, which options you turned down, and where it stops applying. Those **limits** matter, because a good preference without an edge slowly hardens into a rule that gets followed in the wrong places. "Keep it short" is a fine thing to want from an email and a poor thing to want from a condolence letter.
 
 You never have to write any of this yourself, since your AI does it when you correct it. It is only a text file, though, so you can open it and change how it is put.

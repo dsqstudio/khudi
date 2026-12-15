@@ -12,6 +12,7 @@ from pathlib import Path
 from .config import REPO_ROOT, khudi_home, load_config
 from .updater import check_update
 from .wisdoms import entries as parse_entries
+from .wisdoms import lint
 from .wisdoms import meta as parse_meta
 
 DREAM_HEAD_RE = re.compile(r"^## (\d{4}-\d{2}-\d{2})\b", re.M)
@@ -90,6 +91,8 @@ def mark_dream_done(
     now_dt: datetime.datetime | None = None,
 ) -> dict:
     """Record a successful autonomous Dreaming pass, advancing cutoffs and clearing handback."""
+    if brain_dir and (brain_dir / "log.md").is_file() and lint(brain_dir, read_only=True)[0]:
+        raise ValueError("Dreaming still needs attention. Run khudi lint and resolve the warnings before closing the pass.")
     now = now_dt or datetime.datetime.now().astimezone()
     ts = now.isoformat(timespec="seconds")
     state = load_dream_state(state_path, brain_dir=brain_dir)
@@ -103,20 +106,15 @@ def mark_dream_done(
             if str(v).strip():
                 cur_cutoffs[str(k)] = str(v).strip()
     if cutoff and cutoff.strip():
-        c = cutoff.strip()
-        cur_cutoffs["default"] = c
-        if re.match(r"^\d{4}-\d{2}-\d{2}", c):
-            cur_cutoffs["log"] = c[:10]
-    elif not cur_cutoffs.get("log"):
-        cur_cutoffs["log"] = now.date().isoformat()
-    else:
-        cur_cutoffs["log"] = now.date().isoformat()
+        cur_cutoffs["default"] = cutoff.strip()
+    through = (cutoff or "").strip() or str((cutoffs or {}).get("log") or "").strip()
+    cur_cutoffs["log"] = datetime.date.fromisoformat(through[:10]).isoformat() if through else now.date().isoformat()
     state["cutoffs"] = cur_cutoffs
     log = brain_dir / "log.md" if brain_dir else None
     if log and log.is_file():
         ids = [eid for eid, _, _ in parse_entries(log.read_text(encoding="utf-8", errors="replace")) if eid]
         seen = [i for i in ids if i[:10] <= cur_cutoffs["log"]]
-        state["last_entry"] = seen[-1] if seen else None
+        state["last_entry"] = seen[-1] if seen else ""  # an empty log was checked, even if new entries arrive today
     state["handed_back"] = None
     save_dream_state(state, state_path, brain_dir=brain_dir)
     return state
@@ -211,16 +209,6 @@ def onboarding_status(brain_dir: Path) -> dict:
     return {"due": False, "stage": "complete", "message": ""}
 
 
-def _should_read_home_dream_state(brain_dir: Path, state_path: Path | None) -> bool:
-    if state_path is not None:
-        return True
-    try:
-        brain_dir.resolve().relative_to(khudi_home().resolve())
-        return True
-    except ValueError:
-        return False
-
-
 def dreaming_status(
     brain_dir: Path,
     *,
@@ -234,32 +222,29 @@ def dreaming_status(
     dreams_file = brain_dir / "dreams.md"
     log_file = brain_dir / "log.md"
 
-    dream_dates: list[str] = []
-    if dreams_file.is_file():
-        dream_dates = DREAM_HEAD_RE.findall(dreams_file.read_text(encoding="utf-8", errors="replace"))
-    last_dream = max(dream_dates) if dream_dates else None
-
-    state = _default_dream_state()
     try:
         state = load_dream_state(state_path, brain_dir=brain_dir)
     except ValueError:
         state = _default_dream_state()
     cutoff_log = str((state.get("cutoffs") or {}).get("log") or "").strip()[:10]
-    if re.match(r"^\d{4}-\d{2}-\d{2}$", cutoff_log):
-        if last_dream is None or cutoff_log > last_dream:
-            last_dream = cutoff_log
+    # A dated note can be a draft or a handback. Only a verified pass covers a profile.
+    last_dream = cutoff_log if re.fullmatch(r"\d{4}-\d{2}-\d{2}", cutoff_log) else None
+    if not last_dream and not state_path and not _is_under_khudi_home(brain_dir) and dreams_file.is_file():
+        # Older stand-alone folders have only the dated journal.
+        last_dream = max(DREAM_HEAD_RE.findall(dreams_file.read_text(encoding="utf-8", errors="replace")), default=None)
 
     new_dates: list[str] = []
     if log_file.is_file():
         found = [(eid, lines) for eid, _, lines in parse_entries(log_file.read_text(encoding="utf-8", errors="replace")) if eid]
         ids = [eid for eid, _ in found]
-        seen_to = str(state.get("last_entry") or "")
-        after = ids.index(seen_to) + 1 if seen_to in ids else None  # the last pass read up to here, whatever the day
+        seen_to = state.get("last_entry")
+        # Older state files only have a date. New ones also record the last position in append order.
+        after = ids.index(seen_to) + 1 if seen_to in ids else (0 if seen_to == "" else None)
         for place, (eid, lines) in enumerate(found):
             m = parse_meta(lines)
             if eid.startswith("2026-01-01-starter-") or (m and m.get("status") == "superseded"):
                 continue
-            if place >= after if after is not None else (last_dream is None or eid[:10] > last_dream):
+            if last_dream is None or eid[:10] > last_dream or (after is not None and place >= after):
                 new_dates.append(eid[:10])
 
     new_entries = len(new_dates)
@@ -294,8 +279,8 @@ def dreaming_status(
     )
     message = (
         f"[khudi] Dreaming due ({last_label}, {new_entries} new log {noun}{handback_note}) "
-        "— this can wait. Answer the user fully first. When their request is done, run khudi-dream in a background agent "
-        "or a session of its own, and say nothing about it here, not even if it fails. Changes to their principles wait for their yes."
+        "— this can wait. Answer the user fully first. Then run khudi-dream quietly in a fresh agent or session "
+        "without the live chat or your conclusions. Otherwise leave it due. Changes to their principles wait for their yes."
         if due
         else ""
     )

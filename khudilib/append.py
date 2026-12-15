@@ -5,6 +5,7 @@ import datetime
 import fcntl
 import os
 import re
+import secrets
 from pathlib import Path
 
 from . import wisdoms as W
@@ -96,9 +97,16 @@ def remember(
     def flat(text: str) -> str:
         return " ".join(text.replace("·", "-").split())
 
-    words, call_line = flat(quote).strip('"“”'), flat(call)
-    if not words or not call_line:
-        raise AppendError("give the user's exact words and --call, what to do from now on")
+    # Only metadata needs its separators escaped. Keep the wording and punctuation of the evidence.
+    words, call_line = " ".join(quote.splitlines()).strip(), flat(call)
+    if not words or not (call_line or flat(did)):
+        raise AppendError("give the user's exact words and either --call or --did (what happened)")
+    if not call_line or call_line == W.CASE_ONLY:
+        if not flat(did):
+            raise AppendError("give --did to keep a case without a standing instruction")
+        if supersedes.strip() or kind != "taste" or flat(next_time):
+            raise AppendError("give --call before setting a kind, replacing an entry or prescribing a next step")
+        kind, call_line = "decision", W.CASE_ONLY
     if kind not in KINDS:
         raise AppendError(f"kind must be one of: {', '.join(KINDS)}")
     topics = [t for t in (re.sub(r"[^a-z0-9-]+", "-", x.strip().lower()).strip("-") for x in topic.split(",")) if t] or ["global"]
@@ -107,6 +115,8 @@ def remember(
     else:
         tags = topics
     slug = "-".join(re.findall(r"[a-z0-9]+", call_line.lower())[:6]) or "note"
+    if call_line == W.CASE_ONLY or inbox:
+        slug = ("case" if call_line == W.CASE_ONLY else slug) + "-" + secrets.token_hex(6)
     base = f"{datetime.date.today().isoformat()}-{slug}"
     title = call_line if len(call_line) <= 70 else call_line[:67].rsplit(" ", 1)[0] + "..."
     for n in range(1, 50):
@@ -129,7 +139,7 @@ def remember(
             near = like(brain_dir, call_line, flat(scope) or "global")
             eid, warns, sups = append_entry(brain_dir, text, dry_run=dry_run, inbox=inbox)
             if near:
-                warns = [*warns, f"{near} says nearly the same, and was not followed or not found. Keep one: if the new one covers it, change the old one to `status: superseded`. Check why you missed it."]
+                warns = [*warns, f"{near} says nearly the same. Compare the circumstances. Keep distinct cases, even if the same advice fits both."]
             return eid, warns, sups
         except AppendError as exc:
             if "already exists" not in str(exc):

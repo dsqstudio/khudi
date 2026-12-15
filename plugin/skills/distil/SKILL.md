@@ -13,12 +13,12 @@ Past chats are mostly noise around a few moments where someone showed you who th
 
 A strong model treated like a puppet that follows steps gives shallow, brittle rules. So start from a state of mind, hold a few hard limits, and leave clean results that a fresh agent can use.
 
-A checklist reading keeps the surface rule ("never run X without asking") and loses why the person felt rubbed the wrong way, and which habit of yours did it. What you want is their *qualia*: what the moment was like from the inside. An AI that understands that can act well in situations no rule mentions.
+A checklist reading keeps the surface rule ("never run X without asking") and loses why the person felt rubbed the wrong way, and which habit of yours did it. Try to imagine their *qualia*, what the moment was like from the inside. You cannot know it directly. Compare possible readings against what actually happened and what they chose later. Leave room for a future reader to disagree.
 
 Look through four lenses before you log anything:
 
 1. **Felt sense (qualia), what it felt like:** What did the user actually experience right before writing? *(e.g. "This front page feels like an engineer flexing jargon at me", "We moved so fast I no longer trust we checked the dependency graph", "I see the noun list, not how the pieces connect.")*
-2. **Unspoken worldview and taste, what it protects:** What deeper aesthetic, clarity, or sovereignty standard made that friction visible? Humans rarely guard trivialities; irritation almost always protects a coherent core value.
+2. **Unspoken worldview and taste, what it protects:** What deeper aesthetic, clarity, or sovereignty standard made that friction visible? The simplest explanation may be a local constraint. Look for contrary evidence before generalising.
 3. **Agentic failure flavour, what the AI did wrong:** Name the reflex, so the next one recognises it early:
    - *Literalism (compliance bias):* treating a diagnostic question (*"Why is X here?"*) as a blunt deletion order without tracing downstream consumers.
    - *Listing instead of explaining (taxonomic compression):* dumping every required noun/field to satisfy a checklist while omitting the connective mental model or flow diagram.
@@ -33,8 +33,8 @@ Look through four lenses before you log anything:
 - **User quote:** *"Why do we have two separate draft folders here? And this milestone note lists six dates without showing which one blocks the launch."* (`Maya Lin`, `Harbour Lab`)
 - **Shallow, avoid:** `Call: Keep only one draft folder and list the launch-blocking date in milestone notes.` *(Overfits to today's surface nouns; teaches nothing to a brand-new task or folder.)*
 - **Deep, aim for this:**
-  - `**Call:**` Trace downstream consumers before removing any queried folder, and pair every schedule or inventory list with a clear visual marker showing dependencies and blocking order.
-  - `**Read:**` *Agent's read (interpretation, not the user's words).* Two habits caused friction here: literalism (treating a "why?" question as a delete command instead of investigating callers) and listing instead of explaining (listing six raw items without showing motion or priority). User values both tidy structure and effortless visual hierarchy; never purchase brevity by stripping the causal link.
+  - `**Did:**` I made two folders and listed six dates without showing which one held up the launch.
+  - `**Read:**` *Agent's read (interpretation, not the user's words).* They may want to see why the split matters and which date affects their decision. First check who uses each folder and trace the launch dependency. Nothing here authorises deletion.
 
 ## Read the whole task, not only the correction
 
@@ -48,7 +48,7 @@ A correction is where it surfaced. The cause is usually earlier, and often in so
 6. **What would have shown it before the user did?** A look at the original, a comparison line by line, one question.
 7. **What was good,** in the old version and in the new one? A correction is seldom "undo everything". Keep both lists, so that the next pass does not swing too far.
 
-Then look across tasks. The same cause behind different corrections is the real finding, and it is what belongs in a playbook or a principle.
+Then look across tasks. Distinguish a change in the user’s aims from a mistake in your understanding. If the memory arrived and the agent ignored it, identify the decision that should have changed. Describe the action and its limits when several independent cases support it.
 
 **Keep the two voices apart here as well.** What the user said is the quote. This whole analysis is yours: it goes in `**Read:**`, `**Did:**`, `**Cause:**`, and `**Next time:**`, or in a brief when it is long. Own the miss in plain words, with no excuses and no drama. And finish with one change to what happens *before* the next piece of work, and where it now lives (`**Became:**`).
 
@@ -64,8 +64,8 @@ Jordan's community newsletter had grown over six years: warm, a little rambling,
   - *Default that took over:* shorter was treated as better, and the AI's own brisk voice replaced Jordan's. A reviewer had said "the opening is slow", and the whole letter was rewritten for it.
   - *First sign, missed:* Jordan asked for the old one "just to compare".
   - *Good, and kept:* the new contents list, and the dates in one place.
-- **`Call:`** Tidy the structure, and keep the names, the small stories, and Jordan's way of opening. Before cutting anything from the newsletter, show a list of what would go.
-- **`Read:`** *Agent's read (interpretation, not the user's words).* The names are not clutter. They are the reason people open it.
+- **`Call:`** Keep the community recognisable when shortening the newsletter.
+- **`Read:`** *Agent's read (interpretation, not the user's words).* Names and small stories may be what makes the letter feel like theirs. Check against earlier issues.
 - **`Did`:** Asked for a tidy-up. Cut 31 names to 4, dropped the birthday corner, and opened every paragraph the same way.
 - **`Cause`:** Took length for the problem, because length is what I notice first.
 - **`Next time`:** Before cutting, show a list of what would go.
@@ -96,7 +96,7 @@ Read **only** the real human user's direct messages alongside the real workspace
 1. **Mark the moments as you read.** A keyword search misses most of them and finds many that mean nothing. If you give a number, it is one you counted by reading. A search count may stand beside it as a cross-check, and is labelled as one. Look for:
    - **Rhetorical `"why"` + generalise:** *"Why did this fail? Make that a rule everywhere."* -> turn one incident into a cross-task guardrail.
    - **Escalation markers:** repeated `"???"`, *"once again"*, terse impatience -> marks a **repeat miss** where an existing rule was ignored or under-enforced.
-   - **Short praise:** *"Thank you. Better."*, *"Good data."* -> lock in what worked so later passes do not over-correct away from it.
+   - **Short praise:** *"Thank you. Better."*, *"Good data."* -> check what changed before taking praise as evidence. A brief acknowledgement alone settles little.
    - **Pendulum swings:** structural reversals over time (too noisy -> too quiet -> balanced); keep the newest call active and mark the overruled one `status: superseded`.
 2. **Audit classic failure roots:** asserting without opening primary sources, schedule/horizon drift, silent standing work (watches stopping quietly), unread skills, and bot-shaped output leaking internal jargon.
 3. **Quote verbatim:** put exact user words in `> "Exact quote, typos kept" — User`. If paraphrased across a relay or redacted heavily, use `quote: house text` + `**Memo text:** …` or `quote: none on file`; **never** fabricate a user quote.
@@ -129,5 +129,7 @@ For imported chats, show the user the strongest findings before you log any:
 Log what they confirm. For old chats, use the full form from `khudi-remember` with `khudi append`, and put the **original date** in the entry's ID (`2026-03-02-answer-first`). Otherwise an old taste looks newer than a later correction, and wins. Say where it came from in `source:`. Delete `import-staging.md` when they are happy: it is a copy of private conversations and has done its job.
 
 **Tie lessons to what enforces them.** When a rule is now in a script, a skill, or a check, add `**Became:** <path>` to its entry. When you find that an agent *missed* a rule that was on file, or that one role needs to know something, write a short brief with the entry IDs in `brain/briefs/YYYY-MM-DD/<role>-brief.md`. Search finds it there, and nobody is pinged.
+
+For a meaningful correction whose lesson is still unclear, keep the words, what happened and the source. Omit `--call` when using `khudi remember`, or write `**Call:** Case only.` in the full form.
 
 In a nightly or Sunday Dreaming pass over recent conversations, log what is clear, and record in `dreams.md` what you read, what you skipped and why, and anything that needs the user's yes.

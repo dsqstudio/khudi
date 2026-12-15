@@ -2,11 +2,15 @@
 
 By Friday your log has a handful of entries in it. You called a landing page "childish", an email "shouting", and a calendar view "too much". They look like three corrections about three different things, and they may well be one thing that you said in three ways.
 
-People make sense of their days while they sleep. We live through the day first, and work out what it meant at night. Khudi has the same rhythm. While you work, your AI only listens and takes notes, and later, in a session of its own, it reads those notes together. We call that **Dreaming**.
+People make sense of their days while they sleep. We live through the day first, and work out what it meant at night. Khudi has the same rhythm. While you work, your AI can reconsider the task as soon as you correct it. Later, in a fresh session, it reads the cases together. We call that **Dreaming**.
 
 ## What happens
 
-Dreaming starts by putting things in order. It files the new entries, and when you have said the same thing twice, it writes it into the playbook for that topic. If two entries contradict each other, it treats them the way a court would. Perhaps you changed your mind, and the newer one overrules the older. Perhaps both are right in their own place, one for work and the other for home. If it can't tell, it leaves both standing. It asks only if a choice is needed to finish your work.
+A fresh reader can start with `khudi dream --cases`. It shows up to twenty recent active cases across topics, with your words and the circumstances the AI recorded. It leaves out the earlier explanations and even the headings, which can give away the verdict. Some apps load guidance as soon as the session opens, so the reader may already have seen some conclusions.
+
+The AI looks for another way to understand what happened, then checks the full log, earlier readings and later decisions. A case can stay open. If two explanations fit, the next task may tell them apart.
+
+Then it puts things in order. It files the new entries, and when different occasions support the same lesson, it writes it into the playbook for that topic. If two entries contradict each other, it treats them the way a court would. Perhaps you changed your mind, and the newer one overrules the older. Perhaps both are right in their own place, one for work and the other for home. If it can't tell, it leaves both standing. It asks only if a choice is needed to finish your work.
 
 Then it looks sideways, for things in different corners of your life that share a root, and it asks what has gone quiet, in case something was dropped without anybody noticing.
 
@@ -30,7 +34,7 @@ Dreaming revises the playbook as the evidence changes. It keeps its reasoning al
 
 A memory that only grows becomes a second inbox, so this is worth asking. The log does grow, because it is the evidence. What your AI reads at the start of a chat does not: it stays around 8 KB or less, however long you have used Khudi. When Dreaming folds an entry into a playbook or a principle, that entry gives up its place to something newer, and when two entries say the same thing, only one stays active.
 
-`khudi dream --status` shows how it is going. It counts new entries month by month, lists the pairs that are about the same thing, and puts the causes of your corrections side by side. The number to hope for is fewer corrections. If it isn't falling, Dreaming is asked to say so, and to look at why the lessons are not arriving.
+`khudi dream --status` shows how it is going. It counts new entries month by month, lists the pairs that are about the same thing, and puts the causes of your corrections side by side. Fewer corrections are encouraging when the work also gets better. Silence alone tells us little. If it isn't falling, Dreaming is asked to say so, and to look at why the lessons are not arriving.
 
 We also check this with an invented person called Robin. They correct a guest list, a recipe, and a gift, and never say that the same habit is behind all three: the AI filled a gap with a guess. A pass should notice that, retire a rule that Robin has replaced, leave two rules alone that only look like a contradiction, and change no principle without a yes. On a second evening, with nothing new to read, it should add nothing. [The test and its results](https://github.com/dsqstudio/khudi/tree/main/benchmarks#does-dreaming-understand-and-does-it-settle) are in the repository.
 

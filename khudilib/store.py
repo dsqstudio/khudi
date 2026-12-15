@@ -14,6 +14,7 @@ from pathlib import Path
 
 from . import wisdoms as W
 from .layers import _skills_in
+from .people import hide_blocked, people_problem
 
 STOPWORDS = frozenset({
     "a", "an", "and", "are", "as", "at", "be", "but", "by", "can", "could",
@@ -326,6 +327,7 @@ class SQLiteFTSStore(BrainStore):
         recent_ids: set[str] | None = None,
         disabled_skills: set[str] | list[str] | tuple[str, ...] | None = None,
         exclude_ids: set[str] | None = None,
+        summarised_ids: set[str] | None = None,
         exclude_kinds: set[str] | None = None,
     ) -> list[SearchHit]:
         disabled_norm = {str(d).removeprefix("khudi-").strip() for d in (disabled_skills or ()) if str(d).strip()}
@@ -375,6 +377,13 @@ class SQLiteFTSStore(BrainStore):
                 continue
             if obj.id in (exclude_ids or ()) or obj.kind in (exclude_kinds or ()):
                 continue
+            # A standing instruction alone doesn't tell the agent what happened.
+            if summarised_ids and obj.id in summarised_ids:
+                if obj.kind != "log" or obj.id in (recent_ids or ()):
+                    continue
+                evidence = W.case_evidence(obj.body.splitlines())
+                if not (evidence["context"] or evidence["agent_did"]):
+                    continue
             if disabled_norm and obj.kind == "skill":
                 skill_slug = ""
                 if obj.id.startswith("skill:"):
@@ -1062,6 +1071,28 @@ def detect_workspace_scope(cwd: str | Path | None = None) -> str:
     return f"dir/{cur.name}" if cur.name else "global"
 
 
+def _snippet(obj: BrainObject, brain_dir: Path | None) -> str:
+    """Give both sides of a correction space before the 220-character cut."""
+    body = obj.body
+    if obj.kind == "log":
+        if brain_dir and people_problem(brain_dir):
+            return "Case withheld until blocked contacts can be checked."
+        # Redact before clipping, which can split a blocked name or change the end of a URL.
+        body = hide_blocked(brain_dir, obj.body) if brain_dir else obj.body
+        case = W.case_evidence(body.splitlines())
+        words = case["user_quote"]
+        event = case["agent_did"] or case["context"]
+        if words and event:
+            def clip(text: str, n: int) -> str:
+                return text if len(text) <= n else text[:n - 1].rstrip() + "…"
+
+            words = clip(words, max(95, 190 - len(event)))
+            label = "Agent record" if case["agent_did"] else "Context"
+            return f'User: "{words}"  {label}: {clip(event, 190 - len(words))}'
+    text = " ".join(line.strip() for line in body.splitlines() if line.strip())
+    return text if len(text) <= 220 else text[:217].rstrip() + "..."
+
+
 def format_context(
     hits: list[SearchHit],
     *,
@@ -1069,6 +1100,7 @@ def format_context(
     budget_bytes: int = 1536,
     scope: str | None = None,
     omitted_seen: list[str] | None = None,
+    brain_dir: Path | None = None,
 ) -> str:
     """Render compact ~1.5 KB context block with exact IDs, scope badges, and citations."""
     if not hits:
@@ -1095,10 +1127,7 @@ def format_context(
             if hit.cross_scope
             else ""
         )
-        # Condense body whitespace for token efficiency
-        snippet = " ".join(l.strip() for l in o.body.splitlines() if l.strip())
-        if len(snippet) > 220:
-            snippet = snippet[:217].rstrip() + "..."
+        snippet = _snippet(o, brain_dir)
         entry = f"- [{o.id}] {o.title} ({' · '.join(meta_bits)}){cites}{cross_badge}\n  {snippet}\n"
         ebytes = len(entry.encode("utf-8"))
         if used + ebytes > budget_bytes and len(blocks) > 1:

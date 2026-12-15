@@ -391,10 +391,13 @@ class TestLayersAndMCPv06(unittest.TestCase):
                 self.assertIn("profile 'studio'", init_res["content"][0]["text"])
 
                 # Lint warnings return isError=False with structured count (distinguished from uninitialised)
+                original = (brain / "WISDOM.md").read_bytes()
                 (brain / "WISDOM.md").write_text("# Wisdom\n- Broken cite (2026-99-99-missing-id)\n", encoding="utf-8")
                 lint_warn = call("khudi_lint", {})
                 self.assertFalse(lint_warn["isError"], msg=lint_warn)
                 self.assertIn("warning(s)", lint_warn["content"][0]["text"])
+                self.assertTrue(call("khudi_dream", {"action": "mark_done"})["isError"])
+                (brain / "WISDOM.md").write_bytes(original)
 
                 # 4. khudi_brain_read: allowlist, tail_lines, entry_id, path traversal blocked
                 rd_ok = call("khudi_brain_read", {"file": "log.md", "tail_lines": 5})

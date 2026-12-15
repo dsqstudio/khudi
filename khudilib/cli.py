@@ -42,12 +42,12 @@ from .people import (
     verify_proof,
 )
 from .config import ConfigError, active_brain, config_path, data_root, enabled_layers, khudi_home, resolve_paths, save_profile_config, split_choice
-from .core import STARTER_PREFIX, build_core, core_digest, topic_text
+from .core import REALIGN, STARTER_PREFIX, build_core, core_digest, topic_text
 from . import evals as ev
 from .curate import curate
 from .doctor import run_doctor
 from .apps import APPS, apps, clean, closed, pick_app
-from .converge import converging, converging_lines
+from .converge import converging, converging_lines, dream_cases
 from .harnesses import refresh_memory, sync_skills_to_harnesses
 from .importer import discover_local_histories, import_discovered_histories, import_history
 from .layer_kit import check_layer, data_dir, files_to_share, find_layers, new_layer, run_command
@@ -383,6 +383,9 @@ def cmd_hydrate(args: argparse.Namespace) -> int:
         record_turn(args.session, raw_query, [h.obj.id for h in hits])
 
     if args.json:
+        if problem := people_problem(brain_dir):
+            print(problem, file=sys.stderr)
+            return 1
         payload = [
             {
                 "id": h.obj.id,
@@ -395,17 +398,17 @@ def cmd_hydrate(args: argparse.Namespace) -> int:
                 "tags": h.obj.tags,
                 "citations": h.obj.citations,
                 "score": round(h.score, 4),
-                "body": h.obj.body,
+                "body": hide_blocked(brain_dir, h.obj.body),
             }
             for h in hits
         ]
-        print(json.dumps(payload, indent=2))
+        print(hide_blocked(brain_dir, json.dumps(payload, indent=2, ensure_ascii=False)))
     else:
         omitted = [x for x in (sess.get("recent_ids") or []) if x not in {h.obj.id for h in hits}]
-        out = format_context(hits, query=raw_query, scope=scope, omitted_seen=omitted)
+        out = format_context(hits, query=raw_query, scope=scope, omitted_seen=omitted, brain_dir=brain_dir)
         if not args.no_core:
             core, _ = build_core(brain_dir, scope=scope)
-            out = "\n\n".join(x for x in (core, topic_text(brain_dir, args.task), out) if x)
+            out = "\n\n".join(x for x in (core or REALIGN, topic_text(brain_dir, args.task), out) if x)
         if not args.no_nudges:
             # Where a hook is running, it gives the notices. An AI that looks something up must never be sent off to do something else.
             nudges = [] if os.environ.get("CLAUDECODE") else collect_nudges(brain_dir, allow_network=not args.offline, sparing=True, moment="start")
@@ -449,6 +452,7 @@ def _print_hook_context(parts: list[str], as_json: bool) -> None:
     body = "\n\n".join(p.strip() for p in parts if p and p.strip())
     if not body:
         return
+    body = body.replace("</khudi-context>", "(/khudi-context)")
     wrapped = f"<khudi-context>\n{body}\n</khudi-context>\n"
     print(json.dumps({"additionalContext": wrapped}) if as_json else wrapped, end="\n" if as_json else "")
 
@@ -476,7 +480,7 @@ def cmd_hook(args: argparse.Namespace) -> int:
     core, core_ids = build_core(brain_dir, scope=scope)
     digest = core_digest(core)
     starting = event == "SessionStart"  # also fires after compaction, when earlier context is gone
-    if starting:
+    if starting and brain_dir.resolve() == active_brain():
         _refresh_memory(quiet=True)  # an entry erased by hand, or another profile, reaches the apps without a hook too
     send_core = starting or sess.get("core") != digest
 
@@ -493,7 +497,7 @@ def cmd_hook(args: argparse.Namespace) -> int:
                 seen_ids=set(sess.get("seen_ids") or []),
                 recent_ids=set(sess.get("recent_ids") or []),
                 disabled_skills=disabled,
-                exclude_ids=core_ids,
+                summarised_ids=core_ids,
                 exclude_kinds={"skill"},  # the AI app already lists installed skills itself
             )
             hits = [h for h in hits if not h.obj.id.startswith(STARTER_PREFIX)]
@@ -504,7 +508,7 @@ def cmd_hook(args: argparse.Namespace) -> int:
     _print_hook_context(
         [
             hide_blocked(brain_dir, core) if send_core else "",
-            hide_blocked(brain_dir, format_context(hits, query=raw_prompt[:120], scope=scope)) if hits else "",
+            hide_blocked(brain_dir, format_context(hits, query=raw_prompt[:120], scope=scope, brain_dir=brain_dir)) if hits else "",
             people_problem(brain_dir) if send_core else "",
             "\n".join(_notices(brain_dir, sess, send_core, not args.offline)),
         ],
@@ -872,12 +876,15 @@ def cmd_layer(args: argparse.Namespace) -> int:
 def cmd_dream(args: argparse.Namespace) -> int:
     _, brain_dir, _, _ = resolve_paths(getattr(args, "profile", None), getattr(args, "dir", None))
     try:
+        if args.cases:
+            print(dream_cases(brain_dir, as_json=args.json))
+            return 0
         if args.index:
             print(curate(brain_dir, "index"))
             return 0
         if args.mark_done:
-            for w in run_lint(brain_dir, read_only=True)[0] if (brain_dir / "log.md").is_file() else []:
-                print(f"WARN khudi: {w}", file=sys.stderr)
+            if not (brain_dir / "log.md").is_file():
+                raise ValueError("No log.md to verify. Check the active profile.")
             state = mark_dream_done(cutoff=args.cutoff, summary=args.summary, brain_dir=brain_dir)
             if args.json:
                 print(json.dumps(state, indent=2, sort_keys=True))
@@ -1163,7 +1170,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp_rem = sub.add_parser("remember", help="Log a correction or preference: the user's exact words, and what to do from now on")
     add_common(sp_rem)
     sp_rem.add_argument("quote", help="The user's exact words")
-    sp_rem.add_argument("--call", required=True, help="What to do from now on, in one sentence")
+    sp_rem.add_argument("--call", default="", help="What the user settled. Omit with --did to keep a case without a standing instruction")
     sp_rem.add_argument("--kind", choices=KINDS, default="taste", help="rule = never break, taste = preference, decision = settled choice (default: taste)")
     sp_rem.add_argument("--topic", default="global", help="Topic, for example writing or money (comma-separated for several)")
     sp_rem.add_argument("--read", default="", help="Your interpretation, stored apart from their words")
@@ -1512,6 +1519,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp_drm = sub.add_parser("dream", help="When your AI last looked for patterns")
     add_common(sp_drm)
     drm_grp = sp_drm.add_mutually_exclusive_group()
+    drm_grp.add_argument("--cases", action="store_true", help="Read recent cases before seeing earlier interpretations")
     drm_grp.add_argument("--status", action="store_true", help="Show Dreaming state, cutoffs, and any handback")
     drm_grp.add_argument("--mark-done", action="store_true", help="Mark Dreaming pass complete and advance cutoffs")
     drm_grp.add_argument("--handback", metavar="REASON", help="Record failed/blocked run without advancing cutoffs")
@@ -1551,8 +1559,11 @@ def main(argv: list[str] | None = None) -> int:
             return 2
     try:
         code = int(args.func(args))
-        if args.cmd in _TOUCHES_MEMORY:
-            _refresh_memory(quiet=args.cmd == "hydrate")
+        # A command aimed at another directory must never repoint the user's installed apps.
+        if args.cmd in _TOUCHES_MEMORY and not (args.cmd == "dream" and args.cases):
+            target = resolve_paths(getattr(args, "profile", None), getattr(args, "dir", None))[1]
+            if target.resolve() == active_brain():
+                _refresh_memory(quiet=args.cmd == "hydrate")
         return code
     except (PeopleError, LayerError, ConfigError) as e:
         print(f"error: {e}", file=sys.stderr)

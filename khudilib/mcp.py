@@ -18,7 +18,7 @@ from . import doctor as doctor_mod
 from . import nudges as nudges_mod
 from . import wisdoms as wisdoms_mod
 from .append import KINDS, AppendError, append_entry, remember, supersede_entry
-from .converge import converging
+from .converge import converging, dream_cases
 from .config import data_root, resolve_paths, save_profile_config
 from .harnesses import refresh_memory, sync_skills_to_harnesses
 from .evals import skill_report, tested
@@ -29,7 +29,7 @@ from .nudges import backup_status, collect_nudges, dreaming_status, onboarding_s
 from .session import build_turn_query, load_session, record_turn
 from .curate import ACTIONS as CURATE_ACTIONS
 from .curate import curate
-from .core import build_core, core_digest, topic_text
+from .core import REALIGN, build_core, core_digest, topic_text
 from .store import SQLiteFTSStore, detect_workspace_scope, format_context, sync_from_brain
 from .wisdoms import lint as run_lint
 
@@ -37,10 +37,11 @@ SUPPORTED_PROTOCOL_VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18", "2025-1
 
 SERVER_INSTRUCTIONS = (
     "Khudi is the user's own memory, kept in plain files on their computer. "
-    "1) Call khudi_hydrate before planning, drafting, or recommending. It returns their Core Principles, standing "
+    "1) For Dreaming start with khudi_dream(action='cases'). Otherwise call khudi_hydrate before planning, drafting, "
+    "or recommending. It returns their Core Principles, standing "
     "rules, and matching memory. Pass session_id on later turns, and task=<topic> to load a whole topic playbook. "
-    "2) When the user corrects you or states a lasting preference, call khudi_append with their exact words and what "
-    "to do from now on. When they change their mind, call khudi_supersede. "
+    f"2) {REALIGN} Log corrections and lasting preferences with khudi_append. "
+    "When they change their mind, call khudi_supersede. "
     "3) Never change WISDOM.md without their yes. "
     "4) If there is no brain yet, offer khudi_init. "
     "5) If they ask whether a skill helps, or want one changed, call khudi_skill. It shows the skill, its test results, and how to test it. "
@@ -249,9 +250,10 @@ TOOLS = [
         "title": "Remember a Correction",
         "description": (
             "Remember something the user just taught you: a correction, a lasting preference, a settled choice, or a line "
-            "never to cross. Use it in the same turn, without being asked. Give their exact words in `quote`, what to do "
-            "from now on in `call`, and your own interpretation, if any, in `read`. After a correction, also say what you had "
-            "done (`did`), why (`cause`), and what you will do before the next such task (`next`). Their side and yours are "
+            "never to cross. Use it in the same turn, without being asked. Give their exact words in `quote`, where to find "
+            "the exchange in `source`, and your own interpretation, if any, in `read`. Put only settled guidance in `call`. "
+            "If it is unclear, omit `call` and keep the case with `did`. After a correction, say what you had "
+            "done (`did`) and why (`cause`) if known. Include `next` only with a settled call. Their side and yours are "
             "stored apart and never mixed. Skip one-off requests and facts you can look up. Refuses passwords, card and account numbers, and "
             "people on the do-not-contact list, and says why. Returns the new entry's ID. If the user changed their mind "
             "about an earlier entry, use khudi_supersede."
@@ -268,7 +270,8 @@ TOOLS = [
             "additionalProperties": False,
             "properties": {
                 "quote": {"type": "string", "minLength": 1, "description": "The user's exact words."},
-                "call": {"type": "string", "minLength": 1, "description": "What to do from now on, in one sentence."},
+                "call": {"type": "string", "minLength": 1, "description": "What the user settled. Optional with did."},
+                "source": {"type": "string", "description": "Where to reopen the exchange, such as a chat date and subject."},
                 "kind": {
                     "type": "string",
                     "enum": list(KINDS),
@@ -535,10 +538,11 @@ TOOLS = [
         "title": "Track Dreaming",
         "description": (
             "Keep track of Dreaming, the separate session in which you read the user's corrections together and look for "
-            "the pattern. Use 'status' to see what is new since the last pass, 'mark_done' when a pass is finished and "
+            "the pattern. Start with 'cases' to read recent quotes and circumstances before seeing earlier interpretations. "
+            "Use 'status' to see what is new since the last pass, 'mark_done' when a pass is finished and "
             "checked, and 'handback' with a `reason` when it could not be finished, so that the next pass covers the same "
-            "entries. This tool only keeps the record. Read entries with khudi_brain_read, and write what you learned "
-            "with khudi_curate. Never reflect in the middle of the user's work. Returns the current state as JSON."
+            "entries. Read the full log with khudi_brain_read, and write what you learned "
+            "with khudi_curate. Never run Dreaming in the middle of the user's work. Returns cases or state as JSON."
         ),
         "annotations": {
             "title": "Track Dreaming",
@@ -553,8 +557,8 @@ TOOLS = [
             "properties": {
                 "action": {
                     "type": "string",
-                    "enum": ["status", "mark_done", "handback"],
-                    "description": "Dreaming state operation: 'status', 'mark_done', or 'handback'.",
+                    "enum": ["cases", "status", "mark_done", "handback"],
+                    "description": "Read cases, check status, mark a verified pass done or hand it back.",
                 },
                 "cutoff": {
                     "type": "string",
@@ -1358,8 +1362,9 @@ def handle_tool_call(
                 disabled_skills=disabled,
             )
             core, _ = build_core(brain_dir, scope=scope)
+            core = core or REALIGN
             digest = core_digest(core)
-            out = format_context(hits, query=query, scope=scope)
+            out = format_context(hits, query=query, scope=scope, brain_dir=brain_dir)
             if core and (not sess_key or sess.get("core") != digest):
                 out = f"{core}\n\n{out}"
             playbook = topic_text(brain_dir, task)
@@ -1384,7 +1389,8 @@ def handle_tool_call(
                 given = {k: str(arguments[k]) for k in ("kind", "topic", "read", "did", "cause", "scope") if arguments.get(k)}
                 given["next_time"] = str(arguments.get("next") or "")
                 eid, warns, sups = remember(
-                    brain_dir, str(arguments.get("quote") or ""), str(arguments.get("call") or ""), dry_run=dry_run, source="chat (MCP)", **given
+                    brain_dir, str(arguments.get("quote") or ""), str(arguments.get("call") or ""), dry_run=dry_run,
+                    source=str(arguments.get("source") or "chat (MCP)"), **given
                 )
         except AppendError as e:
             return f"refused: {e}", True
@@ -1537,8 +1543,15 @@ def handle_tool_call(
 
     if name == "khudi_dream":
         action = str(arguments.get("action") or "").strip().lower()
-        if action not in {"status", "mark_done", "handback"}:
-            return "error: 'action' must be one of status, mark_done, handback", True
+        if action not in {"cases", "status", "mark_done", "handback"}:
+            return "error: 'action' must be one of cases, status, mark_done, handback", True
+        if action in ("cases", "mark_done") and not (brain_dir / "log.md").is_file():
+            return "No log.md on file. Check the active profile or call khudi_init first.", True
+        if action == "cases":
+            try:
+                return dream_cases(brain_dir, as_json=True), False
+            except ValueError as exc:
+                return str(exc), True
         if action == "status":
             if not brain_dir.is_dir():
                 return f"Brain is not initialised at {brain_dir}. Call khudi_init first.", True
@@ -1550,7 +1563,10 @@ def handle_tool_call(
             if raw_cutoffs is not None and not isinstance(raw_cutoffs, dict):
                 return "error: 'cutoffs' must be an object mapping source names to ISO date/time strings", True
             summary = str(arguments.get("summary") or "")
-            st = _dream_mark_done_for_brain(brain_dir, cutoff=cutoff, cutoffs=raw_cutoffs, summary=summary)
+            try:
+                st = _dream_mark_done_for_brain(brain_dir, cutoff=cutoff, cutoffs=raw_cutoffs, summary=summary)
+            except ValueError as exc:
+                return str(exc), True
             return json.dumps(st, indent=2), False
         reason = str(arguments.get("reason") or "").strip()
         if not reason:
@@ -1880,10 +1896,12 @@ def _handle_prompt_get(name: str, arguments: dict[str, Any]) -> tuple[dict[str, 
                         "content": {
                             "type": "text",
                             "text": (
-                                "Run a separate, autonomous self-reflective Dreaming pass:\n"
-                                "1. Call `khudi_dream` with `action='status'` to inspect the last cutoff and new entries.\n"
+                                "Run Dreaming quietly in a fresh session without the live chat or its conclusions. If unavailable, leave it due.\n"
+                                "1. First call `khudi_dream` with `action='cases'`. Compare the events across topics. What might connect "
+                                "them? Look for a different reading and a case that would change your mind. Then call `action='status'`.\n"
                                 "2. Read `log.md`, `WISDOM.md`, `playbooks.md`, `index.md`, and `dreams.md` via `khudi_brain_read`.\n"
-                                "3. Use `khudi_curate` for new playbook lines. Include the limits in the text. Skip duplicates and hand back "
+                                "3. Check your reading against the full entries and later choices. Preserve uncertainty. Use `khudi_curate` "
+                                "for guidance supported by distinct cases or an explicit rule. Include limits. Skip duplicates and hand back "
                                 "any revision you cannot make without leaving conflicting advice. Supersede stale entries with `khudi_supersede`. "
                                 "Keep suggestions in dreams.md without prompting me. Leave my principles unchanged. "
                                 "Run `khudi_lint` and check a changed item with `khudi_hydrate`.\n"

@@ -14,6 +14,7 @@ from pathlib import Path
 
 from . import __version__
 from .config import REPO_ROOT, _parse_simple_toml, active_brain, data_root, khudi_home
+from .core import REALIGN, build_core
 from .layers import collect_skills
 from .names import SHIPPED_BEFORE_07
 
@@ -94,11 +95,11 @@ def render_always_on_rule(khudi_bin: Path | str, *, cursor_frontmatter: bool = F
     )
     return header + f"""# Khudi: the user's own memory
 
-1. **Read first.** {read_first}
+1. **Read first.** For Dreaming, begin with the cases. Otherwise, follow this guidance. {read_first}
 2. **The user comes first.** What they have settled beats any skill, layer, or habit of yours, wherever the two disagree. Never break a `rule` entry unless they say so now.
-3. **Log corrections as they happen.** When the user corrects you or states a lasting preference, run `{khudi_bin} remember "<their exact words>" --call "<what to do from now on>"` (or MCP `khudi_append`, which also works where a sandbox blocks commands). Keep their words and your reading apart. If you got something wrong, add what you had done (`--did`), why (`--cause`), and what you will do before the next such task (`--next`). Skip one-off requests.
+3. **Learn as you go.** {"" if memory else REALIGN + " "}Log corrections and lasting preferences with `{khudi_bin} remember "<their exact words>"` or MCP `khudi_append`. Keep the request and what happened (`--did`) with its `--source`. Put only what they settled in `--call`. If unclear, omit it and keep the case. Separate your reading (`--read`) and the mistake (`--cause`). Give a next step (`--next`) only with a settled call. Skip one-off requests.
 4. **Only the user changes their principles.** Keep suggestions in `dreams.md`. Edit `WISDOM.md` only with their explicit approval.
-5. **Dreaming is separate.** On `[khudi] Dreaming due`, finish what the user asked first. Then run `khudi-dream` in a background agent or its own session, and do not report on it in this chat.
+5. **Dreaming is separate.** On `[khudi] Dreaming due`, finish what the user asked first. Then run `khudi-dream` in a fresh session without this conversation or your conclusions. If that is unavailable, leave it due. Keep it quiet.
 6. **Pass on notices briefly.** Mention `[khudi]` setup, backup, and update notices once, after the current request is done. Never update without asking.
 7. **It is theirs.** Before you rewrite something they made, read the original whole, say what makes it theirs, and show what you would remove. Help the user change, replace, or remove anything here. Extra abilities are optional layers: `{khudi_bin} layer list --all`.
 8. **Make skills better, with proof.** Leave repeated corrections for Dreaming. Use `khudi-improve` when the user asks to test or change a skill. Never edit an installed skill: the next update would undo it. Their own version lives in `brain/skills/<name>/`.
@@ -127,7 +128,6 @@ def _memory_for(spec: HarnessSpec, rule_file: Path, brain_dir: Path | None) -> s
     """
     if spec.hook or brain_dir is None or not (brain_dir / "log.md").is_file() or brain_dir.resolve() != active_brain() or published(rule_file):
         return ""
-    from .core import build_core
     from .people import hide_blocked, people_problem
 
     if people_problem(brain_dir):

@@ -11,13 +11,13 @@ description: >-
 
 A correction is a gift. Someone stopped their own work to show you the distance between what you did and what they meant. Most AI tools keep the instruction and lose the meaning, then repeat the mistake in a new shape.
 
-So listen for what sits under the words. "This looks like a bank app" is not about banks. It says the page lacks warmth and personality. Record what they said exactly, then say what you think it means, and never mix the two. Your reading may be wrong. Their words are the evidence that lets a later, wiser reading correct it.
+So listen for what sits under the words. "This looks like a bank app" might be about the grey grid. It might equally be about asking visitors to sign in before they can see anything. Record what they said exactly, then say what you think it means, and never mix the two. Your reading may be wrong. Their words are the evidence that lets a later, wiser reading correct it.
 
 ## When to log
 
 Log it in the same turn, quietly, when it would change how you act **next time**: a correction, a taste, a settled choice, a boundary, or delight at something you should keep doing.
 
-Do not log one-off requests ("make this one blue"), facts you can look up, passing moods, or anything about another person that they would not want written down. If you are unsure whether it is lasting, ask in one short line.
+Do not log one-off requests ("make this one blue"), facts you can look up, passing moods, or anything about another person that they would not want written down. If the correction matters but the lesson is unclear, save their words, `--did` and `--source` alone. Khudi keeps the case out of standing guidance. Leave a passing remark alone.
 
 **Log it as widely as they meant it.** "This is how I like things done" is not about the one email in front of you. **One idea, one entry:** if they said two things, log two, so that each can change on its own. And many messages are dictated. If a word makes no sense, the quote still keeps it exactly as it came, and your `--read` says what you think they meant. Ask if it matters. Never record a misheard word as a fact about them.
 
@@ -25,24 +25,20 @@ Do not log one-off requests ("make this one blue"), facts you can look up, passi
 
 ```bash
 khudi remember "this looks like a bank app" \
-  --call "Give pages warmth: a serif face for headings, muted colour, room to breathe." \
-  --kind taste --topic design --source "chat 2026-05-12, landing page" \
-  --read "Reacting to coldness and generic layout, not to one font." \
-  --did "Asked for a landing page. Made a grey grid in the default sans serif." \
-  --cause "Reached for the safe default, and never opened their other pages." \
-  --next "Before designing a page, open two they like and name what makes them warm."
+  --topic design --source "chat 2026-05-12, landing page" \
+  --did "Asked for a landing page. I put a sign-in form above a grey grid."
 ```
 
 | Part | What goes in it |
 |---|---|
 | quote | Their exact words, typos and all. Never tidied, never invented |
-| `--call` | What to do from now on, in one sentence a stranger could follow |
+| `--call` | What they settled, in one sentence a stranger could follow. Omit it with `--did` when no future action is clear |
 | `--kind` | `rule`: never break it. `taste`: a preference. `decision`: a settled choice. `wisdom`: a belief that guides many choices |
 | `--topic` | One plain word they would use, such as `writing`, `money`, or `home`. Reuse topics that exist |
-| `--read` | Your interpretation: what they meant, and what it protects |
+| `--read` | Your tentative interpretation of what they were protecting, how they achieved it and where that reading may fail |
 | `--did` | After a correction: what they asked for, and what you handed over. Plain facts that a stranger could check |
 | `--cause` | Why you did it that way: the habit, the wrong guess, the rule you applied in the wrong place, or the skill you were following. Name the skill, so that Dreaming can see when a skill is the cause. Use the same few words for the same habit, so that it shows up when entries are read side by side |
-| `--next` | What you will do *before* the next such task. It is a step, such as "open the last three issues first", and never a promise to be more careful |
+| `--next` | Use only with a settled call. Say what you will do *before* the next such task. It is a step, such as "open the last three issues first", and never a promise to be more careful |
 | `--source` | Where it was said, exactly enough to open again: the chat and its date, a mail ID, or `notes/plan.md:12`. `khudi-recall` tells the next AI to open the source before anything costly, so "chat" alone helps nobody |
 | `--scope` | `repo/<name>` when it belongs to one project. Leave out when it is true everywhere |
 | `--supersedes` | The ID of the entry this replaces |
@@ -51,11 +47,13 @@ Over MCP, call `khudi_append` with the same parts. For an entry that needs more,
 
 ## When the correction is a sharp one
 
-Log it first, in their words. Then, when the work at hand is safe, read the whole task back before you fix anything: what they asked for, what you changed that they did not ask for, and which habit of yours did it. `khudi-distil` has the questions, under "Read the whole task". Put what you find in `--did`, `--cause`, and `--next`. A quick patch to the sentence they quoted, with the cause still in place, is how the same correction comes twice.
+Before you reply, briefly revisit the task. What were they trying to achieve before you proposed a solution? Did they change their aim or expose a mistake in your understanding? Reconsider the other decisions that depended on that assumption. Fix the affected work quietly and keep what still fits.
+
+Log the episode once. Keep the original request, what you actually delivered and any visible result in `--did`. Give a precise `--source` so a later reader can reopen it. Leave out private details that have no bearing on the decision. Put a possible explanation in `--read`, never in their quote or the call. If you cannot tell, the evidence alone is enough. `khudi-distil` has more under "Read the whole task".
 
 The whole episode belongs together. Their words alone tell the next AI that something went wrong. What you did, why, and what comes first next time let it recognise the same moment while it can still choose differently.
 
-If Khudi says that an entry on file says nearly the same, you have found a repeat. Do not let both stand. Keep the clearer one, mark the other `status: superseded`, and find out why the first did not reach you.
+Similar advice may come from two different events. Keep both when the circumstances add evidence. If the same episode was already recorded, avoid a duplicate. Check whether the lesson arrived and you still misread the task.
 
 ## What must always hold
 
@@ -73,7 +71,7 @@ If Khudi says that an entry on file says nearly the same, you have found a repea
 ### 2026-05-12-warm-pages · Give pages warmth
 meta: taste · task: design · scope: global · lanes: all · tags: design, warmth · people: — · status: active
 by: agent · source: chat 2026-05-12, landing page · supersedes: —
-> "this looks like a bank app" — User
+> "For our pages I want a warmer feel. Give the headings a serif face, keep the colours muted and leave room to breathe." — User
 **Context:** Where it applies, if not everywhere.
 **Call:** Give pages warmth: a serif face for headings, muted colour, room to breathe.
 **Why:** The reason they gave, if they gave one.

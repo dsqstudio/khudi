@@ -13,6 +13,10 @@ The user has told some AI this before. Every time you ask again, or guess wrong 
 
 The connection is often not in the words. "What should I cook tonight" depends on "we don't eat meat", and the two share no words at all. Judge what matters by meaning. A keyword search cannot do that for you.
 
+Before you recommend a course of action, check what success would mean to this person. A suggestion may be one way to get there. Your own earlier proposal carries no weight as evidence of what they want.
+
+When they push back, look again at the request that started the work. Which assumption could explain the miss? What still holds, and did they change the goal? Check against a case that points the other way. Quietly revise the affected decisions and carry on. Ask only when an unresolved choice actually blocks the work.
+
 ## What you are given, and when
 
 | What | Where | When it reaches you |
@@ -42,7 +46,7 @@ Over MCP, call `khudi_hydrate` with `query`, and pass `session_id` on later turn
    - Checking it: `khudi hydrate "how they want finished work verified"`
 
    Short replies such as "yes" or "fix that" carry no subject. Some apps have a hook that adds your last real questions to them, and holds back what it showed already. If nothing arrived, search with the subject yourself.
-3. **Read the edge, not only the rule.** A principle may have `Limits:` and a `Counterexample:`. Check them before you apply it.
+3. **Read the edge, not only the rule.** The result may show an excerpt of what the user said and what the agent did. If the distinction matters, open the full entry in `log.md` and follow its source. A case on its own gives no permission to act. A principle may have `Limits:` and a `Counterexample:`. Check them before you apply it.
 4. **Be quiet in chat, and precise on paper.** Do not announce that you looked. But name the entry IDs you relied on (`2026-05-12-warm-pages`) in plans, in handoffs to other agents, and whenever you depart from one, so that anyone can open what was really said. In chat, mention an entry when it changed your answer or the user would want to know why.
 
 ## Before you change something they made

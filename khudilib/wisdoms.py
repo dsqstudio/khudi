@@ -9,6 +9,7 @@ import re
 from pathlib import Path
 
 L0_MAX, L1_MAX = 15, 20
+CASE_ONLY = "Case only."  # A correction with no standing instruction. Older readers still have a valid Call.
 TYPES = {"decision", "taste", "rule", "wisdom"}
 STATUSES = {"active", "superseded"}
 HEAD = re.compile(r"^### (\d{4}-\d{2}-\d{2}-[a-z0-9-]+) · \S")
@@ -57,6 +58,18 @@ def entries(text: str) -> list[tuple[str | None, int, list[str]]]:
         elif cur is not None:
             cur[2].append(line)
     return out
+
+
+def case_evidence(lines: list[str]) -> dict[str, str]:
+    """Read just the observation. A memo or an AI's reading is never a user quote."""
+    quote = next((line for line in lines if QUOTE.match(line)), "")
+    words = re.fullmatch(r'> "(.*)" — User', quote)
+
+    def field(label: str) -> str:
+        prefix = f"**{label}:**"
+        return next((line[len(prefix):].strip() for line in lines if line.startswith(prefix)), "")
+
+    return {"user_quote": words[1] if words else "", "context": field("Context"), "agent_did": field("Did")}
 
 
 def meta(lines: list[str]) -> dict[str, str] | None:

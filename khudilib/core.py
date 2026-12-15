@@ -11,9 +11,20 @@ import re
 from pathlib import Path
 
 from .store import BrainObject, _parse_log_file, _parse_playbooks_file, _parse_wisdom_file
+from .wisdoms import CASE_ONLY
 
 # Claude Code moves hook output above 10,000 characters into a file, so stay well below it.
 CORE_BUDGET_BYTES = 8000
+REALIGN = (
+    "Judge suggestions against the user's aim across the conversation. "
+    "On a correction, quietly reconsider which assumption failed and whether the aim changed. "
+    "Revise affected work now. Keep what still fits. Past cases are evidence. A guess never overrides today's request."
+)
+_REMINDER = (
+    f"{REALIGN}\n"
+    'Log corrections and lasting preferences with `khudi remember "<exact words>"` or MCP `khudi_append`. '
+    "Include what happened (--did), the source and only settled guidance (--call)."
+)
 STARTER_PREFIX = "2026-01-01-starter-"
 _PRIORITY = {"rule": 0, "taste": 1, "wisdom": 2, "decision": 3}
 _CITE_TAIL = re.compile(r"\s*\((?:from|overrules):[^)]*\)")
@@ -60,6 +71,7 @@ def build_core(
         o
         for o in _active_log(brain_dir)
         if o.entry_type in _PRIORITY
+        and _call_of(o) != CASE_ONLY
         and not o.id.startswith(STARTER_PREFIX)  # starters are already stated by WISDOM.md
         and _in_scope(o, scope)
     ]
@@ -68,7 +80,7 @@ def build_core(
     in_principle, in_topic = cited(brain_dir / "WISDOM.md"), cited(brain_dir / "playbooks.md")
     standing.sort(key=lambda o: (o.id in in_principle, _PRIORITY[o.entry_type], o.id in in_topic))
     names = topics(brain_dir, only=lambda o: _in_scope(o, scope))
-    if not wisdom and not standing:
+    if not wisdom and not standing and not names:
         return "", set()
 
     ids: set[str] = set()
@@ -83,7 +95,7 @@ def build_core(
             "Topics: " + ", ".join(names) + ". When a request touches one, even loosely, "
             "load what is settled first with `khudi hydrate --task <topic> \"<request>\"` (or MCP `khudi_hydrate` with `task`)."
         )
-    used = len("\n".join(lines).encode("utf-8")) + 320  # room for the closing lines below
+    used = len("\n".join([*lines, _REMINDER]).encode("utf-8")) + 130  # log heading and overflow count
     left_out = 0
     entries: list[str] = []
     for o in standing:
@@ -100,7 +112,7 @@ def build_core(
         lines.extend(entries)
     if left_out:
         lines.append(f"({left_out} more entries not listed: search with `khudi hydrate \"<topic>\"`.)")
-    lines.append("When the user corrects you or states a lasting preference, run `khudi remember \"<their exact words>\" --call \"<what to do from now on>\"` (or MCP `khudi_append`).")
+    lines.append(_REMINDER)
     return "\n".join(lines), ids
 
 
@@ -139,7 +151,7 @@ def topic_text(brain_dir: Path, topic: str | None) -> str:
     p = brain_dir / "playbooks.md"
     book = next((o for o in _parse_playbooks_file(p) if o.tasks[0] == want), None) if p.is_file() else None
     out = [f"Playbook: {want}\n{book.body}"] if book else []
-    loose = [o for o in _active_log(brain_dir) if want in o.tasks and not (book and o.id in book.body)]
+    loose = [o for o in _active_log(brain_dir) if want in o.tasks and _call_of(o) != CASE_ONLY and not (book and o.id in book.body)]
     if loose:
         out.append(f"In the log on {want}:\n" + "\n".join(f"- {o.entry_type}: {_clip(_call_of(o))}{_next_of(o)}{edges(o.body)} [{o.id}]" for o in reversed(loose[-40:])))
     return "\n\n".join(out)

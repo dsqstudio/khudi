@@ -85,7 +85,7 @@ Entries are added under a file lock, so two sessions cannot collide. `khudi lint
 | | |
 | :--- | :--- |
 | `khudi init` | Create your brain and choose layers. `--with a,b`, `--all`, `--starters`, `--profile` |
-| `khudi remember "words" --call "..."` | Log a correction or preference |
+| `khudi remember "words" --call "..."` | Log a correction or preference. With `--did` you can omit `--call` to save the case alone |
 | `khudi hydrate "question"` | What an AI sees before it answers. `--task <topic>` for one topic |
 | `khudi starters` | Eight suggested principles, and `add` for the ones you agree with |
 | `khudi ui` | Your memory in the browser, read-only, on this computer |
@@ -93,7 +93,7 @@ Entries are added under a file lock, so two sessions cannot collide. `khudi lint
 | `khudi run <layer>` | Run a layer's tool. It can save in `$KHUDI_LAYER_DATA`, its private folder in your brain |
 | `khudi people` | Contacts, events, and introductions (the `people` layer) |
 | `khudi import` | Learn from past chats. `--discover` looks, `--auto` reads |
-| `khudi dream` | When the last reflection was, marking one done, and `--index` to file new entries |
+| `khudi dream` | Check the last pass. Use `--cases` for a first reading and `--index` to file new entries |
 | `khudi sync` | Make every AI app match `khudi.toml` |
 | `khudi update` | Check for a new version |
 | `khudi doctor`, `khudi lint` | Is it connected, and is it consistent |

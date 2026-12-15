@@ -2,6 +2,12 @@
 
 All notable releases of Khudi (`dsq.studio`) are documented here so `khudi update` can show clearly what improved for newer models and workflows.
 
+## Unreleased
+
+* Your AI can keep a correction and what happened even when it cannot yet tell what you meant. When a correction comes back in search, there is room for both.
+* Dreaming starts with a fresh reading of recent cases. A draft note or failed check cannot close a profile’s pass.
+* Checking a separate folder with `--dir` leaves your active apps alone.
+
 ## v0.7.2
 
 * Dreaming quietly revises playbooks as evidence changes. You can ask what it learnt. Suggestions stay in `dreams.md` without recurring prompts to approve principles or test skills.
