@@ -1,7 +1,7 @@
 # Why Khudi
 
 <p align="center">
-  <img src="assets/khudi-hero.png" alt="khudi. A cat on a moonlit dune, casting the shadow of a dragon." style="max-width: 100%; border-radius: 10px;" />
+  <img src="assets/khudi-hero.png" alt="خودی · khudi. Agnostic recursive self alignment harness. A cat watches a dragon in the moonlight. Its shadow on the dune is a dragon too." style="max-width: 100%; border-radius: 10px;" />
 </p>
 
 *"Not like that. Like this."*

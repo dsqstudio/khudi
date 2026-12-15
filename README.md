@@ -1,6 +1,6 @@
 <!-- mcp-name: io.github.dsqstudio/khudi -->
 <p align="center">
-  <img src="assets/khudi-hero.png" alt="khudi. A cat on a moonlit dune, casting the shadow of a dragon." width="840" />
+  <img src="assets/khudi-hero.png" alt="خودی · khudi. Agnostic recursive self alignment harness. A cat watches a dragon in the moonlight. Its shadow on the dune is a dragon too." width="840" />
 </p>
 
 <p align="center">
