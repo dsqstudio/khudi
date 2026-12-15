@@ -2,6 +2,13 @@
 
 All notable releases of Khudi (`dsq.studio`) are documented here so `khudi update` can show clearly what improved for newer models and workflows.
 
+## v0.7.2
+
+* Dreaming quietly revises playbooks as evidence changes. You can ask what it learnt. Suggestions stay in `dreams.md` without recurring prompts to approve principles or test skills.
+* The README and handbook have new artwork.
+
+To upgrade, run `uv tool upgrade khudi && khudi sync`, then restart your AI app.
+
 ## v0.7.1
 
 * Running `khudi init` again keeps your active profile. Khudi checks the profile and folder before it syncs skills into shared app folders.

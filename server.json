@@ -3,7 +3,7 @@
   "name": "io.github.dsqstudio/khudi",
   "title": "Khudi",
   "description": "Make any AI yours: it remembers how you like things done. Plus skills you can carry, test and share.",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "websiteUrl": "https://dsqstudio.github.io/khudi/",
   "repository": {
     "url": "https://github.com/dsqstudio/khudi",
@@ -13,7 +13,7 @@
     {
       "registryType": "pypi",
       "identifier": "khudi",
-      "version": "0.7.1",
+      "version": "0.7.2",
       "packageArguments": [
         { "type": "positional", "value": "mcp" }
       ],

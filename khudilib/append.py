@@ -129,7 +129,7 @@ def remember(
             near = like(brain_dir, call_line, flat(scope) or "global")
             eid, warns, sups = append_entry(brain_dir, text, dry_run=dry_run, inbox=inbox)
             if near:
-                warns = [*warns, f"{near} says nearly the same, and was not followed or not found. Keep one: if the new one covers it, change the old one to `status: superseded`. And ask why it did not reach you in time"]
+                warns = [*warns, f"{near} says nearly the same, and was not followed or not found. Keep one: if the new one covers it, change the old one to `status: superseded`. Check why you missed it."]
             return eid, warns, sups
         except AppendError as exc:
             if "already exists" not in str(exc):

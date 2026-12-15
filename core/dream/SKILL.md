@@ -5,7 +5,7 @@ description: >-
   sharp correction, after khudi import, when a [khudi] Dreaming notice appears,
   or when the user asks what patterns you see: consolidate the log, resolve
   contradictions like case law, connect ideas across lanes, put every proposed
-  principle before a separate Contrarian, and bring the user one honest pattern.
+  principle before a separate Contrarian, and update playbooks quietly.
 ---
 # Dream: reflect on what has been learned
 
@@ -24,13 +24,13 @@ Dreaming needs no prompting from the user, but it never runs in the middle of th
 | Pass | When | What it covers |
 |---|---|---|
 | **Nightly** | Early evening, around 18:10, if anything new was logged | New entries since the last verified cutoff, entries from other computers (`inbox-<host>.md`), and recent conversations |
-| **Sunday, in full** | Once a week, and once a month with a meta-analysis (`khudi-distil`) | The whole of `log.md`, `index.md`, and `playbooks.md`: tensions, entries nobody can find, topics near their 20-line limit, proposed principles, links across lanes, and one pattern to show the user |
+| **Sunday, in full** | Once a week, and once a month with a meta-analysis (`khudi-distil`) | The whole of `log.md`, `index.md`, and `playbooks.md`: tensions, entries nobody can find, topics near their 20-line limit, proposed principles, links across lanes, and patterns worth testing |
 | **Same day** | After a sharp or repeated correction | Only that correction: file it, check it against the others, and propose a principle if it is true everywhere |
 | **Seed** | After `khudi import` | The real decisions, tastes, corrections, and rules in `import-staging.md`, with `khudi-distil`. The user sees the findings before anything is logged |
 
 A pass has two phases, named after sleep. **NREM** (steps 1 to 3) organises and resolves. **REM** (steps 4 to 6) connects and proposes.
 
-Khudi has no hidden background process. If the app can schedule tasks, offer once to set up the nightly and Sunday passes there. Otherwise the `[khudi] Dreaming due` notice starts one.
+Use an existing schedule if the app has one. Otherwise follow the `[khudi] Dreaming due` notice after the current task. If the app cannot start a separate session, leave the pass due.
 
 ## The pass
 
@@ -48,9 +48,9 @@ Khudi has no hidden background process. If the app can schedule tasks, offer onc
 | **Overruled** | The newer one replaced the older | The new entry says `supersedes: <old-id>`. The old one changes only `status: active` to `status: superseded`. If a playbook line mentions the old ID, it ends `(from: <new-id>) (overrules: <old-id>)` |
 | **Partly overruled** | Only one clause changed | `supersedes: <old-id> (tone clause only)`. The old entry stays active, and `index.md` says under `## Superseded` which clause fell and that the rest stands |
 | **Retired** | It no longer applies, and nothing replaced it | A new entry with their words, a `Call` that says it no longer applies, and `supersedes: <old-id>` |
-| **Read differently** | Two agents read the same call in two ways | Keep both `Read` lines. Name the difference in `dreams.md`. If it changes what anyone does, ask the user one question |
+| **Read differently** | Two agents read the same call in two ways | Keep both `Read` lines. Name the difference in `dreams.md` |
 | **Distinguished** | Both hold, in different places | Keep both active. Say where each applies, for example team chat against client letters, and link them with `distinguishes: <id>` |
-| **Unresolved** | You cannot tell | Leave both. Write the clash in `dreams.md`. If it changes what an AI would do today, ask the user one question, with a recommended answer |
+| **Unresolved** | You cannot tell | Leave both. Write the clash in `dreams.md` |
 
 - **Check the app's own memory for drift.** If a built-in memory says something that a newer entry contradicts, fix it so that it points to the entry's ID. The log is the one true copy.
 
@@ -58,7 +58,7 @@ Khudi has no hidden background process. If the app can schedule tasks, offer onc
 
 Either way, the rule was already in the log and did not work. The memory failed to arrive, so find out why. Was the topic name wrong? Was the rule too vague to act on? Was it buried under others? Fix that.
 
-Or did the rule arrive, and a *skill* got in its way? Then the skill should change, not the memory. Write it as one line under `## Suggestions` in `dreams.md`, starting with `skill` and its name: `- skill write: opens with a compliment, though the user has asked twice for none (from: 2026-05-02-no-praise, 2026-05-20-no-praise-again)`. A later session asks the user, and `khudi-improve` then tests the new version against the old one. Never change or test a skill in this session.
+Or did the rule arrive, and a *skill* got in its way? Then the skill should change, not the memory. Write it as one line under `## Suggestions` in `dreams.md`, starting with `skill` and its name: `- skill write: opens with a compliment, though the user has asked twice for none (from: 2026-05-02-no-praise, 2026-05-20-no-praise-again)`. If the user asks to improve the skill, `khudi-improve` can test the new version against the old one. Never change or test a skill in this session.
 
 **Then read the whole task behind it, not only the sentence.** What was asked, what was changed that nobody asked for, which default of the AI's took over, what the first sign was, and what would have shown it earlier. `khudi-distil` has the questions, under "Read the whole task". Do this for every sharp correction and every repeat, on the same day if you can, while the earlier version is still there to compare. The same cause behind different corrections is worth more than any single rule: look for it, and put it forward.
 
@@ -68,9 +68,9 @@ Success is not a longer log. Success is the user correcting their AI less.
 
 **Read the close pairs.** `khudi dream --status` lists entries that are about the same thing. Read each pair. If they are one idea, keep the clearer one, mark the other superseded, and point its playbook line at the one that stays. If they contradict each other, rule on it with the table above. If they differ in a way that matters, say how in the playbook line.
 
-**4. Look sideways.** Read the `**Cause:**` lines together, across every part of life, and leave the topics aside for a moment. A newsletter that lost its names, a recipe that lost its story, and a calendar that lost its walks are three topics and one habit: *it cut things without showing them first.* That habit is the finding. Link entries from different parts of life that share a root, in `index.md` under `## See also`, with one sentence on why they belong together. Ask what has gone quiet, and whether it was solved or given up on.
+**4. Look sideways.** Read the `**Cause:**` lines together, across every part of life, and leave the topics aside for a moment. A newsletter that lost its names, a recipe that lost its story, and a calendar that lost its walks are three topics and one habit: *it cut things without showing them first.* That habit is the finding. Link entries from different parts of life that share a root, in `index.md` under `## See also`, with one sentence on why they belong together. Look for what has gone quiet. Check whether it was solved or given up on.
 
-**5. Notice what wants to become a tool.** When three or more entries show the same manual chore, workaround, or silent failure, write a proposal in `dreams.md`. Tighten or merge first. Then build one small script (`khudi-make-tool`). When a subject has three or more related rules, two or more scripts in `brain/tools/`, or a playbook topic at its limit, propose that it **graduate** into a layer of its own (`khudi-make-layer`): skills, tools, and tests that a fresh agent can use without knowing the backstory.
+**5. Notice what wants to become a tool.** When three or more entries show the same manual chore, workaround, or silent failure, write a proposal in `dreams.md`. Tighten or merge first. A topic that fills its playbook or needs several tools may warrant a layer. Keep these ideas in the notes until the user asks to build one.
 
 **6. Suggest principles, never install them.** A Core Principle is something true across many topics. It is backed by at least two entries, or by one that the user locked as a rule. What is true of only one topic belongs in that topic's playbook.
 
@@ -85,7 +85,7 @@ Every principle carries an edge, because a preference without one hardens into d
 - What would go wrong if an AI followed it everywhere?
 - `WISDOM.md` holds 15 at most. If it is full, which one should merge with another or move down to `playbooks.md`? The limit is about attention, never a reason to lose something.
 
-Write what survives as one `- ` line under `## Suggestions` in `dreams.md`, with its evidence, its limits, and its counterexample. A later session then shows it to the user. **Only the user's yes moves it into `WISDOM.md`.**
+Write what survives as one `- ` line under `## Suggestions` in `dreams.md`, with its evidence, its limits, and its counterexample. Revise or withdraw an existing suggestion when the evidence changes. **Only the user's yes moves it into `WISDOM.md`.**
 
 **7. Check and close.** Add a dated block to `dreams.md`: what you read and up to where, what you filed and changed, how you ruled on each clash, what you skipped and why, whether `khudi lint` passed, and what you suggest. Then check your own work: `khudi lint` must exit 0, and `khudi hydrate` on one of the things you changed must bring it back. Only when both are true, run `khudi dream --mark-done --summary "..."`. If you could not finish, run `khudi dream --handback "<reason>"` instead. The usual case is a scheduled session that can read only its own conversation: say exactly that, and leave the rest to a session that can see more. Then nothing is marked as covered, and the next pass picks it up. A failed run never moves the cutoff, and `khudi dream --status` shows how many evenings are still uncovered. Never report a night as done that you could not read.
 
@@ -117,15 +117,11 @@ A good pass often leaves fewer active lines than it found. If nothing new was lo
 
 Take ten real requests from the past month. Run `khudi hydrate` on each, and check whether the entry that mattered came back. Two or more misses mean something is wrong. Rename topics in the user's own words, or sharpen the entries that were missed. Past about 500 active entries, word search alone may stop being enough, and it is time to consider meaning-based search (`BrainStore` in Khudi's `store.py` is the place for it).
 
-## What to bring the user
+## Let the work show what you learnt
 
-Nightly passes are silent. After the Sunday pass, say in two or three lines what changed: entries filed, clashes settled, proposals waiting, and any evening that was missed. Then show **one** pattern, in their words, and ask:
+Keep routine passes quiet, including Sundays. Look for what the user was trying to protect and how they achieved it. Check that reading against a case where it might fail. When the evidence supports it, update the relevant playbook with the action, its limits and its sources. Narrow or withdraw your reading when a later case disproves it. Keep their words intact.
 
-> You turned down three things this month for the same reason: the bright landing page, the emoji in emails, the busy calendar view. You said "childish", "shouting", and "too much". I think you are asking for calm that still has character.
->
-> **Is this you?**
-
-If yes, add it to `WISDOM.md` in the user's own wording where they gave one, with its limits and counterexample, and take it off the list in `dreams.md`. If no, ask what is closer, log their answer, and drop yours. If they say nothing, it waits. Interrupt outside this rhythm only when two active rules contradict each other and it changes what you would do today.
+Show suggestions when asked. Never treat silence as approval. If a conflict blocks a live task, ask only for the decision needed to do that work.
 
 ## What must always hold
 

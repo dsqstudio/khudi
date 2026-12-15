@@ -451,16 +451,7 @@ def backup_status(
     }
 
 
-SUGGESTED = "## Suggestions"
-_EVERY_DAYS = {"setup": 1, "backup": 3, "update": 1, "suggestion": 6, "dreaming": 1}
-
-
-def waiting_suggestion(brain_dir: Path) -> str:
-    """The oldest thing Dreaming suggested that the user has not answered, from `## Suggestions` in dreams.md."""
-    f = brain_dir / "dreams.md"
-    text = f.read_text(encoding="utf-8", errors="replace") if f.is_file() else ""
-    m = re.search(rf"(?ms)^{SUGGESTED}[ \t]*$(.*?)(?=^## |\Z)", text)
-    return next((x[2:].strip() for x in (m.group(1).splitlines() if m else []) if x.startswith("- ")), "")
+_EVERY_DAYS = {"setup": 1, "backup": 3, "update": 1, "dreaming": 1}
 
 
 def _not_lately(kind: str, brain_dir: Path) -> bool:
@@ -500,24 +491,6 @@ def collect_nudges(
         upgraded.unlink(missing_ok=True)
     found.append(("setup", onboarding_status(brain_dir)["message"]))
     if brain_dir.is_dir():
-        idea = waiting_suggestion(brain_dir)
-        if re.match(r"skill\b", idea, re.I):
-            found.append(
-                (
-                    "suggestion",
-                    f"[khudi] Dreaming noticed a skill that needs work: {idea} At a calm moment, not mid-task, tell the user what they had to correct "
-                    "twice, and ask \"Shall I change the skill, and test it against the old one?\" If yes, use khudi-improve. If not, leave it as it is. "
-                    "Either way, take it off the list in dreams.md.",
-                )
-            )
-        elif idea:
-            found.append(
-                (
-                    "suggestion",
-                    f"[khudi] A pattern is waiting for the user: {idea} At a calm moment, not mid-task, show it with its evidence and ask "
-                    "\"Is this you?\" If yes, add it to WISDOM.md. If not, log what is closer. Either way, take it off the list in dreams.md.",
-                )
-            )
         dream = dreaming_status(brain_dir)
         if moment != "start" or dream["days_since"] >= 7:
             found.append(("dreaming", dream["message"]))

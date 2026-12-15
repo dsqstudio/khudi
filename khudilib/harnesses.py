@@ -97,11 +97,11 @@ def render_always_on_rule(khudi_bin: Path | str, *, cursor_frontmatter: bool = F
 1. **Read first.** {read_first}
 2. **The user comes first.** What they have settled beats any skill, layer, or habit of yours, wherever the two disagree. Never break a `rule` entry unless they say so now.
 3. **Log corrections as they happen.** When the user corrects you or states a lasting preference, run `{khudi_bin} remember "<their exact words>" --call "<what to do from now on>"` (or MCP `khudi_append`, which also works where a sandbox blocks commands). Keep their words and your reading apart. If you got something wrong, add what you had done (`--did`), why (`--cause`), and what you will do before the next such task (`--next`). Skip one-off requests.
-4. **Only the user changes their principles.** You may propose an edit to `WISDOM.md`. Make it only after they say yes.
+4. **Only the user changes their principles.** Keep suggestions in `dreams.md`. Edit `WISDOM.md` only with their explicit approval.
 5. **Dreaming is separate.** On `[khudi] Dreaming due`, finish what the user asked first. Then run `khudi-dream` in a background agent or its own session, and do not report on it in this chat.
 6. **Pass on notices briefly.** Mention `[khudi]` setup, backup, and update notices once, after the current request is done. Never update without asking.
 7. **It is theirs.** Before you rewrite something they made, read the original whole, say what makes it theirs, and show what you would remove. Help the user change, replace, or remove anything here. Extra abilities are optional layers: `{khudi_bin} layer list --all`.
-8. **Make skills better, with proof.** When the user asks whether a skill helps, wants it changed, or corrects the same skill twice, use `khudi-improve`. Never edit an installed skill: the next update would undo it. Their own version lives in `brain/skills/<name>/`.
+8. **Make skills better, with proof.** Leave repeated corrections for Dreaming. Use `khudi-improve` when the user asks to test or change a skill. Never edit an installed skill: the next update would undo it. Their own version lives in `brain/skills/<name>/`.
 """ + block
 
 

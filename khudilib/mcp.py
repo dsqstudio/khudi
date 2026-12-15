@@ -584,8 +584,8 @@ TOOLS = [
         "title": "Write What Was Learned",
         "description": (
             "Write what a Dreaming pass learned, one checked edit at a time. 'playbook' adds a line to a topic, once two "
-            "or more entries agree. 'suggest' puts a possible Core Principle on a waiting list, and a later session shows "
-            "it to the user. Name a `skill` with it when a skill, not the memory, caused a repeated correction: the user is then asked whether to change and test that skill. 'principle' adds it for good, only after they saw it and said yes: set `user_confirmed`. "
+            "or more entries agree. 'suggest' saves a possible Core Principle in dreams.md for review on request. "
+            "Name a `skill` if it caused a repeated correction. Keep suggestions quiet. 'principle' adds it for good, only after they saw it and said yes: set `user_confirmed`. "
             "'settle' takes a suggestion they turned down off the list. 'index' files every entry that is not indexed yet. 'dream_note' records what the pass "
             "read, changed, and suggests. Playbook lines and principles must name the log entries they come from in "
             "`sources`, and are refused if those do not exist. Use it in a Dreaming session, not while helping the user. "
@@ -1883,8 +1883,10 @@ def _handle_prompt_get(name: str, arguments: dict[str, Any]) -> tuple[dict[str, 
                                 "Run a separate, autonomous self-reflective Dreaming pass:\n"
                                 "1. Call `khudi_dream` with `action='status'` to inspect the last cutoff and new entries.\n"
                                 "2. Read `log.md`, `WISDOM.md`, `playbooks.md`, `index.md`, and `dreams.md` via `khudi_brain_read`.\n"
-                                "3. Find the patterns. Write them with `khudi_curate`, supersede stale entries with `khudi_supersede`, and run `khudi_lint`. Show me any change "
-                                "to my principles and ask \"Is this you?\" before you make it.\n"
+                                "3. Use `khudi_curate` for new playbook lines. Include the limits in the text. Skip duplicates and hand back "
+                                "any revision you cannot make without leaving conflicting advice. Supersede stale entries with `khudi_supersede`. "
+                                "Keep suggestions in dreams.md without prompting me. Leave my principles unchanged. "
+                                "Run `khudi_lint` and check a changed item with `khudi_hydrate`.\n"
                                 "4. Record completion with `khudi_dream(action='mark_done', summary=...)` or record any blocker "
                                 "with `khudi_dream(action='handback', reason=...)` without advancing cutoffs."
                             ),

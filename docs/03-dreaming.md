@@ -6,7 +6,7 @@ People make sense of their days while they sleep. We live through the day first,
 
 ## What happens
 
-Dreaming starts by putting things in order. It files the new entries, and when you have said the same thing twice, it writes it into the playbook for that topic. If two entries contradict each other, it treats them the way a court would. Perhaps you changed your mind, and the newer one overrules the older. Perhaps both are right in their own place, one for work and the other for home. If it can't tell, it leaves both standing and asks you.
+Dreaming starts by putting things in order. It files the new entries, and when you have said the same thing twice, it writes it into the playbook for that topic. If two entries contradict each other, it treats them the way a court would. Perhaps you changed your mind, and the newer one overrules the older. Perhaps both are right in their own place, one for work and the other for home. If it can't tell, it leaves both standing. It asks only if a choice is needed to finish your work.
 
 Then it looks sideways, for things in different corners of your life that share a root, and it asks what has gone quiet, in case something was dropped without anybody noticing.
 
@@ -14,23 +14,17 @@ It reads for the person behind the instruction. *What did that moment feel like?
 
 ## Learning from its own mistakes
 
-The most useful entries are the corrections you had to make twice. Sometimes the memory never reached your AI, and Dreaming finds out why and repairs it. Sometimes a *skill* got in the way, and then your AI asks whether to [change the skill and compare it with the old one](05-better-skills.md).
+The most useful entries are the corrections you had to make twice. Sometimes the memory never reached your AI, and Dreaming finds out why and repairs it. Sometimes a *skill* got in the way, and Dreaming makes a note so you can ask your AI to [change the skill and compare it with the old one](05-better-skills.md).
 
 It also goes back over the whole task. The sentence you corrected is usually where the trouble surfaced, and the cause came earlier: the AI took out something it didn't understand, or let its own habits take over from yours, or answered a small remark with a very large change. So it asks what you really wanted, what it changed that you never asked for, and what would have shown it the mistake before you had to. Those lessons are kept as the AI's own reading, apart from your words.
 
 Everything it did is written in `dreams.md`, in plain words, so that you can check.
 
-## Is this you?
+## What changes the next time?
 
-Once a week it brings you one pattern:
+Suppose you kept a bright orange save button because nobody could find the quiet one. Now there is an edge to that preference for calm. On the next page your AI might take out a row of decorations and leave the one important button bright.
 
-> You turned down three things this month for the same reason: the bright landing page, the emoji in emails, the busy calendar. You said "childish", "shouting", and "too much". I think you are asking for calm that still has character.
->
-> **Is this you?**
-
-If you say yes, it becomes a Core Principle, with the evidence attached and a note on where it stops applying. If you say "not quite", tell it what is closer, because that answer is often the most useful thing you will say all week. If you say nothing, it simply waits.
-
-Before you ever see a suggestion, a second AI has tried to argue against it, so that one bad day doesn't turn into a principle. And however good it sounds, your AI can only suggest. A self that somebody else writes for you would be the opposite of khudi.
+Dreaming revises the playbook as the evidence changes. It keeps its reasoning alongside the examples, so you can ask where it got an idea. A possible Core Principle gets a second opinion and stays in `dreams.md` until you choose to adopt it. You can leave it there for as long as you like.
 
 ## Does it settle, or does it only pile up?
 
@@ -42,13 +36,9 @@ We also check this with an invented person called Robin. They correct a guest li
 
 ## When it runs
 
-Khudi has no hidden program running in the background. Dreaming is an ordinary session of your AI, and there are three ways it starts:
+Dreaming needs a separate session in your AI app. If you already have it on a schedule, it runs there. Otherwise Khudi tells your AI when a pass is due. In an app that can start a separate session, your AI can then take care of it after your work is done.
 
-- **On a schedule,** if your app has one. You can say: *"Schedule Khudi's Dreaming every evening, and the full pass on Sundays."* This is the best way, because you never have to think about it.
-- **By itself, when it is due.** After a handful of new entries, or a week, your AI sees a note once a chat has gone on for a while, and it starts when it has finished what you asked. It never interrupts a quick question.
-- **When you ask,** for example with *"What patterns have you noticed about me?"*
-
-If a pass can't finish, it says so, and the next one covers the same ground.
+Routine passes are quiet, including the full Sunday pass. If a pass cannot finish, the next one covers the same ground. You can also ask for a pass yourself, or ask *"What patterns have you noticed?"*
 
 ## Where the idea comes from
 

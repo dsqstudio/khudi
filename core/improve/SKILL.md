@@ -2,7 +2,7 @@
 name: improve
 description: >-
   Use when the user asks whether a skill really helps, says "test my skill",
-  wants a skill changed or made better, or has corrected the same skill twice:
+  or wants a skill changed or made better:
   find what goes wrong, test the skill with a real AI, change one thing, and
   keep the version that is truly better.
 ---

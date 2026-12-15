@@ -18,7 +18,7 @@ from khudilib.curate import curate
 from khudilib.doctor import _check_claude_hook
 from khudilib.layer_kit import check_layer, data_dir, files_to_share, new_layer
 from khudilib.layers import LayerError, add_layer
-from khudilib.nudges import collect_nudges, dreaming_status, mark_dream_done, waiting_suggestion
+from khudilib.nudges import collect_nudges, dreaming_status, mark_dream_done
 from khudilib.wisdoms import lint
 
 
@@ -348,16 +348,18 @@ class FirstDay(Isolated):
         self.assertEqual(dreaming_status(self.brain)["new_entries"], 1)
 
     # 8
-    def test_a_suggested_principle_comes_back_to_the_user(self) -> None:
+    def test_suggestions_stay_in_dreams_until_approved(self) -> None:
         self.khudi("init")
         eid = self.remember("too much", "Keep it calm.")
         curate(self.brain, "suggest", text="**Calm with character.** Quiet, not empty.", sources=[eid])
-        self.assertIn("Calm with character", waiting_suggestion(self.brain))
-        first = " ".join(collect_nudges(self.brain, allow_network=False, sparing=True))
-        self.assertIn("Is this you?", first)
-        self.assertNotIn("Is this you?", " ".join(collect_nudges(self.brain, allow_network=False, sparing=True)))
+        notes = self.brain / "dreams.md"
+        self.assertIn("Calm with character", notes.read_text(encoding="utf-8"))
+        for moment in ("", "start", "later"):
+            notices = collect_nudges(self.brain, allow_network=False, moment=moment)
+            self.assertNotIn("Calm with character", " ".join(notices))
+        self.assertNotIn("Calm with character", build_core(self.brain)[0])
         curate(self.brain, "principle", text="**Calm with character.** Quiet, not empty.", sources=[eid], user_confirmed=True)
-        self.assertEqual(waiting_suggestion(self.brain), "")
+        self.assertNotIn("Calm with character", notes.read_text(encoding="utf-8"))
         self.assertIn("Calm with character", build_core(self.brain)[0])
 
     def test_a_principle_nobody_would_read_is_reported(self) -> None:

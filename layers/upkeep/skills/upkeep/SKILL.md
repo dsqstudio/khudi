@@ -59,7 +59,7 @@ See what is waiting:
 khudi dream --status
 ```
 - Confirm that the nightly passes succeeded, with no backlog of uncovered evenings. If some were missed, the Sunday pass covers the ground, *and* you find out why: a broken schedule stays broken until somebody looks. Say so in the report.
-- Run the **full Sunday pass** with `khudi-dream`, in its own session: consolidation, links across lanes, and a separate Contrarian who attacks every proposed principle. It ends with one pattern to show the user, and any new principle waits for their yes.
+- Run the **full Sunday pass** with `khudi-dream`, in its own session: consolidation, links across lanes, and a separate Contrarian who attacks every proposed principle. Keep suggestions in `dreams.md` for review on request.
 - Record completion via `khudi dream --mark-done` (or `khudi dream --handback "<reason>"` if a blocker remains; never advance cutoffs on failed passes).
 
 ---

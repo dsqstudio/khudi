@@ -87,7 +87,7 @@ Then use `khudi-distil` on `import-staging.md` in their brain folder. Show the f
 
 **7. Offer to bring their existing rules and skills.** If they already have custom instructions in an AI app, offer `khudi-migrate`.
 
-**8. Tell them about Dreaming.** "Every so often I go over your corrections in a session of my own and look for what connects them. Once a week I show you one pattern and ask if it is you." If their app can schedule tasks, offer to set it up now: a nightly pass in the early evening, and the full one on Sundays (`khudi-dream`). Without a schedule it starts by itself when enough has piled up.
+**8. Tell them about Dreaming.** "When your app can run a separate session, I go over your corrections together and adjust how I work. You can ask what I learnt at any time. Your principles only change with your approval."
 
 ## How to leave them
 

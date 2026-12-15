@@ -88,7 +88,7 @@ After that you just carry on as normal. Correct your AI when it gets something w
 
 Say you look at a page your AI made and tell it, "this looks like a bank app". Khudi writes down those exact words, and next to them, clearly marked as a guess, what the AI thinks you meant. Keeping the two apart matters more than it sounds. Summaries drift a little every time they are rewritten, and your own words are what lets you set the record straight.
 
-Every so often your AI goes over those corrections in a session of its own, which we call Dreaming, and looks for what connects them. The bank app, the emoji in your emails, and the crowded calendar might all turn out to be one preference for calm. Once a week it brings you a pattern like that and asks, *is this you?* If you say yes, it becomes one of your principles, and your AI has it in mind from then on.
+Every so often your AI goes over those corrections in a session of its own, which we call Dreaming, and looks for what connects them. The bank app, the emoji in your emails, and the crowded calendar might all turn out to be one preference for calm. It quietly adjusts how it handles similar work as it learns where the pattern holds and where it breaks. You can ask what it learnt and which examples led it there. Only you can approve a new principle.
 
 That loop is what we mean by self-alignment. The AI keeps adjusting to you, and along the way you often find words for things you had only felt. The book has more on [how it remembers](https://dsqstudio.github.io/khudi/02-how-it-remembers.html) and on [Dreaming](https://dsqstudio.github.io/khudi/03-dreaming.html).
 
@@ -153,7 +153,7 @@ It writes a few realistic requests, and Khudi runs each one several times with t
   <img src="assets/diagrams/skill-loop.svg" alt="You notice something wrong, your request becomes a test, your AI changes one thing, Khudi compares old and new, and you keep the better one" width="840" />
 </p>
 
-This joins up with the memory. When you have corrected the same thing twice and a skill seems to be the cause, your AI offers to fix the skill and test the new version against the old. If you share a layer, its results can go in its README, along with the requests, so that anyone can repeat them. [How testing works, and where its limits are](https://dsqstudio.github.io/khudi/05-better-skills.html).
+This joins up with the memory. When you have corrected the same thing twice and a skill seems to be the cause, Dreaming keeps a note. You can ask your AI to fix the skill and test the new version against the old. If you share a layer, its results can go in its README, along with the requests, so that anyone can repeat them. [How testing works, and where its limits are](https://dsqstudio.github.io/khudi/05-better-skills.html).
 
 <a id="yours"></a>
 

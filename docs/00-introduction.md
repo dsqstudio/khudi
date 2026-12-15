@@ -38,7 +38,7 @@ The book follows the order in which you will meet things.
 
 **On the first day** you set it up, answer three questions, and get back to work. Sooner or later you correct something, and Khudi writes down what you said.
 
-**By the end of the first week** there are a handful of corrections in your log. You open a new chat, perhaps in another app, and it already knows about the exclamation marks. That evening your AI reads the week together for the first time, and on Sunday it shows you something about yourself and asks whether it is true.
+**By the end of the first week** there are a handful of corrections in your log. You open a new chat, perhaps in another app, and it already knows about the exclamation marks. When your AI reads those corrections together, it updates the playbook for your emails. You can ask it what changed and why.
 
 **Over the first months** you stop repeating yourself, and begin to want more. You add a layer for your writing or your inbox, find that one skill doesn't quite suit you, and change it. One day you notice that a way of working is entirely your own, and you pack it up and give it to a friend.
 

@@ -10,8 +10,8 @@ from pathlib import Path
 
 from . import wisdoms as W
 from .append import AppendError, check_privacy_and_secrets
-from .nudges import SUGGESTED
 
+SUGGESTED = "Suggestions"
 ACTIONS = ("playbook", "suggest", "settle", "principle", "index", "dream_note")
 
 
@@ -40,7 +40,7 @@ def _settle(brain_dir: Path, match, *, dry_run: bool) -> int:
     """Take answered lines off the list of suggested principles."""
     path = brain_dir / "dreams.md"
     text = path.read_text(encoding="utf-8") if path.is_file() else ""
-    m = re.search(rf"(?ms)^{SUGGESTED}[ \t]*\n(.*?)(?=^## |\Z)", text)
+    m = re.search(rf"(?ms)^## {SUGGESTED}[ \t]*\n(.*?)(?=^## |\Z)", text)
     lines = m.group(1).splitlines(keepends=True) if m else []
     kept = [x for x in lines if not (x.startswith("- ") and match(x))]
     if m and len(kept) < len(lines) and not dry_run:
@@ -95,14 +95,14 @@ def curate(
             if skill.strip():  # about one skill, not about the user
                 line = f"skill {skill.strip().removeprefix('khudi-')}: {line}"
             line += "".join(f" {k}: {v}" for k, v in edge)
-            new, done = _under(old, SUGGESTED[3:], f"- {line} (from: {', '.join(ids)})"), "suggested. A later session will show it to the user"
+            new, done = _under(old, SUGGESTED, f"- {line} (from: {', '.join(ids)})"), "saved in dreams.md for review on request"
         elif action == "settle":
             if not (n := _settle(brain_dir, lambda x: line.lower() in x.lower(), dry_run=dry_run)):
                 raise AppendError("no waiting suggestion contains that text")
             return f"took {n} suggestion{'s' * (n > 1)} off the list"
         elif action == "principle":
             if not user_confirmed:
-                raise AppendError("only the user changes their principles. Show them this one, ask \"Is this you?\", and call again with user_confirmed=true if they say yes")
+                raise AppendError("only the user changes their principles. Leave the suggestion in dreams.md unless they explicitly approve it (user_confirmed=true)")
             path = brain_dir / "WISDOM.md"
             old = path.read_text(encoding="utf-8") if path.is_file() else "# Core Principles (L0)\n"
             n = len(W.cited_lines("WISDOM.md", old))

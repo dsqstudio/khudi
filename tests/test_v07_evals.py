@@ -239,17 +239,18 @@ class Evals(Isolated):
 
     # ------------------------------------------------------------ the loop
 
-    def test_a_repeated_correction_leads_to_a_tested_change(self) -> None:
+    def test_skill_suggestions_stay_available_without_a_notice(self) -> None:
         for n in ("no praise", "still no praise"):
             self.khudi("remember", n, "--call", f"Open with the point, {n}.", "--topic", "writing")
         ids = [line.split()[1] for line in (self.brain / "log.md").read_text(encoding="utf-8").splitlines() if line.startswith("### 2")]
         curate(self.brain, "suggest", text="opens with a compliment", skill="khudi-write", sources=ids[-2:])
         notice = " ".join(collect_nudges(self.brain, allow_network=False))
-        self.assertIn("skill write: opens with a compliment", notice)
-        self.assertIn("khudi-improve", notice)
-        self.assertNotIn("Is this you?", notice)
+        notes = self.brain / "dreams.md"
+        self.assertIn("skill write: opens with a compliment", notes.read_text(encoding="utf-8"))
+        self.assertNotIn("opens with a compliment", notice)
+        self.assertNotIn("khudi-improve", notice)
         curate(self.brain, "settle", text="opens with a compliment")
-        self.assertNotIn("skill write", " ".join(collect_nudges(self.brain, allow_network=False)))
+        self.assertNotIn("skill write", notes.read_text(encoding="utf-8"))
 
     def test_apps_without_a_terminal_can_read_the_skill_and_the_result(self) -> None:
         self.two()

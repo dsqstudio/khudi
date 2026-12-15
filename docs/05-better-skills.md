@@ -32,7 +32,7 @@ The answers explained why. The skill told the AI to ask which folder to look in,
 
 When you correct your AI, your words go into your log and take priority over any skill from then on. That is usually the end of it.
 
-Sometimes you find yourself making the same correction again. [Dreaming](03-dreaming.md) looks for those, and when it seems that a skill got in the way, it leaves a note. At a calm moment your AI brings it up: *"You've corrected this twice. Shall I change the skill, and test it against the old one?"* If you agree, the request that went wrong becomes a private test, and you can use it again the next time you change that skill.
+Sometimes you find yourself making the same correction again. [Dreaming](03-dreaming.md) looks for those, and when it seems that a skill got in the way, it leaves a note. If you ask your AI to test a fix, the request that went wrong becomes a private test, and you can use it again the next time you change that skill.
 
 Your version is saved in `brain/skills/<name>/`. It replaces the original in all your apps, and updates leave it alone.
 
