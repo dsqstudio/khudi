@@ -10,7 +10,7 @@ import hashlib
 import re
 from pathlib import Path
 
-from .store import BrainObject, _parse_log_file, _parse_playbooks_file, _parse_wisdom_file
+from .store import BrainObject, _log_fields, _parse_log_file, _parse_playbooks_file, _parse_wisdom_file
 from .wisdoms import CASE_ONLY
 
 # Claude Code moves hook output above 10,000 characters into a file, so stay well below it.
@@ -18,7 +18,8 @@ CORE_BUDGET_BYTES = 8000
 REALIGN = (
     "Judge suggestions against the user's aim across the conversation. "
     "On a correction, quietly reconsider which assumption failed and whether the aim changed. "
-    "Revise affected work now. Keep what still fits. Past cases are evidence. A guess never overrides today's request."
+    "Revise affected work now. Keep what still fits. Check why a past decision might apply differently today. "
+    "Past cases are evidence. A guess never overrides today's request."
 )
 _REMINDER = (
     f"{REALIGN}\n"
@@ -28,7 +29,6 @@ _REMINDER = (
 STARTER_PREFIX = "2026-01-01-starter-"
 _PRIORITY = {"rule": 0, "taste": 1, "wisdom": 2, "decision": 3}
 _CITE_TAIL = re.compile(r"\s*\((?:from|overrules):[^)]*\)")
-_CALL = re.compile(r"^\*\*Call:\*\*\s*(.+)$", re.M)
 
 
 _ID = re.compile(r"\b\d{4}-\d{2}-\d{2}-[\w-]+")
@@ -37,11 +37,6 @@ _ID = re.compile(r"\b\d{4}-\d{2}-\d{2}-[\w-]+")
 def cited(path: Path) -> set[str]:
     """The entries that this file already speaks for."""
     return set(_ID.findall(path.read_text(encoding="utf-8", errors="replace"))) if path.is_file() else set()
-
-
-def _clip(text: str, limit: int = 220) -> str:
-    flat = " ".join(text.split())
-    return flat if len(flat) <= limit else flat[: limit - 3].rstrip() + "..."
 
 
 def _in_scope(obj: BrainObject, scope: str | None) -> bool:
@@ -54,8 +49,9 @@ _EDGE = re.compile(r"(?im)^\W*(Limits|Counterexample):\W*(\S.*)$")
 
 def edges(body: str) -> str:
     """Where a principle or rule stops. Without this an AI follows it too far."""
-    found = [(k.capitalize(), v.strip()) for k, v in _EDGE.findall(body)]
-    return "".join(f" {k}: {_clip(v.rstrip('.'), 160)}." for k, v in found if not v.lower().startswith(("none", "—")))
+    fields = _log_fields(body)
+    found = [(k.capitalize(), fields.get(k.capitalize(), v.strip())) for k, v in _EDGE.findall(body)]
+    return "".join(f" {k}: {v.rstrip('.')}." for k, v in found if not v.lower().startswith(("none", "—")))
 
 
 def build_core(
@@ -88,7 +84,7 @@ def build_core(
     if wisdom:
         lines.append("Core Principles (WISDOM.md):")
         for o in wisdom:
-            lines.append(f"{o.id.split(':', 1)[1]}. {_clip(_CITE_TAIL.sub('', o.body.splitlines()[0]), 260)}{edges(o.body)}")
+            lines.append(f"{o.id.split(':', 1)[1]}. {_CITE_TAIL.sub('', o.body.splitlines()[0]).strip()}{edges(o.body)}")
             ids.add(o.id)
     if names:
         lines.append(
@@ -99,10 +95,11 @@ def build_core(
     left_out = 0
     entries: list[str] = []
     for o in standing:
-        line = f"- {o.entry_type}: {_clip(_call_of(o))}{edges(o.body)} [{o.id}]"
+        # A short prefix can give the opposite advice if the exception comes last.
+        line = f"- {o.entry_type}: {_call_of(o)}{edges(o.body)} [{o.id}]"
         size = len(line.encode("utf-8")) + 1
-        if left_out or used + size > budget_bytes:
-            left_out += 1  # stop at the first overflow so priority order stays honest
+        if used + size > budget_bytes:
+            left_out += 1
             continue
         entries.append(line)
         ids.add(o.id)
@@ -122,17 +119,13 @@ def _active_log(brain_dir: Path) -> list[BrainObject]:
 
 
 def _call_of(o: BrainObject) -> str:
-    m = _CALL.search(o.body)
-    return m.group(1) if m else o.title
-
-
-_NEXT = re.compile(r"^\*\*Next time:\*\*\s*(.+)$", re.M)
+    return _log_fields(o.body).get("Call") or o.title
 
 
 def _next_of(o: BrainObject) -> str:
     """What the AI that was corrected decided to do before the next such task."""
-    m = _NEXT.search(o.body)
-    return f" Next time: {_clip(m.group(1).rstrip('.'), 160)}." if m else ""
+    step = _log_fields(o.body).get("Next time")
+    return f" Next time: {step.rstrip('.')}." if step else ""
 
 
 def topics(brain_dir: Path, only=lambda o: True) -> list[str]:
@@ -153,7 +146,7 @@ def topic_text(brain_dir: Path, topic: str | None) -> str:
     out = [f"Playbook: {want}\n{book.body}"] if book else []
     loose = [o for o in _active_log(brain_dir) if want in o.tasks and _call_of(o) != CASE_ONLY and not (book and o.id in book.body)]
     if loose:
-        out.append(f"In the log on {want}:\n" + "\n".join(f"- {o.entry_type}: {_clip(_call_of(o))}{_next_of(o)}{edges(o.body)} [{o.id}]" for o in reversed(loose[-40:])))
+        out.append(f"In the log on {want}:\n" + "\n".join(f"- {o.entry_type}: {_call_of(o)}{_next_of(o)}{edges(o.body)} [{o.id}]" for o in reversed(loose[-40:])))
     return "\n\n".join(out)
 
 

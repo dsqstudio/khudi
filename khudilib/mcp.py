@@ -1365,7 +1365,7 @@ def handle_tool_call(
             if playbook:
                 out = f"{playbook}\n\n{out}"
             if sess_key:
-                record_turn(sess_key, query, shown, core=digest, focus=focus)
+                record_turn(sess_key, "", shown, core=digest, focus=focus)
             nudges = collect_nudges(brain_dir, allow_network=False, sparing=True, moment="start")
             if nudges:
                 out = out.rstrip() + "\n\n" + "\n".join(nudges) + "\n"

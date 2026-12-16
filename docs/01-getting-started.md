@@ -22,6 +22,8 @@ khudi init
 
 `khudi init` creates your memory, finds your AI apps, and connects them. It also asks whether you want any optional layers. You can press Enter to start with memory only, and add the rest whenever you feel like it.
 
+If you use Codex, open `/hooks` to review new or changed Khudi hooks. Once trusted, they can bring up relevant cases before the AI answers. If you manage those files elsewhere, Khudi leaves them alone and Codex can still use its memory tools.
+
 <details>
 <summary>Other ways to install</summary>
 

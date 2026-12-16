@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "khudi"
-version = "0.7.2"
+version = "0.7.3"
 description = "Make any AI yours, and take it with you. Khudi remembers how you like things done, in your own words, across Claude Code, Cursor, Codex and more, and gives you Spacemacs-inspired layers: skills you can carry, test, and share."
 readme = "README.md"
 license = "MPL-2.0"

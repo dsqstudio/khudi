@@ -2,8 +2,9 @@
 
 All notable releases of Khudi (`dsq.studio`) are documented here so `khudi update` can show clearly what improved for newer models and workflows.
 
-## Unreleased
+## v0.7.3
 
+* Codex can load relevant cases when you send a request. Review the hooks in Codex with `/hooks` first.
 * Recall can bring a playbook or principle and its source back together. When space permits, you also get the earlier AI's conclusion, labelled as tentative.
 * Your AI can keep a correction and what happened even when it cannot yet tell what you meant. When a correction comes back in search, there is room for both.
 * Dreaming starts with a fresh reading of recent cases. A draft note or failed check cannot close a profile’s pass.

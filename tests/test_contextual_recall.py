@@ -71,6 +71,38 @@ class TestContextualRecall(Isolated):
         self.assertIn(self.words, out)
         self.assertNotIn("recipe", out)
 
+    def test_direct_skill_lookups_survive_conversational_filtering(self):
+        for query, skill in (("improve", "improve"), ("khudi-improve", "improve"),
+                             ("make-layer", "make-layer"), ("skill improve", "improve")):
+            self.assertIn(f"[skill:{skill}/", self.mcp(query, limit=1), query)
+        self.assertNotIn("[skill:", self.hook("improve"))
+        self.assertNotIn("[skill:", self.mcp("Please improve that."))
+
+    def test_distinctive_word_in_a_long_request_and_follow_up(self):
+        self.assertIn(self.words, self.hook("Could you prepare the bylines for our summer issue?"))
+        self.assertIn(self.event, self.hook("Should I cut them?"))
+        self.assertNotIn(self.words, self.hook("Should I cut them?"))
+        self.assertNotIn(self.words, self.hook("Could you prepare a summer meal?"))
+
+    def test_core_and_topic_preserve_the_end_of_a_long_call(self):
+        from khudilib.core import build_core, topic_text
+
+        call = "On the receipt list " + "the item and its supplier, " * 9 + "except anonymous gifts."
+        remember(self.brain, "Watch the exceptions.", call, topic="receipts")
+        self.assertIn(call, build_core(self.brain)[0])
+        self.assertIn(call, topic_text(self.brain, "receipts"))
+
+    def test_hooks_and_text_lookups_retain_ids_without_prompt_text(self):
+        prompt = "private phrase about exhibition posters"
+        self.hook(prompt)
+        self.mcp(prompt, session_id="tool")
+        self.khudi("hydrate", "--offline", "--session", "cli", prompt)
+        states = list((self.home / ".khudi/sessions").glob("*.json"))
+        self.assertEqual(len(states), 3)
+        for state in states:
+            self.assertNotIn("private phrase", state.read_text())
+            self.assertIn(self.case, state.read_text())
+
     def test_principle_keeps_its_limits_when_linked_from_a_quote(self):
         (self.brain / "WISDOM.md").write_text(
             f"1. **Preserve attribution.** (from: {self.case})\n   Limits: Honour anonymity.\n"

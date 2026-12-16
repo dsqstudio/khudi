@@ -430,16 +430,22 @@ class SQLiteFTSStore(BrainStore):
         return hits[:limit]
 
 
+def _log_fields(body: str) -> dict[str, str]:
+    """Keep handwritten continuations. Remove FTS highlights from field names only."""
+    # Log fields can be reordered. A following quote never belongs to the Call.
+    fields = re.findall(r"(?ms)^\*\*([^*\n]+):\*\*(.*?)(?=^(?:\*\*[^*\n]+:\*\*|>|quote:|#)|\Z)", body)
+    return {key.replace("\x01", "").replace("\x02", ""): " ".join(value.split()) for key, value in fields}
+
+
 def _matches(obj: BrainObject, marked: str, tokens: list[str]) -> frozenset[str]:
     """Use FTS's own stem matches. A field label, an ID or a guess is not evidence."""
     if obj.kind == "log":
-        lines = []
-        for line in marked.splitlines():
-            plain = line.replace("\x01", "").replace("\x02", "")
-            if plain == f"**Call:** {W.CASE_ONLY}":
+        lines = [line.rsplit(" — ", 1)[0] for line in marked.splitlines() if line.startswith('> "')]
+        for key, value in _log_fields(marked).items():
+            if key == "Call" and value.replace("\x01", "").replace("\x02", "") == W.CASE_ONLY:
                 continue
-            if plain.startswith(('> "', '**Did:**', '**Context:**', '**Call:**', '**Memo text:**')):
-                lines.append(line.partition("** ")[2] if plain.startswith("**") else line.rsplit(" — ", 1)[0])
+            if key in ("Did", "Context", "Call", "Memo text", "Limits", "Counterexample", "Cause", "Next time"):
+                lines.append(value)
         marked = "\n".join(lines)
     elif obj.kind in ("wisdom", "playbook"):
         marked = re.sub(r"\((?:from|overrules):[^)]*\)", "", marked)
@@ -1140,10 +1146,10 @@ def _earlier_reading(lines: list[str]) -> str:
     return f"Earlier AI interpretation (tentative): {readings[0]}"
 
 
-def _snippet(obj: BrainObject, brain_dir: Path | None) -> tuple[str, str]:
-    """Keep the evidence and the earlier AI's interpretation separate."""
+def _snippet(obj: BrainObject, brain_dir: Path | None) -> tuple[str, str, list[str]]:
+    """Return observed evidence, indivisible guidance, then optional earlier AI notes."""
     if brain_dir and people_problem(brain_dir):
-        return "Excerpt withheld until blocked contacts can be checked.", ""
+        return "Excerpt withheld until blocked contacts can be checked.", "", []
     # A later redaction cannot identify a clipped address, name or URL.
     body = hide_blocked(brain_dir, obj.body) if brain_dir else obj.body
     if obj.kind == "log":
@@ -1151,23 +1157,31 @@ def _snippet(obj: BrainObject, brain_dir: Path | None) -> tuple[str, str]:
         case = W.case_evidence(lines)
         words = case["user_quote"]
         event = case["agent_did"] or case["context"]
+        fields = _log_fields(body)
+        guidance = " ".join(f"{name}: {fields[name]}" for name in ("Call", "Limits", "Counterexample")
+                            if fields.get(name) and fields[name] != W.CASE_ONLY)
         if words:
             def clip(text: str, n: int) -> str:
                 return text if len(text) <= n else text[:n - 1].rstrip() + "…"
 
-            if not event:
-                return f'User: "{clip(words, 205)}"', _earlier_reading(lines)
-            words = clip(words, max(95, 190 - len(event)))
-            label = "Agent record" if case["agent_did"] else "Context"
-            return f'User: "{words}"  {label}: {clip(event, 190 - len(words))}', _earlier_reading(lines)
+            notes = [f"Earlier AI ({key.lower()}): {fields[key]}" for key in ("Next time", "Cause") if fields.get(key)]
+            if reading := _earlier_reading(lines):
+                notes.append(reading)
+            if event:
+                words = clip(words, max(95, 190 - len(event)))
+                label = "Agent record" if case["agent_did"] else "Context"
+                return f'User: "{words}"  {label}: {clip(event, 190 - len(words))}', guidance, notes
+            return f'User: "{clip(words, 205)}"', guidance, notes
         # A memo or older quotation has no verified user voice to pair with a reading.
-        if any(line.startswith("**Read:**") for line in lines):
-            body = "\n".join(line for line in lines if W.QUOTE.match(line) or
-                             line.startswith(("**Memo text:**", "**Call:**", "**Did:**", "**Context:**")))
+        if fields:
+            memo = " ".join(line for line in lines if W.QUOTE.match(line) or
+                            line.startswith(("**Memo text:**", "**Did:**", "**Context:**")))
+            return memo, guidance, []
     if obj.kind in ("wisdom", "playbook"):
         body = re.sub(r"\s*\((?:from|overrules):[^)]*\)", "", body)
+        return "", " ".join(body.split()), []
     text = " ".join(line.strip() for line in body.splitlines() if line.strip())
-    return (text if len(text) <= 220 else text[:217].rstrip() + "..."), ""
+    return (text if len(text) <= 220 else text[:217].rstrip() + "..."), "", []
 
 
 def format_context(
@@ -1185,7 +1199,7 @@ def format_context(
     header = f"Khudi recall (past evidence{scope_note}):\n"
     blocks: list[str] = [header]
     used = len(header.encode("utf-8"))
-    reading_at = None
+    notes_at = None
 
     for hit in hits:
         o = hit.obj
@@ -1204,25 +1218,34 @@ def format_context(
             if hit.cross_scope
             else ""
         )
-        snippet, reading = _snippet(o, brain_dir)
-        entry = f"- [{o.id}] {o.title} ({' · '.join(meta_bits)}){cites}{cross_badge}\n  {snippet}\n"
-        ebytes = len(entry.encode("utf-8"))
-        if used + ebytes > budget_bytes:
-            entry = f"- [{o.id}] ({o.kind}){cross_badge}\n  {snippet}\n"
-            ebytes = len(entry.encode("utf-8"))
-            if used + ebytes > budget_bytes:
-                continue
-        if reading_at is None and not hit.cross_scope and reading:
-            reading_at = (len(blocks), f"  {reading}\n")
+        evidence, guidance, notes = _snippet(o, brain_dir)
+        # The saved log title can be a clipped Call with the exception missing.
+        title = "" if o.kind in ("log", "wisdom") else f"{o.title} "
+        full = f"- [{o.id}] {title}({' · '.join(meta_bits)}){cites}{cross_badge}\n  "
+        compact = f"- [{o.id}] ({o.kind}){cross_badge}\n  "
+        snippet = "\n  ".join(filter(None, (evidence, guidance)))
+        if not snippet:
+            continue
+        choices = [full + snippet, compact + snippet]
+        if evidence and guidance:
+            choices.extend([compact + guidance, compact + evidence + "\n  Check the full call in log.md."])
+        entry = next((s + "\n" for s in choices if used + len(s.encode()) + 1 <= budget_bytes), "")
+        if not entry:
+            continue
+        if notes_at is None and not hit.cross_scope and notes and entry.endswith(snippet + "\n"):
+            notes_at = (len(blocks), notes)
         blocks.append(entry)
-        used += ebytes
+        used += len(entry.encode())
         if shown is not None:
             shown.append(o.id)
     if len(blocks) == 1:
         return "No active Khudi entries matched." if budget_bytes >= 32 else ""
-    # The previous AI gets one line, only after every piece of evidence has had room.
-    if reading_at:
-        index, extra = reading_at
-        if used + len(extra.encode("utf-8")) <= budget_bytes:
-            blocks[index] += extra
+    # Only one case gets AI notes, after every piece of evidence has had room.
+    if notes_at:
+        index, notes = notes_at
+        for note in notes:
+            extra = f"  {note}\n"
+            if used + len(extra.encode()) <= budget_bytes:
+                blocks[index] += extra
+                used += len(extra.encode())
     return "".join(blocks).rstrip() + "\n"

@@ -201,9 +201,17 @@ def run_doctor(profile: str | None = None, dir_override: str | None = None) -> t
             if not spec.hook and not has_rule:
                 fix = "add Khudi's rule in the source that manages this link" if rule_file.is_symlink() else "run `khudi sync`"
                 lines.append(f"[WARN] {spec.label} has no automatic memory rule at {rule_file}. To enable it, {fix}")
+            if spec.id == "codex":
+                try:
+                    hooks = json.loads((rule_file.parent / "hooks.json").read_text(encoding="utf-8"))["hooks"]
+                    if all(khudi_hooks(hooks.get(event)) for event in HOOK_EVENTS):
+                        hook_flag = "+hooks configured"
+                except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                    pass
+                lines.append("[info] In Codex, use `/hooks` to check whether Khudi hooks are enabled and trusted.")
             if not spec.hook and has_rule and "</khudi-context>" not in rule_file.read_text(encoding="utf-8", errors="replace") and build_core(brain_dir)[0]:
                 why = "that file is a link or in a git repository, and your memory should not be published with it" if published(rule_file) else "run `khudi sync`"
-                lines.append(f"[info] {spec.label} looks your memory up when it needs it, and does not start with it: {why}")
+                lines.append(f"[info] {spec.label} has no memory in its rule file: {why}")
             if any(s.id == spec.id for s, _ in outdated):
                 lines.append(f"[WARN] {spec.label} starts with an older copy of your memory, in {rule_file}. Run `khudi sync`, and check that the file can be written")
             status = mcp_status(spec) if spec.mcp_add else None

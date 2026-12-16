@@ -28,7 +28,7 @@ class HarnessSpec:
     rule_path: str
     cursor_frontmatter: bool = False
     mcp_add: tuple[str, ...] = ()  # its commands run in a sandbox that cannot save to Khudi's folder, and this connects `khudi mcp`, which can
-    hook: bool = False  # it runs `khudi hook` when a chat opens. Every other app finds the same memory in its rule file
+    hook: bool = False  # Claude relies on hooks alone. Codex keeps its rule as a fallback.
 
 
 HARNESSES: tuple[HarnessSpec, ...] = (
@@ -173,7 +173,7 @@ _TITLE = "# Khudi: the user's own memory"
 HOOK_EVENTS = ("SessionStart", "UserPromptSubmit")
 
 
-_HOOK_RE = re.compile(r"(?:khudi(?:@[\w.]+)?['\"]?|-m khudilib) hook\b")
+_HOOK_RE = re.compile(r"""(?:^|[\s/'"])(?:khudi(?:@[\w.]+)?['"]?|-m\s+khudilib)\s+hook(?:\s|$)""")
 
 
 # The program directly before `hook`, however it was started. Everything around it belongs to the user.
@@ -181,7 +181,7 @@ _PROGRAM_RE = re.compile(r"""(?:(?:\S*uvx\S*|uv tool run|pipx run)\s+)?(?:"[^"]*
 
 
 def khudi_hooks(entries: object) -> list[dict]:
-    """The hook commands in one settings.json event that are Khudi's."""
+    """The hook commands in one event that are Khudi's."""
     found: list[dict] = []
     for entry in entries if isinstance(entries, list) else []:
         if isinstance(entry, dict):
@@ -192,6 +192,31 @@ def khudi_hooks(entries: object) -> list[dict]:
 
 def install_claude_hook(settings_path: Path, khudi_bin: Path | str) -> bool:
     """Idempotently wire SessionStart and UserPromptSubmit -> `<khudi> hook` in Claude Code settings.json."""
+    return _install_hooks(settings_path, khudi_bin)
+
+
+def install_codex_hook(root: Path, khudi_bin: str, record: dict[str, dict[str, str]] | None = None) -> bool:
+    """Keep the rule and MCP usable even if Codex hooks are unavailable or managed elsewhere."""
+    path = root / "hooks.json"
+    if root.is_symlink() or published(path) or Path(os.environ.get("CODEX_HOME") or root) != root:
+        return False
+    config = root / "config.toml"
+    try:
+        settings = _parse_simple_toml(config.read_text(encoding="utf-8")) if config.exists() else {}
+        disabled = any(settings.get("features", {}).get(key) is False for key in ("hooks", "codex_hooks"))
+        if disabled or set(settings.get("hooks", {})) - {"state"}:
+            return False  # never mix inline hooks with a second set in JSON
+        owned = dict(record.get(str(path), {})) if record is not None else {}
+        if not _install_hooks(path, khudi_bin, codex_owned=owned):
+            return False
+        if record is not None:
+            record[str(path)] = owned
+        return True
+    except (OSError, ValueError, TypeError, AttributeError):
+        return False
+
+
+def _install_hooks(settings_path: Path, khudi_bin: Path | str, *, codex_owned: dict[str, str] | None = None) -> bool:
     data: dict = {}
     if settings_path.exists():
         try:
@@ -204,6 +229,11 @@ def install_claude_hook(settings_path: Path, khudi_bin: Path | str) -> bool:
     hooks = data.setdefault("hooks", {})
     if not isinstance(hooks, dict):
         return False
+    command = f"{khudi_bin} hook"
+    if codex_owned is not None:
+        command += " --offline"
+        if khudi_home() != Path.home() / ".khudi":
+            command = f"env KHUDI_HOME={shlex.quote(str(khudi_home().absolute()))} {command}"
     changed = False
     for event in HOOK_EVENTS:
         entries = hooks.setdefault(event, [])
@@ -211,17 +241,31 @@ def install_claude_hook(settings_path: Path, khudi_bin: Path | str) -> bool:
             return False
         mine = khudi_hooks(entries)
         if not mine:
-            entries.append({"matcher": "", "hooks": [{"type": "command", "command": f"{khudi_bin} hook"}]})
+            group = {"hooks": [{"type": "command", "command": command}]}
+            if codex_owned is None:
+                group["matcher"] = ""
+            else:
+                codex_owned[event] = command
+            entries.append(group)
             changed = True
+        elif codex_owned is not None:
+            # A manually installed command may intentionally pin a different home or executable.
+            if len(mine) != 1 or mine[0]["command"] != codex_owned.get(event):
+                codex_owned.pop(event, None)
+            elif mine[0]["command"] != command:
+                mine[0]["command"] = codex_owned[event] = command
+                changed = True
+            continue
         for cmd in mine:  # an update may have moved the program. What the user added around it stays
             old = str(cmd["command"])
+            if old == command:
+                continue
             new = _PROGRAM_RE.sub(lambda m: f"{khudi_bin} hook", old, count=1)
             if old != new:
                 cmd["command"] = new
                 changed = True
     if changed:
-        settings_path.parent.mkdir(parents=True, exist_ok=True)
-        settings_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        _put(settings_path, json.dumps(data, indent=2) + "\n")
     return True
 
 
@@ -458,8 +502,12 @@ def _sync_one(
             info["rule_note"] = f"left {rule_file} alone: it is managed elsewhere, or its khudi:start and khudi:end lines were changed"
         if spec.mcp_add:
             info["saves"] = connect_mcp(spec, khudi_bin)
-        if spec.id == "codex":  # earlier versions wrote a file Codex never reads
+        if spec.id == "codex":
             (_resolve_root(spec) / "rules" / "khudi.md").unlink(missing_ok=True)
+            info["hook_installed"] = install_codex_hook(rule_file.parent, khudi_bin, record)
+            note = ("Review new or changed Khudi hooks in Codex with `/hooks`."
+                    if info["hook_installed"] else "Left Codex hooks alone. Check `/hooks` for automatic recall.")
+            info["rule_note"] = " ".join(filter(None, (info.get("rule_note"), note)))
         if spec.hook:
             info["hook_installed"] = install_claude_hook(_resolve_root(spec) / "settings.json", khudi_bin)
 

@@ -12,7 +12,7 @@
       "name": "khudi",
       "source": "./",
       "description": "Make any AI yours, and take it with you. Khudi remembers how you like things done, in your own words, across Claude Code, Cursor, Codex and more, and gives you Spacemacs-inspired layers: skills you can carry, test, and share.",
-      "version": "0.7.2",
+      "version": "0.7.3",
       "category": "productivity",
       "homepage": "https://dsqstudio.github.io/khudi/",
       "keywords": [
@@ -27,7 +27,7 @@
       "name": "khudi-people",
       "source": "./layers/people",
       "description": "Optional Khudi layer. Remember who you know, how you met, and who can introduce you. Kept on your computer.",
-      "version": "0.7.2",
+      "version": "0.7.3",
       "category": "productivity",
       "homepage": "https://dsqstudio.github.io/khudi/",
       "strict": false
@@ -36,7 +36,7 @@
       "name": "khudi-day",
       "source": "./layers/day",
       "description": "Optional Khudi layer. Inbox, calendar, and one short brief in the morning.",
-      "version": "0.7.2",
+      "version": "0.7.3",
       "category": "productivity",
       "homepage": "https://dsqstudio.github.io/khudi/",
       "strict": false
@@ -45,7 +45,7 @@
       "name": "khudi-writing",
       "source": "./layers/writing",
       "description": "Optional Khudi layer. Emails and letters in your voice, kept as drafts until you say send.",
-      "version": "0.7.2",
+      "version": "0.7.3",
       "category": "productivity",
       "homepage": "https://dsqstudio.github.io/khudi/",
       "strict": false
@@ -54,7 +54,7 @@
       "name": "khudi-research",
       "source": "./layers/research",
       "description": "Optional Khudi layer. Check claims against peer-reviewed studies and primary sources before repeating them.",
-      "version": "0.7.2",
+      "version": "0.7.3",
       "category": "productivity",
       "homepage": "https://dsqstudio.github.io/khudi/",
       "strict": false
@@ -63,7 +63,7 @@
       "name": "khudi-craft",
       "source": "./layers/craft",
       "description": "Optional Khudi layer. Build and test small tools, share work between agents, and review how it went.",
-      "version": "0.7.2",
+      "version": "0.7.3",
       "category": "productivity",
       "homepage": "https://dsqstudio.github.io/khudi/",
       "strict": false
@@ -72,7 +72,7 @@
       "name": "khudi-upkeep",
       "source": "./layers/upkeep",
       "description": "Optional Khudi layer. Weekly backups, restore checks, and updates.",
-      "version": "0.7.2",
+      "version": "0.7.3",
       "category": "productivity",
       "homepage": "https://dsqstudio.github.io/khudi/",
       "strict": false

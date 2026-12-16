@@ -381,8 +381,8 @@ def cmd_hydrate(args: argparse.Namespace) -> int:
     finally:
         store.close()
 
-    # Automatic thread detection needs only IDs, never a copy of the prompt.
-    record_turn(key, raw_query if args.session else "", shown, focus=focus)
+    # Only an explicit raw search expands a later query using the original words.
+    record_turn(key, raw_query if args.json and args.session else "", shown, focus=focus)
     if args.json:
         if problem := people_problem(brain_dir):
             print(problem, file=sys.stderr)
@@ -495,7 +495,7 @@ def cmd_hook(args: argparse.Namespace) -> int:
         finally:
             store.close()
 
-    record_turn(session_key, raw_prompt, shown, core=digest, focus=focus, restart=starting)
+    record_turn(session_key, "", shown, core=digest, focus=focus, restart=starting)
     _print_hook_context(
         [
             hide_blocked(brain_dir, core) if send_core else "",

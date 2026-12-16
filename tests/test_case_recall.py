@@ -19,6 +19,18 @@ class TestCaseRecall(Isolated):
     def tool(self, name, **kwargs):
         return handle_tool_call(name, kwargs, brain_dir=self.brain, db_path=self.home / "db", prof_cfg={})
 
+    def test_a_quote_after_a_call_is_never_standing_guidance(self):
+        from khudilib.append import append_entry
+
+        append_entry(self.brain, "### 2026-05-12-a-note · An observation\n"
+                     "meta: decision · task: notes · lanes: all · tags: notes · status: active\n"
+                     "by: agent · source: chat · supersedes: —\n"
+                     '**Call:** Case only.\n> "Keep this in the case." — User\n**Did:** I moved the notes.')
+        core, ids = build_core(self.brain)
+        self.assertNotIn("Keep this in the case", core)
+        self.assertNotIn("2026-05-12-a-note", ids)
+        self.assertNotIn("Case only.", topic_text(self.brain, "notes"))
+
     def test_a_case_can_wait_for_a_better_reading(self):
         words = '“Everyone”  ·  Who did we leave out?'
         event = "The guest list went from twelve to eight."

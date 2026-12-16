@@ -111,6 +111,8 @@ def record_turn(
     state = load_session("" if restart else session_key, ttl_seconds=ttl_seconds, now=cur_now)
 
     clean = " ".join(prompt.split())
+    if not clean:
+        state["recent_queries"] = []
     if len(_substantive_tokens(clean)) >= 3 and subject(clean):
         rq = [q for q in state["recent_queries"] if q != clean]
         rq.append(clean[:240])

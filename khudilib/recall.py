@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 
@@ -62,6 +63,11 @@ def recall(
 ) -> tuple[str, list[str], str]:
     """Return context, IDs that fitted, and a case to revisit on an ambiguous next turn."""
     terms = subject(prompt)
+    # Resolve a requested skill before dropping conversational words such as "improve".
+    skill = None if hook or task else re.fullmatch(
+        r"(?:skill\s+)?(?:khudi-)?([a-z0-9][a-z0-9-]*)(?:\s+skill)?", prompt.strip().lower()
+    )
+    name = skill[1] if skill else ""
     ranked = []
     revisit = False
     previous = None
@@ -70,42 +76,54 @@ def recall(
         if obj and _in_scope(obj, scope) and obj.kind in _MEMORY:
             previous = obj
     prior_topics = set(previous.tasks) - {"global"} if previous else set()
-    if terms or task:
+    if terms or task or name:
         # A shared project name gives scope, not a reason to pick one case
         # from a whole project. Keep it for a deliberate topic-only lookup.
         if len(terms) > 1:
             terms = [t for t in terms if t != scope.rsplit("/", 1)[-1].lower()]
         ranked = store.search(
-            " ".join(terms), task=task, scope=scope, limit=max(24, limit),
+            name or " ".join(terms), task=task, scope=scope, limit=max(24, limit),
             seen_ids=set(session["seen_ids"]) | set(damped), recent_ids=set(session["recent_ids"]) | set(damped),
             disabled_skills=disabled, exclude_kinds={"skill"} if hook else None, for_context=True,
         )
         topics = set(terms) - {"global"}
+        frequency = Counter(word for h in ranked if h.obj.kind in _MEMORY for word in h.matched)
 
         # A single incidental word in a sentence is weak evidence. A named
         # topic, a short lookup or independent matches are better anchors.
         def relevant(h: SearchHit) -> bool:
             o = h.obj
             named = topics.intersection(o.tasks)
-            if o.id.startswith(STARTER_PREFIX) or (hook and o.id in session["recent_ids"] and not named):
+            if o.id.startswith(STARTER_PREFIX):
                 return False
             if o.kind == "skill":
-                return bool({"skill", "skills"}.intersection(terms)) or terms == o.tags[:1]
+                return o.tags[:1] == [name] or bool({"skill", "skills"}.intersection(terms))
+            if not (terms or task):
+                return False
+            if (hook and o.id in session["recent_ids"] and not named and o.entry_type != "rule"
+                    and not (previous and o.id == previous.id)):
+                return False
             if not h.matched - {"time", "next", "new", "first"} and task not in o.tasks:
                 return False
             if o.kind not in _MEMORY or task in o.tasks or prior_topics.intersection(o.tasks):
                 return True
-            return bool(named or len(h.matched) >= 2 or len(terms) <= 2)
+            # A single, distinctive word may be the only link to an old incident.
+            unique = any(len(w) >= 6 and w in topics and frequency[w] == 1 for w in h.matched)
+            return bool(named or len(h.matched) >= 2 or len(terms) <= 2 or (unique and not h.cross_scope))
 
         ranked = [h for h in ranked if relevant(h)]
         # With equal coverage, naming a topic beats a passing reference
         # elsewhere, even if the latter has a workspace or novelty bonus.
         ranked.sort(key=lambda h: (
+            not (h.obj.kind == "skill" and h.obj.tags[:1] == [name]),
             h.obj.kind == "skill", h.cross_scope, task not in h.obj.tasks, -len(h.matched),
             not topics.intersection(h.obj.tasks), not prior_topics.intersection(h.obj.tasks),
         ))
 
-    if not ranked and previous and not terms:
+    # A short question can add an action without naming a new subject.
+    if not ranked and previous and (not terms or (
+        len(terms) == 1 and re.search(r"\b(?:should|could|can|would)\s+(?:i|we|you)\b", prompt, re.I)
+    )):
         ranked = [SearchHit(previous, 0)]
         revisit = True
 
