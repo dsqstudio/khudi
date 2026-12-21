@@ -55,6 +55,19 @@ class Composition(Isolated):
         self.assertNotIn("plot", self.skills())
         self.assertFalse(layers._load_manifest())
 
+    def test_help_lists_effective_skill_names_without_syncing(self):
+        self.khudi("layer", "add", self.url, "--layer", "reports")
+        config.save_profile_config("default", self.brain, self.brain.parent / "khudi.sqlite", disabled_skills=["verify"])
+        before = (self.home / ".khudi/khudi.toml").read_bytes()
+        result = self.khudi("help").stdout
+        self.assertIn("$plot  Use to plot some data", result)
+        self.assertIn("$write", result)
+        self.assertIn("Includes research, writing, charts", result)
+        self.assertNotIn("$other", result)
+        self.assertNotIn("$verify", result)
+        self.assertEqual(before, (self.home / ".khudi/khudi.toml").read_bytes())
+        self.assertIn("khudi-verify", self.skills())
+
     def test_install_from_current_directory(self):
         result = subprocess.run([str(Path(layers.__file__).parents[1] / "khudi"), "layer", "add", ".", "--layer", "charts"],
                                 cwd=self.repo, env=self.env, capture_output=True, text=True)

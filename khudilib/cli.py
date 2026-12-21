@@ -51,11 +51,12 @@ from .apps import APPS, apps, clean, closed, pick_app
 from .converge import converging, converging_lines, dream_cases
 from .harnesses import refresh_memory, sync_skills_to_harnesses
 from .importer import discover_local_histories, import_discovered_histories, import_history
-from .layer_kit import check_layer, data_dir, files_to_share, find_layers, new_layer, run_command
+from .layer_kit import check_layer, data_dir, files_to_share, find_layers, new_layer, run_command, skill_metadata
 from .layers import (
     LayerError,
     add_layer,
     bundled_dir,
+    collect_skills,
     install_layer_deps,
     layer_on,
     layer_tool_dirs,
@@ -67,6 +68,7 @@ from .layers import (
     left_out,
     peek,
     skill_roots,
+    skills_of,
     update_layers,
 )
 from .mcp import serve_stdio
@@ -128,6 +130,44 @@ def _sync_all(args: argparse.Namespace) -> dict[str, dict]:
         finally:
             store.close()
     return report
+
+
+def _show_help() -> None:
+    """Show what the active profile can use, without starting setup or syncing anything."""
+    profile, brain, _, cfg = resolve_paths(None, None)
+    if not brain.is_dir():
+        print('Run `khudi init` once, then ask your AI “Set up Khudi with me”.')
+        print('Use `khudi help` afterwards to see your layers and skills.')
+        return
+    print(f"Khudi · {profile}")
+    print('Ask “Use <skill> to …” or select a $skill in Codex.')
+    active = {folder: skill_metadata(folder / "SKILL.md") for _, folder in collect_skills(brain, _off(cfg))}
+    layers = list_installed_layers()
+    if not layers:
+        print("\nNo optional layers enabled.")
+    for layer in layers:
+        print(f"\n{layer['slug']} — {layer['description']}")
+        if layer["error"]:
+            print(f"  {layer['error']}. Check with `khudi doctor`.")
+            continue
+        for key, folder in skills_of(Path(layer["path"]), layer["spec"]).items():
+            meta = active.pop(folder, None)
+            if meta is not None:
+                name = meta.get("name") or key
+                about = meta.get("description", "").split(". ", 1)[0].rstrip(".")
+                print(f"  ${name}  {about}".rstrip())
+        if layer.get("includes"):
+            print("  Includes " + ", ".join(x.rsplit(":", 1)[-1] for x in layer["includes"]))
+        if layer["deps"]["missing"]:
+            print("  Needs " + ", ".join(x["bin"] for x in layer["deps"]["missing"]))
+    rest = [meta.get("name") or folder.name for folder, meta in active.items()]
+    if rest:
+        print("\nCore and personal skills  " + "  ".join("$" + n for n in rest))
+        if "setup" in rest:
+            print('Try “Set up Khudi with me” or “Khudi help”.')
+    print("\nkhudi doctor  ·  check your connections")
+    print("khudi layer list --all  ·  see other layers you can add")
+    print("khudi --help  ·  all commands")
 
 
 def _print_sync(report: dict[str, dict]) -> None:
@@ -1168,6 +1208,7 @@ def build_parser() -> argparse.ArgumentParser:
         sp.add_argument("--profile", help="Profile name (default: active profile in khudi.toml)")
         sp.add_argument("--dir", help="Explicit brain/wisdoms directory override")
 
+    sub.add_parser("help", help="Show your layers and how to ask for their skills")
     sp_init = sub.add_parser("init", help="Create your memory and connect your AI apps")
     add_common(sp_init)
     sp_init.add_argument("--all-harnesses", action="store_true", help="Create skill/rule links for all 8 supported harnesses")
@@ -1552,10 +1593,18 @@ def main(argv: list[str] | None = None) -> int:
         if words[:1] == ["hook"]:
             return 0  # even a mistyped hook must not block the user's message
         raise e
+    if args.cmd == "help":
+        try:
+            _show_help()
+        except (ConfigError, LayerError, OSError) as exc:
+            print(f"Could not read your setup: {exc}", file=sys.stderr)
+            return 2
+        return 0
     if args.cmd is None:
         started = resolve_paths(None, None)[1].is_dir()
         print("Khudi: memory and skills for your AI, kept on your computer.\n")
         print("  Say this in your AI app:  \"What do you know about how I like things done?\"" if started else "  khudi init       set it up (about a minute)")
+        print("  khudi help       your layers and how to use them")
         print("  khudi ui         see your memory in the browser\n  khudi doctor     check that every app is connected\n  khudi layer list --all   skills you can add\n  khudi --help     everything else")
         return 0
     if args.cmd == "hook":

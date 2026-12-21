@@ -77,6 +77,7 @@ These are useful things to say along the way:
 ## Have a look
 
 ```bash
+khudi help     # your layers and how to call each skill
 khudi ui       # your memory, in your browser
 khudi doctor   # is everything connected?
 ```

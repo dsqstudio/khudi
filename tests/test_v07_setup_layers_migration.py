@@ -63,6 +63,15 @@ class Isolated(unittest.TestCase):
 
 
 class TestSetup(Isolated):
+    def test_help_before_and_after_setup(self):
+        self.assertIn("khudi init", self.khudi("help").stdout)
+        self.assertFalse((self.home / ".khudi").exists())
+        self.khudi("init")
+        result = self.khudi("help").stdout
+        self.assertIn("No optional layers", result)
+        self.assertIn("$setup", result)
+        self.assertNotIn("$write", result)
+
     def test_sync_does_not_publish_an_inactive_profiles_skills(self) -> None:
         (self.home / ".claude").mkdir()
         self.khudi("init")

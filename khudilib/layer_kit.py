@@ -104,12 +104,13 @@ def new_layer(name: str, parent: Path, *, skill: Path | None = None) -> Path:
     return dest
 
 
-def _frontmatter(skill_md: Path) -> dict[str, str]:
+def skill_metadata(skill_md: Path) -> dict[str, str]:
     text = skill_md.read_text(encoding="utf-8", errors="replace")
     parts = text.split("---", 2) if text.startswith("---") else []
     if len(parts) < 3:
         return {}
     flat = re.sub(r":\s*[>|]-?\s*\n\s+", ": ", parts[1])
+    flat = re.sub(r"\n[ \t]+", " ", flat)
     return {m.group(1): m.group(2).strip().strip("\"'") for m in re.finditer(r"^(\w+):[ \t]*(\S.*)$", flat, re.M)}
 
 
@@ -147,7 +148,7 @@ def check_layer(layer_dir: Path, *, run_tests: bool = True, known_names: list[st
         except LayerError as exc:
             out.append((False, str(exc)))
     for s in skills:
-        fm = _frontmatter(s)
+        fm = skill_metadata(s)
         ok = fm.get("name") == s.parent.name and len(fm.get("description", "")) >= 20
         out.append((ok, f"skill '{s.parent.name}' has a matching name and a description that says when to use it"))
 

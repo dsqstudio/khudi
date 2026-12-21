@@ -4,6 +4,7 @@ All notable releases of Khudi (`dsq.studio`) are documented here so `khudi updat
 
 ## Unreleased
 
+* Ask “Khudi help” or run `khudi help` for the skills in your active profile and how to call them.
 * Writing handles public pieces separately from correspondence.
 * Choose a layer from a collection and combine it with its neighbours and bundled layers. Updates validate the full selection before switching revisions.
 * Topic summaries respect workspace scope. Search can still return clearly labelled examples from elsewhere.
