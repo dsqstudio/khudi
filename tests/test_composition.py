@@ -2,6 +2,7 @@
 import json
 import subprocess
 from pathlib import Path
+from unittest import mock
 from test_v07_setup_layers_migration import Isolated
 from khudilib import config, layers
 
@@ -172,6 +173,35 @@ class Composition(Isolated):
         self.khudi("layer", "update", "charts", "--apply", "--no-hooks")
         self.assertIn("new", self.skills())
         self.assertIn("up to date", self.khudi("layer", "update", "--check").stdout)
+
+    def test_no_and_a_new_revision_both_cancel_approval(self):
+        from khudilib import cli
+        self.khudi("layer", "add", self.url + ":charts")
+        self.member("charts", "new")
+        self.save()
+        lock = layers.lock_path().read_bytes()
+
+        def race(prompt):
+            self.member("charts", "later")
+            self.save()
+            return "yes"
+
+        with mock.patch("sys.stdin.isatty", return_value=True), mock.patch("builtins.input", return_value="no"):
+            self.assertEqual(cli.main(["layer", "update"]), 0)
+        with mock.patch("sys.stdin.isatty", return_value=True), mock.patch("builtins.input", side_effect=race):
+            self.assertEqual(cli.main(["layer", "update"]), 1)
+        self.assertEqual(lock, layers.lock_path().read_bytes())
+        self.assertNotIn("new", self.skills())
+        self.assertNotIn("later", self.skills())
+
+    def test_core_update_does_not_apply_layer_changes(self):
+        from khudilib import cli
+        self.khudi("layer", "add", self.url + ":charts")
+        self.member("charts", "new")
+        self.save()
+        with mock.patch.object(cli, "apply_update", return_value=(0, "checked")):
+            self.assertEqual(cli.main(["update", "--apply"]), 0)
+        self.assertNotIn("new", self.skills())
 
     def test_update_cannot_drop_selected_skill(self):
         self.git(self.repo, "mv", "layers/charts/skills", "skills")

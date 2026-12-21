@@ -668,9 +668,9 @@ def _overlaps(entries: list[dict]) -> set[tuple[str, str, str]]:
 
 
 def _remote_head(folder: Path) -> str:
-    ref = _git(folder, "for-each-ref", "--format=%(upstream:remoteref)", "--points-at=HEAD",
-               _git(folder, "symbolic-ref", "-q", "HEAD"))
-    if not ref.startswith("refs/heads/") or "\n" in ref:
+    branch = _git(folder, "symbolic-ref", "--short", "-q", "HEAD")
+    ref = _git(folder, "config", "--get", f"branch.{branch}.merge")
+    if not branch or not ref.startswith("refs/heads/") or _git(folder, "config", "--get", f"branch.{branch}.remote") != "origin":
         raise LayerError("cannot identify the tracked branch")
     try:
         remote = subprocess.run(["git", "-C", str(folder), "ls-remote", "--exit-code", "origin", ref],
