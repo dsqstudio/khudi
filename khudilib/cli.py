@@ -7,6 +7,7 @@ import errno
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -186,7 +187,7 @@ def cmd_init(args: argparse.Namespace) -> int:
             failed = True
     report = _sync_all(args)
 
-    on = enabled_layers()
+    on = [e["spec"] for e in list_installed_layers()]
     print(f"Khudi initialized (profile: {profile})")
     print(f"  your brain:  {brain_dir}{'' if created else ' (kept as it was)'}")
     print(f"  your setup:  {config_path()}")
@@ -735,17 +736,27 @@ def cmd_layer(args: argparse.Namespace) -> int:
             words = [w for w in args.spec if w not in ("npx", "skills", "skills@latest", "add", "khudi", "layer")] if len(args.spec) > 1 else args.spec
             if len(words) != 1:
                 raise LayerError(f"add one layer at a time. For several skills of one repository: khudi layer add {words[0] if words else 'owner/repo'}@skill,skill")
-            args.spec = words[0]
+            if args.layer and not re.fullmatch(r"[a-z][a-z0-9_-]*", args.layer):
+                raise LayerError("use the folder name shown by --list")
+            if args.layer and args.skill:
+                raise LayerError("choose a layer or individual skills")
+            args.spec = words[0] + (":" + args.layer if args.layer else "")
             spec = args.spec + (f"@{','.join(args.skill)}" if args.skill else "")
             if args.list:
-                for name, about in peek(spec).items():
+                choices = peek(spec)
+                for name, about in choices.items():
                     print(f"  {name}: {about[:150]}")
-                print(f"Nothing was added. All of them: khudi layer add {args.spec}. Only some: khudi layer add {args.spec}@<name>,<name>")
+                if any(name.startswith("--layer ") for name in choices):
+                    print(f"Nothing was added. Choose one: khudi layer add {args.spec} --layer <name>")
+                    return 0
+                print("Nothing was added.")
                 return 0
             res = add_layer(spec, brain_dir if brain_dir.is_dir() else None, allow_override=args.override)
             _sync_all(args)
             print(f"layer '{res['slug']}' is on{': ' + res['description'] if res['description'] else ''}")
             print(f"  skills: {', '.join(res['skills']) or 'none'}")
+            if res.get("includes"):
+                print("  includes: " + ", ".join(res["includes"]))
             if res["now_off"]:
                 print(f"  all of them were on before. Now off: {', '.join(res['now_off'])}. To have all again: khudi layer add {split_choice(res['spec'])[0]}")
             if found := ev.tested(Path(res["path"])):
@@ -766,6 +777,8 @@ def cmd_layer(args: argparse.Namespace) -> int:
                 return 0
             for l in layers:
                 notes = [f"needs {m['bin']}" for m in l["deps"]["missing"]] + ([l["error"]] if l["error"] else [])
+                if l["spec"] not in enabled_layers():
+                    notes.append("included by " + ", ".join(p["slug"] for p in layers if l["spec"] in p.get("includes", [])))
                 where = "" if l["kind"] == "bundled" else f" ({l['spec']})"
                 mine = [s for s in l["skills"] if (brain_dir / "skills" / s / "SKILL.md").is_file()]
                 notes += [f"you use your own {', '.join(mine)}"] if mine else []
@@ -773,7 +786,7 @@ def cmd_layer(args: argparse.Namespace) -> int:
                 print(f"{l['slug']}{where}: {', '.join(l['skills'])}{' · ' + ', '.join(notes) if notes else ''}")
             if not layers:
                 print("no layers on, memory only")
-            off = [x for x in BUNDLED_LAYERS if x not in enabled_layers()]
+            off = [x for x in BUNDLED_LAYERS if x not in {l["spec"] for l in layers}]
             if args.all and off:
                 print("\nIn the box, not on:")
                 for x in off:
@@ -789,7 +802,8 @@ def cmd_layer(args: argparse.Namespace) -> int:
         if subcmd == "remove":
             removed = remove_layer(args.spec)
             _sync_all(args)
-            print(f"layer '{removed['slug']}' is off. Your brain was not touched.")
+            state = "still included by another layer" if removed["still_on"] else "off"
+            print(f"layer '{removed['slug']}' is {state}. Your brain was not touched.")
             if removed["kept"]:
                 print(f"  {removed['kept']}")
             return 0
@@ -1451,6 +1465,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_layer_common(l_add)
     l_add.add_argument("spec", nargs="+", metavar="layer", help="A bundled name, owner/repo, owner/repo@skill,skill, a web address, or ./folder. A whole `npx skills add ...` line works too")
     l_add.add_argument("--skill", action="append", default=[], metavar="NAME", help="Only this skill from a collection (can be repeated). The same as owner/repo@name")
+    l_add.add_argument("--layer", help="Choose a layer from the repository's layers/ directory")
     l_add.add_argument("--list", action="store_true", help="Show which skills are in it, and add nothing")
     l_add.add_argument("--override", action="store_true", help="Allow this layer to replace skills you already have")
 

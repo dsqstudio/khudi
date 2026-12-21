@@ -1,6 +1,7 @@
 """Make, check, run, and find layers."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -13,7 +14,7 @@ import urllib.request
 from pathlib import Path
 
 from .config import data_root
-from .layers import LayerError, _clean_slug, layer_dangers, parse_layer_toml, resolve_layer, skill_clashes, skills_of
+from .layers import LayerError, _clean_slug, check_composition, layer_dangers, parse_layer_toml, resolve_layer, skill_clashes, skills_of
 from .wisdoms import check_leaks_tree
 
 TOOL_SUFFIXES = {".py", ".sh"}
@@ -26,6 +27,10 @@ def data_dir(identifier: str, brain_dir: Path, *, create: bool = True) -> Path:
     if layer is None:
         raise LayerError(f"layer not installed: {identifier}. See `khudi layer list`")
     folder = brain_dir / "data" / str(layer["slug"])
+    if layer.get("member"):
+        # A freed display name can later belong to another source.
+        source = layer["url"] or layer["spec"].rsplit(":", 1)[0]
+        folder = brain_dir / "data" / ".collections" / hashlib.sha256(source.encode()).hexdigest()[:16] / layer["member"]
     if create:
         folder.mkdir(parents=True, exist_ok=True)
     return folder
@@ -134,7 +139,13 @@ def check_layer(layer_dir: Path, *, run_tests: bool = True, known_names: list[st
     out.append(((d / "README.md").is_file(), "README.md tells people what it does"))
 
     skills = [p / "SKILL.md" for p in skills_of(d, "").values()]
-    out.append((bool(skills), f"{len(skills)} skill(s) found"))
+    out.append((bool(skills or meta["includes"]), f"{len(skills)} skill(s) found"))
+    if meta["includes"]:
+        try:
+            check_composition(d)
+            out.append((True, "includes " + ", ".join(meta["includes"])))
+        except LayerError as exc:
+            out.append((False, str(exc)))
     for s in skills:
         fm = _frontmatter(s)
         ok = fm.get("name") == s.parent.name and len(fm.get("description", "")) >= 20

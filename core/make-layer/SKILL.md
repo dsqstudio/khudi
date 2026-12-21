@@ -53,6 +53,10 @@ Everything in the user's work is one of three things. Sort it before you write a
 
 The test: *would this still be true for someone with another life?* If not, it is not method. A friend who adds the layer gets the method, and their own taste and results grow around it.
 
+## Combining existing layers
+
+Keep a standalone layer at the repository root or put each one in `layers/<name>/`. A recipe can be just a README and a layer.toml. In its [layer] table, `includes = ["writing", "research", ":charts"]` enables two bundled layers and a sibling called charts. Keep the behaviour in each skill. Check the selection with `khudi layer add ./collection --list` and test in a disposable home with `khudi layer add ./collection --layer reports`. Tell the user what is included before enabling it. Include only deliberately authored examples and styles.
+
 ## Is it a layer?
 
 | What they have | Where it belongs |

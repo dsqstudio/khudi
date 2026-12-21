@@ -64,8 +64,8 @@ def bundled_dir(name: str) -> Path:
 
 
 def layer_on(name: str) -> bool:
-    """True when a bundled layer is listed in khudi.toml."""
-    return name in enabled_layers()
+    """A bundled layer may be selected directly or included by a recipe."""
+    return any(e["kind"] == "bundled" and e["spec"] == name for e in _active_entries())
 
 
 def parse_layer_toml(layer_dir: Path, default_name: str = "") -> dict:
@@ -85,14 +85,20 @@ def parse_layer_toml(layer_dir: Path, default_name: str = "") -> dict:
     bins = req.get("bins")
     if isinstance(bins, dict):  # [requires.bins] rg = "ripgrep"
         programs = {str(k): str(v) for k, v in bins.items()}
+    elif not isinstance(bins or [], list) or not isinstance(req.get("nix_pkgs") or [], list):
+        raise LayerError(f"{layer_dir}: expected a list or table of programs")
     else:  # older paired lists
         pkgs = [str(p).strip() for p in req.get("nix_pkgs") or ()]
         names = [str(b).strip() for b in bins or () if str(b).strip()]
         programs = {b: (pkgs[i] if i < len(pkgs) and pkgs[i] else b) for i, b in enumerate(names)}
     name = str(layer.get("name") or default_name or layer_dir.name).strip()
+    includes = layer.get("includes", [])
+    if not isinstance(includes, list) or not all(isinstance(i, str) and i for i in includes):
+        raise LayerError(f"{layer_dir}: includes must be a list of layer names")
     about = str(layer.get("description") or "").strip()
     return {
         "name": name,
+        "includes": includes,
         "version": str(layer.get("version") or "0.1.0").strip(),
         "description": about,
         "bins": programs,
@@ -174,24 +180,36 @@ def left_out(brain_dir: Path | None = None) -> set[str]:
     return all_of_them - {name.removeprefix("khudi-") for name, _ in collect_skills(brain_dir)} if all_of_them else set()
 
 
+def _bundled(name: str) -> dict:
+    return dict(slug=name, name=name, spec=name, kind="bundled", url="", path=str(bundled_dir(name)))
+
+
 def _active_entries() -> list[dict]:
-    """Layers that khudi.toml asks for and that are present, in the order listed there."""
-    lock = {str(x.get("spec")): x for x in _load_manifest()}
-    out: list[dict] = []
-    for spec in enabled_layers():
-        if spec in BUNDLED_LAYERS:
-            path = bundled_dir(spec)
-            out.append({"slug": spec, "spec": spec, "kind": "bundled", "url": "", "path": str(path), "name": spec})
-        elif spec in lock:
-            out.append(lock[spec])
-    return out
+    """Only roots are preferences. Walk the approved edges in the lock, once per layer."""
+    lock = {e["spec"]: e for e in _load_manifest()}
+    out: dict[str, dict] = {}
+    seen = set()
+
+    def visit(spec: str) -> None:
+        if spec in seen:
+            return
+        seen.add(spec)
+        entry = _bundled(spec) if spec in BUNDLED_LAYERS else lock.get(spec)
+        if entry:
+            for child in entry.get("includes", []):
+                visit(child)
+            out[spec] = entry
+
+    for root in enabled_layers():
+        visit(root)
+    return list(out.values())
 
 
 def list_installed_layers() -> list[dict]:
     """Every active layer with its skills, tools, Hub page, and missing programs. One broken layer does not hide the rest."""
     out: list[dict] = []
     for entry in _active_entries():
-        lp = Path(str(entry.get("path") or "")).expanduser()
+        lp = Path(entry["path"]).expanduser()
         exists = lp.is_dir()
         meta = {"name": entry.get("name", ""), "version": "?", "description": "", "bins": {}, "ui": {}}
         error = "" if exists else "its folder is missing"
@@ -254,11 +272,18 @@ def resolve_layer(identifier: str) -> dict | None:
     """Find an active layer by owner/repo, URL, name, or folder."""
     want = identifier.strip().rstrip("/").removesuffix(".git")
     folder = str(Path(want).expanduser().resolve()) if Path(want).expanduser().is_dir() else ""
-    for layer in list_installed_layers():
+    layers = list_installed_layers()
+    for layer in layers:
+        if want == layer["slug"] or want == layer["spec"]:
+            return layer
+    matches = []
+    for layer in layers:
         names = {str(layer.get(k) or "").rstrip("/").removesuffix(".git").lower() for k in ("spec", "slug", "name", "url")} | {split_choice(layer["spec"])[0].lower()}
         if want.lower() in names or (folder and folder == str(layer.get("path"))):
-            return layer
-    return None
+            matches.append(layer)
+    if len(matches) > 1:
+        raise LayerError(f"choose a layer: {', '.join(m['slug'] for m in matches)}")
+    return matches[0] if matches else None
 
 
 def _clean_slug(raw: str) -> str:
@@ -323,14 +348,14 @@ def _clone(url: str, dest: Path, rev: str = "") -> None:
             raise LayerError(f"{url} no longer has commit {rev[:12]} recorded in khudi.lock (branch {branch})")
 
 
-def _free_slug(name: str, url: str, spec: str) -> str:
+def _free_slug(name: str, url: str, spec: str, reserved=()) -> str:
     """Pick the install name: the layer's own, or `owner-name` when someone else's layer already has it."""
     parts = [x for x in re.split(r"[/:]", url.removesuffix(".git").rstrip("/")) if x]
     owner = parts[-2] if len(parts) > 1 else "other"
     lock = _load_manifest()
     names = (name, _clean_slug(f"{owner}-{name}"))
     for cand in names[::-1] if name in ("skills", "agent-skills") and url else names:  # says nothing about whose they are
-        taken = cand in BUNDLED_LAYERS or any(x.get("slug") == cand and x.get("spec") != spec for x in lock)
+        taken = cand in reserved or cand in BUNDLED_LAYERS or any(x.get("slug") == cand and x.get("spec") != spec for x in lock)
         if not taken:
             return cand
     raise LayerError(f"two other layers already use the name '{name}': remove one first")
@@ -394,101 +419,204 @@ def seed_stubs(layer_dir: Path, brain_dir: Path | None) -> list[str]:
     return created
 
 
+def _source(spec: str) -> tuple[str, str, str, str]:
+    """A colon after the repository selects one native layer. @ still selects skills."""
+    base, sep, member = spec.rpartition(":")
+    if sep and "/" in base and re.fullmatch(r"[a-z][a-z0-9_-]*", member):
+        kind, source, url = _expand_source(base)
+        if kind == "bundled" or split_choice(source)[1]:
+            raise LayerError("choose a layer or individual skills")
+        return kind, source, url, member
+    return (*_expand_source(spec), "")
+
+
+def _members(root: Path) -> dict[str, Path]:
+    """Never follow a collection link while scanning a repository."""
+    folder = root / "layers"
+    if folder.is_symlink():
+        raise LayerError("layers is a link")
+    result = {}
+    for path in sorted(folder.iterdir()) if folder.is_dir() else ():
+        manifest = path / "layer.toml"
+        if path.is_symlink() or manifest.is_symlink():
+            raise LayerError(f"linked layer or manifest: {path.name}")
+        if manifest.is_file() and re.fullmatch(r"[a-z][a-z0-9_-]*", path.name):
+            result[path.name] = path
+    return result
+
+
+def _checked(path: Path, spec: str, default: str = "") -> dict:
+    if problems := layer_dangers(path):
+        raise LayerError("; ".join(problems))
+    meta = parse_layer_toml(path, default)
+    skills = layer_skills(path)
+    if missing := set(split_choice(spec)[1]) - skills.keys():
+        raise LayerError(f"no skill called {', '.join(sorted(missing))} in {spec}. It has: {', '.join(sorted(skills)) or 'none'}")
+    if not skills and not meta["includes"]:
+        if (path / "HEAD").is_file():
+            raise LayerError(f"bare git repository: use file://{path}")
+        raise LayerError(f"there are no skills in {spec}. A layer needs skills/<name>/SKILL.md or includes.")
+    return meta
+
+
+def _plan(root: Path, kind: str, source: str, url: str, member: str, before: str, allow_override: bool) -> list[dict]:
+    """Validate the whole selection before enabling anything. Manifests cannot fetch new sources."""
+    members = _members(root)
+    if not member and members and not layer_skills(root) and not (root / "layer.toml").is_file():
+        raise LayerError(f"choose a layer with --layer: {', '.join(members)}")
+    known = {e["spec"]: e for e in _load_manifest()}
+    plan: dict[str, dict] = {}
+    visiting: list[str] = []
+    owners = {s: e["spec"] for e in _active_entries() if e["kind"] != "bundled" and e["spec"] != before
+              for s in skills_of(Path(e["path"]), e["spec"])}
+
+    base = split_choice(source)[0]
+
+    def visit(key: str) -> str:
+        spec = base + ":" + key if key else source
+        if spec in visiting:
+            raise LayerError("layer cycle: " + " -> ".join([*visiting, spec]))
+        if spec in plan:
+            return spec
+        if len(visiting) >= 64:
+            raise LayerError("layer includes too deeply nested")
+        if key and key not in members:
+            raise LayerError(f"no layer called {key}. Available: {', '.join(members) or 'none'}")
+        path = members[key] if key else root
+        default = key or re.split(r"[/:]", (url or source).removesuffix(".git").rstrip("/"))[-1]
+        meta = _checked(path, spec, default)
+        visiting.append(spec)
+        includes = []
+        for dep in meta["includes"]:
+            if dep in BUNDLED_LAYERS:
+                includes.append(dep)
+            elif re.fullmatch(r":[a-z][a-z0-9_-]*", dep) or dep.startswith(base + ":"):
+                includes.append(visit(dep.rsplit(":", 1)[1]))
+            else:
+                raise LayerError(f"unknown include '{dep}': use a bundled name or :sibling")
+        visiting.pop()
+        old = known.get(spec) or (known.get(before, {}) if key == member else {})
+        slug = old.get("slug") or _free_slug(_clean_slug(meta["name"]), url or source, spec, [x["slug"] for x in plan.values()])
+        clashes = {}
+        for skill in skills_of(path, spec):
+            owner = owners.get(skill)
+            if owner and owner != spec:
+                clashes[skill] = owner
+            owners[skill] = spec
+        if not allow_override and set(clashes) - set(old.get("overrides", [])):
+            raise LayerError(f"layer '{slug}' would replace {_clash_text(clashes)}. Read it first, then add with --override")
+        plan[spec] = dict(spec=spec, slug=slug, name=meta["name"], kind=kind, url=url, member=key,
+                          path=str(path), includes=includes, overrides=sorted(clashes))
+        return spec
+
+    visit(member)
+    return list(plan.values())
+
+
+def check_composition(path: Path) -> None:
+    """Use the installer's cycle, safety and name checks on the author's own checkout."""
+    if path.parent.name == "layers":
+        root, member = path.parent.parent, path.name
+    else:
+        root, member = path, ""
+    _plan(root, "local", str(root), "", member, str(path), False)
+
+
+def _checkout(entry: dict) -> Path:
+    path = Path(entry["path"])
+    return path.parent.parent if entry.get("member") else path
+
+
 def add_layer(spec: str, brain_dir: Path | None = None, *, allow_override: bool = False, rev: str = "") -> dict:
-    """Turn on a bundled layer, or install one from git or a folder, and list it in khudi.toml."""
-    kind, spec, url = _expand_source(spec)
-    clashes: dict[str, str] = {}
+    """A Git source has one checkout, even when several of its layers are enabled."""
+    kind, source, url, member = _source(spec)
+    spec = source + (":" + member if member else "")
     narrowed = False
     if kind == "bundled":
-        dest, slug = bundled_dir(spec), spec
+        entry = _bundled(spec)
     else:
         lock = _load_manifest()
-        known = next((x for x in lock if x.get("spec") == spec or (url and x.get("url") == url)), None)
+        same = [x for x in lock if x["spec"] == spec or (url and x.get("url") == url)]
+        same.sort(key=lambda e: not _checkout(e).is_dir())
+        known = next((x for x in same if x.get("member", "") == member), None)
         before = known["spec"] if known else spec
-        if before != spec and split_choice(spec)[1] and split_choice(before)[1] and before in enabled_layers():  # add to the choice
-            spec = f"{split_choice(spec)[0]}@{','.join(sorted({*split_choice(spec)[1], *split_choice(before)[1]}))}"
-        allow_override = allow_override or bool(rev)  # a lock entry was approved when it was written
-        staged: Path | None = None
+        if before != spec and split_choice(spec)[1] and split_choice(before)[1] and before in enabled_layers():
+            source = spec = f"{split_choice(spec)[0]}@{','.join(sorted({*split_choice(spec)[1], *split_choice(before)[1]}))}"
+        staged = None
         if kind == "local":
-            dest = Path(spec)
-        elif known and Path(known["path"]).is_dir():
-            dest = Path(known["path"])
-            if _git(dest, "config", "--get", "remote.origin.url") != url:
-                raise LayerError(f"{dest} is not a copy of {url}: move it away, then try again")
+            root = Path(source)
+        elif same and _checkout(same[0]).is_dir():
+            root = _checkout(same[0])
+            if _git(root, "config", "--get", "remote.origin.url") != url:
+                raise LayerError(f"{root} is not a copy of {url}: move it away, then try again")
         else:
-            staged = layers_root() / f".incoming-{os.getpid()}"
-            shutil.rmtree(staged, ignore_errors=True)
-            _clone(url, staged, rev)
-            dest = staged
+            layers_root().mkdir(parents=True, exist_ok=True)
+            staged = tempfile.TemporaryDirectory(dir=layers_root())
+            root = Path(staged.name) / "source"
         try:
-            name = parse_layer_toml(dest, re.split(r"[/:]", (url or spec).removesuffix(".git").rstrip("/"))[-1])["name"]
-            slug = known["slug"] if known else _free_slug(_clean_slug(name), url or spec, spec)
-            dangers = layer_dangers(dest)
-            if dangers:
-                raise LayerError(f"layer '{slug}' was not added: {'; '.join(dangers)}")
-            there = layer_skills(dest)
-            if wrong := [x for x in split_choice(spec)[1] if x not in there]:
-                raise LayerError(f"no skill called {', '.join(wrong)} in {split_choice(spec)[0]}. It has: {', '.join(sorted(there)) or 'none'}")
-            if not there:
-                bare = " It looks like a bare git repository: add it as file://" + str(dest) if (dest / "HEAD").is_file() else ""
-                raise LayerError(f"there are no skills in {spec}. A layer needs skills/<name>/SKILL.md.{bare}")
-            clashes = skill_clashes(dest, spec)
-            if not allow_override and set(clashes) - set((known or {}).get("overrides") or ()):
-                raise LayerError(
-                    f"layer '{slug}' uses skill names you already have: {_clash_text(clashes)}. "
-                    "Read its version first, then add it with --override if you want it to take their place"
-                )
             if staged:
-                dest = layers_root() / slug
-                if dest.exists():
-                    stamp = datetime.datetime.now().strftime("%Y%m%d%H%M%S%f")
-                    shutil.move(str(dest), str(dest.with_name(f"{dest.name}.bak-{stamp}")))
-                os.replace(staged, dest)
+                _clone(url, root, rev)
+            plan = _plan(root, kind, source, url, member, before, allow_override)
+            entry = plan[-1]
+            if kind == "git":
+                commit = _git(root, "rev-parse", "HEAD")
+                if staged:
+                    dest = layers_root() / entry["slug"]
+                    if dest.exists():
+                        if any(_checkout(e) == dest for e in lock):
+                            raise LayerError(f"already installed at {dest}")
+                        stamp = datetime.datetime.now().strftime("%Y%m%d%H%M%S%f")
+                        shutil.move(dest, dest.with_name(f"{dest.name}.bak-{stamp}"))
+                    os.replace(root, dest)
+                for item in plan:
+                    if staged:
+                        item["path"] = str(dest / Path(item["path"]).relative_to(root))
+                    item["rev"] = commit
         finally:
             if staged:
-                shutil.rmtree(staged, ignore_errors=True)
-        entry = {
-            "slug": slug,
-            "spec": spec,
-            "kind": kind,
-            "url": url,
-            "path": str(dest.resolve()),
-            "name": name,
-            "rev": _git(dest, "rev-parse", "HEAD") if kind == "git" else "",
-            "overrides": sorted(clashes),
-        }
-        _save_manifest([*(x for x in lock if x.get("spec") not in (spec, before)), entry])
+                staged.cleanup()
+        replaced = {before, *(item["spec"] for item in plan)}
+        _save_manifest([x for x in lock if x["spec"] not in replaced] + plan)
         if before != spec:
             narrowed = before in enabled_layers() and not split_choice(before)[1]
             _set_enabled(before, False)
     if spec not in enabled_layers():
         _set_enabled(spec, True)
+    dest = Path(entry["path"])
     meta = parse_layer_toml(dest)
+    created = [name for e in _active_entries() for name in seed_stubs(Path(e["path"]), brain_dir)]
     return {
-        "slug": slug,
-        "spec": spec,
-        "kind": kind,
-        "path": str(dest),
-        "version": meta["version"],
-        "description": meta["description"],
+        **entry, "version": meta["version"], "description": meta["description"],
         "skills": sorted(skills_of(dest, spec)),
         "now_off": sorted(set(layer_skills(dest)) - set(skills_of(dest, spec))) if narrowed else [],
-        "stubs_created": seed_stubs(dest, brain_dir),
-        "has_ui": (dest / "ui" / "index.html").is_file(),
-        "overrides": sorted(clashes),
+        "stubs_created": created, "has_ui": (dest / "ui" / "index.html").is_file(),
         "deps": check_layer_deps(meta["bins"]),
     }
 
 
 def peek(spec: str) -> dict[str, str]:
     """What a collection holds, without adding it: {skill: description}."""
-    kind, spec, url = _expand_source(spec)
+    kind, spec, url, member = _source(spec)
     with tempfile.TemporaryDirectory(prefix="khudi-peek-") as tmp:
         folder = bundled_dir(spec) if kind == "bundled" else Path(split_choice(spec)[0])
         if kind == "git":
             folder = Path(tmp) / "layer"
             _clone(url, folder)
+        members = _members(folder)
+        if member:
+            if member not in members:
+                raise LayerError(f"no layer called {member}")
+            folder = members[member]
+        elif members and not layer_skills(folder) and not (folder / "layer.toml").is_file():
+            result = {}
+            for key, path in members.items():
+                meta = parse_layer_toml(path)
+                extra = ", ".join(meta["includes"])
+                result["--layer " + key] = meta["description"] + (f" (includes {extra})" if extra else "")
+            return result
         out = {}
+        if includes := parse_layer_toml(folder)["includes"]:
+            out["includes"] = ", ".join(includes)
         for name, at in skills_of(folder, spec).items():
             head = (at / "SKILL.md").read_text(encoding="utf-8", errors="replace").split("\n---", 1)[0]
             m = re.search(r"(?ms)^description:[ \t]*[>|]?-?[ \t]*(.+?)(?=^\S|\Z)", head)
@@ -504,13 +632,19 @@ def restore_layers(brain_dir: Path | None = None) -> list[str]:
     for spec in wanted:
         entry = lock.get(spec)
         if spec in BUNDLED_LAYERS:
-            seed_stubs(bundled_dir(spec), brain_dir)
-        elif entry is None or not Path(str(entry.get("path"))).is_dir():
+            continue
+        if entry is None or not Path(str(entry.get("path"))).is_dir():
             try:
                 add_layer(spec, brain_dir, rev=str((entry or {}).get("rev") or ""))
                 notes.append(f"installed layer '{spec}' from khudi.toml")
             except LayerError as exc:
                 notes.append(f"layer '{spec}' is in khudi.toml but not installed: {exc}")
+    active = _active_entries()
+    for e in active:
+        if not Path(e["path"]).is_dir():
+            notes.append(f"missing layer {e['spec']} at {e['path']}")
+        seed_stubs(Path(e["path"]), brain_dir)
+    wanted = set(wanted) | {e["spec"] for e in active}
     for spec, entry in {str(x.get("spec")): x for x in _load_manifest()}.items():  # read again: installing may have changed it
         if spec not in wanted:
             kept = _forget(entry)
@@ -528,33 +662,53 @@ def update_layers(identifier: str | None = None, brain_dir: Path | None = None) 
     else:
         targets = list_installed_layers()
     results: list[dict] = []
+    updated = set()
     for layer in targets:
-        lp, slug = Path(layer["path"]), layer["slug"]
+        lp, slug = _checkout(layer), layer["slug"]
         if layer["kind"] != "git":
             how = "updates with Khudi" if layer["kind"] == "bundled" else "your own folder, nothing to pull"
             results.append({"slug": slug, "status": how})
             continue
-        before = _git(lp, "rev-parse", "HEAD")
-        rc = subprocess.run(["git", "-C", str(lp), "pull", "-q", "--ff-only"], capture_output=True, text=True)
-        after = _git(lp, "rev-parse", "HEAD")
-        if rc.returncode != 0:
-            results.append({"slug": slug, "failed": True, "status": f"error: {(rc.stderr or rc.stdout).strip()}"})
+        if lp in updated:
             continue
-        if after != before:
-            why = "; ".join(layer_dangers(lp))
-            try:
-                parse_layer_toml(lp)
-            except LayerError as exc:
-                why = why or str(exc)
-            agreed = set(layer.get("overrides") or ())
-            new = {k: v for k, v in skill_clashes(lp, layer["spec"]).items() if k not in agreed}
-            if new and not why:
-                why = f"it would now replace {_clash_text(new)}. To accept it, remove the layer and add it again with --override"
-            if why:
-                _git(lp, "reset", "--keep", before)
-                results.append({"slug": slug, "failed": True, "status": f"update refused, kept your version: {why}"})
-                continue
-        _save_manifest([{**x, "rev": after} if x.get("spec") == layer["spec"] else x for x in _load_manifest()])
+        updated.add(lp)
+        lock = _load_manifest()
+        group = [e for e in lock if _checkout(e) == lp]
+        before = _git(lp, "rev-parse", "HEAD")
+        try:
+            if not before or any(e.get("rev") and e["rev"] != before for e in group):
+                raise LayerError("checkout differs from khudi.lock")
+            if _git(lp, "config", "--get", "remote.origin.url") != layer["url"]:
+                raise LayerError("remote differs from khudi.lock")
+
+            def git(*args: str) -> None:
+                rc = subprocess.run(["git", "-C", str(lp), *args], capture_output=True, text=True,
+                                    env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+                if rc.returncode:
+                    raise LayerError((rc.stderr or rc.stdout).strip())
+
+            git("fetch", "-q", "origin")
+            after = _git(lp, "rev-parse", "@{upstream}")
+            if after != before:
+                # Check every selected member before moving the live checkout.
+                with tempfile.TemporaryDirectory() as tmp:
+                    trial = Path(tmp) / "review"
+                    git("worktree", "add", "-q", "--detach", str(trial), after)
+                    try:
+                        for e in group:
+                            kind, source, url, member = _source(e["spec"])
+                            plan = _plan(trial, kind, source, url, member, e["spec"], False)
+                            if plan[-1]["includes"] != e.get("includes", []):
+                                raise LayerError(f"{e['slug']} changed its includes. Review the new selection before switching.")
+                    finally:
+                        git("worktree", "remove", str(trial))
+                git("merge", "-q", "--ff-only", after)
+        except LayerError as exc:
+            results.append({"slug": slug, "failed": True, "status": f"error: update refused, kept your version: {exc}"})
+            continue
+        for entry in group:
+            entry["rev"] = after
+        _save_manifest(lock)
         changed = _git(lp, "diff", "--name-only", before, after).splitlines() if after != before else []
         yours = [s for s in (_skills_in(brain_dir / "skills") if brain_dir else {}) if any(s in Path(x).parts for x in changed)]
         results.append({"slug": slug, "status": f"updated to {after[:7]}" if after != before else "up to date", "yours": yours})
@@ -564,7 +718,9 @@ def update_layers(identifier: str | None = None, brain_dir: Path | None = None) 
 def _forget(entry: dict) -> str:
     """Drop a layer from the lock and move its clone aside. Nothing is deleted: it may hold the user's own changes."""
     _save_manifest([x for x in _load_manifest() if x.get("spec") != entry.get("spec")])
-    lp = Path(str(entry.get("path") or ""))
+    lp = _checkout(entry)
+    if any(_checkout(e) == lp for e in _load_manifest()):
+        return ""
     if entry.get("kind") != "git" or not lp.is_dir() or lp.resolve().parent != layers_root().resolve():
         return ""  # the user's own folder stays where it is
     kept = khudi_home() / "backups" / "layers" / f"{lp.name}-{datetime.datetime.now():%Y%m%d%H%M%S%f}"
@@ -578,8 +734,12 @@ def remove_layer(identifier: str) -> dict:
     layer = resolve_layer(identifier)
     if layer is None:
         raise LayerError(f"layer not installed: {identifier}")
+    if layer["spec"] not in enabled_layers():
+        raise LayerError(f"{identifier} is included by another layer. Remove the parent first.")
     _set_enabled(layer["spec"], False)
-    return {**layer, "kept": _forget(layer) if layer["kind"] != "bundled" else ""}
+    active = {e["spec"] for e in _active_entries()}
+    kept = [_forget(e) for e in _load_manifest() if e["spec"] not in active and e["spec"] not in enabled_layers()]
+    return {**layer, "still_on": layer["spec"] in active, "kept": " ".join(filter(None, kept))}
 
 
 def install_layer_deps(identifier: str, *, dry_run: bool = False) -> list[dict]:

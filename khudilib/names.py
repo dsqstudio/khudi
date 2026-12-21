@@ -1,15 +1,14 @@
 """What ships with Khudi, and what each skill was called before 0.7. The only place old names are kept."""
 from __future__ import annotations
 
+from .config import data_root
+
 CORE_SKILLS = ("setup", "recall", "remember", "dream", "distil", "improve", "make-layer", "migrate")
 
-BUNDLED_LAYERS: dict[str, tuple[str, ...]] = {
-    "people": ("people", "social-loop"),
-    "day": ("inbox", "outbox", "brief", "calendar"),
-    "writing": ("write",),
-    "research": ("research", "verify"),
-    "craft": ("make-tool", "test-tool", "dataviz", "delegate", "retro"),
-    "upkeep": ("upkeep",),
+# Keep the menu order stable. Skill names come from the same layout authors use.
+BUNDLED_LAYERS = {
+    name: tuple(sorted(p.parent.name for p in (data_root() / "layers" / name / "skills").glob("*/SKILL.md")))
+    for name in ("people", "day", "writing", "research", "craft", "upkeep")
 }
 
 RENAMED_SKILLS: dict[str, str] = {

@@ -137,6 +137,8 @@ Whatever you would give to `npx skills add` works here too, and so does a link c
 
 If you already collect skills from [skills.sh](https://skills.sh), bring them along. You gain a few things on the way: your own preferences take priority over whatever the author assumed, your edited version stays yours when the original is updated, and you can find out whether the skill is any good.
 
+One repository can hold a [collection of layers](docs/06-layers.md#put-several-layers-in-one-repository). See the choices with `khudi layer add owner/repo --list`. Select a layer with `khudi layer add owner/repo --layer reports`. A layer can include others, so one choice can bring Research, Writing and your own chart tools together.
+
 When you have made something worth passing on, [sharing it](https://dsqstudio.github.io/khudi/06-layers.html) takes one line for your friend to install. They get the method, and your notes, preferences, and results stay at home with you. They will soon correct it into something of their own, which is rather the point.
 
 <a id="test"></a>

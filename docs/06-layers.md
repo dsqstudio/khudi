@@ -119,6 +119,32 @@ khudi layer add your-name/meal-plan
 
 The `khudi-layer` topic is how people find it with `khudi layer find`. A private repository works just as well for a family or a team.
 
+## Put several layers in one repository
+
+Give each layer a folder under `layers/` with its own `layer.toml`. Use short folder names such as `charts` or `reports`. To see the choices and turn on one, run
+
+```bash
+khudi layer add your-name/notebook --list
+khudi layer add your-name/notebook --layer reports
+khudi layer list
+```
+
+A layer can include other layers. Here is the whole of `layers/reports/layer.toml` for a recipe with no skills of its own.
+
+```toml
+[layer]
+name = "reports"
+version = "1.0.0"
+description = "Research, write and illustrate a report."
+includes = ["research", "writing", ":charts"]
+```
+
+A bare name means a bundled layer. A leading colon means a sibling in this collection. Use `khudi layer add ./notebook --layer reports` to try it locally. Includes can nest. Khudi refuses cycles and never follows a manifest to another repository. Add independent sources yourself. A recipe makes skills available. It does not call them or change your preferences.
+
+Your setup records your choices, for example `your-name/notebook:reports`. The lock records the included layers and one commit for the entire source. Removing Reports keeps Writing if you also chose Writing independently. If another layer still needs Reports, the list says why. Removing the last member puts the checkout in your backups. Your private files remain available through `khudi layer data` after reinstalling from the same source.
+
+An update checks all active members before switching the checkout. If the includes change, review the source, remove the selected layers from that collection and add your choices again. For local development, rerun the add command after changing includes. Existing single-layer repositories and `owner/repo@skill` keep their usual meaning.
+
 ## Use other people's, safely
 
 ```bash

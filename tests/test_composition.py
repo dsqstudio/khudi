@@ -1,0 +1,132 @@
+"""Exercise the real installer and harnesses with a two-layer Git source, offline."""
+import json
+from pathlib import Path
+from test_v07_setup_layers_migration import Isolated
+from khudilib import config, layers
+
+
+class Composition(Isolated):
+    def setUp(self):
+        super().setUp()
+        (self.home / ".claude").mkdir()
+        self.khudi("init")
+        self.repo = self.home / "collection"
+        self.repo.mkdir()
+        self.url = self.repo.as_uri()
+        self.git(self.repo, "init", "-q")
+        self.member("charts", "plot")
+        self.member("reports", "", "research", "writing", ":charts")
+        self.member("unused", "other")
+        self.save()
+
+    def member(self, name, skill, *includes):
+        d = self.repo / "layers" / name
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "layer.toml").write_text(f'[layer]\nname = "{name}"\ndescription = "An example"\nincludes = {json.dumps(includes)}\n')
+        if skill:
+            s = d / "skills" / skill
+            s.mkdir(parents=True, exist_ok=True)
+            (s / "SKILL.md").write_text(f"---\nname: {skill}\ndescription: Use to {skill} some data\n---\n")
+        return d
+
+    def save(self):
+        self.git(self.repo, "add", ".")
+        self.git(self.repo, "commit", "-qm", "fixture")
+
+    def test_shared_source_and_independent_choices(self):
+        out = self.khudi("layer", "add", self.url, "--list").stdout
+        self.assertIn("--layer reports", out)
+        self.assertFalse(config.enabled_layers())
+        self.khudi("layer", "add", "writing")
+        self.khudi("layer", "add", self.url, "--layer", "reports")
+        self.assertEqual(config.enabled_layers(), ["writing", self.url + ":reports"])
+        self.assertTrue({"khudi-write", "khudi-research", "khudi-verify", "plot"} <= self.skills())
+        self.assertNotIn("other", self.skills())
+        self.assertIn("included by reports", self.khudi("layer", "list").stdout)
+        self.assertNotEqual(self.khudi("layer", "remove", "charts", ok=False).returncode, 0)
+        self.khudi("layer", "add", self.url + ":charts")
+        self.assertEqual(len(list((self.home / ".khudi/layers").glob("*/.git"))), 1)
+        self.khudi("layer", "remove", "reports")
+        self.assertIn("plot", self.skills())
+        self.assertIn("khudi-write", self.skills())
+        self.assertNotIn("khudi-research", self.skills())
+        self.khudi("layer", "remove", "charts")
+        self.assertNotIn("plot", self.skills())
+        self.assertFalse(layers._load_manifest())
+
+    def test_bundled_layers_in_local_recipe(self):
+        self.member("office", "", "people", "day", "writing")
+        self.khudi("layer", "add", str(self.repo), "--layer", "office")
+        self.assertTrue(layers.layer_on("people"))
+        self.assertTrue((self.brain / "week-ahead.md").exists())
+        self.khudi("layer", "add", "day")
+        self.khudi("layer", "remove", "office")
+        self.assertTrue(layers.layer_on("day"))
+        self.assertFalse(layers.layer_on("people"))
+
+    def test_cycle_missing_layer_and_escaping_link_fail_before_activation(self):
+        self.member("charts", "plot", ":reports")
+        for dep in (":charts", ":absent", "file:///not-an-install", "unknown/repo", ":../outside"):
+            self.member("reports", "", dep)
+            with self.assertRaises(layers.LayerError):
+                layers.add_layer(str(self.repo) + ":reports")
+            self.assertFalse(config.enabled_layers())
+        (self.repo / "layers/link").symlink_to(self.repo / "layers/unused")
+        with self.assertRaises(layers.LayerError):
+            layers.peek(str(self.repo))
+
+    def test_restore_and_refuse_broken_update_for_whole_source(self):
+        self.khudi("layer", "add", self.url + ":reports")
+        lp = Path(layers.resolve_layer("charts")["path"])
+        source = lp.parent.parent
+        old = layers._load_manifest()
+        self.member("charts", "plot", "day")
+        self.save()
+        source.rename(self.home / "backup")
+        self.khudi("sync")
+        self.assertTrue(lp.exists())
+        self.assertFalse(layers.layer_on("day"))
+        for bad in ("new inclusion", "missing skill"):
+            if bad == "missing skill":
+                self.member("charts", "")
+                (self.repo / "layers/charts/skills/plot/SKILL.md").unlink()
+                self.save()
+            out = self.khudi("layer", "update", "reports", ok=False)
+            self.assertIn("update refused", out.stdout)
+            self.assertEqual(old, layers._load_manifest())
+            self.assertIn("plot", self.skills())
+        self.member("charts", "plot")
+        (self.repo / "layers/charts/skills/plot/SKILL.md").write_text("New version")
+        self.save()
+        self.khudi("layer", "update", "charts")
+        self.assertEqual(len({e["rev"] for e in layers._load_manifest()}), 1)
+        self.assertEqual((lp / "skills/plot/SKILL.md").read_text(), "New version")
+
+    def test_update_cannot_drop_selected_skill(self):
+        self.git(self.repo, "mv", "layers/charts/skills", "skills")
+        self.save()
+        self.khudi("layer", "add", self.url + "@plot")
+        self.git(self.repo, "mv", "skills/plot", "skills/new")
+        self.save()
+        self.assertIn("no skill called plot", self.khudi("layer", "update", ok=False).stdout)
+        self.assertIn("plot", self.skills())
+
+    def test_same_name_after_removal_has_separate_private_data(self):
+        self.khudi("layer", "add", self.url + ":charts")
+        private = Path(self.khudi("layer", "data", "charts").stdout.strip())
+        (private / "personal").write_text("My notes")
+        self.khudi("layer", "remove", "charts")
+        self.khudi("layer", "add", str(self.repo) + ":charts")
+        other = Path(self.khudi("layer", "data", "charts").stdout.strip())
+        self.assertNotEqual(private, other)
+        self.assertFalse((other / "personal").exists())
+        self.assertEqual((private / "personal").read_text(), "My notes")
+
+    def test_invalid_dependencies_leave_the_active_checkout_untouched(self):
+        self.khudi("layer", "add", self.url + ":charts")
+        old = layers.resolve_layer("charts")
+        path = self.repo / "layers/charts/layer.toml"
+        path.write_text(path.read_text() + "[requires]\nbins = 1\n")
+        self.save()
+        self.assertIn("update refused", self.khudi("layer", "update", ok=False).stdout)
+        self.assertEqual(layers._git(Path(old["path"]), "rev-parse", "HEAD"), old["rev"])
