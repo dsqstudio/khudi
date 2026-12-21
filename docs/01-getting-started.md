@@ -43,9 +43,25 @@ If you use Codex, open `/hooks` to review new or changed Khudi hooks. Once trust
 
 ## Try the other app
 
-Choose a skill you have a use for. If you write, for instance, run `khudi layer add writing`. Ask your first assistant to turn a few notes into a letter. Now open a fresh chat in the second app and ask “Which writing skills do I have?” You should find the same skill there. You can [check what each app actually sees](apps.md).
+Open the same project folder in two connected apps. If you only have one app, a fresh chat in that app will do. We will use the workshop from the introduction. You can make up a different example if you prefer.
 
-If you also want the same library or calendar in both, [choose a tool profile](connections.md). You can do that now or leave it until you need it.
+Tell the first assistant what to remember.
+
+> Please remember this decision for this project. If a guest opens an expired invitation, they should be able to request a new one on the same page.
+
+Give it a moment to save the decision. In a fresh chat in the second app, ask a question that leaves the answer out.
+
+> Please look in Khudi. What did we decide should happen when a guest opens an expired invitation?
+
+You should recognise your own words. Ask the assistant to show you the saved entry. If it cannot find one, check that both apps have the same project open, run `khudi doctor` and [check what each app can read](apps.md).
+
+Now try a different question.
+
+> Can a guest actually get a replacement link today? Please check the code and tell me what you found.
+
+For that question you need a real project and permission to read the files. Khudi has given the second assistant the decision you asked it to keep. It hasn't given it the other conversation or access to a single extra file.
+
+You can try the same exercise with a skill. Run `khudi layer add writing`, open a fresh chat in each app and ask them both to draft the invitation from the same facts. They can follow the same method and still write quite different letters. If you want both to see your calendar too, [choose a tool profile](connections.md).
 
 ## Say hello
 
@@ -55,7 +71,7 @@ When you're ready to personalise it, say:
 
 > **Set up Khudi with me.**
 
-It asks three questions: how you like answers to sound, what AI tools keep getting wrong for you, and what they should never do without asking. Answer the way you would tell a friend, because Khudi keeps your exact words and they are what it learns from.
+It asks how you like answers to sound, what AI tools keep getting wrong for you and what they should never do without asking. Answer the way you would tell a friend, because Khudi keeps your exact words and they are what it learns from.
 
 Then it offers a few more things, and "no thanks" is a perfectly good answer to each of them:
 
@@ -68,21 +84,20 @@ Then it offers a few more things, and "no thanks" is a perfectly good answer to 
 
 Now carry on working as you normally would. Sooner or later your AI will get something wrong, and when it does, tell it so in your own way:
 
-> "this reads like a press release"
+> This reads like a press release. I know most of these people. Please write to them the way I would.
 
 Your AI fixes it and quietly remembers what you said. Tomorrow, in another app, or with another model, it can start from there.
 
 When a correction is a sharp one, it also looks back over the whole task to work out where it went wrong, because the sentence you noticed is often only the place where the mistake surfaced.
 
-These are useful things to say along the way:
+You can be quite specific about what carries over.
 
-| When | Say |
-| :--- | :--- |
-| It missed something that matters | *"Remember this."* |
-| You want it only here | *"Just for this project."* |
-| You changed your mind | *"I don't feel that way any more. Now I prefer..."* |
-| You are curious | *"What do you know about how I like things done?"* |
-| It leaned on an old rule too hard | *"Not this time."* |
+| When | What you might say |
+| --- | --- |
+| A rule belongs to one project. | “For this workshop, please use the name on the guest list when you write to someone.” |
+| You want to make an exception. | “This one is going to the newspaper. Please give it a headline, just this once.” |
+| You have changed your mind. | “We used to send a reminder the night before. From now on, send the draft to me two days ahead.” |
+| You want to check the record. | “What have I told you about reminders? Please show me my original words.” |
 
 ## Have a look
 

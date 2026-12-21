@@ -29,29 +29,35 @@
 
 ---
 
-*I wonder what the other model would make of this.*
+**Khudi is an open source program that lets you keep one AI setup across different apps, models and computers.** Your memory, skills and tool settings live in files you own.
 
-You'd like a second opinion on a paragraph. How much of the last six months will you have to explain before you can ask?
+Suppose you have an AI agent in Antigravity building a booking system for a workshop. While it works, you open another app to write the invitation. You get as far as *“If your link has expired, you can…”* and stop.
+
+What can they do?
+
+The second app can check the code if you give it access. It turns out that the guest has to ring you. You would rather let them ask for a fresh link on the spot. You have just made a decision about the software while writing an email.
+
+Ask Khudi to remember that decision for the project. Back in Antigravity, ask your agent to look it up and check what still needs building. If you run out of time with one model, you can ask another to pick up the same decision. The code tells it where things stand. Your words tell it why.
 
 <p align="center">
   <a href="assets/orrery/"><img src="assets/portable.gif" alt="A cat watches the moon. Models, apps and computers turn around ~/.khudi/. Khudi keeps your corrections as case law. Layers bundle skills and tools. You approve an MCP profile on each machine. Running khudi init adds hooks or rules where supported." width="720" /></a>
 </p>
 
-[Spacemacs](https://www.spacemacs.org/) gave us an idea. You could tell it which layers you liked, sit down at an unfamiliar computer and get your own editor back. We wanted that freedom with AI.
+[Spacemacs](https://www.spacemacs.org/) gave us the idea. You could sit down at an unfamiliar computer, give it a small file listing your chosen layers and get your own editor back, peculiarities and all.
 
-Khudi keeps **your words**, **the skills you choose** and **the tools you connect** in files you own. You can have one app writing code while you work on the instructions in another. A good idea can occur to you in either place. You can take the same setup to the little machine that runs your personal agent.
+With Khudi, a **layer** packages a skill with the tools and tests that go with it. You can use the same layer in several apps, [find out whether it actually helps](#test) and give it to a friend. Your private notes stay with you. You choose separately which apps can use services such as your calendar.
 
 **خودی (*khudi*)** is an Urdu and Persian word for selfhood. The poet Muhammad Iqbal used it for a self that you build by choosing, until you are no longer carried along by somebody else's current. We think AI should help with that, and leave you more yourself than it found you.
 
 [What travels with you](#yours) · [Three computers](docs/07-keep-it-yours.md#three-computers) · [Which apps we tested](docs/apps.md)
 
-## What it looks like
+## What one correction can do
 
 You are working in one app, and it writes *"We are thrilled to announce an exciting new chapter!"* about your bakery. You tell it what you think, the way you would tell anyone:
 
 > That sounds like a press release. I never want to sound like that, just say it plainly.
 
-It fixes the sentence, and Khudi keeps what you said. The next day you open a different app, with a different company's model, and ask for something new: *"Our bakery opens on 3 June at 7 in the morning. Write the post for our page."*
+Khudi keeps your exact words beside a note of what the AI did. We think of this as **case law**. The next assistant can see what prompted your objection and judge whether it applies to the work in front of it. The next day you open a different app, with a different company's model, and ask for something new: *"Our bakery opens on 3 June at 7 in the morning. Write the post for our page."*
 
 | Without Khudi | With Khudi |
 | :--- | :--- |
@@ -88,7 +94,9 @@ Ask “Which apps have my MCP servers?” to check your settings. [See how conne
 
 For onboarding, say *"Set up Khudi with me"* in your AI app. It asks three short questions, and offers to learn from your past chats if you would like a head start. If your app installs plugins, or only speaks MCP, there are [other ways in](https://dsqstudio.github.io/khudi/01-getting-started.html).
 
-After that you just carry on as normal. Correct your AI when it gets something wrong, say "remember this" when something matters, and run `khudi ui` whenever you are curious about what it has understood.
+A hook is a small command an app can run when you open a chat or send a prompt. `khudi init` installs hooks or rules where the app supports them so your assistant knows when to look things up. Check `/hooks` in Codex to review and trust new hooks. Run `khudi doctor` to see what is connected.
+
+Khudi can bring a decision into a fresh chat. It does not copy a live conversation, give an app access to your project or resume a running task. For a handover, ask the next assistant to read the relevant files and check the work so far.
 
 <a id="how-it-learns"></a>
 
@@ -114,40 +122,33 @@ Say you're making a poster for an exhibition. A note about giving people credit 
 
 <a id="layers"></a>
 
-## Layers: the package manager your skills were missing
+## What goes into a layer?
 
-Programmers have had good package managers for decades. AI skills are still mostly passed around as loose files: you copy one into each app, an update overwrites what you changed, and nobody knows whether it works. Layers bring skills the things that code has long had. One name installs a whole way of working, and a lock file remembers exactly which version you have. Your changes survive updates, missing programs are fetched for you, and there is a test that anyone can repeat.
+Imagine you have taught your AI to turn a page of figures into a chart that fits in a plain text message. A friend asks for a copy. What would you send them?
 
-A skill on its own is a page of instructions. It might tell your AI to convert a video or add up a budget, and then leave it to work out which program to use, whether you have it, and how to do the sums. That is usually where a shared skill falls over on somebody else's computer.
+The **skill** explains which figures belong together and when a chart would be misleading. A small **tool** does the arithmetic and draws the bars. A **test** gives the AI figures that do not add up and checks that it spots the missing value. The layer puts all three in one place.
 
-A layer carries the whole workflow, an idea that [Spacemacs](https://www.spacemacs.org/) proved years ago with text editors. The exact work happens in small tested scripts, and the layer lists the programs they need. If you have [Nix](https://nixos.org/), `khudi run` can borrow a missing program from its enormous library for that one run, without installing anything. You don't need NixOS, or to know anything about Nix, and without it Khudi simply tells you what to install.
+Khudi installs the layer in your supported apps and records the Git revision in a lock file. You can check for changes with `khudi layer update --check` and decide when to take them. If a tool needs a program you don't have, `khudi run` can fetch it for that run with [Nix](https://nixos.org/). Without Nix it tells you what to install.
 
 Memory is the only part of Khudi that is always on. These six layers come in the box, and you can use them, change them, or read them to see how one is made:
 
 | Layer | What it adds |
 | :--- | :--- |
-| `people` | Who you know, how you met, and who could introduce you |
-| `day` | Your inbox, your calendar, and one short brief in the morning |
-| `writing` | Posts, emails and letters in your voice, kept as drafts |
-| `research` | Checks claims against peer-reviewed studies |
-| `craft` | Builds and tests small tools, and shares work between agents |
-| `upkeep` | Weekly backups, tested restores, and updates |
+| `people` | It keeps track of how you met someone and who could introduce you. |
+| `day` | It helps you prepare a morning brief from your inbox and calendar. |
+| `writing` | It drafts letters, emails and public posts in your voice. |
+| `research` | It helps you check a claim against the papers behind it. |
+| `craft` | It helps you build and test small tools and share work between agents. |
+| `upkeep` | It helps you back up your setup, test a restore and check for updates. |
+
+To try one, ask your agent to install the Writing layer. In a new chat, give it a few notes and ask it to draft an email. You can also install a layer someone has shared on GitHub. Read its instructions and code before running it.
 
 ```bash
-# khudi layer add <name>                             a layer from the box
-# khudi layer add <owner>/<repo>                     a GitHub repository, with everything in it
-# khudi layer add <owner>/<repo>@<skill>,<skill>     only the skills you want from it
-# khudi layer new <name>                             one of your own
-
 khudi layer add writing
 khudi layer add dsqstudio/khudi-layer-example
-khudi layer add anthropics/skills@pdf,docx
-khudi layer new meal-plan
 ```
 
-Whatever you would give to `npx skills add` works here too, and so does a link copied from your browser.
-
-If you already collect skills from [skills.sh](https://skills.sh), bring them along. You gain a few things on the way: your own preferences take priority over whatever the author assumed, your edited version stays yours when the original is updated, and you can find out whether the skill is any good.
+If you already have a skill you like, ask your agent to turn it into a [layer of your own](docs/06-layers.md). A repository of ordinary skills works too. For example, `khudi layer add anthropics/skills@pdf,docx` selects just the two named skills.
 
 One repository can hold a [collection of layers](docs/06-layers.md#put-several-layers-in-one-repository). See the choices with `khudi layer add owner/repo --list`. Select a layer with `khudi layer add owner/repo --layer reports`. A layer can include others, so one choice can bring Research, Writing and your own chart tools together.
 
@@ -167,13 +168,7 @@ A **tool profile** is your own list of services and the apps you let use them. T
   <img src="assets/diagrams/tool-profiles.svg" alt="A library is available at home and at work. Only work adds the team calendar. Your memory and skills stay the same." width="840" />
 </p>
 
-Ask *“Which tools would I have if I switched to work?”* or inspect your profiles in a terminal.
-
-```bash
-khudi mcp profiles
-khudi mcp use work     # review the changes before you agree
-khudi mcp list         # check each app
-```
+Suppose you have a profile called `work` that includes the team calendar. Ask “Which apps would get the calendar if I switched to work?” In a terminal, `khudi mcp profiles` lists your choices. Run `khudi mcp use work` to see the changes before you agree. Once you have approved them, `khudi mcp list` shows what Khudi found in each app's settings. Open a fresh chat and ask the app to check a meeting you know about.
 
 Profiles live in `~/.khudi/mcp.toml`. Khudi accepts no server definitions or access grants from a layer manifest. You check the actual address or program and choose the apps. Each app handles sign-in. [Set up your first profile](docs/connections.md).
 
@@ -181,19 +176,26 @@ Profiles live in `~/.khudi/mcp.toml`. Khudi accepts no server definitions or acc
 
 ## Is that skill any good?
 
-It is surprisingly hard to tell. Skills that sound impressive often change nothing, and some make a good model worse by handing it twenty rules it didn't need. The first time we tested one of our own properly, that is exactly what we found.
+A skill that makes a lovely chart can still give you the wrong answer. Try giving it this request.
 
-You don't need to know how testing works to do it. Ask your AI:
+> I counted 80 readings. Of those, 52 were low and 27 were high. Please draw a bar chart showing the whole distribution.
 
-> **Test whether my meeting-notes skill really helps, and make it better.**
+There is a reading missing. Your AI might notice that all by itself. Does the skill help it notice, or is it so keen to draw the chart that it goes ahead anyway?
 
-It writes a few realistic requests, and Khudi runs each one several times with the skill and several times without. A second AI compares the answers without being told which is which, and you hear whether the skill is clearly better, clearly worse, or makes no clear difference. From there your AI can change one thing and try again. You see what a test involves before it uses any of your AI allowance.
+This is one of the tests in [Unicode Typecraft](https://github.com/admiralakber/khudi-layers), a community layer for typesetting plain text. Ask your agent to install `admiralakber/khudi-layers` with Khudi and show you the tests. You can also preview that one request in a terminal.
+
+```bash
+khudi layer add admiralakber/khudi-layers
+khudi test typecraft --case incomplete
+```
+
+**Khudi is also a test framework for skills and layers.** The preview shows what a run would use from your AI allowance. Once you agree, Khudi asks the same questions several times with and without the layer. A grader sees the answers without being told which had help. You can read its reasons, change the skill and repeat the test in another supported app.
 
 <p align="center">
   <img src="assets/diagrams/skill-loop.svg" alt="You notice something wrong, your request becomes a test, your AI changes one thing, Khudi compares old and new, and you keep the better one" width="840" />
 </p>
 
-This joins up with the memory. When you have corrected the same thing twice and a skill seems to be the cause, Dreaming keeps a note. You can ask your AI to fix the skill and test the new version against the old. If you share a layer, its results can go in its README, along with the requests, so that anyone can repeat them. [How testing works, and where its limits are](https://dsqstudio.github.io/khudi/05-better-skills.html).
+A correction you keep making is a good place to start. Dreaming can flag a pattern and suggest a test for your own skill. You can ask your AI to fix the skill and test the new version against the old. If you share a layer, its results can go in its README, along with the requests, so that anyone can repeat them. [How testing works, and where its limits are](https://dsqstudio.github.io/khudi/05-better-skills.html).
 
 <a id="yours"></a>
 
@@ -280,7 +282,7 @@ Is your question missing? [Ask it here](https://github.com/dsqstudio/khudi/issue
 
 ## Where to go next
 
-- [The book](https://dsqstudio.github.io/khudi/) has nine short chapters, from your first day to how it all works.
+- [The book](https://dsqstudio.github.io/khudi/) walks you through your first two apps, testing a skill and taking your setup to another computer.
 - [The example layer](https://github.com/dsqstudio/khudi-layer-example) is small enough to read over a coffee and copy for your own.
 - [What changed](CHANGELOG.md) covers the latest version. If you are coming from 0.6, run any `khudi` command and it moves everything across, keeping a copy of the originals.
 - [AGENTS.md](AGENTS.md) is for AI agents, and for people who want to work on Khudi.

@@ -1,10 +1,12 @@
 # 6 · Make and share a layer
 
-Say you have worked out a good way to do something, such as planning the week's meals, preparing a client report, or grading lab notes. It took a month of corrections, and now your AI does it beautifully. Then a friend asks whether they can have it too.
+You have spent a month teaching your assistant to plan the week's dinners. By now it knows that the rice on Monday is there to make fried rice on Tuesday. It adds the quantities up before it writes the shopping list. A friend asks whether they can have a copy.
 
-You could send them the instructions. Their AI would read them and then fail, because the instructions mention a script they do not have, which needs a program they never installed, in a folder that exists only on your computer.
+You send over the instructions. Their assistant gets as far as “run the shopping list script” and asks where to find it.
 
-A **layer** is a way to send the whole thing.
+A **layer** gives the method, the programs it needs and the tests you use to check it a home together. You can start there the first time you build a skill with your agent. Here is one way to ask.
+
+> Please build our meal planner as a Khudi layer. Give it a tool that adds up ingredients for the shopping list. Include a test for two meals that use the same rice. Keep my family's tastes in my own memory so I can give the planner to a friend.
 
 ## What is in one
 
@@ -20,7 +22,9 @@ meal-plan/
 
 The idea is borrowed with love from [Spacemacs](https://www.spacemacs.org/), a community that worked out years ago that people do not want a hundred settings. They want to type one name and have everything for that kind of work.
 
-Khudi is the package manager that goes with it. It installs from any Git repository, records the exact version in a lock file, keeps your own changes through every update, checks for conflicts and for files that reach where they shouldn't, fetches missing programs with Nix, and can test whether the skill is worth having at all.
+There are two different questions worth asking about the rice. Does the program add 200 grams and 300 grams correctly? A small software test can settle that. Did the assistant notice that Tuesday uses the rice you already cooked on Monday? For that you want to give it a week's meals and look at the shopping list it produces.
+
+Keep both tests in the layer. Your friend can [try the same requests](05-better-skills.md) with another model. If their assistant buys the rice twice, you now have a useful example to work on together.
 
 ## What you share, and what stays yours
 
@@ -29,10 +33,10 @@ Any piece of work mixes three things together, and Khudi keeps them apart.
 | | For meal planning | Where it lives | Your friend gets it? |
 |---|---|---|---|
 | **The method** | How to plan a week, and the script that adds up the shopping | The layer | Yes |
-| **Your taste** | "No mushrooms. Nothing slow on a weekday." | Your log | No |
+| **Your taste** | "We don’t eat mushrooms. I need to cook quickly on weekdays." | Your log | No |
 | **Your results** | This week's plan, and every list so far | A private folder in your brain | No |
 
-The three meet only while your AI is working. Your friend types one line and gets a planner that works, with none of your dinners in it. Then they correct it in their own words, and before long it is the same method with their taste. When you improve the method, they can run `khudi layer update`, and nothing of theirs changes.
+The three meet only while your AI is working. Your friend types one line and gets a planner that works, with none of your dinners in it. Then they correct it in their own words, and before long it is the same method with their taste. When you improve the method, they can preview the new revision with `khudi layer update --check`. They decide when to update. Their own tastes and shopping lists stay where they are.
 
 `khudi layer data meal-plan` shows your private folder. It is backed up with your brain, and it stays when you remove the layer.
 
@@ -40,7 +44,7 @@ The three meet only while your AI is working. Your friend types one line and get
 
 Ask your AI:
 
-> **Turn how we plan meals into a layer I can share.**
+> Please turn the meal planner we built into a Khudi layer I can share. Show me the files my friend will get and check that you have left out our private notes.
 
 Or start by hand:
 

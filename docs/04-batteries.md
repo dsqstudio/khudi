@@ -14,15 +14,16 @@ Just ask in plain English. Say “Khudi help” to see examples for your active 
 
 | Skill | Say |
 | :--- | :--- |
-| `mcp-profile` | *"Which apps have my MCP servers?"* |
+| `mcp-profile` | *"Which of my AI apps have access to my calendar, and which ones have only the library?"* |
 | `khudi` | *"Khudi help"* |
 | `setup` | *"Set up Khudi with me"* |
-| `remember` | *"Remember this: never more than three options"* |
+| `remember` | *"Please remember that I like to see at most three options when I am choosing a venue."* |
 | `recall` | *"What have I said about deadlines?"* |
 | `dream` | *"What patterns have you noticed about me?"* |
 | `distil` | *"Look through my old chats for things I keep correcting"* |
 | `migrate` | *"Bring my Cursor rules into Khudi"* |
-| `make-layer` | *"Turn this into something I can share"* |
+| `make-layer` | *"Please turn the way we prepare a weekly report into a layer I can share with my team."* |
+| `improve` | *"Our meeting notes keep giving people jobs that have been cancelled. Can we turn that mistake into a test and improve the skill?"* |
 
 ## `people`
 

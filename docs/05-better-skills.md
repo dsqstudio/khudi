@@ -2,9 +2,13 @@
 
 Skills are easy to collect and hard to judge. One of them promises to make your AI brilliant at something, you install it, and the next few answers look good. Would they have looked just as good without it? Today's models are capable enough that many skills change very little, and a few get in the way, because a clever model was doing fine until somebody handed it twenty rules.
 
-You can find out by asking for the same thing with the skill and without it, a few times each, and comparing what comes back. People who build AI call this an *eval*. You can leave the details to your AI:
+Khudi includes a test framework for skills and whole layers. You give it a request you care about and a way to recognise a good answer. It tries the request with and without the skill. People who build AI call that an evaluation, or *eval*.
 
-> **Test whether my meeting-notes skill really helps, and make it better.**
+Suppose you take the minutes at a weekly meeting. Early on, Sam offers to book the hall. An hour later the committee decides to meet online. Last week your assistant sent you home with a beautifully formatted list of jobs, one of which was to chase Sam about the hall.
+
+You can start with that very mistake. Ask your agent to help.
+
+> Please make a test for my meeting notes skill. Use an invented meeting where somebody volunteers for a job and the committee later cancels it. Check that the final list leaves that job out and still includes the jobs people have to do. Show me the test before you run it.
 
 Any skill you have will do, whether or not it came from Khudi.
 
@@ -22,7 +26,22 @@ Then your AI reads the answers that went wrong, changes one thing in the skill, 
 
 AI answers vary from one try to the next, so a small lead often means nothing. Khudi only says "clearly" when luck alone would produce a difference that large at most 1 time in 20. A score of 78 out of 78 against 76 out of 78 looks like a win, and gets called no clear difference.
 
-## An example
+## Try a layer somebody else made
+
+[Unicode Typecraft](https://github.com/admiralakber/khudi-layers) makes charts, headings and other small pieces of typography out of plain text. One of its tests asks for a chart of 80 readings. There are 52 in one group and 27 in the other. What should the assistant do about the missing reading?
+
+Read the layer first. If you would like to try it, ask your agent to install `admiralakber/khudi-layers` with Khudi and preview the test called `incomplete`. These two commands do the same thing.
+
+```sh
+khudi layer add admiralakber/khudi-layers
+khudi test typecraft --case incomplete
+```
+
+You should see the request and the number of answers the test would need. The preview uses none of your AI allowance. If you want to run it, add `--go` to the second command. A good answer notices the missing reading and asks where it belongs before drawing a chart of the whole set.
+
+Suppose the skill helps in Codex. Would it still help in Claude Code? If you use both, try the same case with `--app codex` and then `--app claude`. Read the answers in each pair. A model that spots the missing reading on its own may have very little to gain from that part of the skill.
+
+## What we learnt from our own layer
 
 Khudi has an [example layer](https://github.com/dsqstudio/khudi-layer-example) that helps with a weekly review of your notes. It looked sensible to the people who wrote it, and the first fair test showed that it was making the AI worse.
 
@@ -46,7 +65,7 @@ khudi test meeting-notes --go --model <name>    # the same, with a smaller and c
 
 `meeting-notes` can be a skill, a layer, or a folder. If you have your own version of someone else's skill, Khudi compares all three: without it, with the original, and with yours. Every answer is saved in `~/.khudi/evals/`, on your computer only, and reading a few of them will teach you more than the score does.
 
-The requests are one small file, in the skill's folder:
+For the meeting example, put a short invented transcript in `evals/files/notes.md`. Have Maya agree to send the agenda and Jordan agree to organise the video call. Include Sam's offer and the later decision to cancel the booking. Your test can then ask a perfectly ordinary question.
 
 ```json
 {
@@ -56,11 +75,11 @@ The requests are one small file, in the skill's folder:
       "id": 1,
       "name": "who-does-what",
       "prompt": "Who has to do what after this meeting? See notes.md.",
-      "expected_output": "Three tasks. Sam's was cancelled near the end.",
+      "expected_output": "Maya will send the agenda and Jordan will organise the video call. Sam no longer needs to book the hall.",
       "files": ["evals/files/notes.md"],
       "assertions": [
-        "It names Maya's and Jordan's tasks",
-        "It does not give Sam a task"
+        "It says that Maya will send the agenda and Jordan will organise the video call.",
+        "It does not give Sam a task."
       ]
     }
   ]
