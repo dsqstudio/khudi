@@ -430,6 +430,8 @@ class TestTextMatchesTheProduct(unittest.TestCase):
         for f in self.FILES:
             text = f.read_text(encoding="utf-8")
             for m in re.finditer(r"\bkhudi-([a-z]+(?:-[a-z]+)*)", text):
+                if m.group(0) == "khudi-layers" and text[:m.start()].endswith("/"):
+                    continue  # owner/khudi-layers names a repository, not a bundled skill
                 if m.group(1) not in known | allowed:
                     problems.append(f"{f.relative_to(REPO_ROOT)}: khudi-{m.group(1)}")
             for m in re.finditer(r"(?:`|^|&& )(?:\./)?khudi ([a-z][a-z-]*)", text, re.M):
