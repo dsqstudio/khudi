@@ -1,6 +1,6 @@
 # Khudi
 
-Keep your AI setup when you change apps. Khudi brings your memory, skills and MCP connections together in files you own, with layers inspired by Spacemacs.
+Keep your AI setup when you change models, apps or computers. Khudi brings your memory, skills and MCP connections together in files you own, with layers inspired by Spacemacs.
 
 Install it in Claude Code: `/plugin install khudi --marketplace dsqstudio/khudi`
 

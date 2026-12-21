@@ -29,21 +29,21 @@
 
 ---
 
-There is a rather good test of how much of your AI belongs to you. Open somebody else's.
+*I wonder what the other model would make of this.*
 
-How long before you catch yourself explaining something for the second time? It might be the way you sign a letter. It might be the trouble you went to last winter to work out which studies to trust. And where has the library gone?
+You'd like a second opinion on a paragraph. How much of the last six months will you have to explain before you can ask?
 
-[Spacemacs](https://www.spacemacs.org/) gave us an idea. You could sit down at a new computer, give it a small file describing the way you worked and, a little while later, feel quite at home. We wanted that freedom with AI.
+<p align="center">
+  <img src="assets/portable.gif" alt="A dial turns around ~/.khudi/. Change your model, app or computer. Keep your words, chosen layers and private tool definitions. Approve the tools on each machine." width="840" />
+</p>
 
-Khudi remembers **what you taught it** in your own words. You choose **layers** of skills for the work you do. You decide which **tools** each app can use. Bring your files to a new computer and run `khudi init`. Review your tools once there. When you try another app, `khudi sync` gives it the parts you chose.
+[Spacemacs](https://www.spacemacs.org/) gave us an idea. You could tell it which layers you liked, sit down at an unfamiliar computer and get your own editor back. We wanted that freedom with AI.
+
+Khudi keeps **your words**, **the skills you choose** and **the tools you connect** in files you own. Try a different model in the same app. Open another app beside it. Take your setup to the little machine that runs your personal agent. Come back after lunch if you liked the first one better.
 
 **خودی (*khudi*)** is an Urdu and Persian word for selfhood. The poet Muhammad Iqbal used it for a self that you build by choosing, until you are no longer carried along by somebody else's current. We think AI should help with that, and leave you more yourself than it found you.
 
-<p align="center">
-  <img src="assets/portable.gif" alt="One correction travels via Syncthing from a laptop to a desktop and a personal agent machine. Each runs its own choice of AI apps." width="840" />
-</p>
-
-[Sync your memory across three computers](docs/07-keep-it-yours.md#three-computers) · [See which apps we tested](docs/apps.md)
+[What travels with you](#yours) · [Three computers](docs/07-keep-it-yours.md#three-computers) · [Which apps we tested](docs/apps.md)
 
 ## What it looks like
 
@@ -203,7 +203,16 @@ This joins up with the memory. When you have corrected the same thing twice and 
   <img src="assets/diagrams/layers-and-ownership.svg" alt="Keep your brain and tool profiles private. Share the layers you make. Update Khudi separately." width="840" />
 </p>
 
-Your **brain** holds your principles, log, contacts and personal skills. You can read its Markdown files and SQLite databases without Khudi. Your **setup** lives beside it in `~/.khudi/`. Take `khudi.toml`, `khudi.lock`, your private `mcp.toml` and your profile folders to a new computer, review the programs and connections, then run `khudi init`.
+The folder is `~/.khudi/`. Here's what to bring to a fresh machine you trust.
+
+| File or folder | What you keep |
+| --- | --- |
+| `profiles/default/brain/` | Your words, principles, personal skills and their data. Each named profile has its own brain. |
+| `khudi.toml` | Your layer choices and active memory profile |
+| `khudi.lock`, if present | The Git revisions you chose |
+| `mcp.toml`, if present | Your private tool definitions and the apps you chose for each |
+
+Changing models in a connected app takes no file transfer. For a new supported app, run `khudi sync` and open a fresh chat. On a new computer, [copy the parts you want](docs/07-keep-it-yours.md#a-new-computer), run `khudi init` and review your tools with `khudi mcp use NAME`. Sign in there. Keep the whole folder private. Give a friend a layer instead.
 
 Khudi needs no account. It checks for updates unless you set `KHUDI_NO_UPDATE_CHECK=1`. Fetching a layer, looking up a paper and using a remote tool all involve other services. Your AI app also receives the parts of your memory it reads. Think about what you would be happy to share with each one.
 

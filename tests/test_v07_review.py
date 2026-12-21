@@ -101,6 +101,14 @@ class Review(Isolated):
         self.assertTrue((clone / "mine.txt").is_file())
         self.assertIn("mealy", self.skills())
 
+    def test_unavailable_layer_during_upgrade_leaves_memory_readable(self):
+        self.old(git_layer=True)
+        shutil.rmtree(self.home / ".khudi/layers/mealy")
+        (self.home / "src/mealy").rename(self.home / "moved")
+        result = self.khudi("hydrate", "--offline", "food")
+        self.assertIn("not installed", result.stderr)
+        self.assertIn("not installed", result.stdout)
+
     def test_hand_formatted_config_upgrades_in_place(self) -> None:
         text = (
             '# mine\n[ khudi ]\n  active_profile = "default" # here\n\n[profiles."default"]\n  brain_dir = "BRAIN"\n'

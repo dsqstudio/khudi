@@ -12,12 +12,13 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
 from khudilib import __version__  # noqa: E402
+from khudilib.config import _parse_simple_toml  # noqa: E402
 from khudilib.harnesses import render_always_on_rule  # noqa: E402
 from khudilib.layers import parse_layer_toml  # noqa: E402
 from khudilib.names import BUNDLED_LAYERS, CORE_SKILLS  # noqa: E402
 
 
-SUMMARY = "Keep your AI setup when you change apps. Khudi brings your memory, skills and MCP connections together in files you own, with layers inspired by Spacemacs."
+SUMMARY = _parse_simple_toml((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["description"]
 
 
 def sync_plugin_dir() -> Path:

@@ -4,6 +4,7 @@ All notable releases of Khudi (`dsq.studio`) are documented here so `khudi updat
 
 ## v0.9.0
 
+* Copy your setup to a fresh computer without carrying tool approvals. Restore Git layers locally even when the old home is mounted. Missing layers and conflicting checkouts now fail sync visibly.
 * Keep private tool profiles in `mcp.toml`. Review a switch with `khudi mcp use NAME`. Change tools independently of memory and layers. Check each app with `khudi mcp list`.
 * Connect tools in Claude Code, Cursor, Codex, Antigravity and Hermes. Gemini CLI and T3 Code accept explicitly selected servers. Sign-in stays in each app.
 * Pin the memory server in the plugin manifests to this release. Layer manifests reject MCP definitions.

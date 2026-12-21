@@ -11,6 +11,10 @@ You should never have to ask permission from a SaaS vendor to read your own note
 
 ---
 
+## Moving to another computer
+
+Copy only trusted `~/.khudi/khudi.toml`, `khudi.lock` and `mcp.toml` (when present), and the chosen `profiles/<name>/brain/`. Check paths, external folders and layer sources. Run `khudi init`, then review `khudi mcp use NAME` locally before connecting tools. Sign in within each app. Leave app receipts, live databases, checkouts and machine state out of live sync. `khudi sync` applies local files to supported apps.
+
 ## 2. Five Capability Planes (Portable Architecture)
 
 | Plane | Sovereign Principle | Practical Choice |
@@ -41,10 +45,10 @@ Cloud sync (Syncthing, Drive, Dropbox) replicates accidental deletions immediate
 ```bash
 # CORRECT: && guarantees last-backup updates ONLY if rclone exits 0
 set -euo pipefail
-rclone copy --immutable --exclude /mcp-active.json --exclude /mcp-installed.json ~/.khudi "crypt-remote:khudi-backup/$(date +%F)" && touch ~/.khudi/last-backup
+rclone copy --immutable ~/.khudi "crypt-remote:khudi-backup/$(date +%F)" && touch ~/.khudi/last-backup
 
 # Or local portable archive with chained stamp
-tar -czf "$HOME/Backups/khudi-$(date +%F).tar.gz" --exclude=.khudi/mcp-active.json --exclude=.khudi/mcp-installed.json -C "$HOME" .khudi && touch ~/.khudi/last-backup
+tar -czf "$HOME/Backups/khudi-$(date +%F).tar.gz" -C "$HOME" .khudi && touch ~/.khudi/last-backup
 ```
 
 **Never** write `rclone copy ...` and `touch ~/.khudi/last-backup` on separate unchained lines; if `rclone` fails, an unchained `touch` falsely tells `khudi doctor` your backup is fresh. Keep secret/env files at `chmod 0600` and directories at `chmod 0700`.
@@ -57,8 +61,8 @@ tar -czf "$HOME/Backups/khudi-$(date +%F).tar.gz" --exclude=.khudi/mcp-active.js
 
 Periodically (the weekly check-up in [SKILL.md](SKILL.md) does this):
 1. Restore the latest `rclone` or `tar` archive into a **temporary directory** (`mktemp -d`).
-2. Verify SQLite integrity: `test -s <restore>/brain/people.sqlite && sqlite3 <restore>/brain/people.sqlite "PRAGMA quick_check;"`. Without `test -s`, `sqlite3` creates a missing file and calls it `ok`.
-3. Verify Markdown brain health: `khudi doctor --dir <restore>/brain`.
+2. Verify SQLite integrity: `test -s <restore>/.khudi/profiles/default/brain/people.sqlite && sqlite3 <restore>/.khudi/profiles/default/brain/people.sqlite "PRAGMA quick_check;"`. Without `test -s`, `sqlite3` creates a missing file and calls it `ok`.
+3. Verify Markdown brain health: `khudi doctor --dir <restore>/.khudi/profiles/default/brain`.
 4. Clean up the temporary directory (`rm -rf`).
 
 `khudi doctor` and Khudi's 7-day nudge check `~/.khudi/last-backup` so you get one calm weekly reminder if backups go stale.

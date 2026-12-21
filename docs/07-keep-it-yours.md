@@ -1,55 +1,73 @@
 # 7 · Keep it yours
 
-In a year this folder will hold something that you could never buy again, which is a record of how you think, in your own words. It is worth looking after.
+You can try another model without moving a single file. In an app you have already connected, choose the model and start a fresh chat. Ask it about something you settled last week. A different model may make something quite different of your words. That is part of the pleasure of asking.
+
+For a new app on the same computer, install and open it, run `khudi sync`, then start a fresh session. Check the [app table](apps.md). Some apps can read a skill, some can call a tool, and some can do both. A vendor's chat history and subscriptions stay with the vendor.
+
+## The folder
 
 <p align="center">
   <img src="assets/diagrams/layers-and-ownership.svg" alt="Keep your brain and tool profiles private. Share the layers you make. Update Khudi separately." style="max-width: 100%; border-radius: 8px;" />
 </p>
 
-| What | Where in `~/.khudi/` | Back it up? | Share it? |
-| :--- | :--- | :--- | :--- |
-| **Your brain** | `profiles/<name>/brain/` | Yes, weekly | Never |
-| **Your setup** | `khudi.toml`, `khudi.lock` | Yes | Keep private and review before restoring |
-| **Your tool profiles** | `mcp.toml` | Yes, privately | Keep private |
-| **Layers you made** | wherever you keep them | With git | That is what they are for |
-| **Layers you added** | `layers/` | No need, `khudi sync` fetches them | Check with the author |
-| **Search index** | `khudi.sqlite` | No need, it rebuilds itself | No |
+The part worth taking to another computer looks like this by default.
 
-## Back up
-
-Say *"help me back up Khudi"*, or:
-
-```bash
-tar czf ~/khudi-$(date +%F).tar.gz --exclude=.khudi/mcp-active.json --exclude=.khudi/mcp-installed.json -C ~ .khudi && touch ~/.khudi/last-backup
+```text
+~/.khudi/
+├── khudi.toml                 your choice of layers and active profile
+├── khudi.lock                 pins for layers from Git, if any
+├── mcp.toml                   private tool definitions, if any
+└── profiles/
+    └── default/
+        └── brain/             your words, personal skills and data
 ```
 
-Keep the copy on another disk or an encrypted drive. The second half of that command tells Khudi that it worked, so that it stops reminding you. Once in a while, open a backup and look inside, because you can't rely on one that you have never opened.
+There can be more than one brain. When we say `brain/` in this book we mean the one belonging to the profile you are using. The list of layers is common to them all. A profile can turn individual skills off. Your choice of tools is independent of both.
 
 ## A new computer
 
-Install Khudi, put `khudi.toml`, `khudi.lock` and `profiles/` back in `~/.khudi/` and run `khudi init`. Review any local paths. If you use tool profiles, bring `mcp.toml` too. Leave the two machine-specific files below behind, even if you made a full backup.
+1. Install Khudi. Copy the files above privately from a machine you trust, preserving the folder names. Bring only the profiles you need. Read the settings before using them, especially any commands, paths and sources of layers. Bring local layers and any brain you keep elsewhere separately.
+2. Run `khudi init`. Bundled layers come with the program. Khudi fetches missing Git layers at the revisions in your lock file, so you need access to their repositories. If the old drive is still mounted, the new installation still gets its own checkout.
+3. Run `khudi mcp profiles`. To connect a set of tools, [review it here](#moving-your-connections). Check `khudi help`, `khudi doctor` and your new app's own list of skills and tools.
+
+For a computer you already use, compare the files first. Replacing a setup can change the active profile. Replacing a log can lose a year of conversations about how you like to work.
 
 ## Three computers
 
-Say you write on a laptop, check the proofs on a desktop and leave a little machine running overnight with an agent on it. You may like a different assistant on each. Give each computer its own Khudi installation. Choose the layers you want there and review the tools each machine may use.
+Say you write on a laptop, check the proofs on a desktop and leave a little machine running overnight with a personal agent on it. Each can run several apps. You might give the agent the Research layer and access to a library and see no earthly reason to give it your address book.
 
-![One correction travels from the laptop to the desktop and personal agent via Syncthing.](assets/portable.gif)
+Set up each computer once. If you want the same memory tomorrow, use your own way of moving files between trusted machines. **`khudi sync` applies the files on this computer.** It makes no copies over the network for you.
 
-We tried this with three separate home folders on one Linux computer. Each had its own Syncthing process and its own Khudi setup. We shared just `~/.khudi/profiles/default/brain/`, wrote one correction on the laptop and ran `khudi sync` after the files arrived. `khudi hydrate --offline "full title paper"` returned the same words in all three. [The app checks](apps.md) are a separate test.
+- **Memory.** Share only the brain you intend to share. It can include private notes, skills, executable tools and layer data. For an agent you trust with less, give it a separate profile and copy only that profile. Keep live databases and lock files out of the transfer.
+- **Skills.** Copy the reviewed layer list and pins when setting up a fresh machine. To pass on one new layer later, add it by name on each machine. Keep local checkouts (`layers/`), app receipts (`installed.json`) and the search index (`profiles/default/khudi.sqlite`) local.
+- **Tools.** Bring the definitions you want from `mcp.toml`. Choose the tool profile and sign in on each machine. Keep credentials out of the file.
 
-You can use [Syncthing](https://syncthing.net/) or something like it to share the `brain/` folder. There are two things to know first:
+### One way to keep the words together
 
-1. **Live databases do not like being synced.** Put this in a file called `.stignore` inside `brain/`:
+We tried [Syncthing](https://syncthing.net/) with three separate home folders on one Linux computer. Each ran its own copy of Syncthing. We shared just `~/.khudi/profiles/default/brain/`, saved “Use the full title of each paper.” on the laptop and ran `khudi sync` after the files arrived. `khudi hydrate --offline "full title paper"` returned the same words in all three. You can try the same exercise with a private file transfer.
 
-   ```text
-   people.sqlite*
-   *.lock
-   ```
+For Syncthing, put these exclusions in `.stignore` inside the shared brain on **each** computer.
 
-   If you use the `people` layer, run `khudi people snapshot` on your main computer. It writes a clean copy that is safe to sync.
-2. **Let one computer own the log.** On the others, add `--inbox laptop` when you use `khudi remember`. Then run `khudi merge-inbox` on the main one, so that neither overwrites the other.
+```text
+people.sqlite*
+*.lock
+```
 
-Please don't count syncing as a backup. If you delete something on one computer, it disappears from all three.
+If you use People, run `khudi people snapshot` on the computer that owns your contacts. The snapshot is a copy you can transfer. It won't merge two address books.
+
+Let one computer write the log. For example, use the laptop for that. On the desktop save a note with `khudi remember "Show the original title." --call "Citing papers." --inbox desktop`. Give the agent its own `--inbox agent`. Once the files arrive, run `khudi merge-inbox` on the laptop and let the changes travel back before writing again. Ordinary saves through MCP write directly to the log. They don't choose an inbox for you. Avoid simultaneous edits, including edits by unattended agents.
+
+## Back up
+
+In a year this folder will hold something that you could never buy again, which is a record of how you think, in your own words. It is worth looking after.
+
+Close anything writing to the files first. For a local archive of the usual folder, run this in a private directory.
+
+```bash
+(umask 077 && tar czf khudi-$(date +%F-%H%M%S).tar.gz -C ~ .khudi) && touch ~/.khudi/last-backup
+```
+
+Keep a copy on another disk and test that you can open it. Back up external folders too. Restore the parts in the tree above. Sync alone won't save you from deleting the same file on three computers.
 
 ## Work, home, and apart
 
@@ -62,7 +80,7 @@ Each profile has its own memory. The first command makes `work` active across yo
 
 ## Moving your connections
 
-Your private `mcp.toml` travels with you. The selection in `mcp-active.json` and the record of entries Khudi can remove in `mcp-installed.json` belong to one computer. Exclude both JSON files from sync and restore.
+Your private `mcp.toml` can travel with you. Khudi keeps the [approval and its record of installed entries](08-under-the-hood.md#mcp) outside the folder. Copying your setup to a fresh computer leaves third-party servers off.
 
 Run `khudi mcp profiles` and review a profile with `khudi mcp use NAME`. Check each program, address and app. Each provider may need a fresh sign-in. You can change memory profiles without switching tools, and the other way round. [Connect your tools](connections.md) walks through an example.
 
@@ -100,6 +118,8 @@ If you use more than one computer, upgrade all of them before you sync.
 Keep a copy of your profiles first. If you want to keep your third-party servers, leave them in the apps. Otherwise [disconnect them](connections.md#change-your-mind) while Khudi still has a record of what it installed.
 
 Remove the `khudi` memory server from each app. In Codex you can run `codex mcp remove khudi`. Remove Khudi's skills, its rule file or marked block and its hook entries. Check for any community skills you want to keep. Restart the apps and check that they no longer try to start Khudi.
+
+Run `khudi mcp profiles` to find this installation’s local state directory. If you are leaving, remove that directory after disconnecting the tools. Otherwise reinstalling at the same path can reuse your earlier choices.
 
 You can now uninstall the program with the same tool you used to install it, for example `uv tool uninstall khudi`. Delete `~/.khudi/` only when you have everything you want to keep.
 

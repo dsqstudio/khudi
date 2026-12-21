@@ -4,21 +4,21 @@
   <img src="assets/khudi-hero.png" alt="خودی · khudi. Your memory, skills and tools. At home in any AI. A cat watches a dragon in the moonlight. Its shadow on the dune is a dragon too." style="max-width: 100%; border-radius: 10px;" />
 </p>
 
-The nicest thing about a new computer is that, for a little while, you get to decide all over again what you want on it.
+*I wonder what the other one would make of this.*
 
-Then you sit down to do a piece of work.
+It ought to be a small question. You have a paragraph you are rather fond of and a suspicion that it might be wrong. You would like a second opinion.
 
-Where's the little program that puts the footnotes in order? Which of the three libraries did you end up subscribing to? And, oh dear, are we going to have to have the conversation about exclamation marks again?
+So you try another model. Or you open the app a friend has been going on about. It has a great deal to say about the paragraph. It hasn't the faintest idea which library you use, how you check a paper or why you and the last assistant spent the better part of Tuesday discussing the proper use of an exclamation mark.
 
-You can have much the same afternoon by changing AI apps.
+You wanted a second opinion. You've acquired a second job.
 
-**Khudi lets you keep your AI setup in a folder of your own.** You can take it to another computer, use it in several apps at once, or try a new one for half an hour and go back to the old one after lunch.
+We borrowed an idea from [Spacemacs](https://www.spacemacs.org/). There was something lovely about sitting down at a perfectly unfamiliar computer and, with a small file and a little patience, getting your own editor back. You chose the layers you wanted. You could give someone else a particularly good one.
+
+**Khudi is our attempt to do that for AI.** Your setup lives in files you own. Try another model for half an hour. Use two different apps on the same piece of work. Go back to the first one after lunch. You needn't have decided to leave a company to want the freedom to do so.
 
 <p align="center">
-  <img src="assets/portable.gif" alt="One correction travels via Syncthing from a laptop to a desktop and a personal agent machine. Each runs its own choice of AI apps." width="840" />
+  <img src="assets/portable.gif" alt="A dial turns around ~/.khudi/. Change your model, app or computer. Keep your words, chosen layers and private tool definitions. Approve the tools on each machine." width="840" />
 </p>
-
-We borrowed the idea from [Spacemacs](https://www.spacemacs.org/). There was something lovely about sitting down at a perfectly unfamiliar machine and, with a small file and a little patience, getting your own editor back.
 
 ## What comes with you
 

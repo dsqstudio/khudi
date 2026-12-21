@@ -17,13 +17,13 @@ A local-first system stays trustworthy when maintenance is light, deterministic,
 ---
 
 ## 1. Multi-Device Hygiene: `khudi merge-inbox` & `khudi people snapshot`
-If you sync across multiple devices (Syncthing, Drive, Dropbox), merge any per-device inbox appends first and refresh your contacts snapshot. Do this before the backup, so that the backup holds both:
+On the main computer, wait for file transfers to finish. Merge the per-device inboxes and, if using People, refresh the snapshot. Pause other writers during backup.
 ```bash
 khudi merge-inbox --check
 khudi merge-inbox
 khudi people snapshot
 ```
-- `khudi merge-inbox` safely folds per-device append inbox files into `log.md` without losing concurrent edits.
+- `khudi merge-inbox` safely folds per-device append inbox files into `log.md` on the main computer. Use a different `--inbox` name per secondary writer. MCP saves write directly to the log.
 - `khudi people snapshot` uses SQLite `.backup()` -> `PRAGMA quick_check` -> atomic rename to `snapshots/people-latest.sqlite`, safe for Syncthing replication and read-only Hub browsing without touching live WAL locks (`khudi-people` skill).
 
 ---
@@ -33,12 +33,12 @@ Sync (Syncthing, Drive, Dropbox) is **not** a backup.
 
 1. Run your encrypted off-site or local archive backup, chaining `last-backup` with `&&` so failures never stamp falsely ([own-your-data.md](own-your-data.md)):
    ```bash
-   rclone copy --immutable --exclude /mcp-active.json --exclude /mcp-installed.json ~/.khudi "crypt-remote:khudi-backup/$(date +%F)" && touch ~/.khudi/last-backup
-   # Or: tar -czf "$HOME/Backups/khudi-$(date +%F).tar.gz" --exclude=.khudi/mcp-active.json --exclude=.khudi/mcp-installed.json -C "$HOME" .khudi && touch ~/.khudi/last-backup
+   rclone copy --immutable ~/.khudi "crypt-remote:khudi-backup/$(date +%F)" && touch ~/.khudi/last-backup
+   # Or: tar -czf "$HOME/Backups/khudi-$(date +%F).tar.gz" -C "$HOME" .khudi && touch ~/.khudi/last-backup
    ```
 2. **Tested-restore check (at least monthly, or whenever backup scripts change):**
    - Extract the latest archive into a temporary directory (`mktemp -d`).
-   - If the `people` layer is used, run `test -s "<restore>/brain/people.sqlite" && sqlite3 "<restore>/brain/people.sqlite" "PRAGMA quick_check;"`. The `test -s` matters: `sqlite3` quietly creates a missing file and then calls it `ok`. Then run `khudi doctor --dir "<restore>/brain"`.
+   - If the `people` layer is used, run `test -s "<restore>/.khudi/profiles/default/brain/people.sqlite" && sqlite3 "<restore>/.khudi/profiles/default/brain/people.sqlite" "PRAGMA quick_check;"`. The `test -s` matters: `sqlite3` quietly creates a missing file and then calls it `ok`. Then run `khudi doctor --dir "<restore>/.khudi/profiles/default/brain"`.
    - Confirm `ok`, then remove the temporary directory.
 
 ---

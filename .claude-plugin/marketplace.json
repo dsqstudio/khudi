@@ -11,7 +11,7 @@
     {
       "name": "khudi",
       "source": "./",
-      "description": "Keep your AI setup when you change apps. Khudi brings your memory, skills and MCP connections together in files you own, with layers inspired by Spacemacs.",
+      "description": "Keep your AI setup when you change models, apps or computers. Khudi brings your memory, skills and MCP connections together in files you own, with layers inspired by Spacemacs.",
       "version": "0.9.0",
       "category": "productivity",
       "homepage": "https://dsqstudio.github.io/khudi/",

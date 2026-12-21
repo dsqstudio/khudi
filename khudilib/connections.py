@@ -8,6 +8,7 @@ import os
 import re
 import shlex
 import shutil
+import socket
 import subprocess
 from contextlib import contextmanager
 from pathlib import Path
@@ -208,8 +209,17 @@ def add(name: str, url: str, apps: list[str], group: str) -> None:
     print(f"Saved in {path}. Review with khudi mcp use {group}.")
 
 
+def _local_state() -> Path:
+    """A copy of ~/.khudi must never authorise a tool or claim an app entry."""
+    base = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
+    if not base.is_absolute():
+        base = Path.home() / ".local/state"
+    scope = _digest({"host": socket.gethostname(), "root": str(khudi_home().resolve())})
+    return base / "khudi" / scope[:16]
+
+
 def _selection() -> tuple[str, str]:
-    path = khudi_home() / "mcp-active.json"
+    path = _local_state() / "mcp-active.json"
     if not path.exists():
         return "off", _digest({})
     try:
@@ -223,6 +233,7 @@ def show() -> None:
     selected, digest = _selection()
     groups = profiles()
     print("Your MCP profiles · khudi mcp use NAME")
+    print(f"Local state · {_local_state()}")
     for name, members in groups.items():
         state = " *" if selected == name else ""
         if state and digest != _digest(members):
@@ -363,7 +374,7 @@ def _reconcile(apply: bool, pick: str | None, review: str | None) -> tuple[list[
             raise ConfigError("Unknown MCP profile. Run khudi mcp profiles.")
     chosen = groups[selected]
     servers = chosen if pick else {**_memory(), **chosen}
-    ledger = khudi_home() / "mcp-installed.json"
+    ledger = _local_state() / "mcp-installed.json"
     if ledger.is_symlink():
         raise ConfigError("Keep mcp-installed.json local to this machine.")
     try:
@@ -374,12 +385,12 @@ def _reconcile(apply: bool, pick: str | None, review: str | None) -> tuple[list[
     except (ValueError, AttributeError):
         raise ConfigError("Check mcp-installed.json. Cannot verify which entries Khudi owns.") from None
     code = _digest({"profile": selected, "servers": chosen, "paths": {a: str(p) for a, p in locations.items()},
-                    "owned": records})[:16]
+                    "owned": records, "state": str(_local_state())})[:16]
     if pick and apply:
         if code != review:
             raise ConfigError("The profile or its targets changed. Preview again with khudi mcp use NAME.")
         # Save intent first so a failed switch cannot silently restore the previous profile.
-        atomic_write(khudi_home() / "mcp-active.json",
+        atomic_write(_local_state() / "mcp-active.json",
                      json.dumps({"name": selected, "digest": _digest(chosen)}) + "\n", private=True)
     lines, failed = [f"MCP profile · {selected}"], False
     if pick and not apply:

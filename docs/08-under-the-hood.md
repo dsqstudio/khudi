@@ -123,6 +123,8 @@ Add `--help` to any of them.
 
 Khudi does two jobs here. As a configuration tool it writes your chosen registrations to the [native settings](connections.md) of each app. The app talks directly to the server. As a server itself, Khudi offers a few ways to work with your local memory. It never forwards requests to the other servers.
 
+Khudi keeps the following two records in `~/.local/state/khudi/<id>/` (or under `$XDG_STATE_HOME`). The ID depends on the host name and the resolved Khudi home. Keep this state local. Moving the folder or renaming the machine can require a fresh review. Existing registrations in app settings remain until removed.
+
 Each server in `mcp.toml` has an app list and can belong to several profiles. The machine keeps the selected name and a digest of its resolved server definitions in `mcp-active.json`. When these change, sync leaves the app registrations as they were until you review the profile again. A switch records your choice before writing app settings, so you can retry an incomplete switch with `khudi mcp sync`.
 
 The adapter records a digest of each third-party entry it created, keyed by settings path and server name in `mcp-installed.json`. This lets it remove an unchanged entry when you narrow the app list. A matching entry it found on arrival stays yours. The digest is a housekeeping record. It cannot vouch for the provider or for the executable on disk.
@@ -135,7 +137,7 @@ A hosted container stores its files on the host under `/data`. For memory on you
 
 ## Privacy
 
-Everything stays in `~/.khudi/` (or wherever `KHUDI_HOME` points). `khudi ui` listens only on your own computer and turns away websites that try to reach it. The log refuses the keys, passwords, and card or account numbers it recognises. It can't recognise all of them, so it is best not to tell it secrets. Your contacts file is protected by your computer's own permissions, not encrypted, so encrypt the disk.
+Your setup lives in `~/.khudi/` by default. `KHUDI_HOME` moves it. You can also keep a brain elsewhere. Khudi writes local state and the skills, rules and connections each app needs outside that folder. `khudi ui` listens only on your own computer and turns away websites that try to reach it. The log refuses the keys, passwords, and card or account numbers it recognises. It can't recognise all of them, so it is best not to tell it secrets. Your contacts file is protected by your computer's own permissions, not encrypted, so encrypt the disk.
 
 What your AI reads, its maker receives, just like anything else you type into that app. Khudi can't change that. What it can do is make sure that the original stays with you.
 

@@ -42,7 +42,17 @@ def _load_manifest() -> list[dict]:
         raise LayerError(f"cannot read {p}: {exc}") from exc
     if not isinstance(data, dict) or not isinstance(data.get("layers"), list):
         raise LayerError(f"cannot read {p}: expected an object with a 'layers' list")
-    return [x for x in data["layers"] if isinstance(x, dict)]
+    entries = [x for x in data["layers"] if isinstance(x, dict)]
+    # A copied lock may still point at a mounted home on another computer.
+    # Keep the shared checkout name, including for a collection of layers.
+    for entry in entries:
+        if entry.get("kind") == "git":
+            old = _checkout(entry)
+            suffix = Path(entry["path"]).relative_to(old)
+            if old.name in ("", "..") or ".." in suffix.parts:
+                raise LayerError(f"invalid checkout path in {p}")
+            entry["path"] = str(layers_root() / old.name / suffix)
+    return entries
 
 
 def _save_manifest(entries: list[dict]) -> Path:
@@ -637,16 +647,21 @@ def restore_layers(brain_dir: Path | None = None) -> list[str]:
         entry = lock.get(spec)
         if spec in BUNDLED_LAYERS:
             continue
+        if entry and entry.get("kind") == "git" and entry.get("rev") and _checkout(entry).is_dir():
+            root = _checkout(entry)
+            if (_git(root, "config", "--get", "remote.origin.url") != entry["url"]
+                    or _git(root, "rev-parse", "HEAD") != entry["rev"]):
+                raise LayerError(f"{root} differs from khudi.lock. Check your changes before restoring this layer.")
         if entry is None or not Path(str(entry.get("path"))).is_dir():
             try:
                 add_layer(spec, brain_dir, rev=str((entry or {}).get("rev") or ""))
                 notes.append(f"installed layer '{spec}' from khudi.toml")
             except LayerError as exc:
-                notes.append(f"layer '{spec}' is in khudi.toml but not installed: {exc}")
+                raise LayerError(f"layer '{spec}' is in khudi.toml but not installed: {exc}") from exc
     active = _active_entries()
     for e in active:
         if not Path(e["path"]).is_dir():
-            notes.append(f"missing layer {e['spec']} at {e['path']}")
+            raise LayerError(f"missing layer {e['spec']} at {e['path']}")
         seed_stubs(Path(e["path"]), brain_dir)
     wanted = set(wanted) | {e["spec"] for e in active}
     for spec, entry in {str(x.get("spec")): x for x in _load_manifest()}.items():  # read again: installing may have changed it

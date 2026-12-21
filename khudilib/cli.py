@@ -114,11 +114,16 @@ def _index(store: SQLiteFTSStore, brain_dir: Path, prof_cfg: dict) -> dict[str, 
     return sync_from_brain(store, brain_dir, skill_dirs=skill_roots(), tool_dirs=layer_tool_dirs(), disabled_skills=_off(prof_cfg) | left_out(brain_dir))
 
 
-def _sync_all(args: argparse.Namespace) -> dict[str, dict]:
-    """Make every AI app match khudi.toml and the brain, then refresh the search index."""
-    _, brain_dir, db_path, prof_cfg = resolve_paths(getattr(args, "profile", None), getattr(args, "dir", None))
+def _restore(brain_dir: Path) -> None:
     for note in restore_layers(brain_dir if brain_dir.is_dir() else None):
         print(note)
+
+
+def _sync_all(args: argparse.Namespace, *, restored: bool = False) -> dict[str, dict]:
+    """Make every AI app match khudi.toml and the brain, then refresh the search index."""
+    _, brain_dir, db_path, prof_cfg = resolve_paths(getattr(args, "profile", None), getattr(args, "dir", None))
+    if not restored:
+        _restore(brain_dir)
     report = sync_skills_to_harnesses(
         brain_dir,
         force_all=getattr(args, "all_harnesses", False),
@@ -256,6 +261,8 @@ def cmd_init(args: argparse.Namespace) -> int:
         wanted = _ask_layers() if first and sys.stdin.isatty() and sys.stdout.isatty() else []
 
     created = _copy_stubs(brain_dir)
+    # A failed restore must leave the old profile and its app rules together.
+    _restore(brain_dir)
     save_profile_config(profile, brain_dir, db_path, set_active=True)
     failed = False
     for spec in wanted:
@@ -272,7 +279,7 @@ def cmd_init(args: argparse.Namespace) -> int:
             failed = True
     if not args.no_hooks:
         failed = bool(_connections(True)) or failed
-    report = _sync_all(args)
+    report = _sync_all(args, restored=True)
 
     on = [e["spec"] for e in list_installed_layers()]
     print(f"Khudi initialized (profile: {profile})")
@@ -1702,7 +1709,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.cmd is None:
         started = resolve_paths(None, None)[1].is_dir()
-        print("Khudi: memory and skills for your AI, kept on your computer.\n")
+        print("Khudi: your memory, skills and tools. At home in any AI.\n")
         print("  Say this in your AI app:  \"What do you know about how I like things done?\"" if started else "  khudi init       set it up (about a minute)")
         print("  khudi help       your layers and how to use them")
         print("  khudi ui         see your memory in the browser\n  khudi doctor     check that every app is connected\n  khudi layer list --all   skills you can add\n  khudi --help     everything else")
@@ -1754,13 +1761,17 @@ def _refresh_memory(quiet: bool = False) -> None:
 def _upgrade_if_due(*, sync: bool) -> None:
     if migrate_or_explain() and sync:
         said = io.StringIO()
-        with contextlib.redirect_stdout(said):
-            _sync_all(argparse.Namespace(profile=None, dir=None))
-        print(said.getvalue(), end="", file=sys.stderr)
-        problems = [x for x in said.getvalue().splitlines() if "not installed" in x]
-        note = config_path().parent / "upgrade-note.txt"
-        if problems and note.is_file():
-            note.write_text(note.read_text(encoding="utf-8") + "\n" + "\n".join(problems), encoding="utf-8")
+        try:
+            with contextlib.redirect_stdout(said):
+                _sync_all(argparse.Namespace(profile=None, dir=None))
+        except LayerError as exc:
+            note = config_path().parent / "upgrade-note.txt"
+            if note.is_file():
+                with note.open("a", encoding="utf-8") as f:
+                    f.write(f"\n{exc}\n")
+            raise UpgradePending(str(exc)) from exc
+        finally:
+            print(said.getvalue(), end="", file=sys.stderr)
 
 
 def _run_hook(args: argparse.Namespace) -> int:

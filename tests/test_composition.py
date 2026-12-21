@@ -1,5 +1,6 @@
 """Exercise the real installer and harnesses with a two-layer Git source, offline."""
 import json
+import shutil
 import subprocess
 from pathlib import Path
 from unittest import mock
@@ -34,6 +35,43 @@ class Composition(Isolated):
     def save(self):
         self.git(self.repo, "add", ".")
         self.git(self.repo, "commit", "-qm", "fixture")
+
+    def test_restore_on_another_computer_with_the_old_home_still_mounted(self):
+        self.khudi("layer", "add", self.url, "--layer", "reports")
+        self.khudi("remember", "Check who funded the study.", "--call", "Reviewing papers.")
+        self.khudi("mcp", "add", "library", "--url", "https://example.org/mcp", "--apps", "claude")
+        self.use_mcp("default")
+        old = self.home / ".khudi"
+        original = layers.resolve_layer("charts")["rev"]
+        self.member("charts", "changed")
+        self.save()
+
+        self.home = self.home / "desktop"
+        new = self.home / ".khudi"
+        self.env.update(HOME=str(self.home), KHUDI_HOME=str(new), XDG_DATA_HOME=str(self.home / ".local/share"))
+        (self.home / ".claude").mkdir(parents=True)
+        shutil.copytree(old, new, ignore=shutil.ignore_patterns("layers", "*.sqlite*", "installed.json"))
+        self.khudi("init")
+        self.assertIn("Check who funded", self.khudi("hydrate", "--offline", "funded study").stdout)
+        self.assertIn("plot", self.skills())
+        self.assertIn("khudi-research", self.skills())
+        self.assertEqual(layers._git(new / "layers/reports", "rev-parse", "HEAD"), original)
+        self.assertIn("off *", self.khudi("mcp", "profiles").stdout)
+        self.assertNotIn("library", (self.home / ".claude.json").read_text())
+        self.assertIn("library (added)", self.use_mcp("default").stdout)
+
+    def test_sync_refuses_a_different_local_revision(self):
+        self.khudi("layer", "add", self.url, "--layer", "reports")
+        checkout = layers.layers_root() / "reports"
+        self.git(checkout, "commit", "--allow-empty", "-qm", "local work")
+        self.assertIn("differs from khudi.lock", self.khudi("sync", ok=False).stderr)
+        self.assertEqual(layers._git(checkout, "log", "-1", "--format=%s"), "local work")
+
+    def test_missing_source_fails_restore(self):
+        config.update_config("khudi", layers=["~/missing"])
+        self.assertIn("not installed", self.khudi("sync", ok=False).stderr)
+        self.khudi("init", "--profile", "work", ok=False)
+        self.assertEqual(config.resolve_paths()[0], "default")
 
     def test_included_layer_cannot_distribute_connections(self):
         self.khudi("layer", "add", self.url, "--layer", "reports")

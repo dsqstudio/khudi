@@ -208,7 +208,7 @@ A layer can steer your AI and run programs on your computer. **Read it first.** 
 - **Git revisions.** `khudi.lock` records the commit installed from Git. Review changes to instructions, tests and tools before you update. A local folder follows your edits immediately.
 - **Two people can use one name.** The second `meal-plan` becomes `their-name-meal-plan`.
 
-## The one file that is your setup
+## The list you take with you
 
 ```toml
 # ~/.khudi/khudi.toml
@@ -217,6 +217,10 @@ active_profile = "default"
 layers = ["writing", "research", "your-friend/meal-plan", "~/layers/garden"]
 ```
 
-Edit it by hand or with `khudi layer add`. Either way, `khudi sync` makes every AI app match it. Add a comment, and it stays. Put it in your dotfiles. On a new computer, this file, `khudi.lock`, and your brain are all it takes.
+Edit the list by hand or with `khudi layer add`. Run `khudi sync` to apply it to the apps here. Add a comment, and it stays.
+
+Look at those four layers. Writing and Research came with Khudi. Your friend's meal planner lives in Git, so take `khudi.lock` to get the same revision on a fresh machine. The garden is a folder you made yourself. Unless you bring `~/layers/garden` too, nobody on the new computer will know when to plant the peas.
+
+You can give a friend the garden layer. Keep your [private settings and memory](07-keep-it-yours.md) to yourself.
 
 Next: [keeping it safe](07-keep-it-yours.md).
