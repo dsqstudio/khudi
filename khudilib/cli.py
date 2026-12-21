@@ -754,7 +754,8 @@ def cmd_layer(args: argparse.Namespace) -> int:
             res = add_layer(spec, brain_dir if brain_dir.is_dir() else None, allow_override=args.override)
             _sync_all(args)
             print(f"layer '{res['slug']}' is on{': ' + res['description'] if res['description'] else ''}")
-            print(f"  skills: {', '.join(res['skills']) or 'none'}")
+            if res["skills"]:
+                print(f"  skills: {', '.join(res['skills'])}")
             if res.get("includes"):
                 print("  includes: " + ", ".join(res["includes"]))
             if res["now_off"]:
@@ -783,7 +784,11 @@ def cmd_layer(args: argparse.Namespace) -> int:
                 mine = [s for s in l["skills"] if (brain_dir / "skills" / s / "SKILL.md").is_file()]
                 notes += [f"you use your own {', '.join(mine)}"] if mine else []
                 notes += [x for x in [ev.tested(Path(l["path"])) if l["exists"] else ""] if x]
-                print(f"{l['slug']}{where}: {', '.join(l['skills'])}{' · ' + ', '.join(notes) if notes else ''}")
+                content = ", ".join(l["skills"])
+                if l.get("includes"):
+                    children = [c["slug"] for c in layers if c["spec"] in l["includes"]]
+                    content += (" · " if content else "") + "includes " + ", ".join(children)
+                print(f"{l['slug']}{where}: {content}{' · ' + ', '.join(notes) if notes else ''}")
             if not layers:
                 print("no layers on, memory only")
             off = [x for x in BUNDLED_LAYERS if x not in {l["spec"] for l in layers}]
