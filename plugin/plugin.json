@@ -1,7 +1,7 @@
 {
   "name": "khudi",
   "displayName": "Khudi: AI memory that is yours",
-  "version": "0.7.3",
+  "version": "0.8.0",
   "description": "Make any AI yours, and take it with you. Khudi remembers how you like things done, in your own words, across Claude Code, Cursor, Codex and more, and gives you Spacemacs-inspired layers: skills you can carry, test, and share.",
   "logo": "assets/khudi-icon.png",
   "author": {

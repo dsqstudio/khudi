@@ -74,7 +74,7 @@ uv tool install khudi    # or: pip install khudi
 khudi init
 ```
 
-Run `khudi help` to see your layers and how to use them. Ask “Khudi help” in chat for examples.
+Ask **“Khudi help”** in a new chat. You'll see your active layers and examples you can try in plain English. In Codex, select `$khudi` to request the guide directly. Run `khudi help` in a terminal for the same profile's skills.
 
 For onboarding, say *"Set up Khudi with me"* in your AI app. It asks three short questions, and offers to learn from your past chats if you would like a head start. If your app installs plugins, or only speaks MCP, there are [other ways in](https://dsqstudio.github.io/khudi/01-getting-started.html).
 

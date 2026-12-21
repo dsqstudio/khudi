@@ -8,12 +8,13 @@ khudi layer add writing     # turn one on
 khudi layer remove writing  # turn it off. What it stored stays
 ```
 
-After that there is nothing to learn. You ask for what you want, and your AI picks the skill. If you like typing commands, each skill is also `/khudi-<name>`, for example `/khudi-brief`. (Installed as a plugin, it is `/khudi-day:brief`.)
+Just ask in plain English. Say “Khudi help” to see examples for your active profile. Shortcuts depend on the app. With the day layer enabled, try `$brief` in Codex or `/khudi-brief` in Claude Code after sync.
 
 ## The core, always on
 
 | Skill | Say |
 | :--- | :--- |
+| `khudi` | *"Khudi help"* |
 | `setup` | *"Set up Khudi with me"* |
 | `remember` | *"Remember this: never more than three options"* |
 | `recall` | *"What have I said about deadlines?"* |

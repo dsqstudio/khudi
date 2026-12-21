@@ -2,9 +2,10 @@
 
 All notable releases of Khudi (`dsq.studio`) are documented here so `khudi update` can show clearly what improved for newer models and workflows.
 
-## Unreleased
+## v0.8.0
 
-* Ask “Khudi help” or run `khudi help` for the skills in your active profile and how to call them.
+* Ask “Khudi help” or run `khudi help` for the skills in your active profile and how to call them. In Codex, select `$khudi` for examples.
+* Shared checkouts reject new skill collisions before updating and keep approved overrides working.
 * Writing handles public pieces separately from correspondence.
 * Choose a layer from a collection and combine it with its neighbours and bundled layers. Updates validate the full selection before switching revisions.
 * Topic summaries respect workspace scope. Search can still return clearly labelled examples from elsewhere.

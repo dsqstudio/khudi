@@ -122,6 +122,39 @@ class Composition(Isolated):
         self.assertEqual(len({e["rev"] for e in layers._load_manifest()}), 1)
         self.assertEqual((lp / "skills/plot/SKILL.md").read_text(), "New version")
 
+    def test_simultaneous_skill_collision_keeps_checkout_and_lock(self):
+        for key in ("charts", "unused"):
+            self.khudi("layer", "add", self.url + ":" + key)
+            self.member(key, "shared")
+        lock = layers.lock_path().read_bytes()
+        old = layers.resolve_layer("charts")
+        self.save()
+        self.assertIn("shared", self.khudi("layer", "update", "charts", ok=False).stdout)
+        self.assertEqual(lock, layers.lock_path().read_bytes())
+        self.assertEqual(layers._git(Path(old["path"]), "rev-parse", "HEAD"), old["rev"])
+        self.assertNotIn("shared", self.skills())
+
+    def test_approved_override_survives_unrelated_update(self):
+        self.member("unused", "plot")
+        self.save()
+        self.khudi("layer", "add", self.url + ":charts")
+        self.khudi("layer", "add", self.url + ":unused", "--override")
+        (self.repo / "README.md").write_text("A collection")
+        self.save()
+        self.khudi("layer", "update")
+        self.assertEqual(layers.resolve_layer("charts")["rev"], layers._git(self.repo, "rev-parse", "HEAD"))
+
+    def test_shared_codex_name_is_not_offered_as_a_shortcut(self):
+        self.member("charts", "dream")
+        self.save()
+        self.khudi("layer", "add", self.url + ":charts")
+        result = self.khudi("help").stdout
+        self.assertIn("dream (shared name)", result)
+        self.assertNotIn("$dream", result)
+        self.assertIn("Just ask in plain English", result)
+        self.assertIn("$khudi", result)
+        self.assertIn("Remember I prefer", result)
+
     def test_update_cannot_drop_selected_skill(self):
         self.git(self.repo, "mv", "layers/charts/skills", "skills")
         self.save()

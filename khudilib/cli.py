@@ -11,7 +11,9 @@ import re
 import shutil
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
+from textwrap import fill
 
 from . import __version__
 from .append import KINDS, AppendError, append_entry, merge_inboxes, remember
@@ -135,18 +137,26 @@ def _sync_all(args: argparse.Namespace) -> dict[str, dict]:
 def _show_help() -> None:
     """Show what the active profile can use, without starting setup or syncing anything."""
     profile, brain, _, cfg = resolve_paths(None, None)
-    if not brain.is_dir():
-        print('Run `khudi init` once, then ask your AI “Set up Khudi with me”.')
-        print('Use `khudi help` afterwards to see your layers and skills.')
-        return
     print(f"Khudi · {profile}")
-    print('Ask “Use <skill> to …” or select a $skill in Codex.')
+    if not brain.is_dir():
+        print("Keep your preferences in local files you can read and edit.")
+        print('Run `khudi init` once, then ask your AI “Set up Khudi with me”.')
+        return
+    print("Just ask in plain English. In Codex you can also pick a $skill.")
     active = {folder: skill_metadata(folder / "SKILL.md") for _, folder in collect_skills(brain, _off(cfg))}
+    counts = Counter(meta.get("name") or folder.name for folder, meta in active.items())
+
+    def shortcut(name: str) -> str:
+        return "$" + name if counts[name] == 1 else name + " (shared name)"
+
     layers = list_installed_layers()
     if not layers:
         print("\nNo optional layers enabled.")
     for layer in layers:
-        print(f"\n{layer['slug']} — {layer['description']}")
+        source = layer["kind"]
+        if source == "git" and (match := re.fullmatch(r"[\w.-]+/[\w.-]+(?::[\w.-]+)?", layer["spec"].split("@")[0])):
+            source = match[0]
+        print(f"\n{layer['slug']} · {source}")
         if layer["error"]:
             print(f"  {layer['error']}. Check with `khudi doctor`.")
             continue
@@ -155,19 +165,33 @@ def _show_help() -> None:
             if meta is not None:
                 name = meta.get("name") or key
                 about = meta.get("description", "").split(". ", 1)[0].rstrip(".")
-                print(f"  ${name}  {about}".rstrip())
+                if len(layer["skills"]) == 1 and layer["description"] and len(about) > 120:
+                    about = layer["description"]
+                print(fill(f"  {shortcut(name)}  {about}".rstrip(), width=72, subsequent_indent="    "))
         if layer.get("includes"):
             print("  Includes " + ", ".join(x.rsplit(":", 1)[-1] for x in layer["includes"]))
         if layer["deps"]["missing"]:
             print("  Needs " + ", ".join(x["bin"] for x in layer["deps"]["missing"]))
     rest = [meta.get("name") or folder.name for folder, meta in active.items()]
     if rest:
-        print("\nCore and personal skills  " + "  ".join("$" + n for n in rest))
-        if "setup" in rest:
-            print('Try “Set up Khudi with me” or “Khudi help”.')
-    print("\nkhudi doctor  ·  check your connections")
-    print("khudi layer list --all  ·  see other layers you can add")
-    print("khudi --help  ·  all commands")
+        print("\nCore and personal skills")
+        examples = {
+            "remember": "Remember I prefer short replies.",
+            "recall": "What did we decide about deadlines?",
+            "setup": "Set up Khudi with me.",
+            "khudi": "Khudi help",
+            "distil": "Look for repeated corrections in these chats.",
+            "dream": "What patterns have you noticed?",
+            "improve": "Can we test this skill?",
+            "migrate": "Bring my Cursor rules into Khudi.",
+            "make-layer": "Turn this skill into a layer I can share.",
+        }
+        for name in dict.fromkeys([*(n for n in examples if n in rest), *rest]):
+            print(f"  {shortcut(name):<14} {examples.get(name, '')}".rstrip())
+    if any(n > 1 for n in counts.values()):
+        print("\nFor shared names, specify the layer in your request.")
+    print("\nExplore   khudi layer list --all   ·   Check   khudi doctor")
+    print("Commands  khudi --help")
 
 
 def _print_sync(report: dict[str, dict]) -> None:
@@ -1200,7 +1224,7 @@ def cmd_people(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="khudi", description="Khudi: your AI learns how you like things done, in your own words. Start with `khudi init`.")
+    p = argparse.ArgumentParser(prog="khudi", description="Khudi: your AI learns how you like things done, in your own words. Use `khudi help` for your skills and examples. Start with `khudi init`.")
     p.add_argument("--version", action="version", version=f"khudi {__version__}")
     sub = p.add_subparsers(dest="cmd")
 

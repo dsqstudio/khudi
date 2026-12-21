@@ -191,7 +191,7 @@ Your choice is one line in `khudi.toml`, and you can change it there. If a skill
 
 A layer steers your AI and runs programs on your computer, so **read it first**, or ask your AI to. Khudi helps:
 
-- **Nothing of yours is replaced.** A layer's skills sit beside Khudi's and yours, under their author's names. If two layers use the same name, the second is refused until you say `--override`, and an update that starts doing it is undone.
+- **Nothing of yours is replaced.** A layer's skills sit beside Khudi's and yours, under their author's names. If two community layers install the same skill folder, the second needs your `--override`. Updates check the whole selection before switching commits, including layers from the same repository.
 - **Your own version always wins.** Save it in `brain/skills/<name>/`.
 - **It stays in its folder.** A layer with links that lead elsewhere, or files that pretend to be your memory, is refused.
 - **Its pages are fenced off.** A layer can add a page to `khudi ui`. That page can read its own files (by relative address), and not your memory, your contacts, or another layer.

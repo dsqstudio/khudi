@@ -652,6 +652,21 @@ def restore_layers(brain_dir: Path | None = None) -> list[str]:
     return notes
 
 
+def _overlaps(entries: list[dict]) -> set[tuple[str, str, str]]:
+    """Every pair sharing an installed skill, in activation order."""
+    owners: dict[str, list[str]] = {}
+    overlaps = set()
+    for entry in entries:
+        if entry["kind"] == "bundled":
+            continue
+        spec = entry["spec"]
+        for name in skills_of(Path(entry["path"]), spec):
+            prior = owners.setdefault(name, [])
+            overlaps.update((name, other, spec) for other in prior)
+            prior.append(spec)
+    return overlaps
+
+
 def update_layers(identifier: str | None = None, brain_dir: Path | None = None) -> list[dict]:
     """Pull updates for one or all git layers. An update that would replace another skill is undone."""
     if identifier:
@@ -695,11 +710,20 @@ def update_layers(identifier: str | None = None, brain_dir: Path | None = None) 
                     trial = Path(tmp) / "review"
                     git("worktree", "add", "-q", "--detach", str(trial), after)
                     try:
+                        # A shared revision can change two independent roots at once.
+                        # Compare complete selections, preserving only existing overrides.
+                        active = _active_entries()
+                        candidates = {}
                         for e in group:
                             kind, source, url, member = _source(e["spec"])
-                            plan = _plan(trial, kind, source, url, member, e["spec"], False)
+                            plan = _plan(trial, kind, source, url, member, e["spec"], True)
+                            candidates[e["spec"]] = plan[-1]
                             if plan[-1]["includes"] != e.get("includes", []):
                                 raise LayerError(f"{e['slug']} changed its includes. Review the new selection before switching.")
+                        proposed = [candidates.get(e["spec"], e) for e in active]
+                        if new := _overlaps(proposed) - _overlaps(active):
+                            name, first, second = sorted(new)[0]
+                            raise LayerError(f"{second} would replace '{name}' from {first}")
                     finally:
                         git("worktree", "remove", str(trial))
                 git("merge", "-q", "--ff-only", after)

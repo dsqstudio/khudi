@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from .config import data_root
 
-CORE_SKILLS = ("setup", "recall", "remember", "dream", "distil", "improve", "make-layer", "migrate")
+CORE_SKILLS = ("khudi", "setup", "recall", "remember", "dream", "distil", "improve", "make-layer", "migrate")
 
 # Keep the menu order stable. Skill names come from the same layout authors use.
 BUNDLED_LAYERS = {

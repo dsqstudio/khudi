@@ -1,8 +1,7 @@
 ---
 name: setup
 description: >-
-  Use for “Khudi help”, “what layers do I have?”, how to call a skill,
-  when someone is new to Khudi, says "set up Khudi", or a [khudi] setup
+  Use when someone is new to Khudi, says "set up Khudi", or a [khudi] setup
   notice appears: create their brain, ask three short questions, let them
   choose optional layers and starting principles, and offer to learn from past
   chats with permission.
@@ -10,16 +9,6 @@ description: >-
 # Set up Khudi with someone
 
 Khudi is a person's own memory for their AI: how they like things done, in their own words, in plain files on their computer. Every AI app they use reads the same memory.
-
-## When they just want help
-
-Run `khudi help` and use the active profile. On earlier versions use
-`khudi layer list --json`. Give each active layer one short explanation
-and a natural request using its actual skill name. In Codex show `$name`
-from the skill's name field. A layer can group skills without having a
-command of its own. Mention missing dependencies if they affect the task.
-For a new user, explain how to get started. Stop here for help alone.
-Do not initialise, enable, update or write anything just to answer.
 
 ## State of mind
 

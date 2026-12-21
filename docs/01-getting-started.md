@@ -41,7 +41,9 @@ If you use Codex, open `/hooks` to review new or changed Khudi hooks. Once trust
 
 ## Say hello
 
-Open your AI app and say:
+Ask **“Khudi help”** in a new chat for a short guide to your skills, with requests you can copy. In Codex, you can also select `$khudi`. Try “Remember I prefer short replies” or “What have I told you about deadlines?” The terminal guide is `khudi help`. For command options use `khudi --help`.
+
+When you're ready to personalise it, say:
 
 > **Set up Khudi with me.**
 

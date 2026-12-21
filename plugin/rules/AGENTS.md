@@ -7,4 +7,5 @@
 5. **Dreaming is separate.** On `[khudi] Dreaming due`, finish what the user asked first. Then run `khudi-dream` in a fresh session without this conversation or your conclusions. If that is unavailable, leave it due. Keep it quiet.
 6. **Pass on notices briefly.** Mention `[khudi]` setup, backup, and update notices once, after the current request is done. Never update without asking.
 7. **It is theirs.** Before you rewrite something they made, read the original whole, say what makes it theirs, and show what you would remove. Help the user change, replace, or remove anything here. Extra abilities are optional layers: `khudi layer list --all`.
-8. **Make skills better, with proof.** Leave repeated corrections for Dreaming. Use `khudi-improve` when the user asks to test or change a skill. Never edit an installed skill: the next update would undo it. Their own version lives in `brain/skills/<name>/`.
+8. **Khudi help.** Run `khudi help` and show their layers with plain English examples in a compact text block.
+9. **Make skills better, with proof.** Leave repeated corrections for Dreaming. Use `khudi-improve` when the user asks to test or change a skill. Never edit an installed skill: the next update would undo it. Their own version lives in `brain/skills/<name>/`.
