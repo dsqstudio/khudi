@@ -281,9 +281,12 @@ def _hermes(path: Path, name: str, entry: dict | None, receipt: str | None) -> s
 
     def read():
         result = config("get", "mcp_servers", "--json")
-        if result.returncode == 1 and result.stderr.strip() == "Config key not set: mcp_servers" and not result.stdout:
+        # Hermes can print a toolchain warning before *every* command, including config get.
+        first, _, rest = result.stderr.strip().partition("\n")
+        error = rest if first.startswith("⚠ install out of sync (") else result.stderr.strip()
+        if result.returncode == 1 and error == "Config key not set: mcp_servers" and not result.stdout:
             return {}
-        if result.returncode or result.stderr.strip():
+        if result.returncode or error:
             raise ValueError
         settings = json.loads(result.stdout)
         if not isinstance(settings, dict):

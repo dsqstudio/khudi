@@ -19,6 +19,25 @@ class Connections(Isolated):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(value if isinstance(value, str) else json.dumps(value), encoding="utf-8")
 
+    def test_hermes_toolchain_warning_is_separate_from_config_errors(self):
+        from subprocess import CompletedProcess
+        from unittest.mock import patch
+        from khudilib.connections import _hermes
+
+        path = self.home / ".hermes/config.yaml"
+        warning = "⚠ install out of sync (node: not installed or outdated) — rebuild the artifact\n"
+        entry = {"command": "khudi", "args": ["mcp"]}
+        missing = CompletedProcess([], 1, "", warning + "Config key not set: mcp_servers\n")
+        ready = CompletedProcess([], 0, json.dumps({"khudi": entry}), warning)
+        with patch("khudilib.connections.subprocess.run", side_effect=[missing, CompletedProcess([], 0), ready]):
+            self.assertEqual(_hermes(path, "khudi", entry, None), "added")
+        for code, out in [(1, ""), (0, "{}")]:
+            error = CompletedProcess([], code, out, warning + "Failed to parse config.yaml")
+            with patch("khudilib.connections.subprocess.run", return_value=error) as run:
+                with self.assertRaises(ValueError):
+                    _hermes(path, "khudi", entry, None)
+                run.assert_called_once()
+
     def test_names_only_and_exclusions(self):
         self.put(".cursor/mcp.json", {"mcpServers": {"notes": {"url": "private-value"}}})
         self.put(".codex/config.toml", '[mcp_servers.notes]\nenabled=false\n')
