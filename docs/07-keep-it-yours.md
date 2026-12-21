@@ -29,7 +29,13 @@ Keep the copy on another disk or an encrypted drive. The second half of that com
 
 Install Khudi, put `khudi.toml`, `khudi.lock` and `profiles/` back in `~/.khudi/` and run `khudi init`. Review any local paths. If you use tool profiles, bring `mcp.toml` too. Leave the two machine-specific files below behind, even if you made a full backup.
 
-## Two computers
+## Three computers
+
+Say you write on a laptop, check the proofs on a desktop and leave a little machine running overnight with an agent on it. You may like a different assistant on each. Give each computer its own Khudi installation. Choose the layers you want there and review the tools each machine may use.
+
+![One correction travels from the laptop to the desktop and personal agent via Syncthing.](assets/portable.gif)
+
+We tried this with three separate home folders on one Linux computer. Each had its own Syncthing process and its own Khudi setup. We shared just `~/.khudi/profiles/default/brain/`, wrote one correction on the laptop and ran `khudi sync` after the files arrived. `khudi hydrate --offline "full title paper"` returned the same words in all three. [The app checks](apps.md) are a separate test.
 
 You can use [Syncthing](https://syncthing.net/) or something like it to share the `brain/` folder. There are two things to know first:
 
@@ -43,7 +49,7 @@ You can use [Syncthing](https://syncthing.net/) or something like it to share th
    If you use the `people` layer, run `khudi people snapshot` on your main computer. It writes a clean copy that is safe to sync.
 2. **Let one computer own the log.** On the others, add `--inbox laptop` when you use `khudi remember`. Then run `khudi merge-inbox` on the main one, so that neither overwrites the other.
 
-Please don't count syncing as a backup. If you delete something on one computer, it disappears from both.
+Please don't count syncing as a backup. If you delete something on one computer, it disappears from all three.
 
 ## Work, home, and apart
 

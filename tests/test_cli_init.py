@@ -54,6 +54,7 @@ class TestCLIInitImportAndUI(unittest.TestCase):
 
             self.assertTrue((home / ".khudi/khudi.toml").exists())
             self.assertTrue((home / ".claude/skills/khudi-remember/SKILL.md").exists())
+            self.assertTrue((home / ".gemini/config/skills/khudi-dream/SKILL.md").exists())
             self.assertTrue((home / ".gemini/antigravity/skills/khudi-dream/SKILL.md").exists())
             self.assertTrue((home / ".gemini/antigravity/skills/khudi-inbox/SKILL.md").exists())
 

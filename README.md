@@ -20,6 +20,7 @@
   <a href="#how-it-learns">How it learns</a> ·
   <a href="#layers">Layers</a> ·
   <a href="#connections">Connections</a> ·
+  <a href="docs/apps.md">App tests</a> ·
   <a href="#test">Testing skills</a> ·
   <a href="#yours">What you own</a> ·
   <a href="#faq">Questions</a> ·
@@ -39,8 +40,10 @@ Khudi remembers **what you taught it** in your own words. You choose **layers** 
 **خودی (*khudi*)** is an Urdu and Persian word for selfhood. The poet Muhammad Iqbal used it for a self that you build by choosing, until you are no longer carried along by somebody else's current. We think AI should help with that, and leave you more yourself than it found you.
 
 <p align="center">
-  <img src="assets/diagrams/portable-setup.svg" alt="When you ask a new assistant to check a claim, your memory carries your preferences, the Research layer carries your method and a private tool profile connects your library." width="840" />
+  <img src="assets/portable.gif" alt="One correction travels via Syncthing from a laptop to a desktop and a personal agent machine. Each runs its own choice of AI apps." width="840" />
 </p>
+
+[Sync your memory across three computers](docs/07-keep-it-yours.md#three-computers) · [See which apps we tested](docs/apps.md)
 
 ## What it looks like
 

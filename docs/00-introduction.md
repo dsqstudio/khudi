@@ -4,13 +4,33 @@
   <img src="assets/khudi-hero.png" alt="خودی · khudi. Your memory, skills and tools. At home in any AI. A cat watches a dragon in the moonlight. Its shadow on the dune is a dragon too." style="max-width: 100%; border-radius: 10px;" />
 </p>
 
-*"Not like that. Like this."*
+The nicest thing about a new computer is that, for a little while, you get to decide all over again what you want on it.
 
-Anyone who works with AI has said some version of this. You explain how you like something done, and for an hour it is lovely, and the next day you explain it again. Then a better app comes along, and everything you taught the last one stays behind with it.
+Then you sit down to do a piece of work.
 
-Most memory features are good at facts. They know your name and what your project is called. They don't know that "make it pop" means something particular when you say it, or that you would rather send nothing at all than send something cold. Those are the things that make your work yours, and they are the things Khudi was made to remember.
+Where's the little program that puts the footnotes in order? Which of the three libraries did you end up subscribing to? And, oh dear, are we going to have to have the conversation about exclamation marks again?
 
-There is another kind of remembering. Perhaps you taught your assistant to look for the paper that disagrees with you. You found a good library together. A year later you change assistants. You ought to be able to take the habit, the way of doing it and the address of the library with you. You ought to be able to leave any one of them behind, too.
+You can have much the same afternoon by changing AI apps.
+
+**Khudi lets you keep your AI setup in a folder of your own.** You can take it to another computer, use it in several apps at once, or try a new one for half an hour and go back to the old one after lunch.
+
+<p align="center">
+  <img src="assets/portable.gif" alt="One correction travels via Syncthing from a laptop to a desktop and a personal agent machine. Each runs its own choice of AI apps." width="840" />
+</p>
+
+We borrowed the idea from [Spacemacs](https://www.spacemacs.org/). There was something lovely about sitting down at a perfectly unfamiliar machine and, with a small file and a little patience, getting your own editor back.
+
+## What comes with you
+
+Say you and your sister put out a newsletter. She finds a study that rather neatly proves a point you have been making for years. This is just the sort of study you like to have a good look at.
+
+You have a way of going about it. Find the original paper, see who paid for it, then go looking for the people who tried the same thing and got a different answer. You can give your sister that whole procedure as a **skill**, along with the little program you use to follow the references. Khudi calls the bundle a **layer**.
+
+She has access to a splendid university library. You pay for your own. Each of you can connect the **tools** you use to the AI apps you trust. She can take your layer home without taking your library card.
+
+And when the two of you sit down to write, she is quite fond of exclamation marks.
+
+This is where **memory** comes in. *“Not like that. Like this.”* You say it once, in the middle of doing the work, and Khudi keeps your exact words. You and your sister can share a method for the rest of your lives and never sound a bit like one another.
 
 ## The word
 
@@ -22,36 +42,18 @@ There is another kind of remembering. Perhaps you taught your assistant to look 
 
 That matters now in a way he could not have known. The tools that write, decide, and answer for us are wonderful, and they also pull everyone gently towards the same average voice. An AI that doesn't know who you are will fill the gap with who most people are. Khudi is a small and friendly act of resistance to that. The more your AI does for you, the more it should do it in your way.
 
-## Three promises
+## A look inside the folder
 
-**Your words stay yours.** What you said and what the AI thinks you meant are written side by side and never mixed. A summary drifts a little every time somebody rewrites it, while your own words stay exactly as you left them.
-
-**You decide who you are.** Khudi can notice a pattern and hold it up like a mirror, but only you can say "yes, that is me". Nothing becomes a principle until you do.
-
-**It belongs to you.** Everything is kept in text files on your computer, and you can read them without Khudi. There is no account to close, so you can leave whenever you like and take all of it with you.
-
-## What it is, plainly
-
-Khudi is a portable setup for your AI apps. It borrows the idea of layers from [Spacemacs](https://www.spacemacs.org/). You choose how you want to work and keep that choice in files you can take to a different app or machine.
-
-Suppose you ask a new assistant to check a claim for your newsletter. Your **memory** tells it how you like uncertainty expressed. A **skill** teaches it how to weigh studies. A **connection** gives it a way to search for them. You can keep all three while changing the model.
+Your words live in your own [memory](02-how-it-remembers.md). The layers you choose are listed in `khudi.toml`. Your private [tool profiles](connections.md) live in `mcp.toml`. You decide which apps get each service and sign in there. If you change your mind about the library, you can keep the footnotes.
 
 <p align="center">
-  <img src="assets/diagrams/portable-setup.svg" alt="When you ask a new assistant to check a claim, your memory carries your preferences, the Research layer carries your method and a private tool profile connects your library." width="840" />
+  <img src="assets/diagrams/portable-setup.svg" alt="Your memory carries your preferences, the Research layer carries your method and your private tool profile connects your library." width="840" />
 </p>
 
-Your memory stays in a folder of Markdown files with a local search index. You choose layers in `khudi.toml` and keep your tool profiles in a separate `mcp.toml`. Each app has its own permissions and sign-in. [See what happens when you switch](connections.md).
+Khudi keeps what you said apart from what the AI thinks you meant. It can notice a pattern and hold it up like a mirror, but only you can say “yes, that is me”. You can still read the files if you stop using Khudi. There is no account to close.
 
-## How it goes
+## Where to begin
 
-The book follows the order in which you will meet things.
+[Set up your first app](01-getting-started.md), then take one small piece of real work into a second one. You will soon find out which parts of your setup matter to you.
 
-**On the first day** you set it up, answer three questions, and get back to work. Sooner or later you correct something, and Khudi writes down what you said.
-
-**By the end of the first week** there are a handful of corrections in your log. You open a new chat, perhaps in another app, and it already knows about the exclamation marks. When your AI reads those corrections together, it updates the playbook for your emails. You can ask it what changed and why.
-
-**Over the first months** you stop repeating yourself, and begin to want more. You add a layer for your writing or your inbox, find that one skill doesn't quite suit you, and change it. One day you notice that a way of working is entirely your own, and you pack it up and give it to a friend.
-
-**In the long run** the apps and the models change around you, and this stays. You move to a new computer and everything comes along. Some of your old rules have been overruled by now, and you can still read what you used to think, and when you changed your mind.
-
-The whole book takes about half an hour. If you would rather begin with your hands, [start here](01-getting-started.md) and come back later.
+If you came for the library, go straight to [connecting your tools](connections.md). If you came for the footnotes, [look inside a layer](06-layers.md). And if you are still having that conversation about exclamation marks, the [next chapter on memory](02-how-it-remembers.md) is for you.

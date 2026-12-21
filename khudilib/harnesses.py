@@ -37,7 +37,7 @@ HARNESSES: tuple[HarnessSpec, ...] = (
     HarnessSpec(
         "antigravity",
         "Antigravity",
-        ("~/.gemini/antigravity", "~/.gemini/config"),
+        ("~/.gemini/antigravity", "~/.gemini/config", "~/.gemini/antigravity-cli"),
         "~/.gemini/antigravity/skills",
         "~/.gemini/config/rules/khudi.md",
     ),
@@ -508,6 +508,11 @@ def sync_skills_to_harnesses(
             # Codex follows links into plugin repositories and prefixes the skill
             # with the plugin name. Copies keep shortcuts identical to a wheel install.
             _sync_one(spec, info, skills_dir, rule_file, skills, record, copy=copy or spec.id == "codex", install_hooks=install_hooks, khudi_bin=khudi_bin, brain_dir=brain_dir)
+            if spec.id == "antigravity":
+                # The CLI reads config/skills. Keep the IDE's directory in sync too.
+                cli_dir = rule_file.parent.parent / "skills"
+                _sync_one(spec, dict(info, synced=0), cli_dir, rule_file, skills, record,
+                          copy=True, install_hooks=False, khudi_bin=khudi_bin, brain_dir=brain_dir)
         except (OSError, ValueError) as exc:  # one app's folder may be read-only, for example when Nix manages it
             info["rule_note"] = f"could not finish here, and the other apps are not affected: {exc}"
     if any(record.values()) or _record_path().is_file():

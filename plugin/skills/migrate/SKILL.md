@@ -27,7 +27,7 @@ Every rule in an old file was written because something annoyed someone. Some st
 | Claude Code | `~/.claude/CLAUDE.md`, `~/.claude/rules/`, `~/.claude/skills/`, and the hooks and MCP servers in `~/.claude/settings.json` and `~/.claude.json` |
 | Cursor | `~/.cursor/rules/`, `~/.cursor/skills/`, `.cursor/rules/` in projects |
 | Codex | `~/.codex/AGENTS.md`, `~/.codex/rules/`, `~/.codex/skills/`, `~/.codex/config.toml`, `~/.agents/skills/` |
-| Antigravity, Gemini | `~/.gemini/GEMINI.md`, `~/.gemini/config/rules/`, `~/.gemini/antigravity/skills/` |
+| Antigravity, Gemini | `~/.gemini/GEMINI.md`, `~/.gemini/config/rules/`, `~/.gemini/antigravity/skills/` and `~/.gemini/config/skills/` |
 | Scripts | `~/bin/`, `~/.local/bin/`, a project's `scripts/`, whatever the user points to |
 
 For each thing, note its name, what it is for, whether Khudi already does it, and whether it holds a secret or private details.

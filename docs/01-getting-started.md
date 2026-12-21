@@ -1,6 +1,6 @@
 # 1 · Start
 
-Setting up takes about two minutes, and most of that time is you talking.
+If you have two AI apps, pick the one you like best. In a moment we will open the other one. [See what we tested in each app](apps.md).
 
 ## What you need
 
@@ -40,6 +40,12 @@ If you use Codex, open `/hooks` to review new or changed Khudi hooks. Once trust
 - **No questions asked:** `khudi init --with writing,research`, or `--all` for every layer in the box.
 
 </details>
+
+## Try the other app
+
+Choose a skill you have a use for. If you write, for instance, run `khudi layer add writing`. Ask your first assistant to turn a few notes into a letter. Now open a fresh chat in the second app and ask “Which writing skills do I have?” You should find the same skill there. You can [check what each app actually sees](apps.md).
+
+If you also want the same library or calendar in both, [choose a tool profile](connections.md). You can do that now or leave it until you need it.
 
 ## Say hello
 

@@ -6,6 +6,7 @@
 
 - [1 · Start](01-getting-started.md)
 - [Connect your tools](connections.md)
+- [What we tested](apps.md)
 
 # The first week
 

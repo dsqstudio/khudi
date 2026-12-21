@@ -33,7 +33,7 @@ Some apps run commands in a sandbox that can read your home folder and not write
 | Claude Code | `~/.claude/skills/` | `~/.claude/rules/khudi.md`, plus `SessionStart` and `UserPromptSubmit` hooks |
 | Cursor | `~/.cursor/skills/` | `~/.cursor/rules/khudi.mdc` |
 | Codex | `~/.codex/skills/` | a marked block in `~/.codex/AGENTS.md` when writable, plus `khudi mcp` and, where supported, offline hooks in `~/.codex/hooks.json` |
-| Antigravity | `~/.gemini/antigravity/skills/` | `~/.gemini/config/rules/khudi.md` |
+| Antigravity | `~/.gemini/antigravity/skills/` and `~/.gemini/config/skills/` | `~/.gemini/config/rules/khudi.md` |
 | T3 Code, Hermes, OpenClaw, Rakazo | their `skills/` folder | their `rules/` folder |
 
 It replaces only what it put there itself. If you already have a skill with the same name, yours stays.
