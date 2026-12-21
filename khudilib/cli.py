@@ -15,7 +15,7 @@ from collections import Counter
 from pathlib import Path
 from textwrap import fill
 
-from . import __version__
+from . import __version__, connections
 from .append import KINDS, AppendError, append_entry, merge_inboxes, remember
 from .people import (
     contact_names,
@@ -180,6 +180,7 @@ def _show_help() -> None:
             "recall": "What did we decide about deadlines?",
             "setup": "Set up Khudi with me.",
             "khudi": "Khudi help",
+            "mcp-profile": "Which apps have my MCP servers?",
             "distil": "Look for repeated corrections in these chats.",
             "dream": "What patterns have you noticed?",
             "improve": "Can we test this skill?",
@@ -191,6 +192,8 @@ def _show_help() -> None:
     if any(n > 1 for n in counts.values()):
         print("\nFor shared names, specify the layer in your request.")
     print("\nExplore   khudi layer list --all   ·   Check   khudi doctor")
+    if connections.catalogue().is_file():
+        print("MCP       khudi mcp profiles   ·   Ask which apps have a profile’s servers.")
     print("Commands  khudi --help")
 
 
@@ -1343,9 +1346,11 @@ def build_parser() -> argparse.ArgumentParser:
     sp_hook.add_argument("--offline", action="store_true", help="Do not fetch upstream updates on expired cache")
     sp_hook.set_defaults(func=cmd_hook)
 
-    sp_mcp = sub.add_parser("mcp", help="Used by apps that speak MCP")
+    sp_mcp = sub.add_parser("mcp", help="Serve Khudi over MCP or inspect local connection profiles")
     add_common(sp_mcp)
     sp_mcp.set_defaults(func=cmd_mcp)
+    profiles = sp_mcp.add_subparsers(dest="mcp_action").add_parser("profiles", help="Compare named server groups with app settings")
+    profiles.add_argument("name", nargs="?", help="Show missing servers for this MCP profile")
 
     sp_imp = sub.add_parser("import", help="Learn from past chats, after asking you")
     add_common(sp_imp)
@@ -1635,9 +1640,15 @@ def main(argv: list[str] | None = None) -> int:
         if words[:1] == ["hook"]:
             return 0  # even a mistyped hook must not block the user's message
         raise e
-    if args.cmd == "help" or (args.cmd == "layer" and args.layer_cmd == "update" and not args.apply):
+    # These previews must not trigger migrations, hook installation or a sync.
+    inspect_mcp = args.cmd == "mcp" and args.mcp_action == "profiles"
+    preview_layers = args.cmd == "layer" and args.layer_cmd == "update" and not args.apply
+    if args.cmd == "help" or inspect_mcp or preview_layers:
         try:
-            if args.cmd == "layer":
+            if inspect_mcp:
+                connections.show(args.name)
+                return 0
+            if preview_layers:
                 return cmd_layer(args)
             _show_help()
         except (ConfigError, LayerError, OSError) as exc:

@@ -76,6 +76,8 @@ khudi init
 
 Ask **“Khudi help”** in a new chat. You'll see your active layers and examples you can try in plain English. In Codex, select `$khudi` to request the guide directly. Run `khudi help` in a terminal for the same profile's skills.
 
+Ask “Which apps have my MCP servers?” to compare [connection profiles](docs/07-keep-it-yours.md#find-mcp-servers-across-apps). The check is local and read-only.
+
 For onboarding, say *"Set up Khudi with me"* in your AI app. It asks three short questions, and offers to learn from your past chats if you would like a head start. If your app installs plugins, or only speaks MCP, there are [other ways in](https://dsqstudio.github.io/khudi/01-getting-started.html).
 
 After that you just carry on as normal. Correct your AI when it gets something wrong, say "remember this" when something matters, and run `khudi ui` whenever you are curious about what it has understood.

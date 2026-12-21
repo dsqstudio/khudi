@@ -30,3 +30,7 @@ shortcut. End with a useful next question or one setup step when needed.
 If Khudi isn't initialised, explain what memory does and offer setup. On
 older versions try `khudi layer list --json`. If you can't check, say so.
 Help alone never means install, sync, change settings or read private notes.
+
+For MCP profiles, use the mcp-profile skill. For layer updates, run
+`khudi layer update --check`. Show the affected layers and ask before
+applying any change. An upgrade of Khudi itself is a separate choice.

@@ -14,6 +14,7 @@ Just ask in plain English. Say “Khudi help” to see examples for your active 
 
 | Skill | Say |
 | :--- | :--- |
+| `mcp-profile` | *"Which apps have my MCP servers?"* |
 | `khudi` | *"Khudi help"* |
 | `setup` | *"Set up Khudi with me"* |
 | `remember` | *"Remember this: never more than three options"* |

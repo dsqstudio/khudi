@@ -20,6 +20,7 @@
   ],
   "skills": [
     "./plugin/skills/khudi",
+    "./plugin/skills/mcp-profile",
     "./plugin/skills/setup",
     "./plugin/skills/recall",
     "./plugin/skills/remember",
