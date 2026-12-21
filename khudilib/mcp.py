@@ -1361,7 +1361,7 @@ def handle_tool_call(
             digest = core_digest(core)
             if core and (not sess_key or sess.get("core") != digest):
                 out = f"{core}\n\n{out}"
-            playbook = topic_text(brain_dir, task)
+            playbook = topic_text(brain_dir, task, scope=scope)
             if playbook:
                 out = f"{playbook}\n\n{out}"
             if sess_key:

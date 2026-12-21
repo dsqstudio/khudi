@@ -208,6 +208,9 @@ def run_doctor(profile: str | None = None, dir_override: str | None = None) -> t
                         hook_flag = "+hooks configured"
                 except (OSError, ValueError, KeyError, TypeError, AttributeError):
                     pass
+                if not hook_flag and (rule_file.parent / "hooks.json").is_symlink():
+                    lines.append(f"[WARN] Codex hooks are managed elsewhere. For automatic recall, configure "
+                                 f"`{khudi_command()} hook --offline` for {' and '.join(HOOK_EVENTS)} in the source of hooks.json")
                 lines.append("[info] In Codex, use `/hooks` to check whether Khudi hooks are enabled and trusted.")
             if not spec.hook and has_rule and "</khudi-context>" not in rule_file.read_text(encoding="utf-8", errors="replace") and build_core(brain_dir)[0]:
                 why = "that file is a link or in a git repository, and your memory should not be published with it" if published(rule_file) else "run `khudi sync`"

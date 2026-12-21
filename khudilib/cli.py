@@ -407,7 +407,7 @@ def cmd_hydrate(args: argparse.Namespace) -> int:
     else:
         if not args.no_core:
             core, _ = build_core(brain_dir, scope=scope)
-            out = "\n\n".join(x for x in (core or REALIGN, topic_text(brain_dir, args.task), out) if x)
+            out = "\n\n".join(x for x in (core or REALIGN, topic_text(brain_dir, args.task, scope=scope), out) if x)
         if not args.no_nudges:
             # Where a hook is running, it gives the notices. An AI that looks something up must never be sent off to do something else.
             nudges = [] if os.environ.get("CLAUDECODE") else collect_nudges(brain_dir, allow_network=not args.offline, sparing=True, moment="start")

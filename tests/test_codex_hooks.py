@@ -20,6 +20,13 @@ class CodexHooks(Isolated):
         self.config = self.root / "config.toml"
         self.config.write_text('[mcp_servers.khudi]\nenabled = false\n')
 
+    def test_only_finished_skills_are_discoverable(self):
+        self.khudi("init")
+        for link in (self.root / "skills").glob("khudi-*"):
+            self.assertEqual(list(link.rglob("SKILL.md")), [link / "SKILL.md"])
+        self.khudi("layer", "new", "news")
+        self.assertIn("name: news", (self.home / "news/skills/news/SKILL.md").read_text())
+
     def test_review_once_and_run_both_commands(self):
         mine = {"hooks": [{"type": "command", "command": "echo ready"}]}
         self.path.write_text(json.dumps({"hooks": {"SessionStart": [mine]}, "description": "Extras"}))
@@ -52,6 +59,9 @@ class CodexHooks(Isolated):
         source.write_text("{}")
         self.path.symlink_to(source)
         self.khudi("init")
+        report = self.khudi("doctor").stdout
+        self.assertIn("hook --offline", report)
+        self.assertIn("SessionStart and UserPromptSubmit", report)
         self.assertTrue(self.path.is_symlink())
         self.assertEqual(source.read_text(), "{}")
         self.path.unlink()

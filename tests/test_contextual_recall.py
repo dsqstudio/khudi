@@ -34,6 +34,16 @@ class TestContextualRecall(Isolated):
         self.assertFalse(err, out)
         return out
 
+    def test_topic_guidance_preserves_workspace_scope(self):
+        for scope, shape in (("personal", "diamond"), ("studio", "square")):
+            self.khudi("remember", f"Choose {shape} bullets.", "--topic", "design",
+                       "--scope", "repo/" + scope, "--call", f"Use {shape} bullets.")
+        for text in (self.mcp("bullets", task="design", scope="repo/studio"),
+                     self.khudi("hydrate", "--offline", "--scope", "repo/studio", "--task", "design", "bullets").stdout):
+            guidance = text.split("Khudi recall (")[0]
+            self.assertIn("Use square bullets.", guidance)
+            self.assertNotIn("diamond", guidance)
+
     def test_one_hop_in_both_directions_on_each_interface(self):
         for query in ("exhibition posters", "bylines"):
             for out in (self.hook(query, sid=query), self.mcp(query),

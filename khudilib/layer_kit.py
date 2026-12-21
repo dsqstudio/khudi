@@ -85,7 +85,7 @@ def new_layer(name: str, parent: Path, *, skill: Path | None = None) -> Path:
             rel = str(src.relative_to(data_root() / "core" / "make-layer" / "template"))
             if skill and rel.split("/")[0] in ("skills", "tools", "tests"):
                 continue
-            out = dest / rel.replace("NAME", slug).replace("MODULE", module).replace("dot-", ".")
+            out = dest / rel.removesuffix(".in").replace("NAME", slug).replace("MODULE", module).replace("dot-", ".")
             out.parent.mkdir(parents=True, exist_ok=True)
             out.write_text(src.read_text(encoding="utf-8").replace("{{name}}", slug).replace("{{module}}", module), encoding="utf-8")
     if skill:

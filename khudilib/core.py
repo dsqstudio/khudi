@@ -136,7 +136,7 @@ def topics(brain_dir: Path, only=lambda o: True) -> list[str]:
     return [t for t in dict.fromkeys([*named, *logged]) if t != "global" and len(t) <= 40][:40]
 
 
-def topic_text(brain_dir: Path, topic: str | None) -> str:
+def topic_text(brain_dir: Path, topic: str | None, *, scope: str | None = None) -> str:
     """Everything settled on one topic: its playbook in full, then log entries the playbook does not cite yet."""
     want = (topic or "").strip().lower()
     if not want:
@@ -144,7 +144,7 @@ def topic_text(brain_dir: Path, topic: str | None) -> str:
     p = brain_dir / "playbooks.md"
     book = next((o for o in _parse_playbooks_file(p) if o.tasks[0] == want), None) if p.is_file() else None
     out = [f"Playbook: {want}\n{book.body}"] if book else []
-    loose = [o for o in _active_log(brain_dir) if want in o.tasks and _call_of(o) != CASE_ONLY and not (book and o.id in book.body)]
+    loose = [o for o in _active_log(brain_dir) if want in o.tasks and _in_scope(o, scope) and _call_of(o) != CASE_ONLY and not (book and o.id in book.body)]
     if loose:
         out.append(f"In the log on {want}:\n" + "\n".join(f"- {o.entry_type}: {_call_of(o)}{_next_of(o)}{edges(o.body)} [{o.id}]" for o in reversed(loose[-40:])))
     return "\n\n".join(out)
