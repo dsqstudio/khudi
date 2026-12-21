@@ -39,7 +39,7 @@ You'd like a second opinion on a paragraph. How much of the last six months will
 
 [Spacemacs](https://www.spacemacs.org/) gave us an idea. You could tell it which layers you liked, sit down at an unfamiliar computer and get your own editor back. We wanted that freedom with AI.
 
-Khudi keeps **your words**, **the skills you choose** and **the tools you connect** in files you own. Try a different model in the same app. Open another app beside it. Take your setup to the little machine that runs your personal agent. Come back after lunch if you liked the first one better.
+Khudi keeps **your words**, **the skills you choose** and **the tools you connect** in files you own. You can have one app writing code while you work on the instructions in another. A good idea can occur to you in either place. You can take the same setup to the little machine that runs your personal agent.
 
 **خودی (*khudi*)** is an Urdu and Persian word for selfhood. The poet Muhammad Iqbal used it for a self that you build by choosing, until you are no longer carried along by somebody else's current. We think AI should help with that, and leave you more yourself than it found you.
 

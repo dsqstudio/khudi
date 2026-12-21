@@ -14,7 +14,11 @@ You wanted a second opinion. You've acquired a second job.
 
 We borrowed an idea from [Spacemacs](https://www.spacemacs.org/). There was something lovely about sitting down at a perfectly unfamiliar computer and, with a small file and a little patience, getting your own editor back. You chose the layers you wanted. You could give someone else a particularly good one.
 
-**Khudi is our attempt to do that for AI.** Your setup lives in files you own. Try another model for half an hour. Use two different apps on the same piece of work. Go back to the first one after lunch. You needn't have decided to leave a company to want the freedom to do so.
+**Khudi is our attempt to do that for AI.** Your setup lives in files you own. You needn't have decided to leave a company to want the freedom to do so.
+
+You might have one app changing the way invitations work while you sit down with another to write the invitation. Halfway through the email you realise you have no idea what happens if the link has expired.
+
+An app with access to the project can look that up in the code. What it won't find there is the decision you've just made over the email. “If the link has expired, let people ask for another one there and then.” Ask Khudi to remember that for the project. Back in the first app, you can ask what you settled on and get on with building it. The rest of the conversation can stay where it was.
 
 <p align="center">
   <img src="assets/portable.gif" alt="A cat watches the moon. Models, apps and computers turn around ~/.khudi/. Khudi keeps your corrections as case law. Layers bundle skills and tools. You approve an MCP profile on each machine. Running khudi init adds hooks or rules where supported." width="720" />
