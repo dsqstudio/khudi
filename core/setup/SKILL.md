@@ -8,7 +8,7 @@ description: >-
 ---
 # Set up Khudi with someone
 
-Khudi is a person's own memory for their AI: how they like things done, in their own words, in plain files on their computer. Every AI app they use reads the same memory.
+Khudi is a person's own memory for their AI: how they like things done, in their own words, in plain files on their computer. Their setup also carries skills and MCP connections across supported apps. Check existing servers with `khudi mcp list`. Confirm the intended apps before adding a new service. Never copy a password or private URL into their settings.
 
 ## State of mind
 
@@ -27,7 +27,13 @@ If they came with a real task, do the task first.
 
 ## The conversation
 
-**1. Create the brain.** If `khudi` is not installed, use `uv tool install khudi` (or `pip install khudi`). Then run `khudi init`. Without a terminal it turns on memory only, which is right: layers come later in this chat. Tell them where it lives: `~/.khudi/profiles/default/brain/`. If they want work and home kept apart, `khudi init --profile work` makes a second brain, and nothing crosses over. Then run `khudi doctor`, and fix any warning about an AI app before you go on, because it means their memory will not arrive there.
+**1. Create the brain.** If Khudi is missing, use `uv tool install khudi`
+or `pip install khudi`. If they brought a setup from another machine, review
+its layers and server scopes first. Run `khudi init`. This adds the memory
+server and any connections they declared. On a new setup, offer layers later.
+Their memory lives in `~/.khudi/profiles/default/brain/`. A separate memory
+such as `khudi init --profile work` still shares app connections. Check
+`khudi doctor` and explain any limitations of the current app.
 
 **2. Ask three questions, one at a time.** Log each useful answer before you ask the next.
 

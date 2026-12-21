@@ -53,30 +53,9 @@ khudi hydrate --profile work "quarterly report"
 
 Each profile has its own memory. The first command makes `work` active across your connected apps. Running `khudi init` again keeps that profile. Use `khudi sync` to refresh the active profile. To switch back, run `khudi init --profile default` and start a new chat. Restart any running Khudi MCP server when you switch profiles.
 
-## Find MCP servers across apps
+## Moving your connections
 
-Ask “Which apps have my studio servers?” or select `$mcp-profile` in Codex.
-An MCP profile groups server names independently of the memory profile.
-Keep your catalogue in `~/.khudi/mcp.json`. For example:
-
-```json
-{
-  "servers": {"calendar": {}, "notes": {}},
-  "profiles": {"studio": {"servers": ["calendar", "notes"]}}
-}
-```
-
-Run `khudi mcp profiles` to see the groups and `khudi mcp profiles studio`
-to compare user settings in detected apps. An optional `targets` list limits
-the group to app IDs such as `codex` and `claude`. If you already have
-`~/.cursor/mcp-fleet/fleet.json`, Khudi can read its names and restrictions
-when there is no Khudi catalogue. Keep secrets out of the catalogue.
-
-This is a read-only inventory. It never enables a server, reads a separate
-credential file or contacts a provider. Project overrides, permissions and
-live tools can differ from user settings. Check your session before relying
-on a tool. Bare `khudi mcp` still serves Khudi's memory over standard input
-and output.
+Take your `khudi.toml` with you. Review the apps listed for each server before running `khudi init`. Each provider may need a fresh sign-in. Memory profiles keep separate notes but share app settings. A memory profile switch cannot isolate access to a server. [Connect your tools](connections.md) explains the boundaries.
 
 ## Updates
 

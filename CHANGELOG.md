@@ -2,6 +2,12 @@
 
 All notable releases of Khudi (`dsq.studio`) are documented here so `khudi update` can show clearly what improved for newer models and workflows.
 
+## Unreleased
+
+* Declare MCP connections once in `khudi.toml`. Init and sync add missing servers across five apps. Ask which ones are configured or use `khudi mcp list`.
+* Research follows Consensus results through OpenAlex references and later citations.
+* Preview Git layer revisions with `khudi layer update --check`. Terminal updates ask first. Scripts must pass `--apply`. Updating Khudi leaves community layers pinned.
+
 ## v0.8.0
 
 * Ask “Khudi help” or run `khudi help` for the skills in your active profile and how to call them. In Codex, select `$khudi` for examples.

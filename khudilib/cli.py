@@ -192,8 +192,10 @@ def _show_help() -> None:
     if any(n > 1 for n in counts.values()):
         print("\nFor shared names, specify the layer in your request.")
     print("\nExplore   khudi layer list --all   ·   Check   khudi doctor")
+    print("MCP       khudi mcp list   ·   Ask which apps have your servers.")
+    print("Servers   " + ", ".join(connections.declarations()) + "   (declared, access untested)")
     if connections.catalogue().is_file():
-        print("MCP       khudi mcp profiles   ·   Ask which apps have a profile’s servers.")
+        print("Groups    khudi mcp profiles")
     print("Commands  khudi --help")
 
 
@@ -225,6 +227,17 @@ def _ask_layers() -> list[str]:
     return [x for x in names if x in picked]
 
 
+def _connections(apply: bool) -> int:
+    lines, failed = connections.reconcile(apply=apply)
+    if lines:
+        print("MCP settings · restart the app to load changes" if apply else "MCP settings · connections untested")
+        for line in lines:
+            print(f"  {line}")
+    else:
+        print("No AI apps detected.")
+    return 2 if failed else 0
+
+
 def cmd_init(args: argparse.Namespace) -> int:
     first = not config_path().exists()
     profile, brain_dir, db_path, _ = resolve_paths(args.profile, args.dir)
@@ -252,6 +265,8 @@ def cmd_init(args: argparse.Namespace) -> int:
         except AppendError as e:
             print(f"error: {e}", file=sys.stderr)
             failed = True
+    if not args.no_hooks:
+        failed = bool(_connections(True)) or failed
     report = _sync_all(args)
 
     on = [e["spec"] for e in list_installed_layers()]
@@ -279,9 +294,10 @@ def _require_active_target(args: argparse.Namespace) -> None:
 
 def cmd_sync(args: argparse.Namespace) -> int:
     _require_active_target(args)
+    result = 0 if args.no_hooks else _connections(True)
     print("synced:")
     _print_sync(_sync_all(args))
-    return 0
+    return result
 
 
 def cmd_starters(args: argparse.Namespace) -> int:
@@ -1253,7 +1269,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp_init = sub.add_parser("init", help="Create your memory and connect your AI apps")
     add_common(sp_init)
     sp_init.add_argument("--all-harnesses", action="store_true", help="Create skill/rule links for all 8 supported harnesses")
-    sp_init.add_argument("--no-hooks", action="store_true", help="Skip the always-on rule and the hook")
+    sp_init.add_argument("--no-hooks", action="store_true", help="Sync skills only, skipping rules, hooks and MCP")
     sp_init.add_argument("--with", dest="with_layers", metavar="LAYERS", help="Turn on these layers too, for example people,day")
     sp_init.add_argument("--all", action="store_true", help="Turn on every bundled layer")
     sp_init.add_argument("--starters", nargs="?", const="all", metavar="NAMES", help="Start with Khudi's eight suggested principles, or only the ones named")
@@ -1293,7 +1309,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp_sync = sub.add_parser("sync", help="Make every AI app match khudi.toml")
     add_common(sp_sync)
     sp_sync.add_argument("--all-harnesses", action="store_true", help="Create skill/rule links for all 8 supported harnesses")
-    sp_sync.add_argument("--no-hooks", action="store_true", help="Skip the always-on rule and the hook")
+    sp_sync.add_argument("--no-hooks", action="store_true", help="Sync skills only, skipping rules, hooks and MCP")
     sp_sync.set_defaults(func=cmd_sync)
 
     sp_app = sub.add_parser("append", help="Add a full log entry from a file. For everyday use, see remember")
@@ -1349,7 +1365,10 @@ def build_parser() -> argparse.ArgumentParser:
     sp_mcp = sub.add_parser("mcp", help="Serve Khudi over MCP or inspect local connection profiles")
     add_common(sp_mcp)
     sp_mcp.set_defaults(func=cmd_mcp)
-    profiles = sp_mcp.add_subparsers(dest="mcp_action").add_parser("profiles", help="Compare named server groups with app settings")
+    actions = sp_mcp.add_subparsers(dest="mcp_action")
+    actions.add_parser("list", help="Check portable servers against detected apps without connecting")
+    actions.add_parser("sync", help="Register missing servers without changing hooks or rules")
+    profiles = actions.add_parser("profiles", help="Compare named server groups with app settings")
     profiles.add_argument("name", nargs="?", help="Show missing servers for this MCP profile")
 
     sp_imp = sub.add_parser("import", help="Learn from past chats, after asking you")
@@ -1641,13 +1660,15 @@ def main(argv: list[str] | None = None) -> int:
             return 0  # even a mistyped hook must not block the user's message
         raise e
     # These previews must not trigger migrations, hook installation or a sync.
-    inspect_mcp = args.cmd == "mcp" and args.mcp_action == "profiles"
+    inspect_mcp = args.cmd == "mcp" and args.mcp_action is not None
     preview_layers = args.cmd == "layer" and args.layer_cmd == "update" and not args.apply
     if args.cmd == "help" or inspect_mcp or preview_layers:
         try:
             if inspect_mcp:
-                connections.show(args.name)
-                return 0
+                if args.mcp_action == "profiles":
+                    connections.show(args.name)
+                    return 0
+                return _connections(args.mcp_action == "sync")
             if preview_layers:
                 return cmd_layer(args)
             _show_help()

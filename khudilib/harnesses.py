@@ -344,22 +344,6 @@ def mcp_status(spec: HarnessSpec) -> str:
     return "configured" if shutil.which(command) else "missing"
 
 
-def connect_mcp(spec: HarnessSpec, khudi_bin: str) -> bool:
-    """Connect `khudi mcp` with the app's own command. A settings file that is kept elsewhere is left to its owner."""
-    root = _resolve_root(spec)
-    status = mcp_status(spec)
-    if status != "missing":
-        return status == "configured"
-    if not shutil.which(spec.mcp_add[0]) or (root / "config.toml").is_symlink() or root.name != ".codex":
-        return False
-    home = ["--env", f"KHUDI_HOME={khudi_home()}"] if os.environ.get("KHUDI_HOME") else []
-    try:
-        subprocess.run([*spec.mcp_add, *home, "--", *shlex.split(khudi_bin), "mcp"], env={**os.environ, "CODEX_HOME": str(root)}, capture_output=True, stdin=subprocess.DEVNULL, timeout=30)
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-    return mcp_status(spec) == "configured"
-
-
 def khudi_command() -> str:
     """How an AI app should start this same Khudi: by full path, because apps often do not share the terminal's PATH."""
     repo_bin = (REPO_ROOT / "khudi").resolve()
@@ -502,7 +486,7 @@ def _sync_one(
         else:
             info["rule_note"] = f"left {rule_file} alone: it is managed elsewhere, or its khudi:start and khudi:end lines were changed"
         if spec.mcp_add:
-            info["saves"] = connect_mcp(spec, khudi_bin)
+            info["saves"] = mcp_status(spec) == "configured"
         if spec.id == "codex":
             (_resolve_root(spec) / "rules" / "khudi.md").unlink(missing_ok=True)
             info["hook_installed"] = install_codex_hook(rule_file.parent, khudi_bin, record)

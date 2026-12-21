@@ -5,7 +5,7 @@
 
 <p align="center">
   <strong>Make any AI yours, and take it with you when you move on.</strong><br/>
-  A memory that aligns to you, and Spacemacs-inspired layers for skills you can carry, test, and share.<br/>
+  One setup for your AI apps. Keep your memory, skills and MCP connections when you switch.<br/>
   Works with the AI apps you already use. Made by <a href="https://dsq.studio">dsq.studio</a>.
 </p>
 
@@ -21,6 +21,7 @@
   <a href="#start">Start</a> ·
   <a href="#how-it-learns">How it learns</a> ·
   <a href="#layers">Layers</a> ·
+  <a href="#connections">Connections</a> ·
   <a href="#test">Testing skills</a> ·
   <a href="#yours">What you own</a> ·
   <a href="#faq">Questions</a> ·
@@ -29,11 +30,17 @@
 
 ---
 
-You probably have a favourite AI at the moment, and next year it may well be a different one. Every time you switch, and often just when you open a new chat, you go back to explaining yourself: keep it shorter, stop sounding like a brochure, nothing before ten in the morning. Whatever the last one had picked up about you stays behind, in an account that was never really yours.
+You may have a favourite AI today. Next year you might choose a different one. How much work will it take to move?
 
-Khudi moves that to your side. It keeps what you have taught your AI in plain text files on your own computer, with a fast local search index beside them, and shares it with Claude Code, Cursor, Codex, Antigravity, or whatever you decide to try next. Correct one of them and the others can learn from it too.
+Khudi borrows an idea from [Spacemacs](https://www.spacemacs.org/). Describe your setup once, in files you own, and build it again wherever you work.
 
-It does the same for what your AI can *do*. Skills in Khudi come as **layers**, an idea borrowed from [Spacemacs](https://www.spacemacs.org/): the instructions, the scripts, and the programs they need, packed together and managed for you, with [Nix](https://nixos.org/) on hand to fetch whatever is missing. A workflow you are proud of keeps working on your next computer, and when you share it, it works on your friend's as well.
+| What travels | Where it lives | An example |
+| --- | --- | --- |
+| Memory | Your words in local Markdown files | “Keep announcements short.” |
+| Skills | Layers you choose in `khudi.toml` | Write the announcement in your voice. |
+| Connections | MCP servers in the same file | Look up the date in your calendar. |
+
+Open a different AI app, run `khudi sync` and start a new chat. Khudi puts each part where the app expects it. You keep control of which apps get which servers. Sign-in and tool permissions belong to each app.
 
 **خودی (*khudi*)** is an Urdu and Persian word for selfhood. The poet Muhammad Iqbal used it for a self that you build by choosing, until you are no longer carried along by somebody else's current. We think AI should help with that, and leave you more yourself than it found you.
 
@@ -76,7 +83,7 @@ khudi init
 
 Ask **“Khudi help”** in a new chat. You'll see your active layers and examples you can try in plain English. In Codex, select `$khudi` to request the guide directly. Run `khudi help` in a terminal for the same profile's skills.
 
-Ask “Which apps have my MCP servers?” to compare [connection profiles](docs/07-keep-it-yours.md#find-mcp-servers-across-apps). The check is local and read-only.
+Ask “Which apps have my MCP servers?” to check your settings. [See how connections work](#connections).
 
 For onboarding, say *"Set up Khudi with me"* in your AI app. It asks three short questions, and offers to learn from your past chats if you would like a head start. If your app installs plugins, or only speaks MCP, there are [other ways in](https://dsqstudio.github.io/khudi/01-getting-started.html).
 
@@ -144,6 +151,22 @@ If you already collect skills from [skills.sh](https://skills.sh), bring them al
 One repository can hold a [collection of layers](docs/06-layers.md#put-several-layers-in-one-repository). See the choices with `khudi layer add owner/repo --list`. Select a layer with `khudi layer add owner/repo --layer reports`. A layer can include others, so one choice can bring Research, Writing and your own chart tools together.
 
 When you have made something worth passing on, [sharing it](https://dsqstudio.github.io/khudi/06-layers.html) takes one line for your friend to install. They get the method, and your notes, preferences, and results stay at home with you. They will soon correct it into something of their own, which is rather the point.
+
+<a id="connections"></a>
+
+## Connections
+
+A skill teaches the AI how to do something. An MCP server gives it tools to use. For example, the Research layer starts with Consensus when available, follows citations in OpenAlex, then checks each claim against the papers.
+
+If your app already provides Consensus, use it. Otherwise ask your AI to connect it in the apps you choose. A single entry in `~/.khudi/khudi.toml` can cover both.
+
+```toml
+[mcp.consensus]
+url = "https://mcp.consensus.app/mcp"
+apps = ["claude", "cursor"]
+```
+
+Run `khudi sync` and sign in when the app asks. On a new computer, bring your settings and run `khudi init`. Khudi adds missing servers in Claude Code, Cursor, Codex, Antigravity and Hermes. It preserves existing entries, including disabled ones. [See app support, limits and verification](docs/connections.md).
 
 <a id="test"></a>
 

@@ -17,7 +17,7 @@ from khudilib.layers import parse_layer_toml  # noqa: E402
 from khudilib.names import BUNDLED_LAYERS, CORE_SKILLS  # noqa: E402
 
 
-SUMMARY = "Make any AI yours, and take it with you. Khudi remembers how you like things done, in your own words, across Claude Code, Cursor, Codex and more, and gives you Spacemacs-inspired layers: skills you can carry, test, and share."
+SUMMARY = "Keep your AI setup when you change apps. Khudi brings your memory, skills and MCP connections together in files you own, with layers inspired by Spacemacs."
 
 
 def sync_plugin_dir() -> Path:
@@ -56,7 +56,7 @@ def sync_plugin_dir() -> Path:
 
     mkt = REPO_ROOT / ".claude-plugin" / "marketplace.json"
     mdata = json.loads(mkt.read_text(encoding="utf-8"))
-    mdata["metadata"]["description"] = "Khudi, AI memory that is yours, and its optional layers. By dsq.studio."
+    mdata["metadata"]["description"] = "Khudi brings your memory, skills and MCP connections to your AI apps. By dsq.studio."
     main_plugin = next(p for p in mdata["plugins"] if p["name"] == "khudi")
     main_plugin.update(version=__version__, description=SUMMARY, keywords=["khudi", "memory", "preferences", "layers", "mcp"])
     layers = []
@@ -80,7 +80,7 @@ def sync_plugin_dir() -> Path:
 
     manifest = {
         "name": "khudi",
-        "displayName": "Khudi: AI memory that is yours",
+        "displayName": "Khudi · Your portable AI setup",
         "version": __version__,
         "description": SUMMARY,
         "logo": "assets/khudi-icon.png",
@@ -115,7 +115,7 @@ def sync_plugin_dir() -> Path:
     plugin_readme = (
         f"# Khudi\n\n{SUMMARY}\n\n"
         "Install it in Claude Code: `/plugin install khudi --marketplace dsqstudio/khudi`\n\n"
-        f"This plugin is the memory. Optional layers are separate plugins: {extra}.\n\n"
+        f"This plugin includes memory and core skills. Run `khudi init` to connect other apps. Optional layer plugins include {extra}.\n\n"
         "Docs: https://dsqstudio.github.io/khudi/\n"
     )
     (pdir / "README.md").write_text(plugin_readme, encoding="utf-8")

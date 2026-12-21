@@ -218,12 +218,7 @@ class FirstDay(Isolated):
     def test_codex_is_connected_so_that_it_can_save(self) -> None:
         root = self.home / ".codex"
         root.mkdir()
-        fake = self.home / "bin"
-        fake.mkdir()
-        (fake / "codex").write_text('#!/bin/sh\n[ "$1 $2 $3" = "mcp add khudi" ] || exit 1\nwhile [ "$1" != "--" ]; do shift; done\nprintf \'\\n[mcp_servers.khudi]\\ncommand = "%s"\\nargs = ["mcp"]\\n\' "$2" >> "$CODEX_HOME/config.toml"\n', encoding="utf-8")
-        (fake / "codex").chmod(0o755)
         (root / "config.toml").write_text('model = "x"\n', encoding="utf-8")
-        self.env["PATH"] = f"{fake}{os.pathsep}{self.env['PATH']}"
         self.assertIn("saving over MCP", self.khudi("init").stdout)
         self.khudi("sync")
         text = (root / "config.toml").read_text(encoding="utf-8")
@@ -259,7 +254,7 @@ class FirstDay(Isolated):
             text = f'[mcp_servers.khudi]\ncommand = "{REPO_ROOT / "khudi"}"\n{settings}\n'
             config.write_text(text, encoding="utf-8")
             with mock.patch.object(harnesses.subprocess, "run") as call:
-                self.assertFalse(harnesses.connect_mcp(spec, "khudi"))
+                self.assertEqual(harnesses.mcp_status(spec), status)
                 call.assert_not_called()
             self.assertNotIn("saving over MCP", self.khudi("init").stdout)
             self.assertIn(f"MCP configuration is {status}", self.khudi("doctor").stdout)

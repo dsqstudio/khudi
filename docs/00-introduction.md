@@ -30,7 +30,11 @@ That matters now in a way he could not have known. The tools that write, decide,
 
 ## What it is, plainly
 
-Khudi is a small program that keeps your memory in a folder of text files, with a search index beside it (SQLite's FTS5, ranked by BM25), and brings the right parts to whichever AI app you are using. Memory is the heart of it, and the only part that is always on. Around it are optional **layers**, which are skills packed together with the tools they need, for writing, research, your inbox, the people you know, and whatever you or your friends invent.
+Khudi is a portable setup for your AI apps. It borrows the idea of layers from [Spacemacs](https://www.spacemacs.org/). You choose how you want to work and keep that choice in files you can take to a different app or machine.
+
+Suppose you ask a new assistant to check a claim for your newsletter. Your **memory** tells it how you like uncertainty expressed. A **skill** teaches it how to weigh studies. A **connection** gives it a way to search for them. You can keep all three while changing the model.
+
+Your memory stays in a folder of Markdown files with a local search index. The layers and MCP servers you choose live in `khudi.toml`. Each app has its own permissions and sign-in. [See what happens when you switch](connections.md).
 
 ## How it goes
 

@@ -5,13 +5,13 @@
     "url": "https://dsq.studio"
   },
   "metadata": {
-    "description": "Khudi, AI memory that is yours, and its optional layers. By dsq.studio."
+    "description": "Khudi brings your memory, skills and MCP connections to your AI apps. By dsq.studio."
   },
   "plugins": [
     {
       "name": "khudi",
       "source": "./",
-      "description": "Make any AI yours, and take it with you. Khudi remembers how you like things done, in your own words, across Claude Code, Cursor, Codex and more, and gives you Spacemacs-inspired layers: skills you can carry, test, and share.",
+      "description": "Keep your AI setup when you change apps. Khudi brings your memory, skills and MCP connections together in files you own, with layers inspired by Spacemacs.",
       "version": "0.8.0",
       "category": "productivity",
       "homepage": "https://dsqstudio.github.io/khudi/",
@@ -53,7 +53,7 @@
     {
       "name": "khudi-research",
       "source": "./layers/research",
-      "description": "Optional Khudi layer. Check claims against peer-reviewed studies and primary sources before repeating them.",
+      "description": "Optional Khudi layer. Find studies with Consensus, follow citations in OpenAlex and verify claims against the original papers.",
       "version": "0.8.0",
       "category": "productivity",
       "homepage": "https://dsqstudio.github.io/khudi/",

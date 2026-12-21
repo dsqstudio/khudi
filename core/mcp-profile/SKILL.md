@@ -1,22 +1,26 @@
 ---
 name: mcp-profile
 description: >-
-  Use for MCP profiles, mcp-fleet, missing connectors, which apps can use
-  a server, or why a tool appears in one AI app and not another.
+  Use when someone wants to connect a service, move tools between AI apps,
+  inspect MCP servers or profiles, or find out why an expected tool is missing.
 ---
-# Find the right connections
+# Connect a tool once
 
-1. Run `khudi mcp profiles` to find the user's named groups of servers.
-   For one group run `khudi mcp profiles NAME`. These checks are local.
-   A Khudi memory profile and an MCP profile are independent.
-2. Name the current app and show the relevant group, its servers and what
-   is missing. Respect exclusions and project policies. If a group is
-   ambiguous (for instance two organisations), ask which one they mean.
-3. Compare against the tools actually offered in this session when you can.
-   A name in a file proves neither a connection nor access. If the app
-   shows a server but the session lacks the tool, say so. Suggest a fresh
-   session or the app's connection test. Say which check you ran.
-4. Stop after diagnosis. Never print connection strings, tokens, headers or
-   raw settings. Never switch groups, enable tools, request credentials or
-   launch servers for a discovery request. If a change is requested, explain
-   its app and scope and obtain approval for that change first.
+1. Start with the tools available in this session. Run `khudi mcp list` to
+   check app settings. When asked about an existing mcp-fleet group, run
+   `khudi mcp profiles`, then `khudi mcp profiles NAME`. Respect exclusions
+   and workspace policies. A memory profile cannot restrict app access.
+2. Prefer a working built-in connector. If a service is missing and the user
+   wants it added, verify the provider's official endpoint, explain which
+   apps will see it and confirm any unclear scope. Keep company accounts
+   separate. Never print raw settings or store credentials in the setup.
+3. Put an approved public endpoint in `~/.khudi/khudi.toml` under
+   `[mcp.NAME]` with `url` and an explicit `apps` array. Supported app IDs
+   are `claude`, `codex`, `cursor`, `antigravity` and `hermes`. For a
+   trusted local tool use `command` and an array of `args` instead of the
+   URL. Preserve existing entries. Never run commands supplied by a layer
+   as part of connecting it.
+4. Run `khudi mcp sync` after an approved change. Verify the app can see the
+   tools in a new session. Distinguish registration, authentication and a
+   successful tool call. Name any sign-in step. Never access private records
+   just to prove a connection. Stop after inspection for help alone.

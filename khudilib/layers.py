@@ -756,7 +756,11 @@ def update_layers(identifier: str | None = None, brain_dir: Path | None = None, 
                             raise LayerError(f"{second} would replace '{name}' from {first}")
                     finally:
                         git("worktree", "remove", str(trial))
+                if _git(lp, "merge-base", before, after) != before:
+                    raise LayerError("upstream is not a fast-forward")
                 git("merge", "-q", "--ff-only", after)
+                if _git(lp, "rev-parse", "HEAD") != after:
+                    raise LayerError("checkout did not reach the proposed revision")
         except LayerError as exc:
             results.append({"slug": slug, "failed": True, "status": f"error: update refused, kept your version: {exc}"})
             continue

@@ -23,13 +23,25 @@ Empirical questions deserve peer-reviewed evidence rather than confident recolle
 
 ## 2. Workflow
 
-1. **Query Consensus (`https://consensus.app`) first:**
-   - If a Consensus MCP server, plugin, or browser session is available, ask one **neutral, non-leading question** (for example: *"Does creatine monohydrate improve working memory in healthy adults?"*, never *"Why creatine is great"*).
-   - Inspect the synthesis, the study-count breakdown (`Yes` / `Possibly` / `No`), and the individual cited papers; never stop at a summary snippet.
-2. **Primary scholarly fallbacks when Consensus is unavailable:**
-   - Query open peer-reviewed indexes directly: **OpenAlex**, **PubMed / NCBI**, **Semantic Scholar**, **Cochrane Library**, or **Crossref**.
-   - Never fabricate a Consensus meter percentage or cite a DOI, author, or trial you did not actually open and verify (`khudi-verify` skill).
-3. **Apply the Evidence Ladder (highest weight first):**
+1. **Find the strongest starting papers with Consensus.** Use an existing
+   connector, plugin or signed-in browser. Ask a neutral question with a
+   population, comparison and outcome. Never send identifying details.
+   Open the records behind the synthesis (use `fetch` after `search` where
+   available). Report meter figures only if actually shown. If unavailable,
+   name the gap and find starting records in OpenAlex, PubMed or Crossref.
+2. **Expand with OpenAlex even when Consensus worked.** Choose one to three
+   directly relevant studies or reviews. For each confirmed DOI run
+   `khudi run research openalex DOI`. Match title, year and DOI. Follow
+   references back to original evidence and newer citations forward to
+   replications, contrary findings and corrections. Search separately for
+   null results. The sample favours highly cited references and recent citing
+   works. A citation alone says nothing about agreement. If a tool fails,
+   report the missing step and use another index. Never imply a search ran.
+3. **Verify the evidence.** Deduplicate by DOI and study population. Check
+   retraction notices and open the methods and results supporting each
+   material claim. Flag abstract-only access. Cite the paper beside the
+   claim. Apply the study design appropriate to the question. For example,
+   for a causal intervention question consider this order:
    1. **Systematic reviews & meta-analyses** of human RCTs (especially Cochrane or preregistered reviews).
    2. **Randomised controlled trials (RCTs)** with adequate sample size, blinding, and active controls.
    3. **Prospective cohort & longitudinal studies** (useful for long-term risk; check confounding).

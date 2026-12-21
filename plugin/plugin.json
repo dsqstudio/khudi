@@ -1,8 +1,8 @@
 {
   "name": "khudi",
-  "displayName": "Khudi: AI memory that is yours",
+  "displayName": "Khudi \u00b7 Your portable AI setup",
   "version": "0.8.0",
-  "description": "Make any AI yours, and take it with you. Khudi remembers how you like things done, in your own words, across Claude Code, Cursor, Codex and more, and gives you Spacemacs-inspired layers: skills you can carry, test, and share.",
+  "description": "Keep your AI setup when you change apps. Khudi brings your memory, skills and MCP connections together in files you own, with layers inspired by Spacemacs.",
   "logo": "assets/khudi-icon.png",
   "author": {
     "name": "dsq.studio",

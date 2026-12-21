@@ -203,6 +203,19 @@ class Composition(Isolated):
             self.assertEqual(cli.main(["update", "--apply"]), 0)
         self.assertNotIn("new", self.skills())
 
+    def test_remote_rewind_does_not_roll_back_lock(self):
+        self.khudi("layer", "add", self.url + ":charts")
+        initial = layers._git(self.repo, "rev-parse", "HEAD")
+        self.member("charts", "new")
+        self.save()
+        self.khudi("layer", "update", "--apply")
+        current = layers.lock_path().read_bytes()
+        self.git(self.repo, "update-ref", "HEAD", initial)
+        result = self.khudi("layer", "update", "--apply", ok=False)
+        self.assertIn("not a fast-forward", result.stdout)
+        self.assertEqual(layers.lock_path().read_bytes(), current)
+        self.assertIn("new", self.skills())
+
     def test_update_cannot_drop_selected_skill(self):
         self.git(self.repo, "mv", "layers/charts/skills", "skills")
         self.save()

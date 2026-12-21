@@ -25,7 +25,7 @@ Khudi installs session and prompt hooks for Claude Code and for Codex when its h
 
 For Codex and apps where Khudi installs no hook, it puts your principles, standing rules and topic names in the app's rule file and renews them each time something is settled. If that file is a link, or sits in a git repository that doesn't ignore it, the memory is left out so that it can't be published by accident, and the AI looks it up instead. Some dotfile tools, such as yadm, keep their repository where Khudi can't see it. If you use one, don't add these rule files to it. Only the profile in use is written there, and `khudi doctor` tells you which way each app works.
 
-Some apps run commands in a sandbox that can read your home folder and not write to it. Looking things up still works there, because Khudi builds its index in memory. To save a correction, the AI uses Khudi's MCP server, which runs outside the sandbox and can do only what its few tools allow. `khudi init` connects it to Codex for you (`codex mcp remove khudi` undoes that). If a save is ever blocked, the AI is told that nothing was saved, and what to do.
+Some apps run commands in a sandbox that can read your home folder and not write to it. Looking things up still works there, because Khudi builds its index in memory. To save a correction, the AI uses Khudi's MCP server, which runs outside the sandbox and can do only what its few tools allow. The [MCP adapters](connections.md) register it during `khudi init` and `khudi sync`. Run `khudi mcp list` to check your settings. If a save is ever blocked, the AI is told that nothing was saved, and what to do.
 
 | App | Skills | Rule |
 | :--- | :--- | :--- |

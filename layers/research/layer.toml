@@ -1,4 +1,4 @@
 [layer]
 name = "research"
-version = "1.0.0"
-description = "Check claims against peer-reviewed studies and primary sources before repeating them."
+version = "1.1.0"
+description = "Find studies with Consensus, follow citations in OpenAlex and verify claims against the original papers."

@@ -68,6 +68,8 @@ It knows five kinds of message beyond a plain note. *Asking* is for when you wan
 
 ## `research`
 
+The [research walkthrough](connections.md#try-a-research-question) shows how to use Consensus for the first search, expand it with OpenAlex and check which claims the papers support.
+
 | Skill | Say |
 | :--- | :--- |
 | `research` | *"Does magnesium help with sleep?"* It looks for reviews and human trials, says how strong they are, and names the best study that disagrees |

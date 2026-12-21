@@ -5,6 +5,7 @@
 # The first day
 
 - [1 · Start](01-getting-started.md)
+- [Connect your tools](connections.md)
 
 # The first week
 

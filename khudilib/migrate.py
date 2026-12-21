@@ -187,7 +187,10 @@ def _layers_for(prof: dict) -> list[str]:
 def needs_migration() -> bool:
     if not config_path().is_file():
         return False
-    return int(load_config().get("khudi", {}).get("schema") or 1) < CONFIG_SCHEMA
+    cfg = load_config()
+    if "mcp" in cfg and not ({"profiles", "khudi"} & cfg.keys()):
+        return False  # A new server-only setup never had pre-0.7 skills.
+    return int(cfg.get("khudi", {}).get("schema") or 1) < CONFIG_SCHEMA
 
 
 def migrate() -> list[str]:
