@@ -20,6 +20,10 @@ These are the results for the Khudi 0.9.0 build on Linux, using disposable home 
 
 ² We tested the settings format with sample files. We did not run these apps. For the four live clients we checked discovery without asking a model to choose a skill. The test servers ran locally. Remote sign-in remains a separate step.
 
+## A second check with Hermes
+
+On a computer where Hermes was already in use, it printed a warning about its installed tools before returning valid settings. Khudi 0.9.0 stopped there. The fix in 0.9.1 handled that warning, and Hermes connected and found all ten Khudi tools. A separate test checked that Khudi still stops when Hermes reports a problem reading the settings file.
+
 ## Try it yourself
 
 Run `khudi init --with research` in a fresh setup, or `khudi layer add research` in an existing one. Save a harmless preference with `khudi remember "Use the full title of each paper." --call "Citing papers."` and open a fresh chat.

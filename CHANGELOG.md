@@ -2,6 +2,10 @@
 
 All notable releases of Khudi (`dsq.studio`) are documented here so `khudi update` can show clearly what improved for newer models and workflows.
 
+## v0.9.1
+
+* Khudi can now connect Hermes even when Hermes prints a warning about its installed tools before returning valid settings. If Hermes reports a configuration error, Khudi still leaves the file alone.
+
 ## v0.9.0
 
 * Copy your setup to a fresh computer without carrying tool approvals. Restore Git layers locally even when the old home is mounted. Missing layers and conflicting checkouts now fail sync visibly.

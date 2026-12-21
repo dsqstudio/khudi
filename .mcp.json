@@ -3,7 +3,7 @@
     "khudi": {
       "command": "uvx",
       "args": [
-        "khudi@0.9.0",
+        "khudi@0.9.1",
         "mcp"
       ]
     }

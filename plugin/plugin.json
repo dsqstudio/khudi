@@ -1,7 +1,7 @@
 {
   "name": "khudi",
   "displayName": "Khudi \u00b7 Your portable AI setup",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "description": "Keep your AI setup when you change models, apps or computers. Khudi brings your memory, skills and MCP connections together in files you own, with layers inspired by Spacemacs.",
   "logo": "assets/khudi-icon.png",
   "author": {
