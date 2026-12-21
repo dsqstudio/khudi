@@ -34,7 +34,7 @@
 You'd like a second opinion on a paragraph. How much of the last six months will you have to explain before you can ask?
 
 <p align="center">
-  <img src="assets/portable.gif" alt="A dial turns around ~/.khudi/. Change your model, app or computer. Keep your words, chosen layers and private tool definitions. Approve the tools on each machine." width="840" />
+  <img src="assets/portable.gif" alt="A correction in Codex helps Claude write a plainer bakery announcement. Khudi keeps the draft and correction as case law. Layers bundle skills with tools. A private MCP profile connects two apps to one calendar. khudi init installs hooks or rules where supported." width="840" />
 </p>
 
 [Spacemacs](https://www.spacemacs.org/) gave us an idea. You could tell it which layers you liked, sit down at an unfamiliar computer and get your own editor back. We wanted that freedom with AI.

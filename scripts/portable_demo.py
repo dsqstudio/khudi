@@ -1,7 +1,7 @@
-"""Khudi's orrery. Run with Pycairo, FFmpeg, Source Serif 4, Inter and JetBrains Mono.
+"""Khudi's case cards. Run with Pycairo, FFmpeg, Source Serif 4, Inter and JetBrains Mono.
 
 python scripts/portable_demo.py           # looping README GIF
-python scripts/portable_demo.py --social  # 4:5 film and still in dist/
+python scripts/portable_demo.py --social  # 4:5 film, GIF and still in dist/
 """
 import random
 import subprocess
@@ -15,14 +15,19 @@ ROOT = Path(__file__).resolve().parents[1]
 ART = cairo.ImageSurface.create_from_png(str(ROOT / "assets/khudi-hero-clean.png"))
 GOLD, PAPER, TEAL, NIGHT = "f6cf8a", "fff5e0", "95e0da", "091526"
 SERIF, SANS, MONO = "Source Serif 4", "Inter", "JetBrains Mono"
-DURATION = 20
+# The tab flips on the cut. The new words stay put until the next turn.
+RUST, INK, GREEN = "ad352a", "14243a", "11635e"
 SCENES = [
-    ("Change your", "model.", ("Claude", "GPT", "Gemini")),
-    ("Change your", "app.", ("Codex", "Cursor", "Claude Code")),
-    ("Change your", "computer.", ("Laptop", "Desktop", "Personal agent")),
-    ("Keep your", "setup.", ()),
-    ("At home in", "any AI.", ()),
+    (0,    "I told Codex.", "Claude listened.", "CODEX", "b4c8e2"),
+    (3.25,  "New app.", "Same taste.", "CLAUDE CODE", "ffbf9c"),
+    (6.25,    "Memory works", "like case law.", "01   /   MEMORY", GOLD),
+    (9.5,   "Skills travel", "in layers.", "02   /   TYPECRAFT LAYER", TEAL),
+    (13,   "One tool.", "Two AI apps.", "03   /   MCP PROFILE", GOLD),
+    (16,   "One command.", "Hooks & rules.", "$ khudi init", TEAL),
+    (20, "Three machines.", "One setup.", "~/.khudi/", GOLD),
+    (23,   "Switch models.", "Keep your setup.", "~/.khudi/", GOLD),
 ]
+DURATION = 26
 
 
 def ease(v):
@@ -100,7 +105,7 @@ def sky(portrait):
     # The unlettered painting sits beneath the brass dial, at its native aspect.
     colour(NIGHT)
     ctx.paint()
-    x, y, w = (-100, 760, 1280) if portrait else (585, 314, 1255)
+    x, y, w = (-100, 825, 1280) if portrait else (585, 314, 1255)
     ctx.save()
     ctx.translate(x, y)
     ctx.scale(w / ART.get_width(), w / ART.get_width())
@@ -113,7 +118,7 @@ def sky(portrait):
         ctx.set_source(fade)
         ctx.paint()
     ctx.restore()
-    end = 1350 if portrait else 1000
+    end = 1490 if portrait else 1080
     shade = cairo.LinearGradient(0, end-288, 0, end)
     shade.add_color_stop_rgba(0, *rgb(NIGHT), 0)
     shade.add_color_stop_rgba(.6, *rgb(NIGHT), .87)
@@ -162,118 +167,193 @@ def dial(t, portrait):
         star(x, y, 16, PAPER)
 
 
-def folder(opened):
-    ctx.save()
-    ctx.translate(0, -8-256*opened)
-    ctx.scale(1-.17*opened, 1-.17*opened)
-    glow(0, 0, 230, GOLD, .46)
-    circle(0, 0, 158, NIGHT, .94)
-    circle(0, 0, 158, GOLD, .95, 2)
-    circle(0, 0, 148, GOLD, .4, 1)
-    rect(-108, -91, 83, 52, 11, "cd9045")
-    rect(-108, -74, 216, 128, 11, "cd9045")
-    for i, col in enumerate((TEAL, PAPER, "ddac62")):
-        rect(-99, -66+i*12-i*10*opened, 198, 106, 6, col)
-    rect(-115, -41, 230, 104, 11, GOLD)
-    shine = cairo.LinearGradient(-105, -45, -54, 55)
-    shine.add_color_stop_rgba(0, 1, 1, .92, .58)
-    shine.add_color_stop_rgba(1, 1, 1, .92, 0)
-    ctx.rectangle(-109, -35, 218, 92)
-    ctx.set_source(shine)
-    ctx.fill()
-    rect(-110, -36, 220, 94, 8, "ad773e", 2)
-    text("~/.khudi/", 0, 22, 36, NIGHT, MONO, bold=True)
-    line([(-89, 96), (-18, 96)], GOLD, .75)
-    line([(89, 96), (18, 96)], GOLD, .75)
-    star(0, 96, 17)
-    ctx.restore()
+def tick(x, y, amount):
+    if amount <= 0:
+        return
+    circle(x, y, 26*amount, GREEN)
+    if amount > .65:
+        line([(x-12, y), (x-3, y+9), (x+14, y-11)], PAPER, 1, 6)
 
 
-def symbol(kind, n):
-    if kind == 0:
-        # Three little planets, each with its own light and terminator.
-        col = ["f3a480", "96e6cb", "aec6ff"][n]
-        glow(0, 0, 90, col, .42)
-        planet = cairo.RadialGradient(-14, -16, 2, 2, 3, 40)
-        for pos, ink in [(0, PAPER), (.44, col), (1, "24364d")]:
-            planet.add_color_stop_rgb(pos, *rgb(ink))
-        ctx.set_source(planet)
-        ctx.arc(0, 0, 36, 0, tau)
-        ctx.fill()
-        circle(0, 0, 36, col, .87, 1.5)
-        ctx.rotate([-.44, .6, -.8][n])
-        ctx.scale(1, .23)
-        circle(0, 0, 58, col, .79, 4)
-    elif kind == 1:
-        rect(-42, -34, 84, 68, 7, PAPER, 3)
-        line([(-42, -17), (42, -17)], PAPER)
-        for j in range(3):
-            circle(-32+j*9, -25, 2.5, GOLD)
-        text([">_", "{ }", "/"][n], 0, 19, 30, TEAL, MONO, bold=True)
-    elif n == 2:
-        for i in [-1, 0, 1]:
-            rect(-37, i*26-10, 74, 20, 5, PAPER, 3)
-            circle(24, i*26, 4, TEAL)
-            line([(-26, i*26), (-9, i*26)], GOLD)
-    else:
-        rect(-43, -34, 86, 57, 5, PAPER, 3)
-        if n == 0:
-            line([(-52, 31), (52, 31)], PAPER, 1, 6)
-        else:
-            line([(0, 23), (0, 36)], PAPER, 1, 6)
-            line([(-22, 36), (22, 36)], PAPER, 1, 4)
-        star(0, -5, 17, TEAL)
-
-
-def satellites(scene, u):
-    for i, label in enumerate(SCENES[scene][2]):
-        angle = -pi/2 + tau/3*(i + ease((u-.6)/1.14) + ease((u-2.21)/1.14))
+def paper():
+    for angle, col in [(-.063, "a67139"), (.044, "daae6c"), (0, PAPER)]:
         ctx.save()
-        # A point of light runs out along each spoke, back to the same hub.
         ctx.rotate(angle)
-        line([(156, 0), (212, 0)], TEAL, .85, 3)
-        glow(157, 0, 55, GOLD, .63)
-        star(157, 0, 11)
-        glow(185-25*cos(u*pi*2), 0, 16, TEAL, .97)
-        circle(185-25*cos(u*pi*2), 0, 3.5, PAPER)
-        ctx.translate(290, 0)
-        ctx.rotate(-angle)
-        glow(0, 0, 147, TEAL, .55)
-        circle(0, 0, 92, NIGHT)
-        circle(0, 0, 92, TEAL, .86, 2)
-        circle(0, 0, 85, TEAL, .37, 1)
-        ctx.translate(0, -19)
-        ctx.save()
-        symbol(scene, i)
+        rect(-454, -268, 908, 536, 25, col)
         ctx.restore()
-        size = 32 if len(label) < 8 else 27
-        width = max(155, len(label)*size*.59+30)
-        rect(-width/2, 47, width, 51, 14, "132b40")
-        rect(-width/2, 47, width, 51, 14, "548185", 2)
-        text(label, 0, 83, size, PAPER, SANS, bold=True)
-        ctx.restore()
+    rect(-441, -255, 882, 510, 17, "c99e62", 2)
+    for y in (-228, 228):
+        for x in (-413, 413):
+            star(x, y, 13, "bd9257")
 
 
-def contents(u):
-    for i, (name, path) in enumerate([("Memory", "profiles/default/brain/"),
-                                      ("Layers", "khudi.toml + khudi.lock"),
-                                      ("MCP tools", "mcp.toml")]):
-        amount = ease((u+.2-i*.37)/.45)
+def stroke(x, y, length, amount):
+    if amount > 0:
+        line([(x, y+7), (x+amount*length*.55, y-3), (x+amount*length, y-8)], RUST, .93, 13)
+        glow(x+amount*length, y-8, 20, "e07d46", .6)
+
+
+def label(s, x, y):
+    text(s, x, y, 44, GREEN, MONO, bold=True, centre=False)
+
+
+def rows(items, u):
+    for j, (left, right) in enumerate(items):
+        y = -61+j*117
+        label(left, -380, y+15)
+        amount = ease((u-.12-j*.38)/.24)
+        if amount:
+            ctx.save()
+            ctx.translate(0, (1-amount)*22)
+            ctx.push_group()
+            text(right, -75, y+17, 51, INK, SANS, bold=True, centre=False)
+            ctx.pop_group_to_source()
+            ctx.paint_with_alpha(amount)
+            ctx.restore()
+        if j < len(items)-1:
+            line([(-385, y+59), (385, y+59)], "c99e62", .74)
+
+
+def example(i, u):
+    if i == 0:
+        text("We are thrilled", 0, -25, 88, INK, bold=True)
+        text("to announce…", 0, 65, 88, INK, bold=True)
+        stroke(-340, -53, 681, ease((u-.42)/.28))
+        stroke(-331, 38, 645, ease((u-.69)/.24))
+        a = ease((u-.94)/.24)
+        if a:
+            ctx.save()
+            ctx.translate(0, 171)
+            ctx.scale(a, a)
+            ctx.rotate(-.042)
+            rect(-400, -55, 800, 110, 8, INK)
+            text("“Just say it plainly.”", 0, 25, 76, GOLD, italic=True, bold=True)
+            ctx.restore()
+    elif i == 1:
+        text("Our bakery opens", 0, -20, 82, INK, bold=True)
+        text("on 3 June at 7 in", 0, 74, 82, INK, bold=True)
+        text("the morning.", 0, 168, 82, INK, bold=True)
+        a = ease((u-.37)/.58)
+        line([(-213, 96), (-213+373*a, 96)], GREEN, a, 7)
+    elif i == 2:
+        label("THE DRAFT", -380, -70)
+        text("“We are thrilled…”", -380, 5, 68, INK, centre=False)
+        line([(-380, 44), (380, 44)], "c99e62")
+        amount = ease((u-.56)/.34)
         ctx.save()
-        ctx.translate(0, -186+(113+i*127)*amount)
+        ctx.translate(0, 23*(1-amount))
         ctx.push_group()
-        rect(-392, -54, 784, 108, 16, "102338")
-        rect(-392, -54, 784, 108, 16, GOLD, 2)
-        star(-351, 0, 14, TEAL)
-        text(name, -316, 13, 42, PAPER, centre=False)
-        text(path, 113, 11, 33, GOLD, MONO)
+        label("MY CORRECTION", -380, 115)
+        text("“Just say it plainly.”", -380, 198, 76, INK, italic=True, bold=True, centre=False)
         ctx.pop_group_to_source()
         ctx.paint_with_alpha(amount)
         ctx.restore()
+    elif i == 3:
+        rows([("Skill", "When to chart"), ("Tool", "Draw the chart")], u)
+        rect(-384, 129, 768, 90, 12, INK)
+        text("6 of 8 sold", -207, 191, 51, PAPER, SANS, bold=True)
+        for j in range(8):
+            x = -22+j*46
+            rect(x, 150, 41, 50, 3, "50617a")
+            if j < 6 and u > .95+j*.075:
+                rect(x, 150, 41, 50, 3, GOLD)
+    elif i == 4:
+        text("My calendar", 0, -19, 84, INK, bold=True)
+        line([(-382, 24), (382, 24)], "c99e62")
+        for j, app in enumerate(["Codex", "Claude Code"]):
+            y = 86 + j*92
+            text(app, -370, y+18, 55, INK, SANS, bold=True, centre=False)
+            circle(338, y, 26, GREEN, .8, 3)
+            a = ease((u-.42-j*.53)/.19)
+            tick(338, y, a)
+            if a:
+                text("Approved", 184, y+14, 44, GREEN, SANS, bold=True)
+    elif i == 5:
+        for j, (app, feature) in enumerate([("Claude Code", "Hooks"), ("Codex", "Review hooks"), ("Cursor", "Rules")]):
+            y = -62+120*j
+            text(app, -381, y+18, 53, INK, SANS, bold=True, centre=False)
+            if j < 2:
+                line([(-381, y+58), (381, y+58)], "c99e62")
+            a = ease((u-.2-.43*j)/.25)
+            if a:
+                ctx.save()
+                ctx.translate(0, 27*(1-a))
+                text(feature, 200, y+16, 46, GREEN, MONO, bold=True)
+                ctx.restore()
+    elif i == 6:
+        rows([("Laptop", "Codex"), ("Desktop", "Claude Code"), ("Agent", "Hermes")], u)
+    else:
+        text("Your memory,", 0, -23, 78, INK, bold=True)
+        text("skills and tools.", 0, 77, 78, INK, bold=True)
+        text("At home in any AI.", 0, 192, 76, GREEN, italic=True, bold=True)
+
+
+def stage(t, portrait):
+    # One document stays in place. Its heading and contents turn together.
+    i = max(j for j, scene in enumerate(SCENES) if scene[0] <= t)
+    start, first, last, banner, ink = SCENES[i]
+    u = t-start
+    end = SCENES[i+1][0] if i+1 < len(SCENES) else DURATION
+    turn = ease(min(u, end-t)/.19)
+    cx, cy = (540, 685) if portrait else (504, 494)
+    ctx.save()
+    ctx.translate(cx, cy)
+    # Leave a clear band for the headline and the cat in the portrait cut.
+    if portrait:
+        ctx.scale(1.23, .79)
+    else:
+        ctx.scale(1.12, 1.12)
+    dial(t, portrait)
+    ctx.restore()
+    ctx.save()
+    ctx.translate(cx, cy)
+    # The case stays in place as the new sheet lands on the stack.
+    ctx.rotate(-.03*(1-turn))
+    ctx.translate(0, -16*(1-turn))
+    paper()
+    ctx.save()
+    ctx.translate(0, -191)
+    ctx.scale(1, max(.016, turn))
+    rect(-436, -63, 872, 125, 14, ink)
+    text(banner, 0, 20, 57 if len(banner) > 18 else 66, INK, MONO, bold=True)
+    ctx.restore()
+    if turn > 0:
+        ctx.push_group()
+        example(i, u)
+        ctx.pop_group_to_source()
+        ctx.paint_with_alpha(turn)
+    ctx.restore()
+
+    x = 540 if portrait else 1350
+    y = 82 if portrait else 130
+    text("khudi.", x, y, 65, GOLD, bold=True)
+    for d in (-1, 1):
+        star(x+151*d, y-19, 15)
+        line([(x+d*185, y-19), (x+d*332, y-19)], GOLD, .7)
+    ctx.save()
+    ctx.translate(x, y+123+25*(1-turn))
+    ctx.push_group()
+    text(first, 0, 0, 108 if portrait else 94, PAPER, bold=True)
+    text(last, 0, 118 if portrait else 105, 114 if portrait else 96, GOLD, italic=True, bold=True)
+    ctx.pop_group_to_source()
+    ctx.paint_with_alpha(turn)
+    ctx.restore()
+    # A comet tracks the current beat. It crosses the last star on the loop.
+    y = 1282 if portrait else 911
+    for j in range(len(SCENES)):
+        dx = x+71*(j-3.5)
+        if j:
+            line([(dx-56, y), (dx-14, y)], GOLD, .63, 2)
+        star(dx, y, 11 if i != j else 18, PAPER if i == j else GOLD)
+    dx = x+71*(i-3.5+(u/(end-start) if i+1 < len(SCENES) else 0))
+    glow(dx, y, 50, GOLD, .86*turn)
+    star(dx, y, 15, PAPER, turn)
 
 
 def frame(t, portrait):
     global ctx
+    # Start on a fully open sheet. The last turn finishes as the loop repeats.
+    t = (t+.21) % DURATION
     img = cairo.ImageSurface(cairo.FORMAT_RGB24, *((1080, 1350) if portrait else (900, 500)))
     ctx = cairo.Context(img)
     if not portrait:
@@ -283,73 +363,7 @@ def frame(t, portrait):
     ctx.set_font_options(options)
     ctx.set_line_cap(cairo.LINE_CAP_ROUND)
     sky(portrait)
-    cx, cy = (540, 630) if portrait else (481, 502)
-    ctx.save()
-    ctx.translate(cx, cy)
-    if portrait:
-        ctx.scale(.91, .91)
-    dial(t, portrait)
-    opened = ease((t-11.56)/.69)*(1-ease((t-16.13)/.66))
-    ctx.restore()
-    captions = [
-        '“Always tell me who funded the study.”',
-        'My Research layer follows the citations.',
-        'I connect my library on the machines I trust.',
-        'The files are mine. I can take them with me.',
-        'Your memory, skills and tools.',
-    ]
-    for i, (title, word, _) in enumerate(SCENES):
-        start, end = [0, 4, 8, 12, 16.6, 20][i:i+2]
-        u = t-start
-        if i == 0 and t > 19:
-            u = t-DURATION
-        alpha = ease((u+.6)/.6)*(1-ease((u-(end-start)+.6)/.6))
-        if alpha <= 0:
-            continue
-        ctx.save()
-        ctx.push_group()
-        if portrait:
-            first = title+" "
-            ctx.select_font_face(SERIF, 0, 1)
-            ctx.set_font_size(85)
-            split = ctx.text_extents(first).x_advance
-            ctx.select_font_face(SERIF, 1, 0)
-            x = 540 - (split + ctx.text_extents(word).x_advance)/2
-            text(first, x, 171, 85, PAPER, bold=True, centre=False)
-            text(word, x+split, 171+28*(1-alpha), 85, GOLD, italic=True, centre=False)
-        else:
-            text(title, 1307, 222+25*(1-alpha), 110, bold=True)
-            text(word, 1307, 337+25*(1-alpha), 119, GOLD, italic=True)
-        text(captions[i], 540 if portrait else 1307, 1216 if portrait else 876,
-             43 if portrait else 39, PAPER, italic=True)
-        ctx.translate(cx, cy)
-        k = (.91 if portrait else 1)*(.69+.31*alpha)
-        ctx.scale(k, k)
-        if i < 3:
-            satellites(i, u)
-        elif i == 3:
-            contents(u)
-        else:
-            for j, name in enumerate(["Memory", "Skills", "Tools"]):
-                angle = -pi/2+j*tau/3
-                x, y = 285*cos(angle), 285*sin(angle)
-                rect(x-108, y-38, 216, 76, 37, NIGHT)
-                rect(x-108, y-38, 216, 76, 37, GOLD, 2)
-                text(name, x, y+14, 46, PAPER)
-        ctx.pop_group_to_source()
-        ctx.paint_with_alpha(alpha)
-        ctx.restore()
-    ctx.save()
-    ctx.translate(cx, cy)
-    if portrait:
-        ctx.scale(.91, .91)
-    folder(opened)
-    ctx.restore()
-    x = 540 if portrait else 1307
-    text("khudi.", x, 75 if portrait else 99, 57, GOLD, bold=True)
-    for d in (-1, 1):
-        star(x+125*d, 57 if portrait else 80, 10)
-    text("github.com/dsqstudio/khudi", x, 1290 if portrait else 945, 32, GOLD, MONO)
+    stage(t, portrait)
     return img
 
 
@@ -358,10 +372,11 @@ def render(social):
     target = ROOT / ("dist/khudi.mp4" if social else "assets/portable.gif")
     target.parent.mkdir(exist_ok=True)
     if social:
-        frame(.5, True).write_to_png(str(target.with_suffix(".png")))
+        frame(1.5, True).write_to_png(str(target.with_suffix(".png")))
+    palette = ("split[a][b];[a]palettegen[p];"
+               "[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle")
     codec = (["-c:v", "libx264", "-crf", "17", "-pix_fmt", "yuv420p", "-movflags", "+faststart"] if social else
-             ["-filter_complex", "split[a][b];[a]palettegen[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle",
-              "-loop", "0"])
+             ["-filter_complex", palette, "-loop", "0"])
     cmd = ["ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-pixel_format", "bgr0",
            "-video_size", "1080x1350" if social else "900x500", "-framerate", str(rate),
            "-i", "-", *codec, str(target)]
@@ -370,7 +385,11 @@ def render(social):
             encoder.stdin.write(frame(i/rate, social).get_data())
     if encoder.returncode:
         raise subprocess.CalledProcessError(encoder.returncode, cmd)
-    if not social:
+    if social:
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(target),
+                        "-filter_complex", "fps=12,scale=648:810:flags=lanczos," + palette,
+                        "-loop", "0", str(target.with_suffix(".gif"))], check=True)
+    else:
         (ROOT / "docs/assets/portable.gif").write_bytes(target.read_bytes())
 
 
