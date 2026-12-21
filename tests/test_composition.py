@@ -1,5 +1,6 @@
 """Exercise the real installer and harnesses with a two-layer Git source, offline."""
 import json
+import subprocess
 from pathlib import Path
 from test_v07_setup_layers_migration import Isolated
 from khudilib import config, layers
@@ -53,6 +54,12 @@ class Composition(Isolated):
         self.khudi("layer", "remove", "charts")
         self.assertNotIn("plot", self.skills())
         self.assertFalse(layers._load_manifest())
+
+    def test_install_from_current_directory(self):
+        result = subprocess.run([str(Path(layers.__file__).parents[1] / "khudi"), "layer", "add", ".", "--layer", "charts"],
+                                cwd=self.repo, env=self.env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("plot", self.skills())
 
     def test_bundled_layers_in_local_recipe(self):
         self.member("office", "", "people", "day", "writing")

@@ -422,7 +422,7 @@ def seed_stubs(layer_dir: Path, brain_dir: Path | None) -> list[str]:
 def _source(spec: str) -> tuple[str, str, str, str]:
     """A colon after the repository selects one native layer. @ still selects skills."""
     base, sep, member = spec.rpartition(":")
-    if sep and "/" in base and re.fullmatch(r"[a-z][a-z0-9_-]*", member):
+    if sep and ("/" in base or base in (".", "..") or Path(base).is_dir()) and re.fullmatch(r"[a-z][a-z0-9_-]*", member):
         kind, source, url = _expand_source(base)
         if kind == "bundled" or split_choice(source)[1]:
             raise LayerError("choose a layer or individual skills")
