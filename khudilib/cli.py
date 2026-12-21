@@ -186,7 +186,7 @@ def _show_help() -> None:
             "migrate": "Bring my Cursor rules into Khudi.",
             "make-layer": "Turn this skill into a layer I can share.",
         }
-        for name in dict.fromkeys([*(n for n in examples if n in rest), *rest]):
+        for name in sorted(rest, key=lambda n: list(examples).index(n) if n in examples else len(examples)):
             print(f"  {shortcut(name):<14} {examples.get(name, '')}".rstrip())
     if any(n > 1 for n in counts.values()):
         print("\nFor shared names, specify the layer in your request.")

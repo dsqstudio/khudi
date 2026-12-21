@@ -86,7 +86,7 @@ Search uses words and references. The AI supplies the judgement about meaning. I
 
 Your own version, in `brain/skills/`, always wins. Khudi's skills and yours are installed as `khudi-<name>`, and a community skill under its author's name, so a layer cannot take the place of one of Khudi's. Two community layers with the same skill name need your `--override`, and then the later one wins.
 
-An app can use the name inside `SKILL.md` as its shortcut. For example, Codex offers `$remember` for the installed folder `khudi-remember`. Run `khudi help` for the source of each layer. When two active skills declare the same name, the guide flags the ambiguity. Name the layer in your request. Skills installed separately in your app are outside this check. If you publish a layer, give each skill a distinctive name and match its folder to it.
+An app can use the name inside `SKILL.md` as its shortcut. For example, Codex offers `$remember` for the installed folder `khudi-remember`. Even from a source checkout, Khudi copies skills into Codex so the repository’s plugin name does not change their shortcuts. Run `khudi sync` after editing the source. Run `khudi help` for the source of each layer. When two active skills declare the same name, the guide flags the ambiguity. Name the layer in your request. Skills installed separately in your app are outside this check. If you publish a layer, give each skill a distinctive name and match its folder to it.
 
 ## Keeping the log honest
 

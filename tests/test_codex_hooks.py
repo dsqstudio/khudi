@@ -22,6 +22,9 @@ class CodexHooks(Isolated):
 
     def test_only_finished_skills_are_discoverable(self):
         self.khudi("init")
+        guide = self.root / "skills/khudi-khudi"
+        self.assertFalse(guide.is_symlink())
+        self.assertIn("name: khudi\n", (guide / "SKILL.md").read_text())
         for link in (self.root / "skills").glob("khudi-*"):
             self.assertEqual(list(link.rglob("SKILL.md")), [link / "SKILL.md"])
         self.khudi("layer", "new", "news")
