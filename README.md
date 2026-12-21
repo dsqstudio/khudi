@@ -116,7 +116,7 @@ Memory is the only part of Khudi that is always on. These six layers come in the
 | :--- | :--- |
 | `people` | Who you know, how you met, and who could introduce you |
 | `day` | Your inbox, your calendar, and one short brief in the morning |
-| `writing` | Emails and letters in your voice, kept as drafts until you say send |
+| `writing` | Posts, emails and letters in your voice, kept as drafts |
 | `research` | Checks claims against peer-reviewed studies |
 | `craft` | Builds and tests small tools, and shares work between agents |
 | `upkeep` | Weekly backups, tested restores, and updates |

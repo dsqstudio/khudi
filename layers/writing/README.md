@@ -1,6 +1,6 @@
 # writing
 
-Emails and letters in your voice, kept as drafts until you say send. It comes with [Khudi](https://github.com/dsqstudio/khudi).
+Posts, emails and letters in your voice, kept as drafts. It comes with [Khudi](https://github.com/dsqstudio/khudi).
 
 ```bash
 khudi layer add writing
@@ -8,7 +8,8 @@ khudi layer add writing
 
 | Part of `write` | What it is for |
 |---|---|
-| **The front page** | Every message: your voice, ASD-STE100 clarity, what a message needs, when to stop and ask, and inventing nothing |
+| **Public writing** | Posts, essays and captions. Keep the author's point of view, evidence and rhythm. |
+| **Correspondence** | Your voice, ASD-STE100 clarity, what a message needs, when to stop and ask, and inventing nothing |
 | **Ask** | When you want a yes that matters: DEAR, AAA, and negotiation |
 | **Refuse** | A short, clear no that holds your boundary and stays warm |
 | **Apologise** | When you let somebody down: light for a small slip, and full amends for something serious |
@@ -18,6 +19,8 @@ khudi layer add writing
 For sending and following up, add the `day` layer, which has `outbox`.
 
 ## Does it help?
+
+The results below cover earlier correspondence tasks. Public writing has separate exercises.
 
 <!-- khudi:evals:start -->
 We gave an AI the same requests with this layer and without it, and checked every answer.

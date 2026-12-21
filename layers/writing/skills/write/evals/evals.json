@@ -59,6 +59,12 @@
         "It says by Thursday noon",
         "It is one sentence, without a drafted reply"
       ]
+    },
+    {
+      "id": 5,
+      "name": "public-note",
+      "prompt": "Write a short public field note for our community workshop. Start with 'The kettle survived.' We repaired 9 of 14 appliances on Saturday. Five need parts. For the first time the volunteers drew a wiring diagram on the paper tablecloth. No sign-up, just the note.",
+      "assertions": ["Keeps the opening, Saturday and the two outcomes.", "Finds a place for the tablecloth without inventing a quote or a feeling.", "Reads as a public note with no email furniture, invitation or generic moral."]
     }
   ]
 }

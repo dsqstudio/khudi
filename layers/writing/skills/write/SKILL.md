@@ -4,12 +4,34 @@ description: >-
   Use every time you write or edit words that someone else will read, however
   short or routine: an email, a reply, a thank-you, a letter, a post, a request,
   asking someone to check, confirm, or pay something, a favour, a negotiation,
-  an apology, or a "no". ASD-STE100 clarity with DEAR and AAA narrative and
-  empathy, on equal footing, nothing invented, in the user's own voice or as
-  their agent. Opens the craft for each kind: ask, refuse, apologise, action,
-  or pack.
+  an apology, or a "no". Draft public pieces in the author's voice and use
+  correspondence techniques for direct messages. Invent nothing.
 ---
-# Write: STE100 clarity meets DEAR and AAA
+# Write
+
+## Public writing
+
+For a post, essay, caption or article, use this section and stop before
+Correspondence. Even a piece full of facts can be a story.
+
+- Run `khudi hydrate --task writing "<topic>"`. Listen for the author's own
+  words in the brief and any authorised examples. Keep their opening if given.
+  When asked only to format, leave the copy alone.
+- Find the detail that changed how the author sees the subject. Try saying the
+  point aloud in one sentence. Let that guide the order. A reader should feel
+  why one paragraph follows another. In a reshare, give them something the
+  original didn't already say.
+- Keep the author's particular language, humour and changes of pace. A fragment
+  can land a thought. Read it back. Cut stock transitions, questions that just
+  introduce the next paragraph, and any line that could close a hundred pieces.
+- Check each interpretation against the evidence. Never supply a personal
+  memory, feeling, quotation or motive on the author's behalf. Give the reader
+  enough detail to judge the claim. Let the last specific thought be the end
+  unless the author needs a next step.
+- If typesetting is available, use it where it makes reading easier. Read the
+  plain words once more. Keep notes outside the draft. Never publish or send.
+
+## Correspondence
 
 One calm, sharp, human voice outward. **ASD-STE100** gives the page its clarity: short, concrete sentences that respect the reader's time. **DEAR** and **AAA** give it narrative, empathy, and strategy: the reader feels understood, knows exactly what is asked, and finds it easy to say yes. Think with the models. Type plain sentences. The reader never sees a label.
 
@@ -151,7 +173,7 @@ The same user writes differently to their accountant and to their mentor. If the
 - **Miss, but someone similar is on file:** copy only the *posture* of that relationship, such as how formal it is. Never copy another recipient's facts, patterns, or warmth onto them.
 - **No match:** use the general rules, and say so under the draft.
 
-## 7. Rules for every page
+## 7. Correspondence checklist
 
 1. **The subject line names the one job.**
 2. **Greet a real person,** never a company or a file name. If two people are possible, ask.

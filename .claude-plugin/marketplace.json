@@ -44,7 +44,7 @@
     {
       "name": "khudi-writing",
       "source": "./layers/writing",
-      "description": "Optional Khudi layer. Emails and letters in your voice, kept as drafts until you say send.",
+      "description": "Optional Khudi layer. Posts, emails and letters in your voice, kept as drafts.",
       "version": "0.7.3",
       "category": "productivity",
       "homepage": "https://dsqstudio.github.io/khudi/",
