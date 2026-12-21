@@ -170,8 +170,6 @@ def _show_help() -> None:
                 print(fill(f"  {shortcut(name)}  {about}".rstrip(), width=72, subsequent_indent="    "))
         if layer.get("includes"):
             print("  Includes " + ", ".join(x.rsplit(":", 1)[-1] for x in layer["includes"]))
-        if layer["mcp"]:
-            print("  Optional connections · " + ", ".join(layer["mcp"]) + " · khudi mcp list")
         if layer["deps"]["missing"]:
             print("  Needs " + ", ".join(x["bin"] for x in layer["deps"]["missing"]))
     rest = [meta.get("name") or folder.name for folder, meta in active.items()]
@@ -194,10 +192,8 @@ def _show_help() -> None:
     if any(n > 1 for n in counts.values()):
         print("\nFor shared names, specify the layer in your request.")
     print("\nExplore   khudi layer list --all   ·   Check   khudi doctor")
-    print("MCP       khudi mcp list   ·   Ask which apps have your servers.")
-    print("Servers   " + ", ".join(connections.declarations()) + "   (declared, access untested)")
-    if connections.catalogue().is_file():
-        print("Groups    khudi mcp profiles")
+    print("MCP       khudi mcp list   ·   khudi mcp profiles")
+    connections.show()
     print("Commands  khudi --help")
 
 
@@ -229,17 +225,21 @@ def _ask_layers() -> list[str]:
     return [x for x in names if x in picked]
 
 
-def _connections(apply: bool, only: str | None = None) -> int:
-    lines, failed = connections.reconcile(apply=apply, only=only)
+def _connections(apply: bool, pick: str | None = None, review: str | None = None) -> int:
+    lines, failed, code = connections.reconcile(apply=apply, pick=pick, review=review)
     if lines:
         print("MCP settings · restart the app to load changes" if apply else "MCP settings · connections untested")
         for line in lines:
             print(f"  {line}")
     else:
         print("No AI apps detected.")
-    if not apply:
-        for note in connections.suggestions():
-            print("  " + note)
+    if pick and not apply:
+        if sys.stdin.isatty() and sys.stdout.isatty():
+            if input("Use this MCP profile? [y/N] ").strip().lower() in ("y", "yes"):
+                return _connections(True, pick, code)
+            print("No changes made.")
+        else:
+            print(f"Preview only. After review, run khudi mcp use {pick} --apply {code}")
     return 2 if failed else 0
 
 
@@ -841,8 +841,6 @@ def cmd_layer(args: argparse.Namespace) -> int:
             res = add_layer(spec, brain_dir if brain_dir.is_dir() else None, allow_override=args.override)
             _sync_all(args)
             print(f"layer '{res['slug']}' is on{': ' + res['description'] if res['description'] else ''}")
-            if res.get("mcp"):
-                print("  Optional connections: " + ", ".join(res["mcp"]) + ". See khudi mcp list.")
             if res["skills"]:
                 print(f"  skills: {', '.join(res['skills'])}")
             if res.get("includes"):
@@ -1375,12 +1373,17 @@ def build_parser() -> argparse.ArgumentParser:
     actions = sp_mcp.add_subparsers(dest="mcp_action")
     actions.add_parser("list", help="Check portable servers against detected apps without connecting")
     actions.add_parser("sync", help="Apply your MCP settings without changing hooks or rules")
-    connect = actions.add_parser("add", help="Register a verified HTTPS endpoint in the named apps")
+    connect = actions.add_parser("add", help="Save an HTTPS service in a local profile for review")
     connect.add_argument("name")
     connect.add_argument("--url", required=True, help="Public provider URL, without credentials")
     connect.add_argument("--apps", required=True, nargs="+", choices=sorted(connections.paths()))
-    profiles = actions.add_parser("profiles", help="Compare named server groups with app settings")
-    profiles.add_argument("name", nargs="?", help="Show missing servers for this MCP profile")
+    connect.add_argument("--profile", dest="mcp_profile", metavar="PROFILE", default="default", help="MCP profile to add to (default: default)")
+    actions.add_parser("profiles", help="List your private MCP profiles")
+    use = actions.add_parser("use", help="Preview a profile switch, or choose off to disconnect managed services")
+    use.add_argument("name")
+    use.add_argument("--apply", metavar="REVIEW", help="Apply the exact profile shown by the preview")
+    legacy = actions.add_parser("legacy", help="Inspect old mcp-fleet groups without importing them")
+    legacy.add_argument("name", nargs="?")
 
     sp_imp = sub.add_parser("import", help="Learn from past chats, after asking you")
     add_common(sp_imp)
@@ -1676,12 +1679,19 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "help" or inspect_mcp or preview_layers:
         try:
             if inspect_mcp:
+                if args.profile or args.dir:
+                    raise ConfigError("Memory options do not select tools. Use khudi mcp add NAME --profile PROFILE or khudi mcp use PROFILE.")
                 if args.mcp_action == "profiles":
-                    connections.show(args.name)
+                    connections.show()
+                    return 0
+                if args.mcp_action == "use":
+                    return _connections(args.apply is not None, args.name, args.apply)
+                if args.mcp_action == "legacy":
+                    connections.show_legacy(args.name)
                     return 0
                 if args.mcp_action == "add":
-                    connections.add(args.name, args.url, args.apps)
-                    return _connections(True, args.name)
+                    connections.add(args.name, args.url, args.apps, args.mcp_profile)
+                    return 0
                 return _connections(args.mcp_action == "sync")
             if preview_layers:
                 return cmd_layer(args)

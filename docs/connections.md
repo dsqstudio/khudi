@@ -12,21 +12,25 @@ Ask your assistant “Which of my apps can search Consensus?” It should check 
 khudi layer add research
 ```
 
-If you want to add [Consensus](https://docs.consensus.app/mcp-clients/other-mcp-clients) to two apps, you can ask your assistant to do that in plain English. Check the exact URL against the provider's documentation. Once you have decided which apps to trust, this is the command.
+If you would like to connect [Consensus](https://docs.consensus.app/mcp-clients/other-mcp-clients), ask your assistant “Help me set up a research profile for Claude Code and Cursor.” Check the address with the provider. You can also do it yourself.
 
 ```bash
-khudi mcp add consensus --url https://mcp.consensus.app/mcp --apps claude cursor
+khudi mcp add consensus --url https://mcp.consensus.app/mcp --apps claude cursor --profile research
+khudi mcp use research
 ```
 
-That command saves the choice in `~/.khudi/khudi.toml` and tries to register just that service in those two apps. Here is what it saves.
+The first command saves a private draft. The second shows you the address, the apps and what would change. Read it before saying yes. In a chat the assistant gets a preview and a command for that exact choice. It should show you the details and wait for your agreement. If the choice changes, the old command will no longer work.
+
+You can read the whole entry in `~/.khudi/mcp.toml`.
 
 ```toml
-[mcp.consensus]
+[servers.consensus]
 url = "https://mcp.consensus.app/mcp"
 apps = ["claude", "cursor"]
+profiles = ["research"]
 ```
 
-If you edited the file yourself, run `khudi mcp sync`. Open a new session and sign in when the app asks. Then try this question.
+Open a new session and sign in when the app asks. Then try this question.
 
 > Does spacing practice over several days help people remember new vocabulary? Find evidence that would change your answer.
 
@@ -38,28 +42,44 @@ khudi run research openalex 10.1111/lang.12479
 
 This sends the DOI to OpenAlex and returns a sample of paper metadata. It looks at up to 100 references, sorting by citation count, and samples recent citing works. The assistant still needs to read the papers. A citation can be a disagreement.
 
+## A change of company
+
+The library you use for your own writing might be just as useful at work. Give that one server two homes with `profiles = ["home", "work"]`. Give the team calendar just one with `profiles = ["work"]`. If you leave out `profiles`, Khudi uses the name `default`. The first time you set up Khudi, third-party services are off.
+
+![Both profiles have the library. Work also has the team calendar. Switching keeps your memory and skills.](assets/diagrams/tool-profiles.svg)
+
+```bash
+khudi mcp profiles      # see the available profiles and the selected one
+khudi mcp use work      # review and choose
+khudi mcp list          # see what the apps have configured
+khudi mcp use home      # keep the library and put the calendar away
+```
+
+The switch applies to your apps across projects. Memory profiles are independent. Check any failed or skipped changes in each app before relying on the switch. An app can also supply its own tools, and open sessions may retain them until restarted.
+
 ## Bring another app or computer
 
-1. Bring your private setup file, layer lock and memory folder. Keep credentials in the app or a local credential manager. Review what each server can do before trusting a setup from elsewhere.
-2. Install any local programs the servers need. Run `khudi init` on a new computer or `khudi sync` after installing an app. Both add missing server entries, including Khudi's own local memory server. Use `--no-hooks` for skills alone.
-3. Check `khudi mcp list` and start a new chat. Ask what tools it can see. Registration, a working connection and permission to use the service are three different checks.
+On a new computer bring your private `mcp.toml` alongside your [memory and layers](07-keep-it-yours.md#moving-your-connections). Run `khudi init`, then choose and review your tool profile on that computer.
+
+If you install another app, run `khudi sync`. Khudi will add an approved service there if you included the app in its list. Use `khudi mcp sync` for connections alone. A change to a selected server, program or app list needs a fresh review with `khudi mcp use NAME`. Until then the earlier settings remain in place.
 
 For a local program, give its executable name and arguments separately. Khudi resolves the program on that machine. Replace this example with a program you trust.
 
 ```toml
-[mcp.studio]
+[servers.studio]
 command = "studio-notes"
 args = ["serve"]
 apps = ["codex"]
+profiles = ["work"]
 ```
 
 An explicit `apps` list is required for each service you add. Keep it as short as you can. A local server may run whenever the app opens. Choose its executable as carefully as you would choose a program to install. Use an absolute path if the program must come from a particular location. Declarations apply at user scope across projects. Switching a memory profile does not isolate server access. A shared layer cannot install a server by itself.
 
 ## Who can change the connection?
 
-A [layer](06-layers.md) may suggest a service. Khudi reads that suggestion for display. It never fetches the address to check it. You supply the address independently when you connect. The layer author can change the suggestion tomorrow and your app will still use the address you chose today.
+A [layer](06-layers.md) can mention a service in its instructions. It carries no server registration. You supply and validate the details in your own tool profile. You can share the layer, update it, or remove it without changing the tools in your apps.
 
-The person who can change your private `khudi.toml` can choose programs for your apps to start. **Review a setup from someone else as you would a script.** Read new skills too. They can ask an assistant to run a command or send information away. A pinned revision tells you which files you have. It gives no assurance about their intent, the behaviour of a remote service or what a future model might do with their instructions.
+Review any private setup file you bring from another computer. A local program can run with your permissions. Read new skills too. They can ask an assistant to run a command or send information away. A pinned revision tells you which files you have. It cannot vouch for their intent or for a remote service.
 
 An app handles its own OAuth session and permissions. For a service that requires a secret header, use the app's own secure setup. Khudi cannot move a login from one app to another. See the [MCP guidance on authorisation](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization) and [security practices](https://modelcontextprotocol.io/specification/2025-11-25/basic/security_best_practices).
 
@@ -81,13 +101,15 @@ Khudi handles local standard input/output servers and public HTTPS endpoints. Ne
 
 ## Change your mind
 
-Remove an app from the list, or delete the whole `[mcp.NAME]` table to remove the service. Preview with `khudi mcp list`. Run `khudi mcp sync` and check the result in the app. For existing Hermes YAML, the preview can only check names. Restart open sessions. Revoke access at the provider if you also want the login cancelled.
+Run `khudi mcp use off` to review disconnecting all managed services. Your saved profiles and Khudi's own memory server stay available. To remove one service, edit its `profiles` list or delete its whole `[servers.NAME]` table, then review the remaining profile with `khudi mcp use NAME`. If the last service has gone, choose `off`.
+
+Check the result in the app. For existing Hermes YAML the preview can only check names. Restart open sessions. Revoke access at the provider if you also want the login cancelled.
 
 Khudi removes only entries it created and can still recognise unchanged. It leaves disabled, edited, independently configured and externally managed entries for you to review. An existing connection with a different URL also stays put. To change provider, remove the old registration first, check that it is gone, then add the new one. Removing a layer never disconnects a service you chose yourself.
 
 ## Earlier setups
 
-If you used mcp-fleet, `khudi mcp profiles` lists your existing groups. Run `khudi mcp profiles NAME` to compare a group against user settings. These commands read names and target restrictions in `~/.cursor/mcp-fleet/fleet.json`. They never import credentials, activate groups or authorise tools.
+If you used mcp-fleet, `khudi mcp legacy` lists your existing groups. Run `khudi mcp legacy NAME` to compare a group against user settings. These commands read names and target restrictions in `~/.cursor/mcp-fleet/fleet.json`. They never import credentials, activate groups or authorise tools.
 
 For an app that accepts standard MCP but has no adapter, the server command is still `khudi mcp`. Configure it using the app's instructions. Report any gaps with the app name and version and leave private settings out of the report.
 

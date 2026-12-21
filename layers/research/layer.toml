@@ -2,7 +2,3 @@
 name = "research"
 version = "1.1.0"
 description = "Find studies with Consensus, follow citations in OpenAlex and verify claims against the original papers."
-
-# A public suggestion only. Check the provider before choosing a connection.
-[mcp.consensus]
-url = "https://mcp.consensus.app/mcp"

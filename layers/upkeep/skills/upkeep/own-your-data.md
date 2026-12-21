@@ -41,10 +41,10 @@ Cloud sync (Syncthing, Drive, Dropbox) replicates accidental deletions immediate
 ```bash
 # CORRECT: && guarantees last-backup updates ONLY if rclone exits 0
 set -euo pipefail
-rclone copy --immutable ~/.khudi "crypt-remote:khudi-backup/$(date +%F)" && touch ~/.khudi/last-backup
+rclone copy --immutable --exclude /mcp-active.json --exclude /mcp-installed.json ~/.khudi "crypt-remote:khudi-backup/$(date +%F)" && touch ~/.khudi/last-backup
 
 # Or local portable archive with chained stamp
-tar -czf "$HOME/Backups/khudi-$(date +%F).tar.gz" -C "$HOME" .khudi && touch ~/.khudi/last-backup
+tar -czf "$HOME/Backups/khudi-$(date +%F).tar.gz" --exclude=.khudi/mcp-active.json --exclude=.khudi/mcp-installed.json -C "$HOME" .khudi && touch ~/.khudi/last-backup
 ```
 
 **Never** write `rclone copy ...` and `touch ~/.khudi/last-backup` on separate unchained lines; if `rclone` fails, an unchained `touch` falsely tells `khudi doctor` your backup is fresh. Keep secret/env files at `chmod 0600` and directories at `chmod 0700`.

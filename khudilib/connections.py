@@ -9,10 +9,10 @@ import re
 import shlex
 import shutil
 import subprocess
+from contextlib import contextmanager
 from pathlib import Path
 
-from .config import ConfigError, _edit, _parse_simple_toml, atomic_write, endpoint, khudi_home, load_config, server_name, update_config
-from .layers import list_installed_layers
+from .config import ConfigError, _edit, _parse_simple_toml, atomic_write, endpoint, khudi_home, server_name
 from .harnesses import HARNESSES, khudi_command, resolve_harness_paths
 
 
@@ -27,7 +27,7 @@ def _names(values: object) -> list[str]:
     return values
 
 
-def profiles() -> dict:
+def legacy_profiles() -> dict:
     path = catalogue()
     if not path.exists():
         return {}
@@ -89,20 +89,20 @@ def _configured(app: str, path: Path) -> set[str] | None:
         return None
 
 
-def show(name: str | None = None) -> None:
-    recipes = profiles()
+def show_legacy(name: str | None = None) -> None:
+    recipes = legacy_profiles()
     if not recipes:
         print("No legacy groups found. Run khudi mcp list for portable servers.")
         return
     if name and name not in recipes:
-        raise ConfigError("Unknown MCP profile. Run khudi mcp profiles to see your choices.")
+        raise ConfigError("Unknown MCP profile. Run khudi mcp legacy to see your choices.")
     print("MCP profiles · user settings only · connections untested")
     if not name:
         for key, recipe in sorted(recipes.items()):
             targets = ", ".join(recipe.get("targets", ["unrestricted"])) or "none"
             count = len(recipe["servers"])
             print(f"  {key:<20} {count} {'server' if count == 1 else 'servers'}   {targets}")
-        print("Inspect a profile with khudi mcp profiles NAME.")
+        print("Inspect a profile with khudi mcp legacy NAME.")
         return
     recipe = recipes[name]
     wanted = set(recipe["servers"])
@@ -129,22 +129,37 @@ def show(name: str | None = None) -> None:
         print("  No supported AI apps detected.")
 
 
-def declarations() -> dict:
-    """A command and its arguments, or an HTTPS endpoint. Never read this from layers."""
+def _memory() -> dict:
     executable, *args = shlex.split(khudi_command())
     memory = {"command": executable, "args": [*args, "mcp"]}
     if os.environ.get("KHUDI_HOME"):
         memory["env"] = {"KHUDI_HOME": str(khudi_home().resolve())}
     # T3 forwards servers to multiple agents. Gemini can share a folder with Antigravity.
-    servers = {"khudi": (memory, set(paths()) - {"t3", "gemini"})}
+    return {"khudi": (memory, set(paths()) - {"t3", "gemini"})}
+
+
+def profile_path() -> Path:
+    return khudi_home() / "mcp.toml"
+
+
+def profiles(text: str | None = None) -> dict:
+    """One definition per server. A service can belong to several named sets."""
+    path = profile_path()
+    groups: dict = {"off": {}}
+    if text is None:
+        text = path.read_text(encoding="utf-8") if path.exists() else ""
     try:
-        for name, spec in load_config().get("mcp", {}).items():
+        data = _parse_simple_toml(text)
+        if set(data) - {"servers"}:
+            raise ValueError
+        for name, spec in data.get("servers", {}).items():
             if not server_name(name):
                 raise ValueError
-            apps = set(_names(spec.get("apps")))
-            if not apps or not apps <= paths().keys():
+            names = _names(spec.get("profiles", ["default"]))
+            apps = sorted(set(_names(spec.get("apps"))))
+            if not names or "off" in names or not apps or not set(apps) <= paths().keys():
                 raise ValueError
-            fields = set(spec) - {"apps"}
+            fields = set(spec) - {"apps", "profiles"}
             if fields == {"url"}:
                 if not endpoint(spec["url"]):
                     raise ValueError
@@ -161,32 +176,62 @@ def declarations() -> dict:
                 entry = {"command": found or command, "args": args}
             else:
                 raise ValueError
-            servers[name] = (entry, apps)
-    except (ValueError, AttributeError, TypeError):
-        raise ConfigError("Check [mcp.NAME] in khudi.toml. Use a public HTTPS url or command and args, and an explicit apps list.") from None
-    return servers
+            for group in names:
+                groups.setdefault(group, {})[name] = (entry, apps)
+    except (ValueError, AttributeError, TypeError, IndexError):
+        raise ConfigError("Check [servers.NAME] in mcp.toml. Use an HTTPS url or command and args, plus apps and optional profiles.") from None
+    return groups
 
 
-def add(name: str, url: str, apps: list[str]) -> None:
-    """The user supplies the actual URL. There is no command to trust a layer by name."""
-    if not server_name(name) or not endpoint(url) or not apps or not set(apps) <= paths().keys():
-        raise ConfigError("Choose a lowercase name, literal HTTPS URL and app IDs: " + ", ".join(paths()))
-    if name in declarations():
-        raise ConfigError("That name is already in use. Review khudi.toml and the app before making changes.")
-    update_config("mcp." + name, url=url, apps=apps)
+@contextmanager
+def _locked():
+    khudi_home().mkdir(parents=True, exist_ok=True)
+    with (khudi_home() / "mcp.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
 
 
-def suggestions() -> list[str]:
-    """Never use a suggested endpoint as input to a connection or print its path."""
-    chosen = declarations()
-    lines = []
-    for layer in list_installed_layers():
-        for name, offer in layer["mcp"].items():
-            state = "unapproved"
-            if name in chosen:
-                state = "matches your URL" if chosen[name][0] == offer else "differs from your setup"
-            lines.append(f"{layer['slug']} suggests {name} ({state}). Verify with the provider before connecting.")
-    return lines
+@_locked()
+def add(name: str, url: str, apps: list[str], group: str) -> None:
+    """Save a service for review. Never activate other pending edits."""
+    if not server_name(name) or not endpoint(url):
+        raise ConfigError("Choose a lowercase server name and a literal HTTPS URL.")
+    path = profile_path()
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    if any(name in group_servers for group_servers in profiles(text).values()):
+        raise ConfigError("That name is in use. Edit its profiles in mcp.toml.")
+    new = _edit(text, ("servers", name), {"url": url, "apps": apps, "profiles": [group]})
+    profiles(new)
+    if path.is_symlink() or (path.exists() and (path.stat().st_nlink != 1 or path.read_text(encoding="utf-8") != text)):
+        raise ConfigError("mcp.toml changed or is managed elsewhere. Review it there.")
+    atomic_write(path, new, private=True)
+    print(f"Saved in {path}. Review with khudi mcp use {group}.")
+
+
+def _selection() -> tuple[str, str]:
+    path = khudi_home() / "mcp-active.json"
+    if not path.exists():
+        return "off", _digest({})
+    try:
+        state = json.loads(path.read_text())
+        return _names([state["name"]])[0], state["digest"]
+    except (ValueError, KeyError, TypeError):
+        raise ConfigError("Check mcp-active.json or choose a profile with khudi mcp use NAME.") from None
+
+
+def show() -> None:
+    selected, digest = _selection()
+    groups = profiles()
+    print("Your MCP profiles · khudi mcp use NAME")
+    for name, members in groups.items():
+        state = " *" if selected == name else ""
+        if state and digest != _digest(members):
+            state = " (review changes)"
+        print(f"  {name}{state} · " + (", ".join(sorted(members)) or "no third-party servers"))
+    if selected not in groups:
+        print("  Selected profile missing. Review with khudi mcp use off.")
+    if len(groups) == 1:
+        print("  Start with khudi mcp add --help.")
 
 
 def _native(app: str, entry: dict) -> dict:
@@ -297,20 +342,27 @@ def _register(app: str, path: Path, name: str, entry: dict | None, receipt: str 
     return "added" if entry else "removed"
 
 
-def reconcile(*, apply: bool = False, only: str | None = None) -> tuple[list[str], bool]:
+def reconcile(*, apply: bool = False, pick: str | None = None, review: str | None = None) -> tuple[list[str], bool, str]:
     """No tool calls or logins. A preview does not even create the lock file."""
     if not apply:
-        return _reconcile(False, only)
-    khudi_home().mkdir(parents=True, exist_ok=True)
-    with (khudi_home() / "mcp.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        return _reconcile(True, only)
+        return _reconcile(False, pick, None)
+    with _locked():
+        return _reconcile(True, pick, review)
 
 
-def _reconcile(apply: bool, only: str | None) -> tuple[list[str], bool]:
-    servers, locations = declarations(), paths()
-    if only:
-        servers = {only: servers[only]}
+def _reconcile(apply: bool, pick: str | None, review: str | None) -> tuple[list[str], bool, str]:
+    locations = paths()
+    groups = {"off": {}} if pick == "off" else profiles()
+    if pick is None:
+        selected, digest = _selection()
+        if selected not in groups or digest != _digest(groups[selected]):
+            return ["Profile changed. Review mcp.toml, then run khudi mcp use NAME. App settings unchanged."], apply, ""
+    else:
+        selected = pick
+        if selected not in groups:
+            raise ConfigError("Unknown MCP profile. Run khudi mcp profiles.")
+    chosen = groups[selected]
+    servers = chosen if pick else {**_memory(), **chosen}
     ledger = khudi_home() / "mcp-installed.json"
     if ledger.is_symlink():
         raise ConfigError("Keep mcp-installed.json local to this machine.")
@@ -321,7 +373,21 @@ def _reconcile(apply: bool, only: str | None) -> tuple[list[str], bool]:
             raise ValueError
     except (ValueError, AttributeError):
         raise ConfigError("Check mcp-installed.json. Cannot verify which entries Khudi owns.") from None
-    lines, failed = [], False
+    code = _digest({"profile": selected, "servers": chosen, "paths": {a: str(p) for a, p in locations.items()},
+                    "owned": records})[:16]
+    if pick and apply:
+        if code != review:
+            raise ConfigError("The profile or its targets changed. Preview again with khudi mcp use NAME.")
+        # Save intent first so a failed switch cannot silently restore the previous profile.
+        atomic_write(khudi_home() / "mcp-active.json",
+                     json.dumps({"name": selected, "digest": _digest(chosen)}) + "\n", private=True)
+    lines, failed = [f"MCP profile · {selected}"], False
+    if pick and not apply:
+        for name, (entry, apps) in chosen.items():
+            target = entry.get("url") or shlex.join([entry["command"], *entry["args"]])
+            lines.append(f"{name} · {target} · {', '.join(apps)}")
+    if pick is None and selected == "off" and len(groups) > 1:
+        lines.append("Local profiles available. Run khudi mcp profiles.")
     labels = {spec.id: spec.label for spec in HARNESSES if resolve_harness_paths(spec)[0] or
               (spec.id in locations and locations[spec.id].exists())}
     for app, var in (("codex", "CODEX_HOME"), ("hermes", "HERMES_HOME"), ("claude", "CLAUDE_CONFIG_DIR")):
@@ -331,9 +397,12 @@ def _reconcile(apply: bool, only: str | None) -> tuple[list[str], bool]:
         labels["t3"] = "T3 Code"
     if locations["gemini"].exists() or os.environ.get("GEMINI_CLI_HOME"):
         labels["gemini"] = "Gemini CLI"
+    unmatched = [row for path, row in records.items() if row and path not in {str(locations[a]) for a in labels if a in locations}]
+    if unmatched:
+        names = sorted({name for row in unmatched for name in row})
+        lines.append("Previous app settings outside this environment. Review separately: " + ", ".join(names))
+        failed = apply
     for app, label in labels.items():
-        if only and app not in servers[only][1]:
-            continue
         path = locations.get(app)
         if not path:
             lines.append(f"{label}: no MCP adapter")
@@ -341,7 +410,9 @@ def _reconcile(apply: bool, only: str | None) -> tuple[list[str], bool]:
         owned = records.setdefault(str(path), {})
         wanted = {name: _native(app, entry) for name, (entry, apps) in servers.items() if app in apps}
         statuses = []
-        stale = [] if only else sorted(owned.keys() - wanted.keys())
+        stale = sorted(owned.keys() - wanted.keys())
+        if pick and not wanted and not stale:
+            continue
         for name in [*wanted, *stale]:
             entry = wanted.get(name)
             if entry and "command" in entry and not shutil.which(entry["command"]):
@@ -351,7 +422,7 @@ def _reconcile(apply: bool, only: str | None) -> tuple[list[str], bool]:
                     state = _register(app, path, name, entry, owned.get(name), apply)
                 except (OSError, ValueError, TypeError, AttributeError, subprocess.SubprocessError):
                     state = "check app settings"
-            if only and state not in ("added", "configured"):
+            if apply and name != "khudi" and entry and state not in ("added", "configured"):
                 failed = True
             if apply and (state in ("command unavailable", "check app settings") or
                           (not entry and state not in ("removed", "absent"))):
@@ -366,7 +437,5 @@ def _reconcile(apply: bool, only: str | None) -> tuple[list[str], bool]:
         lines.append(f"{label}: " + (", ".join(statuses) or "no servers selected"))
     for name, (_, apps) in servers.items():
         if name != "khudi" and (missing := apps - labels.keys()):
-            if only:
-                failed = True
             lines.append(f"{name}: app not detected ({', '.join(sorted(missing))})")
-    return lines, failed
+    return lines, failed, code

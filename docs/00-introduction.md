@@ -1,7 +1,7 @@
 # Why Khudi
 
 <p align="center">
-  <img src="assets/khudi-hero.png" alt="خودی · khudi. Change your AI. Keep what you taught it. A cat watches a dragon in the moonlight. Its shadow on the dune is a dragon too." style="max-width: 100%; border-radius: 10px;" />
+  <img src="assets/khudi-hero.png" alt="خودی · khudi. Your memory, skills and tools. At home in any AI. A cat watches a dragon in the moonlight. Its shadow on the dune is a dragon too." style="max-width: 100%; border-radius: 10px;" />
 </p>
 
 *"Not like that. Like this."*
@@ -36,7 +36,11 @@ Khudi is a portable setup for your AI apps. It borrows the idea of layers from [
 
 Suppose you ask a new assistant to check a claim for your newsletter. Your **memory** tells it how you like uncertainty expressed. A **skill** teaches it how to weigh studies. A **connection** gives it a way to search for them. You can keep all three while changing the model.
 
-Your memory stays in a folder of Markdown files with a local search index. The layers and MCP servers you choose live in `khudi.toml`. Each app has its own permissions and sign-in. [See what happens when you switch](connections.md).
+<p align="center">
+  <img src="assets/diagrams/portable-setup.svg" alt="When you ask a new assistant to check a claim, your memory carries your preferences, the Research layer carries your method and a private tool profile connects your library." width="840" />
+</p>
+
+Your memory stays in a folder of Markdown files with a local search index. You choose layers in `khudi.toml` and keep your tool profiles in a separate `mcp.toml`. Each app has its own permissions and sign-in. [See what happens when you switch](connections.md).
 
 ## How it goes
 

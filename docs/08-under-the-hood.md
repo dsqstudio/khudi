@@ -13,6 +13,7 @@ flowchart TB
     Brain --> Core
     Dream["Dreaming, a separate session"] <--> Brain
     Toml["khudi.toml + khudi.lock"] --> Sync["khudi sync"]
+    Tools["mcp.toml + local approval"] --> Sync
     Sync -->|"skills, rule, hooks and approved MCP entries"| Apps
     Brain --> UI["khudi ui"]
 ```
@@ -106,7 +107,11 @@ Entries are added under a file lock, so two sessions cannot collide. `khudi lint
 | `khudi people` | Contacts, events, and introductions (the `people` layer) |
 | `khudi import` | Learn from past chats. `--discover` looks, `--auto` reads |
 | `khudi dream` | Check the last pass. Use `--cases` for a first reading and `--index` to file new entries |
-| `khudi sync` | Make every AI app match `khudi.toml` |
+| `khudi sync` | Refresh skills, memory integration and approved servers |
+| `khudi mcp profiles` | Show the tool profiles in your private `mcp.toml` |
+| `khudi mcp use NAME` | Review a profile and switch after approval |
+| `khudi mcp list` | Inspect settings without calling servers |
+| `khudi mcp sync` | Apply only the approved connection settings |
 | `khudi update` | Check for a new version |
 | `khudi doctor`, `khudi lint` | Is it connected, and is it consistent |
 | `khudi append`, `khudi merge-inbox` | Full entries from a file, and entries from a second computer |
@@ -117,6 +122,8 @@ Add `--help` to any of them.
 ## MCP
 
 Khudi does two jobs here. As a configuration tool it writes your chosen registrations to the [native settings](connections.md) of each app. The app talks directly to the server. As a server itself, Khudi offers a few ways to work with your local memory. It never forwards requests to the other servers.
+
+Each server in `mcp.toml` has an app list and can belong to several profiles. The machine keeps the selected name and a digest of its resolved server definitions in `mcp-active.json`. When these change, sync leaves the app registrations as they were until you review the profile again. A switch records your choice before writing app settings, so you can retry an incomplete switch with `khudi mcp sync`.
 
 The adapter records a digest of each third-party entry it created, keyed by settings path and server name in `mcp-installed.json`. This lets it remove an unchanged entry when you narrow the app list. A matching entry it found on arrival stays yours. The digest is a housekeeping record. It cannot vouch for the provider or for the executable on disk.
 

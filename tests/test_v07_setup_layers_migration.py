@@ -59,6 +59,10 @@ class Isolated(unittest.TestCase):
     def skills(self) -> set[str]:
         return {p.name for p in (self.home / ".claude/skills").iterdir()}
 
+    def use_mcp(self, name, ok=True):
+        code = self.khudi("mcp", "use", name).stdout.split()[-1]
+        return self.khudi("mcp", "use", name, "--apply", code, ok=ok)
+
     def git(self, repo: Path, *args: str) -> None:
         subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.com", *args], check=True, capture_output=True)
 

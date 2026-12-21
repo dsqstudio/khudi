@@ -33,8 +33,8 @@ Sync (Syncthing, Drive, Dropbox) is **not** a backup.
 
 1. Run your encrypted off-site or local archive backup, chaining `last-backup` with `&&` so failures never stamp falsely ([own-your-data.md](own-your-data.md)):
    ```bash
-   rclone copy --immutable ~/.khudi "crypt-remote:khudi-backup/$(date +%F)" && touch ~/.khudi/last-backup
-   # Or: tar -czf "$HOME/Backups/khudi-$(date +%F).tar.gz" -C "$HOME" .khudi && touch ~/.khudi/last-backup
+   rclone copy --immutable --exclude /mcp-active.json --exclude /mcp-installed.json ~/.khudi "crypt-remote:khudi-backup/$(date +%F)" && touch ~/.khudi/last-backup
+   # Or: tar -czf "$HOME/Backups/khudi-$(date +%F).tar.gz" --exclude=.khudi/mcp-active.json --exclude=.khudi/mcp-installed.json -C "$HOME" .khudi && touch ~/.khudi/last-backup
    ```
 2. **Tested-restore check (at least monthly, or whenever backup scripts change):**
    - Extract the latest archive into a temporary directory (`mktemp -d`).

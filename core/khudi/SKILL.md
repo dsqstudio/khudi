@@ -31,7 +31,7 @@ If Khudi isn't initialised, explain what memory does and offer setup. On
 older versions try `khudi layer list --json`. If you can't check, say so.
 Help alone never means install, sync, change settings or read private notes.
 
-Include configured servers and optional layer suggestions when present.
+Show the selected MCP profile separately from memory and layers.
 Use `khudi mcp list` for details. A saved setting does not prove this chat
 can call the tool. For connection requests use the mcp-profile skill.
 For layer updates, run

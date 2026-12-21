@@ -8,7 +8,7 @@ Khudi manages a person's AI setup across apps. It keeps their words in local mem
 
 1. **Agree first.** Say what it does in three sentences, that it stays on their computer, and that memory is the only part that is always on. Continue when they say yes.
 2. **Install.** `uv tool install khudi`, or `pip install khudi`. To run from this folder instead, use `./khudi` in place of `khudi`.
-3. **Create the brain.** `khudi init`. Run without a terminal, it starts with memory and honours previously declared layers and MCP servers. Do not add `--all` unless they ask for everything.
+3. **Create the brain.** `khudi init`. Run without a terminal, it starts with memory and honours chosen layers and the locally approved MCP profile. Do not add `--all` unless they ask for everything.
 4. **Have the conversation.** Follow [core/setup/SKILL.md](core/setup/SKILL.md): three questions, one at a time, each answer logged in their words with `khudi remember`. Then offer layers, starting principles, and past chats. "No" is a good answer to all of them.
 5. **Check.** `khudi doctor`, and tell them in one line that it works.
 

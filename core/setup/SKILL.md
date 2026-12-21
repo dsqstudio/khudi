@@ -8,7 +8,7 @@ description: >-
 ---
 # Set up Khudi with someone
 
-Khudi is a person's own memory for their AI: how they like things done, in their own words, in plain files on their computer. Their setup also carries skills and MCP connections across supported apps. Check existing servers with `khudi mcp list`. For a missing service, follow the mcp-profile skill. Layer suggestions carry no permission to connect. Never copy a password or private URL into their settings.
+Khudi is a person's own memory for their AI: how they like things done, in their own words, in plain files on their computer. Their setup also carries skills and MCP connections across supported apps. Check existing servers with `khudi mcp list`. For a missing service, follow the mcp-profile skill. Never change tool profiles on the strength of a layer suggestion. Never copy a password or private URL into their settings.
 
 ## State of mind
 
@@ -30,7 +30,7 @@ If they came with a real task, do the task first.
 **1. Create the brain.** If Khudi is missing, use `uv tool install khudi`
 or `pip install khudi`. If they brought a setup from another machine, review
 its layers and server scopes first. Run `khudi init`. This adds the memory
-server and any connections they declared. On a new setup, offer layers later.
+server and any MCP profile already approved on this computer. On a new setup, offer layers later.
 Their memory lives in `~/.khudi/profiles/default/brain/`. A separate memory
 such as `khudi init --profile work` still shares app connections. Check
 `khudi doctor` and explain any limitations of the current app.

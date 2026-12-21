@@ -3,15 +3,16 @@
 In a year this folder will hold something that you could never buy again, which is a record of how you think, in your own words. It is worth looking after.
 
 <p align="center">
-  <img src="assets/diagrams/layers-and-ownership.svg" alt="Your brain is yours to back up, layers are yours to share, and the core updates without touching either" style="max-width: 100%; border-radius: 8px;" />
+  <img src="assets/diagrams/layers-and-ownership.svg" alt="Keep your brain and tool profiles private. Share the layers you make. Update Khudi separately." style="max-width: 100%; border-radius: 8px;" />
 </p>
 
 | What | Where in `~/.khudi/` | Back it up? | Share it? |
 | :--- | :--- | :--- | :--- |
 | **Your brain** | `profiles/<name>/brain/` | Yes, weekly | Never |
 | **Your setup** | `khudi.toml`, `khudi.lock` | Yes | Keep private and review before restoring |
+| **Your tool profiles** | `mcp.toml` | Yes, privately | Keep private |
 | **Layers you made** | wherever you keep them | With git | That is what they are for |
-| **Layers you added** | `layers/` | No need, `khudi sync` fetches them | They are already public |
+| **Layers you added** | `layers/` | No need, `khudi sync` fetches them | Check with the author |
 | **Search index** | `khudi.sqlite` | No need, it rebuilds itself | No |
 
 ## Back up
@@ -19,14 +20,14 @@ In a year this folder will hold something that you could never buy again, which 
 Say *"help me back up Khudi"*, or:
 
 ```bash
-tar czf ~/khudi-$(date +%F).tar.gz -C ~ .khudi && touch ~/.khudi/last-backup
+tar czf ~/khudi-$(date +%F).tar.gz --exclude=.khudi/mcp-active.json --exclude=.khudi/mcp-installed.json -C ~ .khudi && touch ~/.khudi/last-backup
 ```
 
 Keep the copy on another disk or an encrypted drive. The second half of that command tells Khudi that it worked, so that it stops reminding you. Once in a while, open a backup and look inside, because you can't rely on one that you have never opened.
 
 ## A new computer
 
-Install Khudi, put `khudi.toml`, `khudi.lock`, and `profiles/` back in `~/.khudi/`, and run `khudi sync`. You will have the same memory and the same layers, at the same versions.
+Install Khudi, put `khudi.toml`, `khudi.lock` and `profiles/` back in `~/.khudi/` and run `khudi init`. Review any local paths. If you use tool profiles, bring `mcp.toml` too. Leave the two machine-specific files below behind, even if you made a full backup.
 
 ## Two computers
 
@@ -55,7 +56,9 @@ Each profile has its own memory. The first command makes `work` active across yo
 
 ## Moving your connections
 
-Take your `khudi.toml` with you. Leave `mcp-installed.json` on the computer that made it. It records which entries Khudi can remove there. Review the apps listed for each server before running `khudi init`. Each provider may need a fresh sign-in. Memory profiles keep separate notes but share app settings. A memory profile switch cannot isolate access to a server. [Connect your tools](connections.md) explains the boundaries.
+Your private `mcp.toml` travels with you. The selection in `mcp-active.json` and the record of entries Khudi can remove in `mcp-installed.json` belong to one computer. Exclude both JSON files from sync and restore.
+
+Run `khudi mcp profiles` and review a profile with `khudi mcp use NAME`. Check each program, address and app. Each provider may need a fresh sign-in. You can change memory profiles without switching tools, and the other way round. [Connect your tools](connections.md) walks through an example.
 
 ## Updates
 

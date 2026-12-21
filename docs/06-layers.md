@@ -87,16 +87,9 @@ When someone runs `khudi run meal-plan` and has those programs, nothing special 
 
 Imagine the meal planner can look up the contents of a food in a library. One friend already uses the library. Another works offline. A third has a subscription through a university. All three can use your layer.
 
-Here is how the bundled Research layer suggests a library in `layer.toml`.
+Write the same advice you would give a friend. “If you have access to the library, start there. Otherwise try the public catalogue.” Name the service in the skill, explain when it helps and give a useful fallback.
 
-```toml
-[mcp.consensus]
-url = "https://mcp.consensus.app/mcp"
-```
-
-A public HTTPS address is the only field allowed here. Link to the provider's instructions in your README. Tell the assistant what to do if the service is missing. Leave the account, app list, local commands and access decisions to the reader.
-
-`khudi mcp list` shows suggestions from active layers, including ones brought in by another layer. A changed address shows up as a difference. Adding, updating and removing a layer never authorises or redirects the service. [The reader chooses the connection](connections.md).
+The bundled Research layer does this with Consensus. It can invite the reader to set up a connection, then carry on with other sources. Khudi rejects an `[mcp]` section in a layer manifest. Leave addresses, server commands, accounts and app choices out of the layer. [The reader keeps those choices in a private tool profile](connections.md).
 
 ## Show that it helps
 

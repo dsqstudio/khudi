@@ -1,11 +1,10 @@
 <!-- mcp-name: io.github.dsqstudio/khudi -->
 <p align="center">
-  <img src="assets/khudi-hero.png" alt="خودی · khudi. Change your AI. Keep what you taught it. A cat watches a dragon in the moonlight. Its shadow on the dune is a dragon too." width="840" />
+  <img src="assets/khudi-hero.png" alt="خودی · khudi. Your memory, skills and tools. At home in any AI. A cat watches a dragon in the moonlight. Its shadow on the dune is a dragon too." width="840" />
 </p>
 
 <p align="center">
-  <strong>Keep your memory, skills and tools when you change AI apps.</strong><br/>
-  Khudi keeps your setup in files you own. Made by <a href="https://dsq.studio">dsq.studio</a>.
+  Khudi keeps your AI setup in files you own. Made by <a href="https://dsq.studio">dsq.studio</a>.
 </p>
 
 <p align="center">
@@ -35,9 +34,13 @@ How long before you catch yourself explaining something for the second time? It 
 
 [Spacemacs](https://www.spacemacs.org/) gave us an idea. You could sit down at a new computer, give it a small file describing the way you worked and, a little while later, feel quite at home. We wanted that freedom with AI.
 
-Khudi remembers **what you taught it** in your own words. You choose **layers** of skills for the work you do. You decide which **tools** each app can use. Run `khudi init` on the new computer with your files, or `khudi sync` when you try a new app. Each app still asks for its own permissions where it needs them.
+Khudi remembers **what you taught it** in your own words. You choose **layers** of skills for the work you do. You decide which **tools** each app can use. Bring your files to a new computer and run `khudi init`. Review your tools once there. When you try another app, `khudi sync` gives it the parts you chose.
 
 **خودی (*khudi*)** is an Urdu and Persian word for selfhood. The poet Muhammad Iqbal used it for a self that you build by choosing, until you are no longer carried along by somebody else's current. We think AI should help with that, and leave you more yourself than it found you.
+
+<p align="center">
+  <img src="assets/diagrams/portable-setup.svg" alt="When you ask a new assistant to check a claim, your memory carries your preferences, the Research layer carries your method and a private tool profile connects your library." width="840" />
+</p>
 
 ## What it looks like
 
@@ -153,20 +156,23 @@ When you have made something worth passing on, [sharing it](https://dsqstudio.gi
 
 Suppose you and a friend write a newsletter. You can give them your method for checking a claim without giving them your library card.
 
-The Research layer suggests [Consensus](https://docs.consensus.app/mcp-clients/other-mcp-clients). It teaches an assistant to follow citations through OpenAlex and check what the papers actually say. If you already have Consensus in your app, you can use it straight away.
+The Research layer teaches an assistant to follow citations through OpenAlex and check a claim against the original paper. If you already use Consensus in your app, it can start there. If you don't, it can offer to help you set it up and carry on with other sources.
+
+A **tool profile** is your own list of services and the apps you let use them. The Model Context Protocol (MCP) lets those apps speak to each service. You can use the same tool in several profiles and change tools without changing your memory.
+
+<p align="center">
+  <img src="assets/diagrams/tool-profiles.svg" alt="A library is available at home and at work. Only work adds the team calendar. Your memory and skills stay the same." width="840" />
+</p>
+
+Ask *“Which tools would I have if I switched to work?”* or inspect your profiles in a terminal.
 
 ```bash
-khudi layer add research
-khudi mcp list
+khudi mcp profiles
+khudi mcp use work     # review the changes before you agree
+khudi mcp list         # check each app
 ```
 
-The Model Context Protocol (MCP) lets an app call tools offered by a server. A layer can suggest a public address. **Only your own setup chooses which servers to register and where.** If you want Consensus in Claude Code and Cursor, check the address with the provider, then ask your AI to connect it or run this once.
-
-```bash
-khudi mcp add consensus --url https://mcp.consensus.app/mcp --apps claude cursor
-```
-
-Khudi records that exact choice in `~/.khudi/khudi.toml`. Each app handles sign-in. A later layer update has no say in where your requests go. [See supported apps, local programs and how to disconnect](docs/connections.md).
+Profiles live in `~/.khudi/mcp.toml`. Khudi accepts no server definitions or access grants from a layer manifest. You check the actual address or program and choose the apps. Each app handles sign-in. [Set up your first profile](docs/connections.md).
 
 <a id="test"></a>
 
@@ -191,10 +197,10 @@ This joins up with the memory. When you have corrected the same thing twice and 
 ## What you own
 
 <p align="center">
-  <img src="assets/diagrams/layers-and-ownership.svg" alt="Your brain is yours to back up, layers are yours to share, and the core updates without touching either" width="840" />
+  <img src="assets/diagrams/layers-and-ownership.svg" alt="Keep your brain and tool profiles private. Share the layers you make. Update Khudi separately." width="840" />
 </p>
 
-Your **brain** holds your principles, log, contacts and personal skills. You can read its Markdown files and SQLite databases without Khudi. Your **setup** lives beside it in `~/.khudi/`. Take `khudi.toml`, `khudi.lock` and your profile folders to a new computer, review the programs and connections, then run `khudi init`.
+Your **brain** holds your principles, log, contacts and personal skills. You can read its Markdown files and SQLite databases without Khudi. Your **setup** lives beside it in `~/.khudi/`. Take `khudi.toml`, `khudi.lock`, your private `mcp.toml` and your profile folders to a new computer, review the programs and connections, then run `khudi init`.
 
 Khudi needs no account. It checks for updates unless you set `KHUDI_NO_UPDATE_CHECK=1`. Fetching a layer, looking up a paper and using a remote tool all involve other services. Your AI app also receives the parts of your memory it reads. Think about what you would be happy to share with each one.
 
