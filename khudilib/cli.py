@@ -658,10 +658,9 @@ def cmd_update(args: argparse.Namespace) -> int:
         print(msg)
         if rc != 0:
             return rc
-        rc = _report_layer_updates(update_layers(None, resolve_paths(args.profile, args.dir)[1]))
         _print_sync(_sync_all(args))
-        print("brain/ untouched. Restart or reload your AI session to pick up updated skills.")
-        return rc
+        print("Community layers stay pinned. Check separately with khudi layer update --check.")
+        return 0
 
     info = check_update(fetch=not args.no_fetch)
     st = info["status"]
@@ -864,8 +863,23 @@ def cmd_layer(args: argparse.Namespace) -> int:
             return 0
 
         if subcmd == "update":
-            results = update_layers(args.spec, brain_dir)
-            _sync_all(args)
+            approved = None
+            if not args.apply:
+                preview = update_layers(args.spec, check=True)
+                rc = _report_layer_updates(preview)
+                approved = {r["checkout"]: r["change"] for r in preview if r.get("change")}
+                if not approved or rc:
+                    return rc
+                if args.check or not sys.stdin.isatty():
+                    print("No changes made. Ask before applying with khudi layer update"
+                          + (f" {args.spec}" if args.spec else "") + " --apply")
+                    return 0 if args.check else 2
+                if input("Apply the changes above? [y/N] ").strip().lower() not in ("y", "yes"):
+                    print("No changes made.")
+                    return 0
+            results = update_layers(args.spec, brain_dir, approved=approved)
+            if any(r.get("updated") for r in results):
+                _sync_all(args)
             return _report_layer_updates(results)
 
         if subcmd == "remove":
@@ -1546,6 +1560,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     l_upd = lay_sub.add_parser("update", help="Update one layer, or all of them")
     add_layer_common(l_upd)
+    mode = l_upd.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="Compare Git revisions without fetching or changing files")
+    mode.add_argument("--apply", action="store_true", help="Approve updating the selected layers without prompting")
+    l_upd.add_argument("--no-hooks", action="store_true", help="Sync skills only after updating")
     l_upd.add_argument("spec", nargs="?", default=None, help="Optional layer identifier (default: all)")
 
     l_rem = lay_sub.add_parser("remove", help="Turn a layer off. Your brain is never touched")
@@ -1617,8 +1635,10 @@ def main(argv: list[str] | None = None) -> int:
         if words[:1] == ["hook"]:
             return 0  # even a mistyped hook must not block the user's message
         raise e
-    if args.cmd == "help":
+    if args.cmd == "help" or (args.cmd == "layer" and args.layer_cmd == "update" and not args.apply):
         try:
+            if args.cmd == "layer":
+                return cmd_layer(args)
             _show_help()
         except (ConfigError, LayerError, OSError) as exc:
             print(f"Could not read your setup: {exc}", file=sys.stderr)

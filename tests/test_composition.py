@@ -111,14 +111,14 @@ class Composition(Isolated):
                 self.member("charts", "")
                 (self.repo / "layers/charts/skills/plot/SKILL.md").unlink()
                 self.save()
-            out = self.khudi("layer", "update", "reports", ok=False)
+            out = self.khudi("layer", "update", "--apply", "reports", ok=False)
             self.assertIn("update refused", out.stdout)
             self.assertEqual(old, layers._load_manifest())
             self.assertIn("plot", self.skills())
         self.member("charts", "plot")
         (self.repo / "layers/charts/skills/plot/SKILL.md").write_text("New version")
         self.save()
-        self.khudi("layer", "update", "charts")
+        self.khudi("layer", "update", "--apply", "charts")
         self.assertEqual(len({e["rev"] for e in layers._load_manifest()}), 1)
         self.assertEqual((lp / "skills/plot/SKILL.md").read_text(), "New version")
 
@@ -129,7 +129,7 @@ class Composition(Isolated):
         lock = layers.lock_path().read_bytes()
         old = layers.resolve_layer("charts")
         self.save()
-        self.assertIn("shared", self.khudi("layer", "update", "charts", ok=False).stdout)
+        self.assertIn("shared", self.khudi("layer", "update", "--apply", "charts", ok=False).stdout)
         self.assertEqual(lock, layers.lock_path().read_bytes())
         self.assertEqual(layers._git(Path(old["path"]), "rev-parse", "HEAD"), old["rev"])
         self.assertNotIn("shared", self.skills())
@@ -141,7 +141,7 @@ class Composition(Isolated):
         self.khudi("layer", "add", self.url + ":unused", "--override")
         (self.repo / "README.md").write_text("A collection")
         self.save()
-        self.khudi("layer", "update")
+        self.khudi("layer", "update", "--apply")
         self.assertEqual(layers.resolve_layer("charts")["rev"], layers._git(self.repo, "rev-parse", "HEAD"))
 
     def test_shared_codex_name_is_not_offered_as_a_shortcut(self):
@@ -155,13 +155,31 @@ class Composition(Isolated):
         self.assertIn("$khudi", result)
         self.assertIn("Remember I prefer", result)
 
+    def test_update_preview_keeps_shared_source_and_sync_untouched(self):
+        self.khudi("layer", "add", self.url + ":reports")
+        entry = layers.resolve_layer("charts")
+        folder = Path(entry["path"])
+        self.member("charts", "new")
+        self.save()
+        lock = layers.lock_path().read_bytes()
+        before = layers._git(folder, "rev-parse", "@{upstream}")
+        check = self.khudi("layer", "update", "--check").stdout
+        self.assertIn("charts, reports: remote changed", check)
+        self.assertIn("--apply", self.khudi("layer", "update", ok=False).stdout)
+        self.assertEqual(layers._git(folder, "rev-parse", "@{upstream}"), before)
+        self.assertEqual(layers.lock_path().read_bytes(), lock)
+        self.assertNotIn("new", self.skills())
+        self.khudi("layer", "update", "charts", "--apply", "--no-hooks")
+        self.assertIn("new", self.skills())
+        self.assertIn("up to date", self.khudi("layer", "update", "--check").stdout)
+
     def test_update_cannot_drop_selected_skill(self):
         self.git(self.repo, "mv", "layers/charts/skills", "skills")
         self.save()
         self.khudi("layer", "add", self.url + "@plot")
         self.git(self.repo, "mv", "skills/plot", "skills/new")
         self.save()
-        self.assertIn("no skill called plot", self.khudi("layer", "update", ok=False).stdout)
+        self.assertIn("no skill called plot", self.khudi("layer", "update", "--apply", ok=False).stdout)
         self.assertIn("plot", self.skills())
 
     def test_same_name_after_removal_has_separate_private_data(self):
@@ -181,5 +199,5 @@ class Composition(Isolated):
         path = self.repo / "layers/charts/layer.toml"
         path.write_text(path.read_text() + "[requires]\nbins = 1\n")
         self.save()
-        self.assertIn("update refused", self.khudi("layer", "update", ok=False).stdout)
+        self.assertIn("update refused", self.khudi("layer", "update", "--apply", ok=False).stdout)
         self.assertEqual(layers._git(Path(old["path"]), "rev-parse", "HEAD"), old["rev"])

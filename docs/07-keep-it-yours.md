@@ -60,8 +60,12 @@ Khudi checks for a new version at most once a day and, if there is one, your AI 
 ```bash
 khudi update --check
 uv tool upgrade khudi && khudi sync   # or: pip install -U khudi && khudi sync
-khudi layer update                    # your community layers
+khudi layer update --check            # compare Git revisions without changing files
+khudi layer update                    # preview and ask in a terminal
+khudi layer update example --apply    # explicitly approve one source
 ```
+
+Community layers stay pinned during a Khudi upgrade. A layer check contacts the Git remote once per checkout. It reports a changed revision. Validation happens when you apply. All layers from that checkout move together. Scripts must now pass `--apply` to update layers. Add `--no-hooks` if you manage your own rules and hooks.
 
 An update never touches your brain. If you have your own version of a skill that changed, yours stays in use, and Khudi tells you how to [compare the two](05-better-skills.md). Set `KHUDI_NO_UPDATE_CHECK=1` to switch the check off.
 

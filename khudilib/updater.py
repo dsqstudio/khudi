@@ -111,7 +111,7 @@ def apply_update(repo_root: Path | None = None, *, timeout: int = 15) -> tuple[i
     """Fast-forward Shared repo files cleanly. Refuses on dirty worktree; never touches brain/."""
     repo = (repo_root or REPO_ROOT).resolve()
     if not (repo / ".git").exists():
-        return 0, "installed from package rather than git: run `uv tool upgrade khudi && khudi sync` to upgrade the package itself (updating layers and syncing skills now; brain/ untouched)"
+        return 0, "installed from package rather than git: run `uv tool upgrade khudi && khudi sync` to upgrade the package itself (syncing skills now, community layers stay pinned)"
     dirty = _git(["status", "--porcelain"], repo, timeout=timeout)
     if dirty.returncode != 0:
         return 1, "error: could not check git working tree"

@@ -149,7 +149,8 @@ An update checks all active members before switching the checkout. If the includ
 
 ```bash
 khudi layer find cooking
-khudi layer update
+khudi layer update --check     # preview your installed Git layers
+khudi layer update             # ask before updating
 ```
 
 You are not limited to layers made for Khudi. Any collection of [Agent Skills](https://agentskills.io) works, including repositories made for [`npx skills add`](https://github.com/vercel-labs/skills):

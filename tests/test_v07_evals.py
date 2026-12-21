@@ -279,10 +279,10 @@ class Evals(Isolated):
         self.git(self.layer, "commit", "-qm", "one")
         self.khudi("layer", "add", f"file://{self.layer}")
         self.skill(self.brain / "skills/counts")
-        self.assertNotIn("your own version", self.khudi("layer", "update").stdout)
+        self.assertNotIn("your own version", self.khudi("layer", "update", "--apply").stdout)
         (self.layer / "skills/counts/SKILL.md").write_text("---\nname: counts\ndescription: Use when counting words in notes.\n---\nnew\n", encoding="utf-8")
         self.git(self.layer, "commit", "-qam", "two")
-        self.assertIn("khudi test counts", self.khudi("layer", "update").stdout)
+        self.assertIn("khudi test counts", self.khudi("layer", "update", "--apply").stdout)
 
     # ------------------------------------------------------------ safety
 

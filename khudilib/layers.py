@@ -667,7 +667,26 @@ def _overlaps(entries: list[dict]) -> set[tuple[str, str, str]]:
     return overlaps
 
 
-def update_layers(identifier: str | None = None, brain_dir: Path | None = None) -> list[dict]:
+def _remote_head(folder: Path) -> str:
+    ref = _git(folder, "for-each-ref", "--format=%(upstream:remoteref)", "--points-at=HEAD",
+               _git(folder, "symbolic-ref", "-q", "HEAD"))
+    if not ref.startswith("refs/heads/") or "\n" in ref:
+        raise LayerError("cannot identify the tracked branch")
+    try:
+        remote = subprocess.run(["git", "-C", str(folder), "ls-remote", "--exit-code", "origin", ref],
+                                capture_output=True, text=True, timeout=15,
+                                env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+    except subprocess.TimeoutExpired:
+        raise LayerError("timed out checking the tracked branch") from None
+    for line in remote.stdout.splitlines():
+        rev, _, branch = line.partition("\t")
+        if not remote.returncode and branch == ref and re.fullmatch("[0-9a-f]{40,64}", rev):
+            return rev
+    raise LayerError("could not check the tracked branch. Check network access and Git sign-in")
+
+
+def update_layers(identifier: str | None = None, brain_dir: Path | None = None, *,
+                  check: bool = False, approved: dict[str, str] | None = None) -> list[dict]:
     """Pull updates for one or all git layers. An update that would replace another skill is undone."""
     if identifier:
         one = resolve_layer(identifier)
@@ -696,6 +715,15 @@ def update_layers(identifier: str | None = None, brain_dir: Path | None = None) 
             if _git(lp, "config", "--get", "remote.origin.url") != layer["url"]:
                 raise LayerError("remote differs from khudi.lock")
 
+            if check:
+                head = _remote_head(lp)
+                status = "up to date" if head == before else f"remote changed {before[:8]} → {head[:8]}"
+                results.append({"slug": ", ".join(e["slug"] for e in group), "status": status,
+                                "checkout": str(lp), "change": head if head != before else ""})
+                continue
+            if approved is not None and str(lp) not in approved:
+                continue
+
             def git(*args: str) -> None:
                 rc = subprocess.run(["git", "-C", str(lp), *args], capture_output=True, text=True,
                                     env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
@@ -704,6 +732,8 @@ def update_layers(identifier: str | None = None, brain_dir: Path | None = None) 
 
             git("fetch", "-q", "origin")
             after = _git(lp, "rev-parse", "@{upstream}")
+            if not after or (approved is not None and after != approved[str(lp)]):
+                raise LayerError("upstream changed since the preview. Check again")
             if after != before:
                 # Check every selected member before moving the live checkout.
                 with tempfile.TemporaryDirectory() as tmp:
@@ -735,7 +765,7 @@ def update_layers(identifier: str | None = None, brain_dir: Path | None = None) 
         _save_manifest(lock)
         changed = _git(lp, "diff", "--name-only", before, after).splitlines() if after != before else []
         yours = [s for s in (_skills_in(brain_dir / "skills") if brain_dir else {}) if any(s in Path(x).parts for x in changed)]
-        results.append({"slug": slug, "status": f"updated to {after[:7]}" if after != before else "up to date", "yours": yours})
+        results.append({"slug": slug, "updated": after != before, "status": f"updated to {after[:7]}" if after != before else "up to date", "yours": yours})
     return results
 
 
