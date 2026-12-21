@@ -2,7 +2,10 @@
   "mcpServers": {
     "khudi": {
       "command": "uvx",
-      "args": ["khudi", "mcp"]
+      "args": [
+        "khudi@0.9.0",
+        "mcp"
+      ]
     }
   }
 }

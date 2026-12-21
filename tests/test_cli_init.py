@@ -4,6 +4,7 @@ from __future__ import annotations
 import functools
 import json
 import os
+from isolated_env import isolated_env
 import subprocess
 import sys
 import tempfile
@@ -31,7 +32,7 @@ class TestCLIInitImportAndUI(unittest.TestCase):
             (home / ".claude").mkdir()
             (home / ".gemini" / "antigravity").mkdir(parents=True)
             env = {
-                **os.environ,
+                **isolated_env(),
                 "HOME": str(home),
                 "KHUDI_HOME": str(home / ".khudi"),
                 "XDG_DATA_HOME": str(home / ".local/share"),

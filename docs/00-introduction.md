@@ -1,7 +1,7 @@
 # Why Khudi
 
 <p align="center">
-  <img src="assets/khudi-hero.png" alt="خودی · khudi. Agnostic recursive self alignment harness. A cat watches a dragon in the moonlight. Its shadow on the dune is a dragon too." style="max-width: 100%; border-radius: 10px;" />
+  <img src="assets/khudi-hero.png" alt="خودی · khudi. Change your AI. Keep what you taught it. A cat watches a dragon in the moonlight. Its shadow on the dune is a dragon too." style="max-width: 100%; border-radius: 10px;" />
 </p>
 
 *"Not like that. Like this."*
@@ -9,6 +9,8 @@
 Anyone who works with AI has said some version of this. You explain how you like something done, and for an hour it is lovely, and the next day you explain it again. Then a better app comes along, and everything you taught the last one stays behind with it.
 
 Most memory features are good at facts. They know your name and what your project is called. They don't know that "make it pop" means something particular when you say it, or that you would rather send nothing at all than send something cold. Those are the things that make your work yours, and they are the things Khudi was made to remember.
+
+There is another kind of remembering. Perhaps you taught your assistant to look for the paper that disagrees with you. You found a good library together. A year later you change assistants. You ought to be able to take the habit, the way of doing it and the address of the library with you. You ought to be able to leave any one of them behind, too.
 
 ## The word
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 import functools
 import json
 import os
+from isolated_env import isolated_env
 import subprocess
 import sys
 import tempfile
@@ -79,7 +80,7 @@ class TestLayersAndMCPv06(unittest.TestCase):
             (home / ".claude").mkdir()
             ldir = _make_sample_layer(t, missing_bin="khudi-nonexistent-test-bin-xyz")
             env = {
-                **os.environ,
+                **isolated_env(),
                 "HOME": str(home),
                 "KHUDI_HOME": str(home / ".khudi"),
                 "XDG_DATA_HOME": str(home / ".local/share"),

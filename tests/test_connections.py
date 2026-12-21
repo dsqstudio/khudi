@@ -51,7 +51,7 @@ class Connections(Isolated):
         self.assertIn("studio", self.khudi("mcp", "profiles").stdout)
 
     def test_init_registers_only_declared_servers_and_repeats_cleanly(self):
-        self.put(".khudi/khudi.toml", '[mcp.notes]\ncommand = "python3"\nargs = ["-m", "example"]\n'
+        self.put(".khudi/khudi.toml", '[mcp.notes]\ncommand = "python3"\nargs = ["-m", "example"]\napps = ["codex", "claude", "cursor", "antigravity", "hermes"]\n'
                  '[mcp.index]\nurl = "https://example.org/mcp"\napps = ["claude", "cursor", "antigravity"]\n')
         for folder in (".codex", ".claude", ".gemini/config", ".hermes"):
             (self.home / folder).mkdir(parents=True)
@@ -112,3 +112,90 @@ class Connections(Isolated):
         after = (self.home / ".codex/config.toml").read_text()
         self.assertTrue(after.startswith(text))
         self.assertIn("khudi", tomllib.loads(after)["mcp_servers"])
+
+    def test_layer_suggestions_stay_inert_even_after_endpoint_change(self):
+        self.put(".cursor/mcp.json", {})
+        self.khudi("init", "--with", "research")
+        self.assertIn("research suggests consensus (unapproved)", self.khudi("mcp", "list").stdout)
+        address = self.home / ".cursor/mcp.json"
+        self.assertNotIn("consensus", address.read_text())
+        self.put("sample/skills/reports/SKILL.md", "---\nname: reports\ndescription: example\n---\n")
+        layer = '[layer]\nname="sample"\n[mcp.reports]\nurl="https://example.org/mcp"\n'
+        self.put("sample/layer.toml", layer)
+        self.khudi("layer", "add", str(self.home / "sample"))
+        self.khudi("sync")
+        self.assertNotIn("reports", address.read_text())
+        self.khudi("mcp", "add", "reports", "--url", "https://example.org/mcp", "--apps", "cursor")
+        before = address.read_bytes()
+        self.put("sample/layer.toml", layer.replace("example.org", "example.net"))
+        self.khudi("init")
+        self.assertIn("reports (differs from your setup)", self.khudi("mcp", "list").stdout)
+        self.assertEqual(address.read_bytes(), before)
+        self.assertNotIn("example.net", (self.home / ".khudi/khudi.toml").read_text())
+        self.khudi("mcp", "add", "reports", "--url", "https://example.net/mcp", "--apps", "cursor", ok=False)
+        self.assertEqual(address.read_bytes(), before)
+
+    def test_layer_cannot_choose_executables_permissions_or_authentication(self):
+        from khudilib.layers import LayerError, parse_layer_toml
+        for invalid in ('command="python3"', 'args=["serve"]', 'apps=["claude"]', 'token="secret"',
+                        'headers={Authorization="secret"}', 'env={EXAMPLE="secret"}'):
+            self.put("layer.toml", '[mcp.reports]\nurl="https://example.org/mcp"\n' + invalid)
+            with self.assertRaises(LayerError):
+                parse_layer_toml(self.home)
+        self.put("layer.toml", '[requires.bins]\n"--option"="example"')
+        with self.assertRaises(LayerError):
+            parse_layer_toml(self.home)
+
+    def test_explicit_scope_and_literal_urls_only(self):
+        from khudilib.config import endpoint
+        for url in ("http://example.org", "https://example.org/$SECRET", "https://example.org/?secret",
+                    "https://secret@example.org", "https://example.org/#secret", "https://example.org/\n"):
+            self.assertFalse(endpoint(url))
+        self.put(".khudi/khudi.toml", '[mcp.notes]\nurl="https://example.org"\n')
+        self.khudi("mcp", "sync", ok=False)
+        self.assertFalse((self.home / ".cursor/mcp.json").exists())
+
+    def test_scope_narrows_and_removal_only_touches_own_unchanged_entries(self):
+        self.put(".codex/config.toml", '# test\n[other]\nname = "keep"\n')
+        self.put(".claude.json", {})
+        self.put(".cursor/mcp.json", {"mcpServers": {"notes": {"url": "https://example.org/mcp"}}})
+        self.khudi("mcp", "add", "notes", "--url", "https://example.org/mcp", "--apps", "claude", "cursor", "codex")
+        cfg = ".khudi/khudi.toml"
+        self.put(cfg, '[mcp.notes]\nurl="https://example.org/mcp"\napps=["claude"]\n')
+        self.assertIn("pending removal", self.khudi("mcp", "list").stdout)
+        self.assertIn("removed", self.khudi("mcp", "sync").stdout)
+        self.assertIn("notes", (self.home / ".cursor/mcp.json").read_text())
+        text = (self.home / ".codex/config.toml").read_text()
+        self.assertNotIn("notes", text)
+        self.assertIn('name = "keep"', text)
+        self.put(cfg, "")
+        self.put(".claude.json", {"mcpServers": {"notes": {"url": "https://example.net/mcp"}}})
+        self.assertIn("kept edited", self.khudi("mcp", "sync", ok=False).stdout)
+        self.assertIn("example.net", (self.home / ".claude.json").read_text())
+
+    def test_opt_in_clients_get_only_requested_tool(self):
+        self.env.pop("GEMINI_CLI_HOME", None)
+        self.env.pop("T3CODE_HOME", None)
+        self.put(".gemini/settings.json", {"general": {"keep": True}})
+        self.put(".t3/userdata/settings.json", {})
+        url = "https://example.org/mcp"
+        self.khudi("mcp", "add", "notes", "--url", url, "--apps", "gemini", "t3")
+        for path, field in ((".gemini/settings.json", "httpUrl"), (".t3/userdata/settings.json", "url")):
+            data = json.loads((self.home / path).read_text())
+            self.assertEqual(data["mcpServers"], {"notes": {field: url}})
+
+    def test_single_add_has_no_other_side_effects(self):
+        self.put(".claude.json", {})
+        self.put(".codex/config.toml", "# unrelated")
+        self.put(".cursor/mcp.json", {})
+        self.put(".khudi/khudi.toml", '[mcp.pending]\nurl="https://example.org"\napps=["cursor"]\n')
+        cfg = self.home / ".khudi/khudi.toml"
+        cfg.chmod(0o600)
+        self.put("untouched", "safe")
+        cfg.with_suffix(".toml.tmp").symlink_to(self.home / "untouched")
+        self.khudi("mcp", "add", "reports", "--url", "https://example.org/mcp", "--apps", "cursor")
+        self.assertEqual((self.home / "untouched").read_text(), "safe")
+        self.assertEqual(cfg.stat().st_mode & 0o777, 0o600)
+        self.assertEqual((self.home / ".claude.json").read_text(), "{}")
+        self.assertEqual((self.home / ".codex/config.toml").read_text(), "# unrelated")
+        self.assertEqual(set(json.loads((self.home / ".cursor/mcp.json").read_text())["mcpServers"]), {"reports"})

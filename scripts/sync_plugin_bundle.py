@@ -99,10 +99,11 @@ def sync_plugin_dir() -> Path:
         "mcpServers": {
             "khudi": {
                 "command": "uvx",
-                "args": ["khudi", "mcp"],
+                "args": [f"khudi@{__version__}", "mcp"],
             }
         }
     }
+    (REPO_ROOT / ".mcp.json").write_text(json.dumps(mcp_cfg, indent=2) + "\n", encoding="utf-8")
     (pdir / "mcp_config.json").write_text(json.dumps(mcp_cfg, indent=2) + "\n", encoding="utf-8")
 
     rules_dst_file = rules_dst / "AGENTS.md"

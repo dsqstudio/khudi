@@ -28,7 +28,7 @@ Empirical questions deserve peer-reviewed evidence rather than confident recolle
    population, comparison and outcome. Never send identifying details.
    Open the records behind the synthesis (use `fetch` after `search` where
    available). Report meter figures only if actually shown. If unavailable,
-   name the gap and find starting records in OpenAlex, PubMed or Crossref.
+   leave the user’s connection settings alone, name the gap and find starting records in OpenAlex, PubMed or Crossref.
 2. **Expand with OpenAlex even when Consensus worked.** Choose one to three
    directly relevant studies or reviews. For each confirmed DOI run
    `khudi run research openalex DOI`. Match title, year and DOI. Follow

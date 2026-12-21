@@ -9,7 +9,7 @@ In a year this folder will hold something that you could never buy again, which 
 | What | Where in `~/.khudi/` | Back it up? | Share it? |
 | :--- | :--- | :--- | :--- |
 | **Your brain** | `profiles/<name>/brain/` | Yes, weekly | Never |
-| **Your setup** | `khudi.toml`, `khudi.lock` | Yes | If you like |
+| **Your setup** | `khudi.toml`, `khudi.lock` | Yes | Keep private and review before restoring |
 | **Layers you made** | wherever you keep them | With git | That is what they are for |
 | **Layers you added** | `layers/` | No need, `khudi sync` fetches them | They are already public |
 | **Search index** | `khudi.sqlite` | No need, it rebuilds itself | No |
@@ -55,7 +55,7 @@ Each profile has its own memory. The first command makes `work` active across yo
 
 ## Moving your connections
 
-Take your `khudi.toml` with you. Review the apps listed for each server before running `khudi init`. Each provider may need a fresh sign-in. Memory profiles keep separate notes but share app settings. A memory profile switch cannot isolate access to a server. [Connect your tools](connections.md) explains the boundaries.
+Take your `khudi.toml` with you. Leave `mcp-installed.json` on the computer that made it. It records which entries Khudi can remove there. Review the apps listed for each server before running `khudi init`. Each provider may need a fresh sign-in. Memory profiles keep separate notes but share app settings. A memory profile switch cannot isolate access to a server. [Connect your tools](connections.md) explains the boundaries.
 
 ## Updates
 
@@ -88,6 +88,10 @@ If you use more than one computer, upgrade all of them before you sync.
 
 ## Leaving
 
-Delete `~/.khudi/`, and run `uv tool uninstall khudi`. In your AI apps, remove the skills that start with `khudi-`, the `khudi` rule file or block, and any `khudi hook` lines in the app's settings. For Codex, also run `codex mcp remove khudi`. Your brain is only text, so you can take it wherever you go next.
+Keep a copy of your profiles first. If you want to keep your third-party servers, leave them in the apps. Otherwise [disconnect them](connections.md#change-your-mind) while Khudi still has a record of what it installed.
 
-Next, if you are curious: [under the hood](08-under-the-hood.md).
+Remove the `khudi` memory server from each app. In Codex you can run `codex mcp remove khudi`. Remove Khudi's skills, its rule file or marked block and its hook entries. Check for any community skills you want to keep. Restart the apps and check that they no longer try to start Khudi.
+
+You can now uninstall the program with the same tool you used to install it, for example `uv tool uninstall khudi`. Delete `~/.khudi/` only when you have everything you want to keep.
+
+Next, if you are curious, look [under the hood](08-under-the-hood.md).

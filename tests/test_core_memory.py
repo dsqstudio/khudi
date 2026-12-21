@@ -5,6 +5,7 @@ import functools
 import http.client
 import json
 import os
+from isolated_env import isolated_env
 import subprocess
 import sys
 import tempfile
@@ -53,13 +54,13 @@ class TestCoreMemory(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.home = Path(tmp.name)
         self.env = {
-            **os.environ,
+            **isolated_env(),
             "HOME": str(self.home),
             "KHUDI_HOME": str(self.home / ".khudi"),
             "KHUDI_NO_UPDATE_CHECK": "1",
             "GIT_CONFIG_GLOBAL": os.devnull,
         }
-        patcher = mock.patch.dict(os.environ, self.env)
+        patcher = mock.patch.dict(os.environ, self.env, clear=True)
         patcher.start()
         self.addCleanup(patcher.stop)
 

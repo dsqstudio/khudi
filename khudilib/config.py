@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import re
+import tempfile
 from pathlib import Path
 
 try:
@@ -32,6 +33,37 @@ def khudi_home() -> Path:
     """Return the root ~/.khudi directory (override via KHUDI_HOME)."""
     env = os.environ.get("KHUDI_HOME")
     return Path(env).expanduser() if env else Path.home() / ".khudi"
+
+
+def server_name(name: str) -> bool:
+    return name not in ("khudi", "t3-code", "t3-code-direct") and bool(re.fullmatch(r"[a-z][a-z0-9_-]{0,47}", name))
+
+
+def endpoint(url: object) -> bool:
+    """Literal HTTPS only. Some clients expand variables in their settings."""
+    if not isinstance(url, str):
+        return False
+    match = re.fullmatch(r"https://([a-zA-Z0-9.-]+)(?::([0-9]{1,5}))?(?:/[a-zA-Z0-9._~/-]*)?", url)
+    if not match or not 0 < int(match[2] or "443") <= 65535 or len(match[1]) > 253:
+        return False
+    return all(re.fullmatch(r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?", label)
+               for label in match[1].split("."))
+
+
+def atomic_write(target: Path, text: str, *, private: bool = False) -> None:
+    """Create a private sibling and replace the target in one step."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if target.exists() and not os.access(target, os.W_OK):
+        raise PermissionError(f"{target} is read-only")
+    fd, name = tempfile.mkstemp(dir=target.parent, prefix=".khudi-")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+        if not private and target.exists():
+            os.chmod(name, target.stat().st_mode & 0o777)
+        os.replace(name, target)
+    finally:
+        Path(name).unlink(missing_ok=True)
 
 
 def config_path() -> Path:
@@ -217,11 +249,7 @@ def edit_config(changes: dict[tuple[str, ...], dict[str, object]]) -> Path:
         _parse_simple_toml(new)  # never replace a readable file with one that does not parse
         if cp.is_file() and new == text:
             return cp
-        cp.parent.mkdir(parents=True, exist_ok=True)
-        target = cp.resolve()  # keep a dotfiles symlink pointing where it did
-        tmp = target.with_name(target.name + ".tmp")
-        tmp.write_text(new, encoding="utf-8")
-        os.replace(tmp, target)
+        atomic_write(cp.resolve(), new, private=True)  # preserve the user's dotfiles link
     except (OSError, ValueError) as exc:
         want = "\n".join(
             f"  [{'.'.join(sec)}]\n" + "\n".join(f"  {k} = {_toml_value(v)}" if v is not None else f"  (remove {k})" for k, v in vals.items())

@@ -81,7 +81,22 @@ ffmpeg = "ffmpeg"
 
 Left is the command, right is its name in [nixpkgs](https://search.nixos.org/packages), the largest collection of ready-to-run software there is.
 
-When someone runs `khudi run meal-plan` and has those programs, nothing special happens. If one is missing and they have [Nix](https://nixos.org/download), Khudi fetches it for that run only. Nothing is installed, and nothing else on their computer changes. Without Nix, Khudi tells them what to install. It never installs anything without asking.
+When someone runs `khudi run meal-plan` and has those programs, nothing special happens. If one is missing and they have [Nix](https://nixos.org/download), Khudi fetches it for that run only. The package need not stay on their PATH. Without Nix, Khudi tells them what to install. Review a layer before you run it. Its programs have your permissions. Nix supplies dependencies for that invocation. The Git revision in `khudi.lock` does not pin nixpkgs or confine a running program.
+
+## What about a service?
+
+Imagine the meal planner can look up the contents of a food in a library. One friend already uses the library. Another works offline. A third has a subscription through a university. All three can use your layer.
+
+Here is how the bundled Research layer suggests a library in `layer.toml`.
+
+```toml
+[mcp.consensus]
+url = "https://mcp.consensus.app/mcp"
+```
+
+A public HTTPS address is the only field allowed here. Link to the provider's instructions in your README. Tell the assistant what to do if the service is missing. Leave the account, app list, local commands and access decisions to the reader.
+
+`khudi mcp list` shows suggestions from active layers, including ones brought in by another layer. A changed address shows up as a difference. Adding, updating and removing a layer never authorises or redirects the service. [The reader chooses the connection](connections.md).
 
 ## Show that it helps
 
@@ -190,14 +205,14 @@ The two get along: `khudi test` also works on skills that `npx skills` installed
 
 Your choice is one line in `khudi.toml`, and you can change it there. If a skill brings programs in its own `scripts/` folder, `khudi run` can start them. And the other way round, `npx skills add your-name/meal-plan` installs the skills from your layer. It copies only the skill folder, so programs that people should get that way belong in `skills/<name>/scripts/`, not in `tools/`.
 
-A layer steers your AI and runs programs on your computer, so **read it first**, or ask your AI to. Khudi helps:
+A layer can steer your AI and run programs on your computer. **Read it first.** Review included layers too. Use `khudi layer check PATH --no-tests` when inspecting an unfamiliar checkout. The ordinary check runs tests supplied by the author. Here is what Khudi can check for you.
 
 - **Nothing of yours is replaced.** A layer's skills sit beside Khudi's and yours, under their author's names. If two community layers install the same skill folder, the second needs your `--override`. Updates check the whole selection before switching commits, including layers from the same repository.
 - **Your own version always wins.** Save it in `brain/skills/<name>/`.
-- **It stays in its folder.** A layer with links that lead elsewhere, or files that pretend to be your memory, is refused.
+- **Khudi checks the files before it copies them.** A layer with links that lead elsewhere, or files that pretend to be your memory, is refused.
 - **Its pages are fenced off.** A layer can add a page to `khudi ui`. That page can read its own files (by relative address), and not your memory, your contacts, or another layer.
 - **Nothing is thrown away.** Remove a layer, and its files move to `~/.khudi/backups/layers/`, in case you had changed something.
-- **Exact versions.** `khudi.lock` records the commit you have. Nothing changes until you update.
+- **Git revisions.** `khudi.lock` records the commit installed from Git. Review changes to instructions, tests and tools before you update. A local folder follows your edits immediately.
 - **Two people can use one name.** The second `meal-plan` becomes `their-name-meal-plan`.
 
 ## The one file that is your setup

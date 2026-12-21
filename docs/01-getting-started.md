@@ -30,10 +30,10 @@ If you use Codex, open `/hooks` to review new or changed Khudi hooks. Once trust
 <summary>Other ways to install</summary>
 
 - **Claude Code plugin:** `/plugin install khudi --marketplace dsqstudio/khudi`. Optional layers are separate plugins, such as `khudi-writing`. Run `khudi init` as well if you use more than one AI app.
-- **Claude Desktop, or any app that speaks MCP but cannot run commands:** add this to its MCP settings.
+- **Claude Desktop, or any app that speaks MCP but cannot run commands:** install Khudi first and add this to its MCP settings. If the app cannot find `khudi`, use the full path to the installed program.
 
   ```json
-  { "mcpServers": { "khudi": { "command": "uvx", "args": ["khudi", "mcp"] } } }
+  { "mcpServers": { "khudi": { "command": "khudi", "args": ["mcp"] } } }
   ```
 
 - **From source:** `git clone https://github.com/dsqstudio/khudi && cd khudi && ./khudi init`

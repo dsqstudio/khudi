@@ -1,12 +1,11 @@
 <!-- mcp-name: io.github.dsqstudio/khudi -->
 <p align="center">
-  <img src="assets/khudi-hero.png" alt="خودی · khudi. Agnostic recursive self alignment harness. A cat watches a dragon in the moonlight. Its shadow on the dune is a dragon too." width="840" />
+  <img src="assets/khudi-hero.png" alt="خودی · khudi. Change your AI. Keep what you taught it. A cat watches a dragon in the moonlight. Its shadow on the dune is a dragon too." width="840" />
 </p>
 
 <p align="center">
-  <strong>Make any AI yours, and take it with you when you move on.</strong><br/>
-  One setup for your AI apps. Keep your memory, skills and MCP connections when you switch.<br/>
-  Works with the AI apps you already use. Made by <a href="https://dsq.studio">dsq.studio</a>.
+  <strong>Keep your memory, skills and tools when you change AI apps.</strong><br/>
+  Khudi keeps your setup in files you own. Made by <a href="https://dsq.studio">dsq.studio</a>.
 </p>
 
 <p align="center">
@@ -30,17 +29,13 @@
 
 ---
 
-You may have a favourite AI today. Next year you might choose a different one. How much work will it take to move?
+There is a rather good test of how much of your AI belongs to you. Open somebody else's.
 
-Khudi borrows an idea from [Spacemacs](https://www.spacemacs.org/). Describe your setup once, in files you own, and build it again wherever you work.
+How long before you catch yourself explaining something for the second time? It might be the way you sign a letter. It might be the trouble you went to last winter to work out which studies to trust. And where has the library gone?
 
-| What travels | Where it lives | An example |
-| --- | --- | --- |
-| Memory | Your words in local Markdown files | “Keep announcements short.” |
-| Skills | Layers you choose in `khudi.toml` | Write the announcement in your voice. |
-| Connections | MCP servers in the same file | Look up the date in your calendar. |
+[Spacemacs](https://www.spacemacs.org/) gave us an idea. You could sit down at a new computer, give it a small file describing the way you worked and, a little while later, feel quite at home. We wanted that freedom with AI.
 
-Open a different AI app, run `khudi sync` and start a new chat. Khudi puts each part where the app expects it. You keep control of which apps get which servers. Sign-in and tool permissions belong to each app.
+Khudi remembers **what you taught it** in your own words. You choose **layers** of skills for the work you do. You decide which **tools** each app can use. Run `khudi init` on the new computer with your files, or `khudi sync` when you try a new app. Each app still asks for its own permissions where it needs them.
 
 **خودی (*khudi*)** is an Urdu and Persian word for selfhood. The poet Muhammad Iqbal used it for a self that you build by choosing, until you are no longer carried along by somebody else's current. We think AI should help with that, and leave you more yourself than it found you.
 
@@ -156,17 +151,22 @@ When you have made something worth passing on, [sharing it](https://dsqstudio.gi
 
 ## Connections
 
-A skill teaches the AI how to do something. An MCP server gives it tools to use. For example, the Research layer starts with Consensus when available, follows citations in OpenAlex, then checks each claim against the papers.
+Suppose you and a friend write a newsletter. You can give them your method for checking a claim without giving them your library card.
 
-If your app already provides Consensus, use it. Otherwise ask your AI to connect it in the apps you choose. A single entry in `~/.khudi/khudi.toml` can cover both.
+The Research layer suggests [Consensus](https://docs.consensus.app/mcp-clients/other-mcp-clients). It teaches an assistant to follow citations through OpenAlex and check what the papers actually say. If you already have Consensus in your app, you can use it straight away.
 
-```toml
-[mcp.consensus]
-url = "https://mcp.consensus.app/mcp"
-apps = ["claude", "cursor"]
+```bash
+khudi layer add research
+khudi mcp list
 ```
 
-Run `khudi sync` and sign in when the app asks. On a new computer, bring your settings and run `khudi init`. Khudi adds missing servers in Claude Code, Cursor, Codex, Antigravity and Hermes. It preserves existing entries, including disabled ones. [See app support, limits and verification](docs/connections.md).
+The Model Context Protocol (MCP) lets an app call tools offered by a server. A layer can suggest a public address. **Only your own setup chooses which servers to register and where.** If you want Consensus in Claude Code and Cursor, check the address with the provider, then ask your AI to connect it or run this once.
+
+```bash
+khudi mcp add consensus --url https://mcp.consensus.app/mcp --apps claude cursor
+```
+
+Khudi records that exact choice in `~/.khudi/khudi.toml`. Each app handles sign-in. A later layer update has no say in where your requests go. [See supported apps, local programs and how to disconnect](docs/connections.md).
 
 <a id="test"></a>
 
@@ -194,9 +194,9 @@ This joins up with the memory. When you have corrected the same thing twice and 
   <img src="assets/diagrams/layers-and-ownership.svg" alt="Your brain is yours to back up, layers are yours to share, and the core updates without touching either" width="840" />
 </p>
 
-Everything lives in `~/.khudi/`, as text files and SQLite databases that you can open without Khudi. Your **brain** holds your principles, your log, your contacts, and your own skills, and updates never touch it. Your **setup** is one short file, `khudi.toml`, that names the layers you use. Copy the folder to a new computer, run `khudi sync`, and you are back where you left off.
+Your **brain** holds your principles, log, contacts and personal skills. You can read its Markdown files and SQLite databases without Khudi. Your **setup** lives beside it in `~/.khudi/`. Take `khudi.toml`, `khudi.lock` and your profile folders to a new computer, review the programs and connections, then run `khudi init`.
 
-There is no account and no tracking. Khudi goes online to check for updates (`KHUDI_NO_UPDATE_CHECK=1` turns that off), and to fetch a layer, a program, or a page about a contact when you ask for one. Your AI app still sends your conversations to its own maker, including whatever memory it reads, so choose that one with care too.
+Khudi needs no account. It checks for updates unless you set `KHUDI_NO_UPDATE_CHECK=1`. Fetching a layer, looking up a paper and using a remote tool all involve other services. Your AI app also receives the parts of your memory it reads. Think about what you would be happy to share with each one.
 
 <a id="faq"></a>
 
@@ -227,7 +227,7 @@ No. Your AI can install it for you, and after that you only talk. You do need an
 <summary><b>Does anything leave my computer?</b></summary>
 <br/>
 
-Khudi sends nothing about you anywhere. Your AI app does send what it reads to its own maker, and that includes the memory it was given, just as it does with everything else in a chat.
+Khudi keeps your memory on your computer. Your AI app may send the passages it reads to its provider. A connected service receives the information your assistant sends when it uses that tool. Review the app's permissions before working with sensitive material.
 </details>
 
 <details>
@@ -255,7 +255,7 @@ It runs on Linux and macOS, and on Windows through WSL. You don't need Nix. If y
 <summary><b>How do I get rid of it?</b></summary>
 <br/>
 
-Delete `~/.khudi/` and uninstall the program. The book lists [the few lines to remove from your apps](https://dsqstudio.github.io/khudi/07-keep-it-yours.html#leaving). Your memory is plain text, so you can keep it, with or without Khudi.
+Keep a copy of your brain. [Disconnect any services you no longer want](docs/07-keep-it-yours.md#leaving) before removing Khudi and its settings. You can still read your memory afterwards.
 </details>
 
 Is your question missing? [Ask it here](https://github.com/dsqstudio/khudi/issues).

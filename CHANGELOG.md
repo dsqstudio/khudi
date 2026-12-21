@@ -2,9 +2,11 @@
 
 All notable releases of Khudi (`dsq.studio`) are documented here so `khudi update` can show clearly what improved for newer models and workflows.
 
-## Unreleased
+## v0.9.0
 
-* Declare MCP connections once in `khudi.toml`. Init and sync add missing servers across five apps. Ask which ones are configured or use `khudi mcp list`.
+* Choose an HTTPS service and its apps with `khudi mcp add`. Carry the choice in `khudi.toml`. Use `khudi mcp list` to inspect settings and optional layer suggestions. Sync removes unchanged registrations Khudi created when you narrow access.
+* Connect tools in Claude Code, Cursor, Codex, Antigravity and Hermes. Gemini CLI and T3 Code accept explicitly selected servers. Sign-in stays in each app.
+* Pin the memory server in the plugin manifests to this release. Keep layer commands and credentials out of connection suggestions.
 * Research follows Consensus results through OpenAlex references and later citations.
 * Preview Git layer revisions with `khudi layer update --check`. Terminal updates ask first. Scripts must pass `--apply`. Updating Khudi leaves community layers pinned.
 

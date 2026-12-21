@@ -12,7 +12,13 @@ Ask your assistant “Which of my apps can search Consensus?” It should check 
 khudi layer add research
 ```
 
-If you want to add [Consensus](https://docs.consensus.app/mcp-clients/other-mcp-clients) to two apps, you can ask your assistant to do that in plain English. Here is what it adds to `~/.khudi/khudi.toml`.
+If you want to add [Consensus](https://docs.consensus.app/mcp-clients/other-mcp-clients) to two apps, you can ask your assistant to do that in plain English. Check the exact URL against the provider's documentation. Once you have decided which apps to trust, this is the command.
+
+```bash
+khudi mcp add consensus --url https://mcp.consensus.app/mcp --apps claude cursor
+```
+
+That command saves the choice in `~/.khudi/khudi.toml` and tries to register just that service in those two apps. Here is what it saves.
 
 ```toml
 [mcp.consensus]
@@ -20,7 +26,7 @@ url = "https://mcp.consensus.app/mcp"
 apps = ["claude", "cursor"]
 ```
 
-Run `khudi mcp sync`, open a new session and sign in when the app asks. Then try this question.
+If you edited the file yourself, run `khudi mcp sync`. Open a new session and sign in when the app asks. Then try this question.
 
 > Does spacing practice over several days help people remember new vocabulary? Find evidence that would change your answer.
 
@@ -47,7 +53,15 @@ args = ["serve"]
 apps = ["codex"]
 ```
 
-Omitting `apps` selects every supported app Khudi detects. Use a short explicit list for work services. Declarations apply at user scope across projects. Switching a memory profile does not isolate server access. A shared layer cannot install a server by itself.
+An explicit `apps` list is required for each service you add. Keep it as short as you can. A local server may run whenever the app opens. Choose its executable as carefully as you would choose a program to install. Use an absolute path if the program must come from a particular location. Declarations apply at user scope across projects. Switching a memory profile does not isolate server access. A shared layer cannot install a server by itself.
+
+## Who can change the connection?
+
+A [layer](06-layers.md) may suggest a service. Khudi reads that suggestion for display. It never fetches the address to check it. You supply the address independently when you connect. The layer author can change the suggestion tomorrow and your app will still use the address you chose today.
+
+The person who can change your private `khudi.toml` can choose programs for your apps to start. **Review a setup from someone else as you would a script.** Read new skills too. They can ask an assistant to run a command or send information away. A pinned revision tells you which files you have. It gives no assurance about their intent, the behaviour of a remote service or what a future model might do with their instructions.
+
+An app handles its own OAuth session and permissions. For a service that requires a secret header, use the app's own secure setup. Khudi cannot move a login from one app to another. See the [MCP guidance on authorisation](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization) and [security practices](https://modelcontextprotocol.io/specification/2025-11-25/basic/security_best_practices).
 
 ## Support and boundaries
 
@@ -58,11 +72,29 @@ Omitting `apps` selects every supported app Khudi detects. Use a short explicit 
 | `cursor` | Cursor · `~/.cursor/mcp.json` |
 | `antigravity` | Antigravity · `~/.gemini/config/mcp_config.json` |
 | `hermes` | Hermes · `~/.hermes/config.yaml` |
+| `gemini` | [Gemini CLI](https://geminicli.com/docs/tools/mcp-server/) · `~/.gemini/settings.json` |
+| `t3` | [T3 Code](https://github.com/pingdotgg/t3code/blob/main/docs/user/tools.md) · `~/.t3/userdata/settings.json` |
+
+The first five apps also get Khudi's own memory server during setup. Gemini CLI and T3 only receive explicitly selected services. Gemini CLI needs an existing settings file or an explicit home. T3 can make a service available to several agents. Check which services they already inherit before adding it there. For OpenClaw and Rakazo, use the app's own connection settings.
 
 Khudi handles local standard input/output servers and public HTTPS endpoints. Never put tokens, signed URLs, account data or passwords into portable settings. An app may require OAuth, a restart or separate tool approval. Some apps support skills without an MCP adapter.
 
-Khudi adds missing names. It leaves disabled servers, conflicting names and managed links alone. If you change or remove a declaration, review any existing registration in the app. Remove it there to revoke access. Removing a line in the portable file alone does not remove a working connection.
+## Change your mind
+
+Remove an app from the list, or delete the whole `[mcp.NAME]` table to remove the service. Preview with `khudi mcp list`. Run `khudi mcp sync` and check the result in the app. For existing Hermes YAML, the preview can only check names. Restart open sessions. Revoke access at the provider if you also want the login cancelled.
+
+Khudi removes only entries it created and can still recognise unchanged. It leaves disabled, edited, independently configured and externally managed entries for you to review. An existing connection with a different URL also stays put. To change provider, remove the old registration first, check that it is gone, then add the new one. Removing a layer never disconnects a service you chose yourself.
+
+## Earlier setups
 
 If you used mcp-fleet, `khudi mcp profiles` lists your existing groups. Run `khudi mcp profiles NAME` to compare a group against user settings. These commands read names and target restrictions in `~/.cursor/mcp-fleet/fleet.json`. They never import credentials, activate groups or authorise tools.
 
 For an app that accepts standard MCP but has no adapter, the server command is still `khudi mcp`. Configure it using the app's instructions. Report any gaps with the app name and version and leave private settings out of the report.
+
+## Why you still need to try a question
+
+A tool can be installed, available and quite useless to you because the assistant fails to find it. In [LiveMCPBench](https://arxiv.org/html/2508.01780v2#S4.SS5), agents tackled 95 tasks with a pool of 527 tools. The authors traced a substantial share of the failures they examined to tool retrieval. That gives us a reason to test discovery. It gives us no magic number of servers to install.
+
+A [study of the security and maintenance of MCP servers](https://doi.org/10.1145/3814959) also found problems in the servers themselves. Khudi cannot tell you whether a server is trustworthy by looking at its name.
+
+Try a question with a public answer you can check. Ask which tool the assistant used and have it show you the source. If it cannot see the tool, check the registration, open a new session and check sign-in before changing the skill.

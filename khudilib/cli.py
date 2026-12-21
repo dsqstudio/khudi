@@ -170,6 +170,8 @@ def _show_help() -> None:
                 print(fill(f"  {shortcut(name)}  {about}".rstrip(), width=72, subsequent_indent="    "))
         if layer.get("includes"):
             print("  Includes " + ", ".join(x.rsplit(":", 1)[-1] for x in layer["includes"]))
+        if layer["mcp"]:
+            print("  Optional connections · " + ", ".join(layer["mcp"]) + " · khudi mcp list")
         if layer["deps"]["missing"]:
             print("  Needs " + ", ".join(x["bin"] for x in layer["deps"]["missing"]))
     rest = [meta.get("name") or folder.name for folder, meta in active.items()]
@@ -227,14 +229,17 @@ def _ask_layers() -> list[str]:
     return [x for x in names if x in picked]
 
 
-def _connections(apply: bool) -> int:
-    lines, failed = connections.reconcile(apply=apply)
+def _connections(apply: bool, only: str | None = None) -> int:
+    lines, failed = connections.reconcile(apply=apply, only=only)
     if lines:
         print("MCP settings · restart the app to load changes" if apply else "MCP settings · connections untested")
         for line in lines:
             print(f"  {line}")
     else:
         print("No AI apps detected.")
+    if not apply:
+        for note in connections.suggestions():
+            print("  " + note)
     return 2 if failed else 0
 
 
@@ -836,6 +841,8 @@ def cmd_layer(args: argparse.Namespace) -> int:
             res = add_layer(spec, brain_dir if brain_dir.is_dir() else None, allow_override=args.override)
             _sync_all(args)
             print(f"layer '{res['slug']}' is on{': ' + res['description'] if res['description'] else ''}")
+            if res.get("mcp"):
+                print("  Optional connections: " + ", ".join(res["mcp"]) + ". See khudi mcp list.")
             if res["skills"]:
                 print(f"  skills: {', '.join(res['skills'])}")
             if res.get("includes"):
@@ -1367,7 +1374,11 @@ def build_parser() -> argparse.ArgumentParser:
     sp_mcp.set_defaults(func=cmd_mcp)
     actions = sp_mcp.add_subparsers(dest="mcp_action")
     actions.add_parser("list", help="Check portable servers against detected apps without connecting")
-    actions.add_parser("sync", help="Register missing servers without changing hooks or rules")
+    actions.add_parser("sync", help="Apply your MCP settings without changing hooks or rules")
+    connect = actions.add_parser("add", help="Register a verified HTTPS endpoint in the named apps")
+    connect.add_argument("name")
+    connect.add_argument("--url", required=True, help="Public provider URL, without credentials")
+    connect.add_argument("--apps", required=True, nargs="+", choices=sorted(connections.paths()))
     profiles = actions.add_parser("profiles", help="Compare named server groups with app settings")
     profiles.add_argument("name", nargs="?", help="Show missing servers for this MCP profile")
 
@@ -1668,6 +1679,9 @@ def main(argv: list[str] | None = None) -> int:
                 if args.mcp_action == "profiles":
                     connections.show(args.name)
                     return 0
+                if args.mcp_action == "add":
+                    connections.add(args.name, args.url, args.apps)
+                    return _connections(True, args.name)
                 return _connections(args.mcp_action == "sync")
             if preview_layers:
                 return cmd_layer(args)

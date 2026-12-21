@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+from isolated_env import isolated_env
 import subprocess
 import sys
 import tempfile
@@ -123,7 +124,8 @@ class TestMarketplaceAndFocus(unittest.TestCase):
         package, = srv["packages"]
         self.assertEqual(package["version"], __version__)
         self.assertEqual(package["packageArguments"], [{"type": "positional", "value": "mcp"}])
-        args = [package["identifier"], package["packageArguments"][0]["value"]]
+        self.assertEqual(parsed[".mcp.json"], parsed["plugin/mcp_config.json"])
+        args = [package["identifier"] + "@" + __version__, package["packageArguments"][0]["value"]]
         self.assertEqual(args, parsed[".mcp.json"]["mcpServers"]["khudi"]["args"])
         self.assertIn("<!-- mcp-name: io.github.dsqstudio/khudi -->", (REPO_ROOT / "README.md").read_text(encoding="utf-8"))
 
@@ -163,7 +165,7 @@ class TestMarketplaceAndFocus(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="khudi-layer-") as tmp:
             home = Path(tmp)
             env = {
-                **os.environ,
+                **isolated_env(),
                 "HOME": str(home),
                 "KHUDI_HOME": str(home / ".khudi"),
                 "XDG_DATA_HOME": str(home / ".local/share"),

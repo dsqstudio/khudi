@@ -14,7 +14,7 @@ import tempfile
 import sys
 from pathlib import Path
 
-from .config import _parse_simple_toml, data_root, enabled_layers, full_spec, khudi_home, layer_lines, short_path, split_choice, update_config
+from .config import _parse_simple_toml, data_root, enabled_layers, endpoint, server_name, full_spec, khudi_home, layer_lines, short_path, split_choice, update_config
 from .names import BUNDLED_LAYERS
 
 
@@ -91,6 +91,14 @@ def parse_layer_toml(layer_dir: Path, default_name: str = "") -> dict:
         pkgs = [str(p).strip() for p in req.get("nix_pkgs") or ()]
         names = [str(b).strip() for b in bins or () if str(b).strip()]
         programs = {b: (pkgs[i] if i < len(pkgs) and pkgs[i] else b) for i, b in enumerate(names)}
+    if any(not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.+-]*", part) for pair in programs.items() for part in pair):
+        raise LayerError(f"{layer_dir}: expected program and package names, without options or paths")
+    offers = raw.get("mcp", {})
+    if not isinstance(offers, dict) or any(
+        not server_name(key) or not isinstance(item, dict) or set(item) != {"url"} or not endpoint(item["url"])
+        for key, item in offers.items()
+    ):
+        raise LayerError(f"{layer_dir}: a layer may suggest only a public HTTPS url under [mcp.NAME]")
     name = str(layer.get("name") or default_name or layer_dir.name).strip()
     includes = layer.get("includes", [])
     if not isinstance(includes, list) or not all(isinstance(i, str) and i for i in includes):
@@ -102,6 +110,7 @@ def parse_layer_toml(layer_dir: Path, default_name: str = "") -> dict:
         "version": str(layer.get("version") or "0.1.0").strip(),
         "description": about,
         "bins": programs,
+        "mcp": offers,
         "ui": {
             "title": str(ui.get("title") or name).strip(),
             "badge": str(ui.get("badge") or "Layer").strip(),
@@ -229,6 +238,7 @@ def list_installed_layers() -> list[dict]:
                 "ui": meta["ui"],
                 "ui_dir": lp / "ui" if (lp / "ui" / "index.html").is_file() else None,
                 "tools_dir": lp / "tools" if (lp / "tools").is_dir() else None,
+                "mcp": meta.get("mcp", {}),
                 "deps": check_layer_deps(meta["bins"]),
                 "error": error,
             }
@@ -587,7 +597,7 @@ def add_layer(spec: str, brain_dir: Path | None = None, *, allow_override: bool 
     created = [name for e in _active_entries() for name in seed_stubs(Path(e["path"]), brain_dir)]
     return {
         **entry, "version": meta["version"], "description": meta["description"],
-        "skills": sorted(skills_of(dest, spec)),
+        "skills": sorted(skills_of(dest, spec)), "mcp": meta["mcp"],
         "now_off": sorted(set(layer_skills(dest)) - set(skills_of(dest, spec))) if narrowed else [],
         "stubs_created": created, "has_ui": (dest / "ui" / "index.html").is_file(),
         "deps": check_layer_deps(meta["bins"]),

@@ -2,7 +2,7 @@
 
 For people who like to know how things work, and for AI agents reading this to find out.
 
-Khudi is one Python package that uses only the standard library. There is no server and no background process. Your files are the truth, and everything else can be rebuilt from them.
+Khudi is one Python package that uses only the standard library. It needs no hosted service of its own. An app can start a local Khudi process to talk to your memory over MCP. Your files are the truth, and everything else can be rebuilt from them.
 
 ```mermaid
 flowchart TB
@@ -13,7 +13,7 @@ flowchart TB
     Brain --> Core
     Dream["Dreaming, a separate session"] <--> Brain
     Toml["khudi.toml + khudi.lock"] --> Sync["khudi sync"]
-    Sync -->|"skills, rule, hooks"| Apps
+    Sync -->|"skills, rule, hooks and approved MCP entries"| Apps
     Brain --> UI["khudi ui"]
 ```
 
@@ -116,7 +116,11 @@ Add `--help` to any of them.
 
 ## MCP
 
-`khudi mcp` serves the same things over the Model Context Protocol, for apps that cannot run commands. It offers 10 tools for memory and skills, one more with the `day` layer, and four with `people`. Nothing it does goes online.
+Khudi does two jobs here. As a configuration tool it writes your chosen registrations to the [native settings](connections.md) of each app. The app talks directly to the server. As a server itself, Khudi offers a few ways to work with your local memory. It never forwards requests to the other servers.
+
+The adapter records a digest of each third-party entry it created, keyed by settings path and server name in `mcp-installed.json`. This lets it remove an unchanged entry when you narrow the app list. A matching entry it found on arrival stays yours. The digest is a housekeeping record. It cannot vouch for the provider or for the executable on disk.
+
+`khudi mcp` serves the same things over the Model Context Protocol, for apps that cannot run commands. It offers 10 tools for memory and skills, one more with the `day` layer, and four with `people`. The local memory tools work offline. Other services you connect have their own network access.
 
 The repository’s Dockerfile runs `khudi mcp` from source as an unprivileged user. Glama can inspect the server without installing anything from PyPI. To check the same image locally, run `docker build -t khudi .` and `python3 scripts/check_mcp_image.py khudi`. This uses an empty, disposable memory with networking turned off.
 

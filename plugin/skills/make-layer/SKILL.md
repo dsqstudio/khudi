@@ -82,6 +82,12 @@ One skill, one job. The `description` decides whether an AI ever opens it, so wr
 
 **4. Put exact work in a tool.** Counting, parsing, dates, and file changes belong in a small script, not in an AI's head. It prints what it would do by default and changes something only with `--go`. It saves what it makes in the folder named by `$KHUDI_LAYER_DATA`, which `khudi run` sets. It exits 0 when done, 1 when it failed, 2 for wrong arguments, and 3 when a sign-in is missing or refused (`khudi-test-tool`). Use Python's standard library where you can.
 
+A layer can suggest an optional service with `[mcp.NAME]` and only
+`url = "https://example.org/mcp"` in `layer.toml`. Include the provider's
+documentation and explain what still works offline. Leave app selection,
+commands, credentials and approval to the person using the layer. Never
+instruct an assistant to register a server during installation.
+
 **5. Name the programs it needs** in `layer.toml`, as the command and its name in [nixpkgs](https://search.nixos.org/packages):
 
 ```toml

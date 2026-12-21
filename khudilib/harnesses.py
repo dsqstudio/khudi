@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import __version__
-from .config import REPO_ROOT, _parse_simple_toml, active_brain, data_root, khudi_home
+from .config import REPO_ROOT, atomic_write, _parse_simple_toml, active_brain, data_root, khudi_home
 from .core import REALIGN, build_core
 from .layers import collect_skills
 from .names import SHIPPED_BEFORE_07
@@ -284,19 +284,7 @@ def write_rule(rule_file: Path, text: str) -> bool:
 
 def _put(rule_file: Path, text: str) -> None:
     """Replace the file in one step, so that nobody ever reads half of it. A new one is for the user's eyes only."""
-    target = rule_file.resolve()
-    target.parent.mkdir(parents=True, exist_ok=True)
-    if target.exists() and not os.access(target, os.W_OK):
-        raise PermissionError(f"{target} is read-only")
-    tmp = target.with_name(f".{target.name}.khudi-{os.getpid()}")
-    try:
-        with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8", newline="") as f:
-            f.write(text)
-        if target.exists():
-            shutil.copymode(target, tmp)
-        os.replace(tmp, target)
-    finally:
-        tmp.unlink(missing_ok=True)
+    atomic_write(rule_file.resolve(), text)
 
 
 def _write_rule(rule_file: Path, text: str) -> bool:

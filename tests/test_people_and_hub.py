@@ -4,6 +4,7 @@ from __future__ import annotations
 import functools
 import json
 import os
+from isolated_env import isolated_env
 import sqlite3
 import subprocess
 import sys
@@ -58,7 +59,7 @@ class TestPeopleAndHub(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="khudi-cx-") as tmp:
             home = Path(tmp)
             env = {
-                **os.environ,
+                **isolated_env(),
                 "HOME": str(home),
                 "KHUDI_HOME": str(home / ".khudi"),
                 "XDG_DATA_HOME": str(home / ".local/share"),
@@ -358,7 +359,7 @@ class TestPeopleAndHub(unittest.TestCase):
             snap_big = export_people(brain)
             self.assertGreaterEqual(snap_big["counts"]["people"], 258)
 
-            env = {**os.environ, "KHUDI_NO_UPDATE_CHECK": "1"}
+            env = {**isolated_env(), "KHUDI_NO_UPDATE_CHECK": "1"}
             r_snap = self._cli(env, "people", "snapshot", "--dir", str(brain), "--json")
             sdata = json.loads(r_snap.stdout)
             self.assertEqual(sdata["quick_check"], "ok")

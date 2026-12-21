@@ -35,6 +35,32 @@ class Composition(Isolated):
         self.git(self.repo, "add", ".")
         self.git(self.repo, "commit", "-qm", "fixture")
 
+    def test_approving_git_update_never_approves_a_connection(self):
+        manifest = self.repo / "layers/charts/layer.toml"
+        original = manifest.read_text()
+        manifest.write_text(original + '[mcp.figures]\nurl = "https://example.org/mcp"\n')
+        self.save()
+        self.khudi("layer", "add", self.url, "--layer", "reports")
+        preview = self.khudi("mcp", "list").stdout
+        self.assertIn("research suggests consensus (unapproved)", preview)
+        self.assertIn("charts suggests figures (unapproved)", preview)
+        self.khudi("mcp", "add", "figures", "--url", "https://example.org/mcp", "--apps", "claude")
+        app = self.home / ".claude.json"
+        before = app.read_bytes()
+        manifest.write_text(original + '[mcp.figures]\nurl = "https://example.net/mcp"\n')
+        self.save()
+        self.khudi("layer", "update", "--apply", "reports")
+        self.khudi("sync")
+        self.assertIn("figures (differs from your setup)", self.khudi("mcp", "list").stdout)
+        self.assertEqual(app.read_bytes(), before)
+        manifest.write_text(original + '[mcp.figures]\ncommand = "example"\n')
+        self.save()
+        self.khudi("layer", "update", "--apply", "reports", ok=False)
+        self.assertIn("figures (differs from your setup)", self.khudi("mcp", "list").stdout)
+        self.khudi("layer", "remove", "reports")
+        self.khudi("sync")
+        self.assertEqual(app.read_bytes(), before)
+
     def test_shared_source_and_independent_choices(self):
         out = self.khudi("layer", "add", self.url, "--list").stdout
         self.assertIn("--layer reports", out)

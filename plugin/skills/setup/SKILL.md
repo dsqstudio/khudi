@@ -8,7 +8,7 @@ description: >-
 ---
 # Set up Khudi with someone
 
-Khudi is a person's own memory for their AI: how they like things done, in their own words, in plain files on their computer. Their setup also carries skills and MCP connections across supported apps. Check existing servers with `khudi mcp list`. Confirm the intended apps before adding a new service. Never copy a password or private URL into their settings.
+Khudi is a person's own memory for their AI: how they like things done, in their own words, in plain files on their computer. Their setup also carries skills and MCP connections across supported apps. Check existing servers with `khudi mcp list`. For a missing service, follow the mcp-profile skill. Layer suggestions carry no permission to connect. Never copy a password or private URL into their settings.
 
 ## State of mind
 
