@@ -17,7 +17,7 @@ We borrowed an idea from [Spacemacs](https://www.spacemacs.org/). There was some
 **Khudi is our attempt to do that for AI.** Your setup lives in files you own. Try another model for half an hour. Use two different apps on the same piece of work. Go back to the first one after lunch. You needn't have decided to leave a company to want the freedom to do so.
 
 <p align="center">
-  <img src="assets/portable.gif" alt="A correction in Codex helps Claude write a plainer bakery announcement. Khudi keeps the draft and correction as case law. Layers bundle skills with tools. A private MCP profile connects two apps to one calendar. khudi init installs hooks or rules where supported." width="840" />
+  <img src="assets/portable.gif" alt="A cat watches the moon. Models, apps and computers turn around ~/.khudi/. Khudi keeps your corrections as case law. Layers bundle skills and tools. You approve an MCP profile on each machine. Running khudi init adds hooks or rules where supported." width="720" />
 </p>
 
 ## What comes with you
