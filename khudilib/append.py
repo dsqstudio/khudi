@@ -87,6 +87,8 @@ def remember(
     did: str = "",
     cause: str = "",
     next_time: str = "",
+    app: str = "",
+    model: str = "",
 ) -> tuple[str, list[str], list[str]]:
     """Build a Two-Voice entry from its parts and append it. Returns the same as append_entry.
 
@@ -121,10 +123,11 @@ def remember(
     title = call_line if len(call_line) <= 70 else call_line[:67].rsplit(" ", 1)[0] + "..."
     for n in range(1, 50):
         eid = base if n == 1 else f"{base}-{n}"
+        prov = "".join(f" · {k}: {flat(v)}" for k, v in (("app", app), ("model", model)) if flat(v))
         lines = [
             f"### {eid} · {title}",
             f"meta: {kind} · task: {', '.join(topics)} · scope: {flat(scope) or 'global'} · lanes: all · tags: {', '.join(tags)} · people: — · status: active{' · money: ' + flat(money) if money.strip() else ''}",
-            f"by: {flat(by)} · source: {flat(source)} · supersedes: {supersedes.strip() or '—'}",
+            f"by: {flat(by)} · source: {flat(source)}{prov} · supersedes: {supersedes.strip() or '—'}",
             f'> "{words}" — User',
             f"**Call:** {call_line}",
         ]

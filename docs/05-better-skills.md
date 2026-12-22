@@ -22,7 +22,7 @@ Your AI starts by writing two or three realistic requests. If something went wro
 
 Khudi asks each request three times with the skill and three times without it, every time in a fresh folder. A second AI marks the answers without being told which is which, and the result comes back in plain words: *clearly better*, *clearly worse*, or *no clear difference*.
 
-Then your AI reads the answers that went wrong, changes one thing in the skill, and tests it again. You keep whichever version did better.
+Then your AI reads the answers that went wrong, checks the skill's improvement history (`evals/sim.json`) so it knows why earlier rules were added and what already failed, changes one thing in the skill, declares which requests it expects to fix, and tests it again. You keep whichever version did better — and even a reverted or rejected attempt stays in the history so no later session or newer model wastes your allowance retrying the same dead end.
 
 AI answers vary from one try to the next, so a small lead often means nothing. Khudi only says "clearly" when luck alone would produce a difference that large at most 1 time in 20. A score of 78 out of 78 against 76 out of 78 looks like a win, and gets called no clear difference.
 
@@ -59,11 +59,14 @@ Your version is saved in `brain/skills/<name>/`. It replaces the original in all
 
 ```bash
 khudi test meeting-notes                 # shows what it would ask, and spends nothing
-khudi test meeting-notes --go            # runs it, on your own AI account
-khudi test meeting-notes --go --model <name>    # the same, with a smaller and cheaper model
+khudi test meeting-notes --history       # shows past problems, rationales, predictions and outcomes
+khudi test meeting-notes --split evolve --go --problem "P1" --what "Check cancelled jobs" --predict who-does-what
+khudi test meeting-notes --split held_out --go   # checks unseen requests that never guided edits
+khudi test meeting-notes --go --model <name>     # the same, with a smaller and cheaper model
+khudi test meeting-notes --go --matrix claude:haiku,codex   # pool failures across two models
 ```
 
-`meeting-notes` can be a skill, a layer, or a folder. If you have your own version of someone else's skill, Khudi compares all three: without it, with the original, and with yours. Every answer is saved in `~/.khudi/evals/`, on your computer only, and reading a few of them will teach you more than the score does.
+`meeting-notes` can be a skill, a layer, or a folder. If you have your own version of someone else's skill, Khudi compares all three: without it, with the original, and with yours. Every answer is saved in `~/.khudi/evals/`, on your computer only, and reading a few of them will teach you more than the score does. When you test the same version in a different app or model, Khudi also prints a cross-model check against your earlier run so a drop across models shows up straight away.
 
 For the meeting example, put a short invented transcript in `evals/files/notes.md`. Have Maya agree to send the agenda and Jordan agree to organise the video call. Include Sam's offer and the later decision to cancel the booking. Your test can then ask a perfectly ordinary question.
 
@@ -86,7 +89,13 @@ For the meeting example, put a short invented transcript in `evals/files/notes.m
 }
 ```
 
-Save it as `evals/evals.json` beside the skill's `SKILL.md`. To test a skill you did not write, use `brain/skills/<name>/evals/evals.json`, and your requests stay yours. Good assertions are things anyone could check by reading the answer, and things anyone would want. If only your skill asks for it, such as "at most seven at a time", put it under `"rules"`. Those are counted apart, because nobody told the AI without the skill.
+Save it as `evals/evals.json` beside the skill's `SKILL.md`. To test a skill you did not write, use `brain/skills/<name>/evals/evals.json`, and your requests stay yours. Add `"split": "held_out"` to requests you want to keep strictly outside the editing loop, and run `--split evolve` while revising. Good assertions are things anyone could check by reading the answer, and things anyone would want. If only your skill asks for it, such as "at most seven at a time", put it under `"rules"`. Those are counted apart, because nobody told the AI without the skill.
+
+## Remembering why a skill changed
+
+A skill file shows the final rules, not why each one was written. When you switch to a new model or a new set of requests, an AI reading only `SKILL.md` can accidentally delete a safeguard that stopped a real failure, or repeat an edit that already failed.
+
+Khudi keeps that history in `evals/sim.json` beside your test requests — a **Self-Improvement Memory** adapted from [Yu and others (2026)](https://arxiv.org/abs/2611.18856) and [Li and Hu (2026)](https://arxiv.org/abs/2606.08671). Each entry groups attempts under a recurring root cause (`P1`, `P2`, …) and records what changed, why, which model and app ran the test, which requests were predicted to be fixed before evaluation, which actually passed or missed, and whether the edit was accepted, rejected, or reverted. It never affects the layer's fingerprint and is never visible to the AI being tested.
 
 The file follows the open [Agent Skills](https://agentskills.io/skill-creation/evaluating-skills) layout, with a few optional extras, so it is not tied to Khudi.
 

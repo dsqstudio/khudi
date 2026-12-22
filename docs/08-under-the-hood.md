@@ -98,7 +98,8 @@ Entries are added under a file lock, so two sessions cannot collide. `khudi lint
 | | |
 | :--- | :--- |
 | `khudi init` | Create your brain and choose layers. `--with a,b`, `--all`, `--starters`, `--profile` |
-| `khudi remember "words" --call "..."` | Log a correction or preference. With `--did` you can omit `--call` to save the case alone |
+| `khudi remember "words" --call "..."` | Log a correction or preference. Optional `--did`, `--cause`, `--app`, `--model`, `--supersedes` |
+| `khudi test <skill>` | Test whether a skill helps (`--go`, `--split evolve\|held_out`, `--history`, `--problem`/`--what`/`--predict`, `--matrix`) |
 | `khudi hydrate "question"` | What an AI sees before it answers. `--task <topic>` for one topic |
 | `khudi starters` | Eight suggested principles, and `add` for the ones you agree with |
 | `khudi ui` | Your memory in the browser, read-only, on this computer |

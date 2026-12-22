@@ -30,6 +30,7 @@ from math import comb
 from pathlib import Path
 
 from . import __version__
+from .append import AppendError, check_privacy_and_secrets
 from .apps import STOP, apps, ask, clean, closed, quiet_env
 from .apps import version as app_version
 from .config import data_root, kept_elsewhere, khudi_home
@@ -39,6 +40,8 @@ from .names import BUNDLED_LAYERS
 
 ARMS = {"without": "without_skill", "with": "with_skill", "mine": "my_skill"}
 CHECKS = {"says": list, "never_says": list, "runs": list, "max_words": int, "unchanged": bool}
+SPLITS = ("evolve", "held_out")
+SIM_OUTCOMES = ("accepted", "rejected", "reverted")
 BETTER, WORSE, SAME, FEW = "Clearly better", "Clearly worse", "No clear difference", "Too few answers to tell"
 START, END = "<!-- khudi:evals:start -->", "<!-- khudi:evals:end -->"
 STEERING = {"CLAUDE.MD", "CLAUDE.LOCAL.MD", "AGENTS.MD", "AGENTS.OVERRIDE.MD", "GEMINI.MD"}  # files an AI app obeys without being asked
@@ -58,6 +61,7 @@ class Case:
     rules: list[str] = field(default_factory=list)
     should_trigger: bool = True
     id: str = ""  # changes when the request or what is asked of the answer changes, so old and new scores can be compared
+    split: str = "evolve"  # evolve (used while improving) or held_out (kept outside the edit loop)
 
 
 # ---------------------------------------------------------------- reading
@@ -108,10 +112,13 @@ def load_cases(skill_dir: Path) -> list[Case]:
             files.append(f)
         if not isinstance(raw.get("should_trigger", True), bool):
             raise bad(f"case '{name}': should_trigger must be true or false")
+        split = str(raw.get("split") or "evolve")
+        if split not in SPLITS:
+            raise bad(f"case '{name}': split must be 'evolve' or 'held_out'")
         if not raw.get("assertions") and not set(checks) - {"runs", "max_words"}:
             raise bad(f"case '{name}' has nothing to compare: add assertions")
         cases.append(
-            Case(skill_dir.name, name, raw["prompt"], str(raw.get("expected_output") or ""), raw.get("assertions") or [], files, skill_dir, raw.get("memory") or [], checks, raw.get("rules") or [], raw.get("should_trigger", True), _case_id(raw, files))
+            Case(skill_dir.name, name, raw["prompt"], str(raw.get("expected_output") or ""), raw.get("assertions") or [], files, skill_dir, raw.get("memory") or [], checks, raw.get("rules") or [], raw.get("should_trigger", True), _case_id(raw, files), split)
         )
     return cases
 
@@ -135,7 +142,7 @@ def fingerprint(layer_dir: Path) -> str:
     skip = {"__pycache__", ".git", ".venv"}
     for part in (layer_skill_root(layer_dir), layer_dir / "tools", layer_dir / "layer.toml"):
         for f in sorted(part.rglob("*")) if part.is_dir() else [part]:
-            if f.is_file() and not skip & set(f.relative_to(layer_dir).parts) and f not in (layer_dir / "README.md", results_path(layer_dir)):
+            if f.is_file() and not skip & set(f.relative_to(layer_dir).parts) and f not in (layer_dir / "README.md", results_path(layer_dir)) and f.name != "sim.json":
                 h.update(f.relative_to(layer_dir).as_posix().encode() + b"\0" + f.read_bytes() + b"\0")
     return h.hexdigest()[:12]
 
@@ -491,6 +498,213 @@ def since(old: dict | None, new: dict) -> dict | None:
     return {"date": was["date"], "before": score(0), "now": score(1), "verdict": compare(pairs)}
 
 
+def cross_model_baseline(layer_dir: Path, new: dict) -> dict | None:
+    """Latest saved run of this layer on a different (app, model) with overlapping requests, to spot cross-model drops."""
+    now = new["record"]
+    folder = khudi_home() / "evals" / _clean_slug(parse_layer_toml(layer_dir)["name"])
+    if not folder.is_dir():
+        return None
+    arm = lambda rec: "mine" if "mine" in rec else "with"  # noqa: E731
+    cur_cases = {(c["skill"], c["id"]): c for c in now["cases"] if "id" in c}
+    if not cur_cases:
+        return None
+    for path in reversed(sorted(folder.glob("*/benchmark.json"))):
+        with contextlib.suppress(ValueError, KeyError, AttributeError, OSError):
+            prev = json.loads(path.read_text(encoding="utf-8"))
+            was = prev["record"]
+            if (was.get("app"), was.get("model")) == (now["app"], now["model"]):
+                continue
+            before = {(c["skill"], c["id"]): c for c in was.get("cases") or [] if "id" in c}
+            both = [(before[k], cur_cases[k]) for k in cur_cases if k in before]
+            pairs = [(a.get(arm(was)) or [], b.get(arm(now)) or []) for a, b in both]
+            if not any(a and b for a, b in pairs):
+                continue
+            score = lambda side: [sum(sum(p[side]) for p in pairs), sum(len(p[side]) * c["checks"] for p, (_, c) in zip(pairs, both))]  # noqa: E731
+            return {
+                "date": was["date"],
+                "other_app": was.get("app", ""),
+                "other_model": was.get("model", ""),
+                "same_version": was.get("fingerprint") == now.get("fingerprint"),
+                "other": score(0),
+                "now": score(1),
+                "verdict": compare(pairs),
+            }
+    return None
+
+
+# ---------------------------------------------------------------- Self-Improvement Memory (SIM)
+
+
+def sim_path(tests_dir: Path) -> Path:
+    return tests_dir / "sim.json"
+
+
+def load_sim(tests_dir: Path) -> dict:
+    """Read a skill's Self-Improvement Memory ledger, or return a clean empty record."""
+    p = sim_path(tests_dir)
+    if not p.is_file():
+        return {"schema": 1, "next_id": 1, "aliases": {}, "problems": []}
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+        if not isinstance(data, dict) or not isinstance(data.get("problems"), list):
+            raise ValueError("missing problems list")
+        data.setdefault("schema", 1)
+        data.setdefault("next_id", len(data["problems"]) + 1)
+        data.setdefault("aliases", {})
+        return data
+    except (ValueError, OSError) as exc:
+        raise LayerError(f"{p}: sim.json is damaged ({exc})") from exc
+
+
+def save_sim(tests_dir: Path, sim: dict) -> Path:
+    tests_dir.mkdir(parents=True, exist_ok=True)
+    p = sim_path(tests_dir)
+    tmp = p.with_name(p.name + ".tmp")
+    tmp.write_text(json.dumps(sim, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    os.replace(tmp, p)
+    return p
+
+
+def _norm_problem(text: str) -> str:
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", text.lower()).split())
+
+
+def record_sim_attempt(
+    tests_dir: Path,
+    *,
+    problem: str,
+    what: str,
+    rationale: str = "",
+    predicted: list[str] | None = None,
+    outcome: str = "accepted",
+    bench: dict | None = None,
+    files: list[str] | None = None,
+    log_id: str = "",
+    brain_dir: Path | None = None,
+) -> tuple[str, dict]:
+    """Append one skill-improvement attempt (accepted, rejected, or reverted) to sim.json.
+
+    Groups attempts under a recurring root cause (matching by ID, alias, or normalised problem text),
+    and resolves pre-evaluation `predicted` case names against `bench` into `fixed` and `missed`.
+    """
+    if outcome not in SIM_OUTCOMES:
+        raise LayerError(f"outcome must be one of: {', '.join(SIM_OUTCOMES)}")
+    problem, what = " ".join(problem.split()), " ".join(what.split())
+    if not problem or not what:
+        raise LayerError("give both --problem (the root cause) and --what (what you changed or tried)")
+    if brain_dir is not None:
+        check_blob = "\n".join(x for x in (problem, what, rationale) if x)
+        try:
+            hits = check_privacy_and_secrets(brain_dir, check_blob)
+        except AppendError as exc:
+            raise LayerError(str(exc)) from exc
+        if hits:
+            raise LayerError(f"sim.json privacy/secret check refused this entry ({', '.join(hits)})")
+
+    sim = load_sim(tests_dir)
+    aliases: dict[str, str] = sim.setdefault("aliases", {})
+    by_id = {p["id"]: p for p in sim["problems"]}
+    ref = problem.upper()
+    while ref in aliases:
+        ref = aliases[ref]
+    entry = by_id.get(ref)
+    if entry is None:
+        norm = _norm_problem(problem)
+        entry = next((p for p in sim["problems"] if _norm_problem(p["name"]) == norm), None)
+    if entry is None:
+        pid = f"P{sim['next_id']}"
+        sim["next_id"] += 1
+        entry = {"id": pid, "name": problem, "opened_date": dt.date.today().isoformat(), "attempts": []}
+        sim["problems"].append(entry)
+
+    pred = [x.strip() for x in (predicted or []) if x.strip()]
+    fixed: list[str] = []
+    missed: list[str] = []
+    rec = (bench or {}).get("record") or {}
+    arm = "mine" if "mine" in rec else "with"
+    if rec and pred:
+        by_case = {c["name"]: c for c in rec.get("cases") or []}
+        for name in pred:
+            c = by_case.get(name)
+            if c and c.get(arm) and c["checks"] and sum(c[arm]) == c["checks"] * len(c[arm]):
+                fixed.append(name)
+            else:
+                missed.append(name)
+    score = rec.get(arm) or [0, 0]
+    attempt = {
+        "date": rec.get("date") or dt.date.today().isoformat(),
+        "app": rec.get("app") or "",
+        "model": rec.get("model") or "",
+        "fingerprint": rec.get("fingerprint") or "",
+        "what": what,
+        "rationale": " ".join(rationale.split()),
+        "files": list(files or []),
+        "predicted": pred,
+        "fixed": fixed,
+        "missed": missed,
+        "passed": score[0],
+        "total": score[1],
+        "verdict": rec.get("verdict") or "",
+        "outcome": outcome,
+        "log_id": log_id.strip(),
+    }
+    entry["attempts"].append(attempt)
+    save_sim(tests_dir, sim)
+    return entry["id"], attempt
+
+
+def format_sim(sim: dict) -> str:
+    """Render the full Self-Improvement Memory without truncation, for proposers, selectors, and humans."""
+    problems = sim.get("problems") or []
+    if not problems:
+        return "No skill improvement history recorded yet."
+    lines = ["# Skill Improvement Memory (SIM)"]
+    for p in problems:
+        lines.append(f"\n## {p['id']} · {p['name']} (opened {p.get('opened_date', '?')})")
+        for idx, a in enumerate(p.get("attempts") or [], 1):
+            where = ", ".join(x for x in (a.get("app"), a.get("model")) if x) or "untested"
+            score = f"{a['passed']}/{a['total']}" if a.get("total") else "no eval"
+            verdict = f" · {a['verdict']}" if a.get("verdict") else ""
+            lines.append(f"  {idx}. [{a.get('outcome', 'accepted')}] ({a.get('date', '?')} · {where} · {score}{verdict})")
+            lines.append(f"     What: {a.get('what', '')}")
+            if a.get("rationale"):
+                lines.append(f"     Why: {a['rationale']}")
+            if a.get("predicted"):
+                lines.append(f"     Predicted: {', '.join(a['predicted'])} → fixed: {', '.join(a.get('fixed') or ['none'])}; missed: {', '.join(a.get('missed') or ['none'])}")
+            if a.get("log_id"):
+                lines.append(f"     Memory link: {a['log_id']}")
+    return "\n".join(lines)
+
+
+def run_matrix(
+    layer_dir: Path,
+    cases: list[Case],
+    specs: list[tuple[str, str]],
+    *,
+    judge_model: str = "",
+    runs: int = 3,
+    own: dict[str, Path] | None = None,
+    complete: bool = True,
+    jobs: int = 3,
+    brain_dir: Path | None = None,
+    progress=lambda r: None,
+) -> dict:
+    """Run the same cases across multiple (app, model) targets and pool failure patterns for shared-skill synthesis."""
+    benches = []
+    pooled: Counter = Counter()
+    for app_name, model_name in specs:
+        b = run_evals(layer_dir, cases, app=app_name, model=model_name, judge_model=judge_model, runs=runs, own=own, complete=complete, jobs=jobs, brain_dir=brain_dir, progress=progress)
+        benches.append(b)
+        arm = "mine" if "mine" in b["record"] else "with"
+        for line in (b.get("missed") or {}).get(arm, []):
+            base = re.sub(r"\s*\(\d+x\)$", "", line)
+            pooled[base] += 1
+    return {
+        "runs": benches,
+        "shared_failures": [f"{k} ({n}/{len(benches)} models)" for k, n in pooled.most_common()],
+    }
+
+
 def run_evals(layer_dir: Path, cases: list[Case], *, app: str, model: str = "", judge_model: str = "", runs: int = 3, own: dict[str, Path] | None = None, complete: bool = True, jobs: int = 3, brain_dir: Path | None = None, progress=lambda r: None) -> dict:
     """Run every case `runs` times in each arm. Returns the benchmark, which is also saved with every reply."""
     meta = parse_layer_toml(layer_dir)
@@ -559,6 +773,7 @@ def run_evals(layer_dir: Path, cases: list[Case], *, app: str, model: str = "", 
     if own:
         bench["mine_or_original"] = compare([(r["with"], r["mine"]) for r in rows])
     bench["since"] = since(before, bench)
+    bench["cross_model"] = cross_model_baseline(layer_dir, bench)
     (out_dir / "benchmark.json").write_text(json.dumps(bench, indent=2, ensure_ascii=False), encoding="utf-8")
     return bench
 
@@ -651,7 +866,10 @@ def skill_report(name: str, brain_dir: Path) -> str:
         rec = last["record"]
         out.append(f"Last tested on this computer on {rec['date']}: {rec['verdict']}, {of(rec['mine'] if 'mine' in rec else rec['with'])} with it and {of(rec['without'])} without, {rec['model']}.")
         out += [f"Still failed: {x}" for x in (last.get("missed") or {}).get("mine" if "mine" in rec else "with", [])[:8]]
-    out.append("Its test requests:\n" + "\n".join(f"- {c.name}: {' '.join(c.prompt.split())[:200]}" for c in cases) if cases else "It has no test requests yet.")
+    sim = load_sim(target.tests)
+    if sim["problems"]:
+        out.append(format_sim(sim))
+    out.append("Its test requests:\n" + "\n".join(f"- {c.name}{' [held_out]' if c.split == 'held_out' else ''}: {' '.join(c.prompt.split())[:200]}" for c in cases) if cases else "It has no test requests yet.")
     out.append(f"To test it, the user runs this in a terminal: khudi test {name}. It shows what it would ask, and spends nothing until they add --go.")
     return "\n\n".join(out)
 

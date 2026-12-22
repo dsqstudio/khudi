@@ -22,6 +22,23 @@ _SMALL = frozenset("a an and are as at be but by do for from i in is it its no n
 _CAUSE = re.compile(r"(?m)^\*\*Cause:\*\*\s*(.+)$")
 
 
+def _entry_models(log: Path) -> dict[str, str]:
+    """Map entry ID -> optional model provenance from its 'by:' line."""
+    if not log.is_file():
+        return {}
+    out: dict[str, str] = {}
+    for eid, _, lines in W.entries(log.read_text(encoding="utf-8")):
+        if not eid:
+            continue
+        by = next((l[len("by: "):] for l in lines if l.startswith("by: ")), "")
+        for part in by.split(" · "):
+            k, _, v = part.partition(":")
+            if k.strip() == "model" and v.strip() and v.strip() != "—":
+                out[eid] = v.strip()
+                break
+    return out
+
+
 def dream_cases(brain_dir: Path, *, as_json: bool = False) -> str:
     """Give the Dreamer a first look without the earlier verdicts, even those in ID slugs."""
     if people_problem(brain_dir):
@@ -91,9 +108,16 @@ def converging(brain_dir: Path, today: datetime.date | None = None) -> dict:
     day = today or datetime.date.today()
     ages = collections.Counter((day - datetime.date.fromisoformat(o.date)).days // 30 for o in every if _is_date(o.date))
     causes: dict[str, list[str]] = {}
+    cause_models: dict[str, list[str]] = {}
+    models_by_id = _entry_models(log)
     for o in active:
         if m := _CAUSE.search(o.body):
-            causes.setdefault(m.group(1).strip(), []).append(o.id)
+            key = m.group(1).strip()
+            causes.setdefault(key, []).append(o.id)
+            if mod := models_by_id.get(o.id):
+                seen = cause_models.setdefault(key, [])
+                if mod not in seen:
+                    seen.append(mod)
     return {
         "active": len(active),
         "replaced": len(every) - len(active),
@@ -102,6 +126,7 @@ def converging(brain_dir: Path, today: datetime.date | None = None) -> dict:
         "months": [ages[2], ages[1], ages[0]],
         "alike": alike(active),
         "causes": causes,
+        "cause_models": cause_models,
     }
 
 
@@ -124,5 +149,9 @@ def converging_lines(c: dict) -> list[str]:
     out += [f"  about the same thing: {a} and {b}" for a, b in c["alike"][:10]]
     if c["causes"]:
         out.append("  what lay behind the corrections, to read side by side:")
-        out += [f"    - {why} ({', '.join(ids)})" for why, ids in list(c["causes"].items())[-30:]]
+        cmodels = c.get("cause_models") or {}
+        for why, ids in list(c["causes"].items())[-30:]:
+            mods = cmodels.get(why) or []
+            tag = f" [across {len(mods)} models: {', '.join(mods)}]" if len(mods) > 1 else (f" [only on: {mods[0]}]" if len(mods) == 1 else "")
+            out.append(f"    - {why} ({', '.join(ids)}){tag}")
     return out

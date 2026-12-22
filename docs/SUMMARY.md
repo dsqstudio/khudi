@@ -23,3 +23,4 @@
 
 - [7 · Keep it yours](07-keep-it-yours.md)
 - [8 · Under the hood](08-under-the-hood.md)
+- [9 · Research & benchmarks](09-research.md)

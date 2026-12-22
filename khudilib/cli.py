@@ -351,6 +351,8 @@ def cmd_remember(args: argparse.Namespace) -> int:
             did=args.did,
             cause=args.cause,
             next_time=args.next_time,
+            app=args.app,
+            model=args.model,
         )
     except AppendError as e:
         print(f"refused: {e}", file=sys.stderr)
@@ -722,6 +724,9 @@ def cmd_test(args: argparse.Namespace) -> int:
 
 
 def _test(args: argparse.Namespace, target: ev.Target, brain_dir: Path) -> int:
+    if args.history and not args.go and not args.problem and not args.what and not args.record:
+        print(ev.format_sim(ev.load_sim(target.tests)))
+        return 0
     cases, own = ev.target_cases(target, brain_dir), target.own
     if not cases:
         raise LayerError(
@@ -729,6 +734,10 @@ def _test(args: argparse.Namespace, target: ev.Target, brain_dir: Path) -> int:
             f"Or write them yourself in {target.tests / 'evals.json'}. Copy the example in https://dsqstudio.github.io/khudi/05-better-skills.html#do-it-yourself"
         )
     every = len(cases)
+    if args.split != "all":
+        cases = [c for c in cases if c.split == args.split]
+        if not cases:
+            raise LayerError(f"no request is in the '{args.split}' split")
     if args.case:
         cases = [c for c in cases if c.name in args.case]
         if not cases:
@@ -738,7 +747,32 @@ def _test(args: argparse.Namespace, target: ev.Target, brain_dir: Path) -> int:
     thing = "layer" if not target.skill else "skill"
 
     bench = None
-    if args.go:
+    matrix_out = None
+    if args.go and args.matrix:
+        specs = []
+        for raw in args.matrix.split(","):
+            raw = raw.strip()
+            if not raw:
+                continue
+            a_name, _, m_name = raw.partition(":")
+            picked = pick_app(a_name.strip())
+            if not closed(picked) and not args.open:
+                raise LayerError(f"{OPEN_ROOM} To go ahead anyway, add --open")
+            specs.append((picked, m_name.strip()))
+        if not specs:
+            raise LayerError("give at least one app[:model] in --matrix")
+        print(f"Running unified matrix across {len(specs)} target(s).")
+        side = {"without": f"without the {thing}", "with": f"with the {thing}", "mine": "with your version"}
+        show = lambda r: print(f"  {r['case']}, {side[r['arm']]}, run {r['run']}: {r.get('error') or ev.of([r['passed'], r['total']])}", flush=True)  # noqa: E731
+        matrix_out = ev.run_matrix(target.layer, cases, specs, judge_model=args.judge_model, runs=args.runs, own=own, complete=len(cases) == every, jobs=args.jobs, brain_dir=brain_dir, progress=show)
+        for b in matrix_out["runs"]:
+            _print_test(b, thing)
+        if matrix_out["shared_failures"]:
+            print("\nPooled failures across models:")
+            for line in matrix_out["shared_failures"][:10]:
+                print(f"  {line}")
+        bench = matrix_out["runs"][-1]
+    elif args.go:
         app = pick_app(args.app)
         if not closed(app) and not args.open:
             raise LayerError(f"{OPEN_ROOM} To go ahead anyway, add --open")
@@ -747,6 +781,24 @@ def _test(args: argparse.Namespace, target: ev.Target, brain_dir: Path) -> int:
         show = lambda r: print(f"  {r['case']}, {side[r['arm']]}, run {r['run']}: {r.get('error') or ev.of([r['passed'], r['total']])}", flush=True)  # noqa: E731
         bench = ev.run_evals(target.layer, cases, app=app, model=args.model, judge_model=args.judge_model, runs=args.runs, own=own, complete=len(cases) == every, jobs=args.jobs, brain_dir=brain_dir, progress=show)
         _print_test(bench, thing)
+    if args.problem or args.what:
+        sim_bench = bench or ev.last_run(target.layer)
+        pid, attempt = ev.record_sim_attempt(
+            target.tests,
+            problem=args.problem,
+            what=args.what,
+            rationale=args.rationale,
+            predicted=args.predict,
+            outcome=args.outcome,
+            bench=sim_bench,
+            log_id=args.log_id,
+            brain_dir=brain_dir if brain_dir.is_dir() else None,
+        )
+        print(f"\nrecorded attempt in {ev.sim_path(target.tests)} under {pid} ({attempt['outcome']}).")
+        if attempt["predicted"]:
+            print(f"  predicted: {', '.join(attempt['predicted'])} → fixed: {', '.join(attempt['fixed'] or ['none'])}; missed: {', '.join(attempt['missed'] or ['none'])}")
+    if args.history and (args.go or args.problem or args.what):
+        print("\n" + ev.format_sim(ev.load_sim(target.tests)))
     if args.record:
         bench = bench or ev.last_run(target.layer)
         if not bench:
@@ -757,12 +809,13 @@ def _test(args: argparse.Namespace, target: ev.Target, brain_dir: Path) -> int:
             print(f"It joins all {len(every_run)} full runs of this version, so that nobody can pick the best one: {ev.join(every_run)['verdict']}.")
     elif bench and bench["complete"] and target.author:
         print(f"To show this result in the README: khudi test {args.target} --record")
-    if not args.go and not args.record:
+    if not args.go and not args.record and not (args.problem or args.what):
         app = pick_app(args.app)
         n = args.runs * (2 * len(cases) + sum(c.skill in own for c in cases))
         print(f"{len(cases)} request(s), {args.runs} time(s) each without the {thing} and with it{', and with your own version' if own else ''}:")
         for c in cases:
-            print(f"  {c.name}: {''.join(x for x in ' '.join(c.prompt.split()) if x.isprintable())[:90]}")
+            split_tag = " [held_out]" if c.split == "held_out" else ""
+            print(f"  {c.name}{split_tag}: {''.join(x for x in ' '.join(c.prompt.split()) if x.isprintable())[:90]}")
         last = ev.last_run(target.layer)
         paid = [r for r in [*ev.load_results(target.layer), *([last["record"]] if last else [])] if r.get("cost_usd")]
         cost = f" The last run, with {paid[-1]['model']}, cost ${paid[-1]['cost_usd']:.2f} at list price." if paid else ""
@@ -775,6 +828,8 @@ def _test(args: argparse.Namespace, target: ev.Target, brain_dir: Path) -> int:
             print("This app also brings rules from your online account, on both sides, so the result will say so.")
         print("The AI works in a temporary folder, and can run the programs this skill brings. Read them first if they are not yours.")
         print("Add --go to start, or --go --runs 1 for a quick look.")
+    if matrix_out:
+        return 1 if any(b["errors"] for b in matrix_out["runs"]) else 0
     return 1 if bench and bench["errors"] else 0
 
 
@@ -799,6 +854,10 @@ def _print_test(bench: dict, thing: str) -> None:
     if bench["since"]:
         x = bench["since"]
         print(f"Now, against your last run ({x['date']}): {x['verdict']}. It was {ev.of(x['before'])} and is {ev.of(x['now'])} on the same requests.")
+    if bench.get("cross_model"):
+        cm = bench["cross_model"]
+        tag = "same version" if cm["same_version"] else "earlier version"
+        print(f"Cross-model check ({cm['other_app']}, {cm['other_model']}, {tag}): {ev.of(cm['other'])} there vs {ev.of(cm['now'])} here ({cm['verdict']}). Read --history before revising inherited rules.")
     if ev.FEW in (rec["verdict"], bench.get("mine_or_original")):
         print("Ask each request at least 3 times, and have at least 2 requests, before you trust a result.")
     if rec["opened"][1]:
@@ -1302,6 +1361,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp_rem.add_argument("--money", default="", metavar="WHY", help="Allow an amount of money in this entry, and say why it matters")
     sp_rem.add_argument("--by", default="agent", help="Who is writing this")
     sp_rem.add_argument("--source", default="chat", help="Where it was said")
+    sp_rem.add_argument("--app", default="", help="Optional AI app where this happened (for example Claude Code or Codex)")
+    sp_rem.add_argument("--model", default="", help="Optional model name, so Dreaming can separate timeless tastes from single-model quirks")
     sp_rem.add_argument("--inbox", help="Write to inbox-<host>.md, for a second computer")
     sp_rem.add_argument("--dry-run", action="store_true", help="Check without writing")
     sp_rem.set_defaults(func=cmd_remember)
@@ -1648,11 +1709,20 @@ def build_parser() -> argparse.ArgumentParser:
     sp_test.add_argument("--go", action="store_true", help="Run it, on your own AI account. Without this it only shows what it would ask")
     sp_test.add_argument("--record", action="store_true", help="Show the last full run in your layer's README. Only scores are written")
     sp_test.add_argument("--case", action="append", default=[], metavar="NAME", help="Only this request (can be repeated)")
+    sp_test.add_argument("--split", choices=("all", "evolve", "held_out"), default="all", help="Which split to run: evolve, held_out, or all (default: all)")
     sp_test.add_argument("--runs", type=_count, default=3, help="How often to ask each request (default: 3)")
     sp_test.add_argument("--app", default="", help=f"Which AI app: {', '.join(APPS)}, or one you describe in khudi.toml")
     sp_test.add_argument("--model", default="", help="Model for the answers (default: the app's own)")
+    sp_test.add_argument("--matrix", default="", metavar="SPECS", help="Comma-separated app[:model] list for pooled multi-model testing, e.g. claude:haiku,codex")
     sp_test.add_argument("--judge-model", default="", help="Model for the grading (default: the app's own choice)")
     sp_test.add_argument("--jobs", type=_count, default=3, help="How many to run at once (default: 3)")
+    sp_test.add_argument("--history", action="store_true", help="Show the skill's improvement memory (sim.json) and spend nothing")
+    sp_test.add_argument("--problem", default="", help="Root-cause problem ID (e.g. P1) or new problem description to log in sim.json")
+    sp_test.add_argument("--what", default="", help="What edit was made or tried for this problem")
+    sp_test.add_argument("--rationale", default="", help="Why this edit was expected to solve the root cause")
+    sp_test.add_argument("--predict", action="append", default=[], metavar="CASE", help="Case name predicted to be fixed before evaluation (repeatable)")
+    sp_test.add_argument("--outcome", choices=ev.SIM_OUTCOMES, default="accepted", help="Whether the attempt was accepted, rejected, or reverted (default: accepted)")
+    sp_test.add_argument("--log-id", default="", metavar="ID", help="Optional log.md entry ID that motivated this skill change")
     sp_test.set_defaults(func=cmd_test)
 
     sp_drm = sub.add_parser("dream", help="When your AI last looked for patterns")

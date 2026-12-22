@@ -41,6 +41,7 @@ khudi remember "this looks like a bank app" \
 | `--next` | Use only with a settled call. Say what you will do *before* the next such task. It is a step, such as "open the last three issues first", and never a promise to be more careful |
 | `--source` | Where it was said, exactly enough to open again: the chat and its date, a mail ID, or `notes/plan.md:12`. `khudi-recall` tells the next AI to open the source before anything costly, so "chat" alone helps nobody |
 | `--scope` | `repo/<name>` when it belongs to one project. Leave out when it is true everywhere |
+| `--app` / `--model` | Optional provenance of the app and model where this happened, so Dreaming can tell timeless tastes from single-model quirks |
 | `--supersedes` | The ID of the entry this replaces |
 
 Over MCP, call `khudi_append` with the same parts. For an entry that needs more, such as the options that were rejected, write the full form below and pass it to `khudi append`.

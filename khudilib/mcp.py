@@ -285,6 +285,8 @@ TOOLS = [
                 "cause": {"type": "string", "description": "Why you did it that way: the habit, the skill, or the wrong guess."},
                 "next": {"type": "string", "description": "What you will do before the next such task, so that it does not happen again."},
                 "scope": {"type": "string", "description": "Limit the entry to one project, for example repo/my-app (default: global)."},
+                "app": {"type": "string", "description": "Optional AI app provenance where the exchange happened (for example Claude Code or Codex)."},
+                "model": {"type": "string", "description": "Optional model provenance (for example claude-sonnet-5-5), so Dreaming can separate timeless user tastes from single-model quirks."},
                 "entry": {
                     "type": "string",
                     "minLength": 1,
@@ -1380,7 +1382,7 @@ def handle_tool_call(
             if entry:
                 eid, warns, sups = append_entry(brain_dir, entry, dry_run=dry_run)
             else:
-                given = {k: str(arguments[k]) for k in ("kind", "topic", "read", "did", "cause", "scope") if arguments.get(k)}
+                given = {k: str(arguments[k]) for k in ("kind", "topic", "read", "did", "cause", "scope", "app", "model") if arguments.get(k)}
                 given["next_time"] = str(arguments.get("next") or "")
                 eid, warns, sups = remember(
                     brain_dir, str(arguments.get("quote") or ""), str(arguments.get("call") or ""), dry_run=dry_run,

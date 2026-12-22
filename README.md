@@ -195,7 +195,7 @@ khudi test typecraft --case incomplete
   <img src="assets/diagrams/skill-loop.svg" alt="You notice something wrong, your request becomes a test, your AI changes one thing, Khudi compares old and new, and you keep the better one" width="840" />
 </p>
 
-A correction you keep making is a good place to start. Dreaming can flag a pattern and suggest a test for your own skill. You can ask your AI to fix the skill and test the new version against the old. If you share a layer, its results can go in its README, along with the requests, so that anyone can repeat them. [How testing works, and where its limits are](https://dsqstudio.github.io/khudi/05-better-skills.html).
+A correction you keep making is a good place to start. Dreaming can flag a pattern and suggest a test for your own skill. You can ask your AI to fix the skill and test the new version against the old. Khudi also keeps a **Self-Improvement Memory** (`evals/sim.json`) beside your tests — recording why each edit was made, what it predicted to fix, what actually passed or missed, and what was rejected or reverted — so switching models never erases the history of your skill. If you share a layer, its results can go in its README, along with the requests, so that anyone can repeat them. [How testing works, and where its limits are](https://dsqstudio.github.io/khudi/05-better-skills.html).
 
 <a id="yours"></a>
 
@@ -226,7 +226,13 @@ Khudi needs no account. It checks for updates unless you set `KHUDI_NO_UPDATE_CH
 <summary><b>Why not just write my preferences into AGENTS.md or CLAUDE.md?</b></summary>
 <br/>
 
-That is a good way to start, and for a short list it may be all you need. We haven't measured one against the other. Khudi uses the same kind of file to reach your apps, and it takes over the parts that get tiresome: it notices a correction and writes it down for you, keeps your exact words beside the rule, brings the same memory to every app, and folds a growing list into something short enough to be read.
+<!-- ablation-faq:start -->
+That is a good way to start, and for a short list it really is enough — in our 60-entry test (~6 KB), a flat `AGENTS.md` tied Khudi (`92%–94%`). The gap opens as your setup grows and rules gain exceptions. At 300 entries across 6 models (288 answers per setup), Khudi stayed under 8 KB and scored **100%** against **95%** for a 24.5 KB flat `AGENTS.md` and **77%** for bare rules stripped of `Limits:` (which dropped to **10%** on boundary exceptions — worse than no memory at **57%**). Past Codex's default 32 KiB limit (600 entries, 47.8 KB), flat `AGENTS.md` silently truncated newer reversals and fell to **48%** (below no memory at **51%**), while Khudi stayed at 7.94 KB and **100%**. [See the full benchmark and raw logs](benchmarks/README.md#agents-md-and-case-law-ablation).
+<!-- ablation-faq:end -->
+
+<p align="center">
+  <a href="benchmarks/README.md#agents-md-and-case-law-ablation"><img src="assets/diagrams/ablation-benchmark.svg" alt="300-entry continual memory ablation across models: No memory, Bare rules, Flat AGENTS.md, and Full Khudi" width="780" /></a>
+</p>
 </details>
 
 <details>
@@ -283,6 +289,7 @@ Is your question missing? [Ask it here](https://github.com/dsqstudio/khudi/issue
 ## Where to go next
 
 - [The book](https://dsqstudio.github.io/khudi/) walks you through your first two apps, testing a skill and taking your setup to another computer.
+- [Research & benchmarks](docs/09-research.md) compares Khudi against the 2026 Continual RSI and agent-memory literature, with reproducible ablations against flat `AGENTS.md` and bare rules.
 - [The example layer](https://github.com/dsqstudio/khudi-layer-example) is small enough to read over a coffee and copy for your own.
 - [What changed](CHANGELOG.md) covers the latest version. If you are coming from 0.6, run any `khudi` command and it moves everything across, keeping a copy of the originals.
 - [AGENTS.md](AGENTS.md) is for AI agents, and for people who want to work on Khudi.

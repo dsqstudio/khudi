@@ -70,6 +70,7 @@ A test sees only what it can check. That is fine for sums, dates, formats, and s
 | `memory` | Optional. What the user has settled, to see that the skill gives way to it |
 | `checks` | Optional, and exact, with no AI: `says`, `never_says`, `unchanged` (the user's files). `runs` (the layer's tool was used, and worked) and `max_words` are counted with the rules |
 | `should_trigger` | Optional. `false` for a request that sounds close but where the skill should stay closed |
+| `split` | Optional. `"evolve"` (default, used while editing) or `"held_out"` (kept outside the edit loop for final verification) |
 
 **Be fair to the AI without the skill.** An assertion must be something any sensible person would want from that request. "At most seven items" is the skill's own rule, and nobody told the other AI, so it belongs under `rules`. A test that flatters the skill is worse than none.
 
@@ -83,13 +84,23 @@ A test sees only what it can check. That is fine for sums, dates, formats, and s
 - **Right on one run, wrong on the next:** counting, dates, and sums belong in a small program, not in an AI's head. That is when a skill should grow into a layer (`khudi-make-layer`).
 - **A mark looks wrong:** it may be. The grader is an AI, and its reason is in `grading.json`. Fix the statement, and tell the user.
 
-**5. Change one thing.** Never edit an installed skill, because an update would undo it. For a skill that came from Khudi or from someone else, copy its folder to `brain/skills/<name>/` and edit the copy. It wins from then on, and `khudi sync` puts it in every AI app. Keep the old text until the new one has proved itself.
+**5. Read the history, then change one thing.** Before editing, run `khudi test <skill> --history` to read the whole `evals/sim.json` ledger (never skip or truncate it). Check *why* earlier rules were added, which model or request motivated them, and which ideas already failed or were reverted. Never edit an installed skill, because an update would undo it. For a skill that came from Khudi or from someone else, copy its folder to `brain/skills/<name>/` and edit the copy. It wins from then on, and `khudi sync` puts it in every AI app. Keep the old text until the new one has proved itself.
 
 **Do not take detail out to make it tidy.** The reader has no context, so the thresholds, the names, the failure modes, and the examples *are* the skill. Before you remove anything, say what it was for, show the user the list, and wait for a yes. Compare the two versions line by line at the end, and not by length.
 
-**6. Test again, with the same requests.** Khudi compares the two versions: yours with the original, and this run with the last. Keep the change only if it is clearly better, or if it mends a fault you can point to and nothing was lost. Two or three rounds are usually enough.
+**6. Predict, test again, and record the attempt.** Cite an existing problem ID (such as `P1`) or name a new root cause, and declare *before* running which requests your edit should fix:
 
-**7. One last, new request.** You improved the skill while looking at the same few requests, so it may only have learned those. Write a new one, run it once, and tell the user what it says, whatever it says.
+```bash
+khudi test <skill> --split evolve --go \
+  --problem "P1" \
+  --what "Say how many people each recipe serves" \
+  --rationale "Prevents silent doubling on two-person dishes" \
+  --predict a-full-week
+```
+
+Khudi compares the two versions: yours with the original, this run with the last, and your prediction against what actually passed or missed. Keep the change only if it is clearly better, or if it mends a fault you can point to and nothing was lost. If you reject or revert an edit, record that too (`--outcome reverted` or `--outcome rejected`) so a later session or a different model never wastes quota retrying the same dead end. For shared layers that must work across models, test with `--matrix claude:haiku,codex` to pool failure patterns before editing. Two or three rounds are usually enough.
+
+**7. Check the held-out requests.** You improved the skill while looking at the `evolve` requests, so it may only have learned those. Run the unseen `held_out` split (`khudi test <skill> --split held_out --go`), or write one new request if there is no held-out split yet, and tell the user what it says, whatever it says.
 
 ## What to hand back
 
