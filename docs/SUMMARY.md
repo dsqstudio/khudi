@@ -1,6 +1,6 @@
 # Summary
 
-[Why Khudi](00-introduction.md)
+[Switch AI. Keep everything.](00-introduction.md)
 
 # The first day
 

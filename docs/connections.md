@@ -1,12 +1,12 @@
 # 5 · Connect your tools
 
-You have been using Claude Code to check sources for your newsletter. Today you want to try Cursor. You want the new assistant to know how you write, how you check a claim, and where to look for studies.
+Set up an MCP server once, and use it in every AI app you choose. Khudi keeps your servers in one private file, groups them into profiles, and shows you each change before it makes it.
 
 Your **memory** carries your preferences. A **layer** carries the skills that teach an assistant how to do the work. An **MCP server** gives it tools it can call. The Model Context Protocol (MCP) is the common language between those tools and the app.
 
 ## Set up your first tool profile
 
-Ask your assistant: **“Help me set up a research tool profile for Claude Code and Cursor.”** Or add a service directly in a terminal — for example, [Consensus](https://docs.consensus.app/mcp-clients/other-mcp-clients):
+Ask your assistant: **“Help me set up a research tool profile for Claude Code and Cursor.”** Or add a service directly in a terminal, such as [Consensus](https://docs.consensus.app/mcp-clients/other-mcp-clients):
 
 ```bash
 khudi mcp add consensus --url https://mcp.consensus.app/mcp --apps claude cursor --profile research
@@ -26,9 +26,9 @@ profiles = ["research"]
 
 Open a fresh chat, sign in when the app asks, and try the [Research layer walkthrough](04-batteries.md#try-a-research-question) to verify that the tool is live.
 
-## A change of company
+## Different tools for work and home
 
-The library you use for your own writing might be just as useful at work. Give that one server two homes with `profiles = ["home", "work"]`. Give the team calendar just one with `profiles = ["work"]`. If you leave out `profiles`, Khudi uses the name `default`. The first time you set up Khudi, third-party services are off.
+A server can belong to more than one profile. Put a research library in both with `profiles = ["home", "work"]`, and keep the team calendar to one with `profiles = ["work"]`. If you leave out `profiles`, Khudi uses the name `default`. The first time you set up Khudi, third-party services are off.
 
 ![Both profiles have the library. Work also has the team calendar. Switching keeps your memory and skills.](assets/diagrams/tool-profiles.svg)
 

@@ -1,44 +1,59 @@
-# Why Khudi
+# Switch AI. Keep everything.
 
 <p align="center">
   <img src="assets/khudi-hero.png" alt="خودی · khudi. Your memory, skills and tools. At home in any AI. A cat watches a dragon in the moonlight. Its shadow on the dune is a dragon too." style="max-width: 100%; border-radius: 10px;" />
 </p>
 
-Every AI app you use starts from scratch. You explain how you write, how you work, and what you decided last Tuesday — then you open another app, switch models halfway through the morning, or sit down at a new computer, and you explain it all over again.
+You probably have a favourite AI at the moment, and next year it may well be a different one. Everything the last one learnt about you stays behind, in an account that was never really yours. The better your setup gets, the harder it is to leave.
 
-**Khudi is one small program on your computer that puts an end to that.** It keeps the words you asked it to remember, the skills you rely on, and the private settings for your tools in one local folder (`~/.khudi/`). Every AI app you connect reads from the same source of truth.
+**Khudi ends that.** It keeps your memory, your skills and your tools in one folder on your own computer, and connects that folder to Claude Code, Codex, Cursor and Antigravity. You change model, app or machine, and your setup is already there.
 
-## A familiar place to work
+<a id="the-film"></a>
 
-Perhaps you like one app for programming and another for writing. Perhaps you have just reached your allowance with one model halfway through the morning. You needn't have decided to leave a company to want the freedom to do so.
+<video controls playsinline preload="none" poster="assets/film/khudi-cover.jpg" style="width: 100%; border-radius: 10px;" aria-label="The Khudi film. A cat on a moonlit dune casts the shadow of a dragon. 67 seconds, with music.">
+  <source src="assets/film/khudi.mp4" type="video/mp4" />
+  <a href="assets/film/khudi.mp4">Watch the Khudi film</a>
+</video>
 
-We borrowed an idea from [Spacemacs](https://www.spacemacs.org/). There was something lovely about sitting down at a perfectly unfamiliar computer and, with a small file and a little patience, getting your own editor back. You chose the layers you wanted. You could give somebody else a particularly good one.
+## Have it running in a minute
 
-Khudi is our attempt to do that for AI.
+Paste this into your AI:
+
+> **Look at https://github.com/dsqstudio/khudi, tell me how it would work for me, and if it's a good fit, set it up with me.**
+
+Or do it yourself:
+
+```bash
+uv tool install khudi && khudi init
+```
+
+There is no account to make, no API key to paste and nothing else to download. [Chapter one](01-getting-started.md) takes it from there.
+
+## What you can do with it
+
+| You want to | Khudi gives you | Read |
+| :--- | :--- | :--- |
+| Stop repeating yourself | One memory, in your exact words, that reaches every new chat | [How it remembers](02-how-it-remembers.md) |
+| Have an AI that gets better at being yours | Dreaming, which finds the pattern in your corrections and asks before it becomes a principle | [Dreaming](03-dreaming.md) |
+| See what it knows | A Hub in your browser, and six ready-made layers for people, mail, writing, research, tools and backups | [Batteries included](04-batteries.md) |
+| Use the same tools everywhere | Profiles for your MCP servers, approved by you on each computer | [Connect your tools](connections.md) |
+| Know if a skill is any good | A blind test, with the skill and without it, on your own AI | [Make a skill better](05-better-skills.md) |
+| Pass on something you made | Layers that carry the skill, its scripts and its tests, and leave your private notes at home | [Make and share a layer](06-layers.md) |
+| Leave, whenever you like | Plain text files you can read without us | [Keep it yours](07-keep-it-yours.md) |
+
+The idea comes from [Spacemacs](https://www.spacemacs.org/). You chose the layers you wanted, sat down at an unfamiliar computer, and had your own editor back in minutes. Khudi is that for AI.
+
+## Why the memory is better
+
+A rules file such as `AGENTS.md` works well while it is short. Then it grows. The old rule sits beside the one that replaced it, the exceptions drift away from the rules they belong to, and some apps stop reading before the end. If you tidy it into one-line rules, the exceptions are the first thing to go.
+
+Khudi keeps what you said, word for word, and treats it like **case law**. A new decision retires the old one. A rule carries its limits with it. Each chat starts with the 8 KB that matters most, and the rest is one local search away.
 
 <p align="center">
-  <img src="assets/portable.gif" alt="A cat watches the moon. Models, apps and computers turn around ~/.khudi/. Khudi keeps your corrections as case law. Layers bundle skills and tools. You approve an MCP profile on each machine. Running khudi init adds hooks or rules where supported." width="720" />
+  <img src="assets/diagrams/memory-benchmark.svg" alt="How often each kind of memory got the answer right across six models: no memory, short summary rules, one rules file, and Khudi" style="max-width: 100%; border-radius: 8px;" />
 </p>
 
-## What comes with you
-
-Say you and your sister put out a newsletter. She finds a study that rather neatly proves a point you have been making for years. This is just the sort of study you like to have a good look at.
-
-You have a way of going about it. Find the original paper, see who paid for it, then go looking for the people who tried the same thing and got a different answer. You can give your sister that whole procedure as a **skill**, along with the little program you use to follow the references. Khudi calls the bundle a **layer**.
-
-She has access to a splendid university library. You pay for your own. Each of you can connect the **tools** you use to the AI apps you trust. She can take your layer home without taking your library card.
-
-And when the two of you sit down to write, she is quite fond of exclamation marks.
-
-This is where **memory** comes in. *“Not like that. Like this.”* You say it once, in the middle of doing the work, and Khudi keeps your exact words. You and your sister can share a method for the rest of your lives and never sound a bit like one another.
-
-## Would it work for your sister?
-
-Your sister tries the skill in a different app. It finds eleven papers and misses the one that disagrees with the other ten. Did the instructions help at all?
-
-You can make that question into a test. Give the assistant a small set of papers with a disagreement you already understand. Ask it to explain where the authors part company. Khudi can try the same request several times with and without your skill, then have the answers marked without telling the grader which is which.
-
-The test can travel with the layer. When your sister changes models she can run it again. [Chapter six](05-better-skills.md) walks through a test you can try for yourself.
+We tested it on six models from three companies, and [published the method, the results and the places where a plain file does just as well](09-research.md).
 
 ## The word
 
@@ -50,18 +65,6 @@ The test can travel with the layer. When your sister changes models she can run 
 
 That matters now in a way he could not have known. The tools that write, decide, and answer for us are wonderful, and they also pull everyone gently towards the same average voice. An AI that doesn't know who you are will fill the gap with who most people are. Khudi is a small and friendly act of resistance to that. The more your AI does for you, the more it should do it in your way.
 
-## A look inside the folder
-
-Your words live in your own [memory](02-how-it-remembers.md). The layers you choose are listed in `khudi.toml`. Your private [tool profiles](connections.md) live in `mcp.toml`. You decide which apps get each service and sign in there. If you change your mind about the library, you can keep the footnotes.
-
-<p align="center">
-  <img src="assets/diagrams/portable-setup.svg" alt="Your memory carries your preferences, the Research layer carries your method and your private tool profile connects your library." width="840" />
-</p>
-
-Khudi keeps what you said apart from what the AI thinks you meant. It can notice a pattern and hold it up like a mirror, but only you can say “yes, that is me”. You can still read the files if you stop using Khudi. There is no account to close.
-
 ## Where to begin
 
-[Set up your first app](01-getting-started.md), then take one small piece of real work into a second one. You will soon find out which parts of your setup matter to you.
-
-If you came for the library, go straight to [connecting your tools](connections.md). If you came for the footnotes, [look inside a layer](06-layers.md). And if you are still having that conversation about exclamation marks, the [next chapter on memory](02-how-it-remembers.md) is for you.
+[Set up your first app](01-getting-started.md), then open a second one and ask it for something. That is the moment it makes sense.

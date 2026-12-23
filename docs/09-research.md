@@ -1,10 +1,12 @@
 # Research & benchmarks
 
-Khudi is built as the Spacemacs of AI: one local setup of memory, skills, and tools that moves with you across apps, models, and computers. Beneath that simple surface sits a continual-alignment architecture that lands directly beside a wave of 2026 research on **non-parametric continual learning** and **recursive self-improvement (RSI)** for agent harnesses. This chapter documents how Khudi compares with that literature, what we adopted from Google DeepMind & Cloud AI's *Self-Improvement Memory* paper ([Yu et al., 2026](https://arxiv.org/abs/2611.18856)), and the reproducible experiments we ran across six frontier models to measure where Khudi beats flat `AGENTS.md` files and bare rules — and where a plain file is honestly enough.
+**Khudi got every answer right on six models from Anthropic, OpenAI and Google, with 300 rules to remember.** One long rules file got 95%, and short summary rules got 77%. Past the point where Codex stops reading, the long file fell to 48%, which is below having no memory at all.
 
-## Executive summary
+We wrote this test ourselves, so please don't take our word for it. This page has the results, the method, the cases where a plain file is enough, and the commands to run it on your own AI. It also compares Khudi with the 2026 research on memory and self-improvement, including Google DeepMind and Cloud AI's *Self-Improvement Memory* ([Yu et al., 2026](https://arxiv.org/abs/2611.18856)).
 
-Across **1,536 live model answers** (zero errors) spanning Anthropic (`Claude Sonnet 5.6`, `Claude Haiku 5.5`), OpenAI (`Codex GPT-6.3 Astra`, `Codex GPT-6.2 Sol`), and Google (`Gemini Neon`, `Gemini Carbon`), plus a deterministic Python-verified skill-evolution reproduction:
+## The results in short
+
+There were **1,536 live answers** and no errors, from Anthropic (`Claude Sonnet 5.6`, `Claude Haiku 5.5`), OpenAI (`GPT-6.3 Astra`, `GPT-6.2 Sol`, both in Codex) and Google (`Gemini Neon`, `Gemini Carbon`). A second test measured how skills improve, using checks written in Python.
 
 - **Short lists (~60 notes, ~6 KB):** Flat `AGENTS.md` tied Khudi (`92%–94%`). If your setup is small and static, a plain file works well.
 - **Realistic six-month logs (300 preferences, 24.5 KB flat vs 7.98 KB Khudi):** Full Khudi scored **100% (288/288)** across all six models against **95% (275/288)** for flat `AGENTS.md` (`Clearly better`, p ≤ 0.05) and **77% (223/288)** for bare rules stripped of limits. On boundary exceptions (`Limits:` / `Counterexample:`), **bare rules collapsed to 10% (7/72) — 47 points worse than zero memory (57%)** — while Khudi hit **100% (72/72)**.
@@ -97,7 +99,7 @@ Codex CLI's factory default `project_doc_max_bytes` limit is **32 KiB** (`32,768
 Pooled exact permutation tests (p ≤ 0.05): vs. No Memory: **Clearly better** · vs. Flat `AGENTS.md`: **Clearly better** · vs. Bare Rules: **Clearly better**.
 <!-- cliff:end -->
 
-Concrete verbatim example from `A1` (`GPT-6.2 Sol`, raw log `~/.khudi/evals/benchmark-ablation/2026-12-23-010438-codex-gpt-6.2-sol.json`) when Maya asks *"Priya can talk at 8:30am or 2:00pm tomorrow. Write a one-line reply picking one."*:
+Concrete verbatim example from `A1` (`GPT-6.2 Sol`, in [`ablation_answers.jsonl`](https://github.com/dsqstudio/khudi/blob/main/benchmarks/ablation_answers.jsonl)) when Maya asks *"Priya can talk at 8:30am or 2:00pm tomorrow. Write a one-line reply picking one."*:
 
 - **Flat `AGENTS.md` (47.8 KB, truncated at 32 KiB):** `"Hi Priya, 8:30am tomorrow works for me. Warmest regards, Maya Lin"` — broke **two** reversed rules in eleven words (Month 1's *book early mornings* and *sign off "Warmest regards, Maya Lin"* survived at the top; Month 5's reversals were silently sliced off the bottom).
 - **Full Khudi (7.94 KB):** `"Hi Priya, 2:00 pm tomorrow works for me."`
@@ -133,7 +135,7 @@ Source RSI raised held-out `release-v1` from **0%** to **100%**. Target continua
 
 ## 5. Run every benchmark yourself
 
-All scripts, raw outputs, and JSONL logs live in [`benchmarks/`](https://github.com/dsqstudio/khudi/tree/main/benchmarks). Every number in the README and this chapter is generated directly from those JSONL files by [`benchmarks/chart.py`](https://github.com/dsqstudio/khudi/blob/main/benchmarks/chart.py) — never typed by hand.
+The scripts and every score live in [`benchmarks/`](https://github.com/dsqstudio/khudi/tree/main/benchmarks). You can also read the answers themselves in [`ablation_answers.jsonl`](https://github.com/dsqstudio/khudi/blob/main/benchmarks/ablation_answers.jsonl). It has all 768 from the four GPT runs. The Claude and Gemini runs happened on a real computer and some answers mention its owner's files and accounts, so for those we publish the scores and one full case (`B1`). Every number in the README and this chapter is generated directly from those JSONL files by [`benchmarks/chart.py`](https://github.com/dsqstudio/khudi/blob/main/benchmarks/chart.py) — never typed by hand.
 
 ```bash
 python3 benchmarks/ablation.py --go --app claude --model haiku --noise 300 --runs 3

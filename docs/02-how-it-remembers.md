@@ -1,8 +1,6 @@
 # 2 · How it remembers
 
-Imagine that it is Tuesday, and your AI has drafted an email for you with three paragraphs, a table, and a cheerful sign-off. You write back: *"never write to people like that for me. short, plain, and warm."*
-
-An ordinary memory feature would save something like *User prefers short emails.* Three weeks later your emails are short, and they are also cold. It kept the instruction and lost the warmth, and the sentence that could have set it right has gone.
+When you tell an AI *"never write to people like that for me. short, plain, and warm"*, an ordinary memory feature saves something like *User prefers short emails.* Your emails get shorter, and they also get colder. It kept the instruction and lost the warmth, and the sentence that could have set it right has gone.
 
 Khudi avoids that by keeping the sentence itself.
 
@@ -23,7 +21,7 @@ When you corrected something, the AI's side tells the rest of the story as well:
 
 ```markdown
 **Did:** Asked for a short update to Sam. Wrote three paragraphs, a table, and "Exciting news!".
-**Cause:** Fell back on the usual style of a company newsletter.
+**Cause:** Fell back on the usual company style.
 **Next time:** Before writing to someone, read the last two messages they got from you.
 ```
 

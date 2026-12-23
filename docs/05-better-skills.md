@@ -4,9 +4,7 @@ Skills are easy to collect and hard to judge. One of them promises to make your 
 
 Khudi includes a test framework for skills and whole layers. You give it a request you care about and a way to recognise a good answer. It tries the request with and without the skill. People who build AI call that an evaluation, or *eval*.
 
-Suppose you take the minutes at a weekly meeting. Early on, Sam offers to book the hall. An hour later the committee decides to meet online. Last week your assistant sent you home with a beautifully formatted list of jobs, one of which was to chase Sam about the hall.
-
-You can start with that very mistake. Ask your agent to help.
+The best test is a mistake you have already seen. Say your meeting notes skill listed a job that had been cancelled later in the same meeting. Ask your agent:
 
 > Please make a test for my meeting notes skill. Use an invented meeting where somebody volunteers for a job and the committee later cancels it. Check that the final list leaves that job out and still includes the jobs people have to do. Show me the test before you run it.
 

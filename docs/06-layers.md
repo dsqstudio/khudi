@@ -1,12 +1,10 @@
 # 7 · Make and share a layer
 
-You have spent a month teaching your assistant to plan the week's dinners. By now it knows that the rice on Monday is there to make fried rice on Tuesday. It adds the quantities up before it writes the shopping list. A friend asks whether they can have a copy.
+A **layer** turns something your AI does well into something anyone can install in one line. It holds the skill, the scripts and programs the skill needs, and the tests that show it works. Your own notes and preferences stay out of it.
 
-You send over the instructions. Their assistant gets as far as “run the shopping list script” and asks where to find it.
+This chapter builds a small one, a meal planner that adds up a shopping list. You can start by asking your agent:
 
-A **layer** gives the method, the programs it needs and the tests you use to check it a home together. You can start there the first time you build a skill with your agent. Here is one way to ask.
-
-> Please build our meal planner as a Khudi layer. Give it a tool that adds up ingredients for the shopping list. Include a test for two meals that use the same rice. Keep my family's tastes in my own memory so I can give the planner to a friend.
+> Please build our meal planner as a Khudi layer. Give it a tool that adds up ingredients for the shopping list. Include a test for two meals that use the same rice. Keep my own tastes in my memory so I can share the planner.
 
 ## What is in one
 
@@ -22,9 +20,9 @@ meal-plan/
 
 The idea is borrowed with love from [Spacemacs](https://www.spacemacs.org/), a community that worked out years ago that people do not want a hundred settings. They want to type one name and have everything for that kind of work.
 
-There are two different questions worth asking about the rice. Does the program add 200 grams and 300 grams correctly? A small software test can settle that. Did the assistant notice that Tuesday uses the rice you already cooked on Monday? For that you want to give it a week's meals and look at the shopping list it produces.
+A layer can hold two kinds of test. A software test checks the tool: does it add 200 grams and 300 grams correctly? A skill test checks the AI: did it notice that two meals share the same rice, and buy it once?
 
-Keep both tests in the layer. Your friend can [try the same requests](05-better-skills.md) with another model. If their assistant buys the rice twice, you now have a useful example to work on together.
+Keep both in the layer, so anyone who installs it can [run the same requests](05-better-skills.md) on their own model.
 
 ## What you share, and what stays yours
 
