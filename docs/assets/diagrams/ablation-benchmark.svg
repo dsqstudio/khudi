@@ -30,8 +30,8 @@
   <rect x="650" y="127" width="155" height="24" rx="5" fill="#16233B" stroke="#F1E7D0" stroke-opacity=".15"/>
   <rect x="650" y="127" width="88" height="24" rx="5" fill="#6B7C93"/>
   <text x="816" y="145" style="fill:#CBD4DF;font-size:17px">57%</text>
-  <text x="40" y="197" style="fill:#CBD4DF;font-size:16px">Bare rules only</text>
-  <text x="40" y="216" style="fill:#94A7BC;font-size:12.5px">No Limits / Counterexamples</text>
+  <text x="40" y="197" style="fill:#CBD4DF;font-size:16px">Summary rules</text>
+  <text x="40" y="216" style="fill:#94A7BC;font-size:12.5px">One-line rules, no exceptions</text>
   <rect x="250" y="185" width="300" height="24" rx="5" fill="#16233B" stroke="#F1E7D0" stroke-opacity=".15"/>
   <rect x="250" y="185" width="232" height="24" rx="5" fill="#C97A63"/>
   <text x="562" y="203" style="fill:#CBD4DF;font-size:17px">77%</text>

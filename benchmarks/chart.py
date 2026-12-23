@@ -65,7 +65,55 @@ def _svg_head(aria_label: str) -> str:
     return re.sub(r'aria-label="[^"]*"', f'aria-label="{aria_label}"', head, count=1)
 
 
-def draw(rows: list[dict]) -> str:
+def draw(rows: list[dict], abl_rows: list[dict] | None = None, cliff_rows: list[dict] | None = None) -> str:
+    """Draw the hero moon-phase benchmark picture from JSONL logs (4-moon 6-model frontier ablation when available)."""
+    if abl_rows:
+        arms = ("no_memory", "rule_only", "flat_agents_md", "full_khudi")
+        tot = {a: [sum(r["totals"][a][0] for r in abl_rows), sum(r["totals"][a][1] for r in abl_rows)] for a in arms}
+        lim = {a: [sum(r["categories"]["limits"][a][0] for r in abl_rows), sum(r["categories"]["limits"][a][1] for r in abl_rows)] for a in arms}
+        ctot = {a: [sum(r["totals"][a][0] for r in cliff_rows), sum(r["totals"][a][1] for r in cliff_rows)] for a in ("flat_agents_md",)} if cliff_rows else None
+        p_no = share(tot["no_memory"])
+        p_sum = share(tot["rule_only"])
+        p_flat = share(tot["flat_agents_md"])
+        p_khudi = share(tot["full_khudi"])
+        p_sum_lim = share(lim["rule_only"])
+        p_flat_600 = share(ctot["flat_agents_md"]) if ctot else None
+        aria = (
+            f"6-model frontier memory benchmark (300 preferences): No memory {p_no:.0%}, "
+            f"Summary rules {p_sum:.0%} ({p_sum_lim:.0%} on exceptions), Flat AGENTS.md {p_flat:.0%}, Full Khudi {p_khudi:.0%}."
+        )
+        head = _svg_head(aria)
+        xs = (130, 355, 585, 825)
+        r = 52
+        flat_note = f"{p_flat_600:.0%} past 32 KiB" if p_flat_600 is not None else "24.5 KB flat file"
+        n_arm = tot["full_khudi"][1]
+        body = f"""<text x="40" y="52" class="title">Six months of preferences. Which memory holds up?</text>
+  <text x="40" y="79">300 accumulated preferences with reversals &amp; exceptions · {len(abl_rows)} frontier models (Claude, Codex, Gemini) · {n_arm} answers each.</text>
+  <circle cx="{xs[3]}" cy="186" r="96" fill="url(#glow)"/>
+  {moon(xs[0], 186, r, p_no)}
+  {moon(xs[1], 186, r, p_sum)}
+  {moon(xs[2], 186, r, p_flat)}
+  {moon(xs[3], 186, r, p_khudi)}
+  <text x="{xs[0]}" y="286" class="mid" style="font-family:Newsreader,Georgia,serif;font-size:44px;fill:#CBD4DF">{p_no:.0%}</text>
+  <text x="{xs[0]}" y="312" class="mid" style="font-size:15px;fill:#CBD4DF">No memory</text>
+  <text x="{xs[0]}" y="332" class="mid" style="font-size:12.5px;fill:#94A7BC">cold start</text>
+  <text x="{xs[1]}" y="286" class="mid" style="font-family:Newsreader,Georgia,serif;font-size:44px;fill:#CBD4DF">{p_sum:.0%}</text>
+  <text x="{xs[1]}" y="312" class="mid" style="font-size:15px;fill:#CBD4DF">Summary rules</text>
+  <text x="{xs[1]}" y="332" class="mid" style="font-size:12.5px;fill:#E07A5F;font-weight:600">{p_sum_lim:.0%} on exceptions</text>
+  <text x="{xs[2]}" y="286" class="mid" style="font-family:Newsreader,Georgia,serif;font-size:44px;fill:#CBD4DF">{p_flat:.0%}</text>
+  <text x="{xs[2]}" y="312" class="mid" style="font-size:15px;fill:#CBD4DF">Flat AGENTS.md</text>
+  <text x="{xs[2]}" y="332" class="mid" style="font-size:12.5px;fill:#E07A5F;font-weight:600">{flat_note}</text>
+  <text x="{xs[3]}" y="286" class="mid" style="font-family:Newsreader,Georgia,serif;font-size:46px;fill:#F4EDE0;font-weight:600">{p_khudi:.0%}</text>
+  <text x="{xs[3]}" y="312" class="mid" style="font-size:15.5px;fill:#E3BC78;font-weight:600">Full Khudi</text>
+  <text x="{xs[3]}" y="332" class="mid" style="font-size:12.5px;fill:#E3BC78">7.98 KB · Case Law + Limits</text>
+  <text x="480" y="370" class="mid" style="font-size:13px">Summary rules = short one-line rules stripped of quotes &amp; exceptions (worse than no memory at {share(lim['no_memory']):.0%}).</text>
+  <path d="M0 402Q210 368 470 398T960 380V470H0Z" fill="#5A4A42"/>
+  <path d="M0 424Q260 386 560 420T960 404V470H0Z" fill="url(#sand)"/>
+  <text x="480" y="450" class="mid dark">Full Khudi: {tot['full_khudi'][0]}/{n_arm} ({p_khudi:.0%}) across 6 models · At 60 short notes flat AGENTS.md tied (92%–94%) · benchmarks/ablation.py</text>
+  </g>
+</svg>
+"""
+        return head + body
     total = {a: [sum(r[a][0] for r in rows), sum(r[a][1] for r in rows)] for a in ("without", "with")}
     low, high = share(total["without"]), share(total["with"])
     head = _svg_head(f"In a new chat, the AI did it the user's way {low:.0%} of the time without Khudi, and {high:.0%} with it")
@@ -95,7 +143,7 @@ def draw_ablation(rows: list[dict]) -> str:
     arms = ("no_memory", "rule_only", "flat_agents_md", "full_khudi")
     labels = {
         "no_memory": ("No memory", "Cold start"),
-        "rule_only": ("Bare rules only", "No Limits / Counterexamples"),
+        "rule_only": ("Summary rules", "One-line rules, no exceptions"),
         "flat_agents_md": ("Flat AGENTS.md", "24.5 KB · all facts appended"),
         "full_khudi": ("Full Khudi", "7.98 KB · Case Law + Limits"),
     }
@@ -406,7 +454,7 @@ def readme_hero_ablation(abl_rows: list[dict], cliff_rows: list[dict]) -> str:
     lim = {a: [sum(r["categories"]["limits"][a][0] for r in abl_rows), sum(r["categories"]["limits"][a][1] for r in abl_rows)] for a in ("no_memory", "rule_only", "flat_agents_md", "full_khudi")}
     total_answers = sum(tot[a][1] for a in tot) + (sum(sum(r["totals"][a][1] for r in cliff_rows) for a in tot) if cliff_rows else 0)
     lines = [
-        f"For a short list of static notes (~60 entries, ~6 KB), a plain `AGENTS.md` file tied Khudi (`92%–94%`) and is honestly enough. Six months in — once preferences reverse, rules gain exceptions, and flat files keep growing — the gap opens across all **{len(abl_rows)} frontier models** we tested from Anthropic, OpenAI, and Google ({total_answers:,} live answers, zero errors).",
+        f"For a short list of static notes (~60 entries, ~6 KB), a plain `AGENTS.md` file tied Khudi (`92%–94%`) and is honestly enough. Six months in — once preferences reverse, rules gain exceptions, and flat files keep growing — the gap opens across all **{len(abl_rows)} frontier models** we tested from Anthropic, OpenAI, and Google ({total_answers:,} live answers, zero errors). **Summary rules** (also called bare rules) are what people write when they tidy up a bloated `AGENTS.md`: short one-line rules stripped of your exact words, edge cases, and exceptions.",
         "",
         "```text",
     ]
@@ -418,19 +466,19 @@ def readme_hero_ablation(abl_rows: list[dict], cliff_rows: list[dict]) -> str:
             f"600 rules · Codex default 32 KiB cap ({len(cliff_rows)} models, {ctot['full_khudi'][1]} answers/arm)",
             f"  Flat AGENTS.md (47.8 KB)  {_uni_bar(share(ctot['flat_agents_md']))} {share(ctot['flat_agents_md']):>4.0%}  ({share(crev):.0%} on reversed rules)",
             f"  No memory                 {_uni_bar(share(ctot['no_memory']))} {share(ctot['no_memory']):>4.0%}",
-            f"  Bare rules (no Limits)    {_uni_bar(share(ctot['rule_only']))} {share(ctot['rule_only']):>4.0%}  ({share(clim):.0%} on exceptions)",
+            f"  Summary rules (bare)      {_uni_bar(share(ctot['rule_only']))} {share(ctot['rule_only']):>4.0%}  ({share(clim):.0%} on exceptions)",
             f"  Full Khudi (7.94 KB)      {_uni_bar(share(ctot['full_khudi']))} {share(ctot['full_khudi']):>4.0%}",
             "",
         ]
     lines += [
         f"300 rules · boundary exceptions ({len(abl_rows)} models: Claude, Codex, Gemini · {lim['full_khudi'][1]} answers/arm)",
-        f"  Bare rules (no Limits)    {_uni_bar(share(lim['rule_only']))} {share(lim['rule_only']):>4.0%}  (worse than no memory)",
+        f"  Summary rules (bare)      {_uni_bar(share(lim['rule_only']))} {share(lim['rule_only']):>4.0%}  (worse than no memory)",
         f"  No memory                 {_uni_bar(share(lim['no_memory']))} {share(lim['no_memory']):>4.0%}",
         f"  Flat AGENTS.md (24.5 KB)  {_uni_bar(share(lim['flat_agents_md']))} {share(lim['flat_agents_md']):>4.0%}",
         f"  Full Khudi (7.98 KB)      {_uni_bar(share(lim['full_khudi']))} {share(lim['full_khudi']):>4.0%}",
         "```",
         "",
-        f"Overall at 300 rules (below truncation), Full Khudi scored **{share(tot['full_khudi']):.0%} ({tot['full_khudi'][0]}/{tot['full_khudi'][1]})** against **{share(tot['flat_agents_md']):.0%}** for flat `AGENTS.md` and **{share(tot['rule_only']):.0%}** for bare rules (pooled exact permutation test, p ≤ 0.05). [Read the full research chapter, raw logs, and how to run it yourself](docs/09-research.md).",
+        f"Overall at 300 rules (below truncation), Full Khudi scored **{share(tot['full_khudi']):.0%} ({tot['full_khudi'][0]}/{tot['full_khudi'][1]})** against **{share(tot['flat_agents_md']):.0%}** for flat `AGENTS.md` and **{share(tot['rule_only']):.0%}** for summary rules (pooled exact permutation test, p ≤ 0.05). [Read the full research chapter, raw logs, and how to run it yourself](docs/09-research.md).",
     ]
     return "\n".join(lines)
 
@@ -467,14 +515,13 @@ def _replace_in_str(old: str, start: str, end: str, text: str) -> str:
 def outputs() -> dict[Path, str]:
     """Every file that shows a benchmark number, as it should be."""
     rows = newest()
-    out = {REPO / folder / "memory-benchmark.svg": draw(rows) for folder in ("assets/diagrams", "docs/assets/diagrams")}
+    abl_rows = newest_ablation(300)
+    cliff_rows = newest_ablation(600)
+    out = {REPO / folder / "memory-benchmark.svg": draw(rows, abl_rows, cliff_rows) for folder in ("assets/diagrams", "docs/assets/diagrams")}
     root_readme = _replace_block(REPO / "README.md", "<!-- benchmark:start -->", "<!-- benchmark:end -->", headline(rows))
 
     bench_readme = _replace_block(HERE / "README.md", "<!-- benchmark:start -->", "<!-- benchmark:end -->", table(rows))
     research_doc = (REPO / "docs/09-research.md").read_text(encoding="utf-8") if (REPO / "docs/09-research.md").is_file() else ""
-
-    abl_rows = newest_ablation(300)
-    cliff_rows = newest_ablation(600)
     if abl_rows:
         abl_svg = draw_ablation(abl_rows)
         for folder in ("assets/diagrams", "docs/assets/diagrams"):

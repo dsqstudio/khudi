@@ -68,23 +68,23 @@ We told Khudi thirty things about an invented user, then asked for twelve everyd
 ### Does it hold up six months later?
 
 <!-- benchmark-hero:start -->
-For a short list of static notes (~60 entries, ~6 KB), a plain `AGENTS.md` file tied Khudi (`92%–94%`) and is honestly enough. Six months in — once preferences reverse, rules gain exceptions, and flat files keep growing — the gap opens across all **6 frontier models** we tested from Anthropic, OpenAI, and Google (1,536 live answers, zero errors).
+For a short list of static notes (~60 entries, ~6 KB), a plain `AGENTS.md` file tied Khudi (`92%–94%`) and is honestly enough. Six months in — once preferences reverse, rules gain exceptions, and flat files keep growing — the gap opens across all **6 frontier models** we tested from Anthropic, OpenAI, and Google (1,536 live answers, zero errors). **Summary rules** (also called bare rules) are what people write when they tidy up a bloated `AGENTS.md`: short one-line rules stripped of your exact words, edge cases, and exceptions.
 
 ```text
 600 rules · Codex default 32 KiB cap (2 models, 96 answers/arm)
   Flat AGENTS.md (47.8 KB)  ██████████░░░░░░░░░░  48%  (0% on reversed rules)
   No memory                 ██████████░░░░░░░░░░  51%
-  Bare rules (no Limits)    ███████████████░░░░░  76%  (4% on exceptions)
+  Summary rules (bare)      ███████████████░░░░░  76%  (4% on exceptions)
   Full Khudi (7.94 KB)      ████████████████████ 100%
 
 300 rules · boundary exceptions (6 models: Claude, Codex, Gemini · 72 answers/arm)
-  Bare rules (no Limits)    ██░░░░░░░░░░░░░░░░░░  10%  (worse than no memory)
+  Summary rules (bare)      ██░░░░░░░░░░░░░░░░░░  10%  (worse than no memory)
   No memory                 ███████████░░░░░░░░░  57%
   Flat AGENTS.md (24.5 KB)  █████████████████░░░  85%
   Full Khudi (7.98 KB)      ████████████████████ 100%
 ```
 
-Overall at 300 rules (below truncation), Full Khudi scored **100% (288/288)** against **95%** for flat `AGENTS.md` and **77%** for bare rules (pooled exact permutation test, p ≤ 0.05). [Read the full research chapter, raw logs, and how to run it yourself](docs/09-research.md).
+Overall at 300 rules (below truncation), Full Khudi scored **100% (288/288)** against **95%** for flat `AGENTS.md` and **77%** for summary rules (pooled exact permutation test, p ≤ 0.05). [Read the full research chapter, raw logs, and how to run it yourself](docs/09-research.md).
 <!-- benchmark-hero:end -->
 
 <p align="center">
