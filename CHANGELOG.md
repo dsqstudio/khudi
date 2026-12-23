@@ -2,6 +2,13 @@
 
 All notable releases of Khudi (`dsq.studio`) are documented here so `khudi update` can show clearly what improved for newer models and workflows.
 
+## v0.10.0
+
+* Skills now keep a local **Self-Improvement Memory** (`evals/sim.json`) beside their tests — recording root causes, rationales, pre-run predictions versus observed outcomes, and accepted, rejected, or reverted attempts so switching models never erases a skill's history. View the full history with `khudi test <skill> --history`.
+* `khudi test` now supports `"split": "evolve" | "held_out"` on test cases, warns automatically when a skill's score shifts across apps or models, and pools shared failures across models with `--matrix`.
+* `khudi remember` and `khudi_append` now accept optional `--app` and `--model` provenance, and `khudi dream --status` labels whether recurring habits appeared across several models or only on one older model.
+* Added reproducible 6-model continual memory ablations (`benchmarks/ablation.py`, comparing No Memory, Summary Rules, Flat `AGENTS.md`, and Full Khudi across 60, 300, and 600 preferences), a deterministic CRSI reproduction (`benchmarks/sim_crsi.py`), a 4-moon frontier benchmark chart, and [Chapter 9: Research & benchmarks](docs/09-research.md).
+
 ## v0.9.1
 
 * Khudi can now connect Hermes even when Hermes prints a warning about its installed tools before returning valid settings. If Hermes reports a configuration error, Khudi still leaves the file alone.
