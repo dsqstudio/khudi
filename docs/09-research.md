@@ -1,6 +1,15 @@
 # 9 · Research & benchmarks
 
-Khudi was built from day-to-day friction across AI apps, and it lands right beside a wave of 2026 research on **non-parametric continual learning** and **recursive self-improvement (RSI)** for agent harnesses. This chapter documents how Khudi compares with that literature, what we adopted from it, and the reproducible experiments we ran to measure where Khudi helps — and where a plain `AGENTS.md` file is enough.
+Khudi is built as the Spacemacs of AI: one local setup of memory, skills, and tools that moves with you across apps, models, and computers. Beneath that simple surface sits a continual-alignment architecture that lands directly beside a wave of 2026 research on **non-parametric continual learning** and **recursive self-improvement (RSI)** for agent harnesses. This chapter documents how Khudi compares with that literature, what we adopted from Google DeepMind & Cloud AI's *Self-Improvement Memory* paper ([Yu et al., 2026](https://arxiv.org/abs/2611.18856)), and the reproducible experiments we ran across six frontier models to measure where Khudi beats flat `AGENTS.md` files and bare rules — and where a plain file is honestly enough.
+
+## Executive summary
+
+Across **1,536 live model answers** (zero errors) spanning Anthropic (`Claude Sonnet 5.6`, `Claude Haiku 5.5`), OpenAI (`Codex GPT-6.3 Astra`, `Codex GPT-6.2 Sol`), and Google (`Gemini Neon`, `Gemini Carbon`), plus a deterministic Python-verified skill-evolution reproduction:
+
+- **Short lists (~60 notes, ~6 KB):** Flat `AGENTS.md` tied Khudi (`92%–94%`). If your setup is small and static, a plain file works well.
+- **Realistic six-month logs (300 preferences, 24.5 KB flat vs 7.98 KB Khudi):** Full Khudi scored **100% (288/288)** across all six models against **95% (275/288)** for flat `AGENTS.md` (`Clearly better`, $p \le 0.05$) and **77% (223/288)** for bare rules stripped of limits. On boundary exceptions (`Limits:` / `Counterexample:`), **bare rules collapsed to 10% (7/72) — 47 points worse than zero memory (57%)** — while Khudi hit **100% (72/72)**.
+- **Past the 32 KiB scaling cliff (600 preferences, 47.8 KB flat vs 7.94 KB Khudi on Codex's default cap):** Flat `AGENTS.md` silently truncated newer reversals and fell to **48% (46/96)** with **0/24 (0%) on reversals** — worse than zero memory (**51%**). Khudi stayed under 8 KB and scored **100% (96/96)**.
+- **Continual skill evolution (`evals/sim.json`):** Carrying an evolved skill across models and domains halved convergence rounds (`2 → 1`) and prevented catastrophic forgetting (`0% → 80%–90%` source retention), while `evals/sim.json` preserves full accepted, rejected, and reverted edit rationales across model swaps.
 
 ## 1. Where Khudi sits in the 2026 literature
 

@@ -29,35 +29,37 @@
 
 ---
 
-**Khudi is an open source program that lets you keep one AI setup across different apps, models and computers.** Your memory, skills and tool settings live in files you own.
+*I wonder what the other model would make of this.*
 
-Suppose you have an AI agent in Antigravity building a booking system for a workshop. While it works, you open another app to write the invitation. You get as far as *“If your link has expired, you can…”* and stop.
+You'd like a second opinion on a paragraph. How much of the last six months will you have to explain before you can ask?
 
-What can they do?
-
-The second app can check the code if you give it access. It turns out that the guest has to ring you. You would rather let them ask for a fresh link on the spot. You have just made a decision about the software while writing an email.
-
-Ask Khudi to remember that decision for the project. Back in Antigravity, ask your agent to look it up and check what still needs building. If you run out of time with one model, you can ask another to pick up the same decision. The code tells it where things stand. Your words tell it why.
+**Khudi is the Spacemacs of AI.** It keeps **your memory**, **your skills**, and **your tools** in plain files you own — organised once, and at home across Claude Code, Codex, Cursor, Antigravity, and any machine you sit down at.
 
 <p align="center">
   <a href="assets/orrery/"><img src="assets/portable.gif" alt="A cat watches the moon. Models, apps and computers turn around ~/.khudi/. Khudi keeps your corrections as case law. Layers bundle skills and tools. You approve an MCP profile on each machine. Running khudi init adds hooks or rules where supported." width="720" /></a>
 </p>
 
-[Spacemacs](https://www.spacemacs.org/) gave us the idea. You could sit down at an unfamiliar computer, give it a small file listing your chosen layers and get your own editor back, peculiarities and all.
+[Spacemacs](https://www.spacemacs.org/) gave us the idea. You could tell it which layers you liked, sit down at an unfamiliar computer, and get your own editor back. We wanted that freedom with AI — and we wanted it to hold up six months later, after your mind has changed and your rules have grown exceptions.
 
-With Khudi, a **layer** packages a skill with the tools and tests that go with it. You can use the same layer in several apps, [find out whether it actually helps](#test) and give it to a friend. Your private notes stay with you. You choose separately which apps can use services such as your calendar.
+Try a different model in the same app. Open another app beside it. Take your setup to the little machine that runs your personal agent. Come back after lunch if you liked the first one better.
+
+<!-- benchmark-hero:start -->
+We benchmarked Khudi against flat `AGENTS.md`, bare rules, and zero memory across **6 frontier models** from Anthropic, OpenAI, and Google (1,536 live answers, zero errors). At 300 accumulated preferences, Khudi stayed under 8 KB and scored **100% (288/288)** against **95%** for a 24.5 KB flat `AGENTS.md` and **77%** for bare rules without limits — where bare rules fell to **10%** on boundary exceptions, worse than no memory (**57%**). Past Codex's default 32 KiB cap (600 preferences, 47.8 KB), flat `AGENTS.md` silently truncated newer updates and fell to **48%** (**0%** on reversed rules, below no memory at **51%**), while Khudi stayed at 7.94 KB and **100% (96/96)**. For a short list (~60 notes), a flat `AGENTS.md` tied Khudi (`92%–94%`) and is enough. [Read the research & reproducible benchmarks](docs/09-research.md).
+<!-- benchmark-hero:end -->
+
+With Khudi, a **layer** packages a skill with the tools and tests that go with it. You can use the same layer in several apps, [find out whether it actually helps](#test), and give it to a friend. Your private notes stay with you. You choose separately which apps can use services such as your calendar.
 
 **خودی (*khudi*)** is an Urdu and Persian word for selfhood. The poet Muhammad Iqbal used it for a self that you build by choosing, until you are no longer carried along by somebody else's current. We think AI should help with that, and leave you more yourself than it found you.
 
-[What travels with you](#yours) · [Three computers](docs/07-keep-it-yours.md#three-computers) · [Which apps we tested](docs/apps.md)
+[What travels with you](#yours) · [Three computers](docs/07-keep-it-yours.md#three-computers) · [Which apps we tested](docs/apps.md) · [Research & 6-model benchmarks](docs/09-research.md)
 
-## What one correction can do
+## What it looks like
 
 You are working in one app, and it writes *"We are thrilled to announce an exciting new chapter!"* about your bakery. You tell it what you think, the way you would tell anyone:
 
 > That sounds like a press release. I never want to sound like that, just say it plainly.
 
-Khudi keeps your exact words beside a note of what the AI did. We think of this as **case law**. The next assistant can see what prompted your objection and judge whether it applies to the work in front of it. The next day you open a different app, with a different company's model, and ask for something new: *"Our bakery opens on 3 June at 7 in the morning. Write the post for our page."*
+It fixes the sentence, and Khudi keeps your exact words beside a note of what the AI did. We think of this as **case law**. The next assistant can see what prompted your objection and judge whether it applies to the work in front of it. The next day you open a different app, with a different company's model, and ask for something new: *"Our bakery opens on 3 June at 7 in the morning. Write the post for our page."*
 
 | Without Khudi | With Khudi |
 | :--- | :--- |

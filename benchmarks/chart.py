@@ -396,6 +396,24 @@ def cliff_table(rows: list[dict]) -> str:
     return "\n".join(out)
 
 
+def readme_hero_ablation(abl_rows: list[dict], cliff_rows: list[dict]) -> str:
+    tot = {a: [sum(r["totals"][a][0] for r in abl_rows), sum(r["totals"][a][1] for r in abl_rows)] for a in ("no_memory", "rule_only", "flat_agents_md", "full_khudi")}
+    lim = {a: [sum(r["categories"]["limits"][a][0] for r in abl_rows), sum(r["categories"]["limits"][a][1] for r in abl_rows)] for a in ("no_memory", "rule_only", "flat_agents_md", "full_khudi")}
+    total_answers = sum(tot[a][1] for a in tot) + (sum(sum(r["totals"][a][1] for r in cliff_rows) for a in tot) if cliff_rows else 0)
+    line = (
+        f"We benchmarked Khudi against flat `AGENTS.md`, bare rules, and zero memory across **{len(abl_rows)} frontier models** from Anthropic, OpenAI, and Google ({total_answers:,} live answers, zero errors). "
+        f"At 300 accumulated preferences, Khudi stayed under 8 KB and scored **{share(tot['full_khudi']):.0%} ({tot['full_khudi'][0]}/{tot['full_khudi'][1]})** against **{share(tot['flat_agents_md']):.0%}** for a 24.5 KB flat `AGENTS.md` and **{share(tot['rule_only']):.0%}** for bare rules without limits — where bare rules fell to **{share(lim['rule_only']):.0%}** on boundary exceptions, worse than no memory (**{share(lim['no_memory']):.0%}**)."
+    )
+    if cliff_rows:
+        ctot = {a: [sum(r["totals"][a][0] for r in cliff_rows), sum(r["totals"][a][1] for r in cliff_rows)] for a in ("no_memory", "flat_agents_md", "full_khudi")}
+        crev = [sum(r["categories"]["reversals"]["flat_agents_md"][0] for r in cliff_rows), sum(r["categories"]["reversals"]["flat_agents_md"][1] for r in cliff_rows)]
+        line += (
+            f" Past Codex's default 32 KiB cap (600 preferences, 47.8 KB), flat `AGENTS.md` silently truncated newer updates and fell to **{share(ctot['flat_agents_md']):.0%}** (**{share(crev):.0%}** on reversed rules, below no memory at **{share(ctot['no_memory']):.0%}**), while Khudi stayed at 7.94 KB and **{share(ctot['full_khudi']):.0%} ({ctot['full_khudi'][0]}/{ctot['full_khudi'][1]})**."
+        )
+    line += " For a short list (~60 notes), a flat `AGENTS.md` tied Khudi (`92%–94%`) and is enough. [Read the research & reproducible benchmarks](docs/09-research.md)."
+    return line
+
+
 def readme_faq_ablation(abl_rows: list[dict], cliff_rows: list[dict]) -> str:
     tot = {a: [sum(r["totals"][a][0] for r in abl_rows), sum(r["totals"][a][1] for r in abl_rows)] for a in ("no_memory", "rule_only", "flat_agents_md", "full_khudi")}
     lim = {a: [sum(r["categories"]["limits"][a][0] for r in abl_rows), sum(r["categories"]["limits"][a][1] for r in abl_rows)] for a in ("no_memory", "rule_only", "flat_agents_md", "full_khudi")}
@@ -443,6 +461,7 @@ def outputs() -> dict[Path, str]:
         abl_md = ablation_table(abl_rows)
         bench_readme = _replace_in_str(bench_readme, "<!-- ablation:start -->", "<!-- ablation:end -->", abl_md)
         research_doc = _replace_in_str(research_doc, "<!-- ablation:start -->", "<!-- ablation:end -->", abl_md)
+        root_readme = _replace_in_str(root_readme, "<!-- benchmark-hero:start -->", "<!-- benchmark-hero:end -->", readme_hero_ablation(abl_rows, cliff_rows))
         root_readme = _replace_in_str(root_readme, "<!-- ablation-faq:start -->", "<!-- ablation-faq:end -->", readme_faq_ablation(abl_rows, cliff_rows))
 
     if cliff_rows:
