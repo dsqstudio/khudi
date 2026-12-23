@@ -107,9 +107,45 @@ Check the result in the app. For existing Hermes YAML the preview can only check
 
 Khudi removes only entries it created and can still recognise unchanged. It leaves disabled, edited, independently configured and externally managed entries for you to review. An existing connection with a different URL also stays put. To change provider, remove the old registration first, check that it is gone, then add the new one. Removing a layer never disconnects a service you chose yourself.
 
+## Concurrent sessions and workspace profiles
+
+Global `khudi mcp use NAME` edits user-level settings across all projects. If two sessions need different tool sets at the same time — for example, bookkeeping in one folder and client writing in another — scope the profile to the workspace instead:
+
+```bash
+khudi mcp use bank --here               # previews workspace MCP configs in this folder
+khudi mcp use bank --project ~/books    # or target an explicit folder
+khudi mcp list --here                   # check what is active in this workspace
+khudi mcp use off --here                # disconnect only this workspace's managed entries
+```
+
+Workspace scope writes native project configs for **Claude Code** (`.mcp.json`), **Cursor** (`.cursor/mcp.json`), **Codex** (`.codex/config.toml`), and **Gemini CLI** (`.gemini/settings.json`), keeping each workspace's ownership ledger separate from global user settings and from every other project. Apps that only read user-scope settings (`antigravity`, `hermes`, `t3`) are clearly marked as `user-scope only`.
+
+If a workspace is inside a Git repository and a server uses host-local secrets (`url_env`, `headers_env`, or `env_from`), Khudi checks `.gitignore` first and **refuses to write secrets into an unignored workspace config file**.
+
+## Services that need signed URLs or auth headers
+
+Portable `~/.khudi/mcp.toml` never holds secrets. For services that require a pre-authorised signed URL (such as Zoho Connect) or an API key header (such as Consensus or PixelLab), store only the **variable name** in `mcp.toml` and keep the secret value strictly in host-local XDG state (`~/.local/state/khudi/<host>/mcp-secrets.env`, `0600`, never synced inside `~/.khudi/`):
+
+```bash
+khudi mcp add dsq-comms --url-env DSQ_COMMS_URL --apps claude codex cursor antigravity --profile ea
+khudi mcp add consensus --url https://mcp.consensus.app/mcp --header-env Authorization=CONSENSUS_AUTH --apps claude cursor --profile research
+khudi mcp secret set DSQ_COMMS_URL      # prompts silently (or reads stdin; never a CLI argument)
+khudi mcp secret list                   # prints variable names only, never values
+```
+
+Previews (`khudi mcp use NAME`) print `<secret:DSQ_COMMS_URL (set)>` and never reveal secret URLs or headers. When applied, Khudi writes each app's native header field (`http_headers` in Codex TOML, `headers` in Claude Code, Cursor, Antigravity, Gemini CLI, T3, and Hermes).
+
 ## Earlier setups
 
-If you used mcp-fleet, `khudi mcp legacy` lists your existing groups. Run `khudi mcp legacy NAME` to compare a group against user settings. These commands read names and target restrictions in `~/.cursor/mcp-fleet/fleet.json`. They never import credentials, activate groups or authorise tools.
+If you used `mcp-fleet`, `khudi mcp legacy` lists your existing groups and `khudi mcp legacy NAME` compares a group against user settings. To migrate server and profile definitions safely into `~/.khudi/mcp.toml` without copying any secrets:
+
+```bash
+khudi mcp import-legacy                                     # dry-run preview
+khudi mcp import-legacy --apply                             # writes secret-free mcp.toml
+khudi mcp secret import-env ~/.cursor/mcp-fleet/urls.env    # imports referenced keys to 0600 local state
+```
+
+Nothing is activated until you explicitly review and apply a profile with `khudi mcp use NAME` (or `--here`).
 
 For an app that accepts standard MCP but has no adapter, the server command is still `khudi mcp`. Configure it using the app's instructions. Report any gaps with the app name and version and leave private settings out of the report.
 

@@ -1,5 +1,6 @@
 """Discovery has no side effects, even with settings from a previous app."""
 import json
+from pathlib import Path
 from test_v07_setup_layers_migration import Isolated
 
 
@@ -261,3 +262,164 @@ class Connections(Isolated):
         self.env["CODEX_HOME"] = str(self.home / "another")
         self.assertIn("Previous app settings", self.use_mcp("off", ok=False).stdout)
         self.assertIn("notes", (self.home / ".codex/config.toml").read_text())
+
+    def test_secret_indirection_never_leaks_and_writes_native_headers(self):
+        import subprocess
+        for folder in (".codex", ".claude", ".gemini/config", ".cursor"):
+            (self.home / folder).mkdir(parents=True, exist_ok=True)
+        self.put(".codex/config.toml", '# keep me\nmodel = "custom"\n')
+        self.put(".claude.json", {})
+        self.put(".cursor/mcp.json", {})
+        self.put(".gemini/config/mcp_config.json", {})
+
+        self.khudi(
+            "mcp", "add", "dsq-comms",
+            "--url-env", "DSQ_COMMS_URL",
+            "--header-env", "Authorization=DSQ_AUTH",
+            "--apps", "claude", "codex", "cursor", "antigravity",
+            "--profile", "ea",
+        )
+        # Portable mcp.toml must hold only variable names, never secret values.
+        toml_text = (self.home / ".khudi/mcp.toml").read_text(encoding="utf-8")
+        self.assertIn('url_env = "DSQ_COMMS_URL"', toml_text)
+        self.assertIn('Authorization = "DSQ_AUTH"', toml_text)
+
+        # Preview before secrets are set reports unset secrets cleanly.
+        pre_unset = self.khudi("mcp", "use", "ea").stdout
+        self.assertIn("<secret:DSQ_COMMS_URL (unset)>", pre_unset)
+        self.assertIn("missing secret: DSQ_COMMS_URL, DSQ_AUTH", pre_unset)
+
+        # Store secrets via stdin (never CLI arg) into host-local 0600 store.
+        secret_url = "https://mcp.example.org/connect?token=supersecret99"
+        secret_hdr = "Bearer topsecret-header-token"
+        khudi_bin = str(Path(__file__).resolve().parent.parent / "khudi")
+        for k, v in (("DSQ_COMMS_URL", secret_url), ("DSQ_AUTH", secret_hdr)):
+            r = subprocess.run(
+                [khudi_bin, "mcp", "secret", "set", k],
+                input=v, text=True, capture_output=True, env=self.env, cwd=self.home,
+            )
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertNotIn(v, r.stdout + r.stderr)
+
+        # Secret list prints names only, never values.
+        listed = self.khudi("mcp", "secret", "list").stdout
+        self.assertIn("DSQ_COMMS_URL", listed)
+        self.assertNotIn("supersecret99", listed)
+        self.assertNotIn("topsecret-header-token", listed)
+
+        # Preview with secrets set must stay 100% redacted!
+        preview = self.khudi("mcp", "use", "ea").stdout
+        self.assertIn("<secret:DSQ_COMMS_URL (set)>", preview)
+        self.assertNotIn("supersecret99", preview)
+        self.assertNotIn("topsecret-header-token", preview)
+        code = preview.split()[-1]
+
+        applied = self.khudi("mcp", "use", "ea", "--apply", code).stdout
+        self.assertNotIn("supersecret99", applied)
+        self.assertNotIn("topsecret-header-token", applied)
+
+        # Verify native header formats across all 4 harnesses.
+        claude = json.loads((self.home / ".claude.json").read_text())["mcpServers"]["dsq-comms"]
+        self.assertEqual(claude, {"type": "http", "url": secret_url, "headers": {"Authorization": secret_hdr}})
+        cursor = json.loads((self.home / ".cursor/mcp.json").read_text())["mcpServers"]["dsq-comms"]
+        self.assertEqual(cursor, {"url": secret_url, "headers": {"Authorization": secret_hdr}})
+        agy = json.loads((self.home / ".gemini/config/mcp_config.json").read_text())["mcpServers"]["dsq-comms"]
+        self.assertEqual(agy, {"serverUrl": secret_url, "headers": {"Authorization": secret_hdr}})
+        codex_raw = (self.home / ".codex/config.toml").read_text()
+        self.assertIn("[mcp_servers.dsq-comms.http_headers]", codex_raw)
+        self.assertIn('# keep me', codex_raw)
+
+        # Switching off cleanly removes Codex table + http_headers subtable while preserving unrelated lines.
+        self.use_mcp("off")
+        codex_after = (self.home / ".codex/config.toml").read_text()
+        self.assertNotIn("dsq-comms", codex_after)
+        self.assertNotIn("http_headers", codex_after)
+        self.assertIn('# keep me', codex_after)
+
+    def test_workspace_profiles_isolate_concurrent_sessions_and_guard_git_secrets(self):
+        import subprocess
+        proj_a = self.home / "proj-a"
+        proj_b = self.home / "proj-b"
+        proj_a.mkdir()
+        proj_b.mkdir()
+        # Init proj_a as a git repo without .gitignore first.
+        subprocess.run(["git", "init", "-q"], cwd=proj_a, check=True)
+
+        self.khudi("mcp", "add", "public-lib", "--url", "https://example.org/mcp", "--apps", "claude", "cursor", "antigravity", "--profile", "pub")
+        self.khudi("mcp", "add", "private-bank", "--url-env", "BANK_URL", "--apps", "claude", "codex", "--profile", "bank")
+        khudi_bin = str(Path(__file__).resolve().parent.parent / "khudi")
+        r = subprocess.run(
+            [khudi_bin, "mcp", "secret", "set", "BANK_URL"],
+            input="https://bank.example.org/mcp?k=secretval", text=True, capture_output=True, env=self.env, cwd=self.home,
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+        # Public URL works in git repo proj_a and reports antigravity as user-scope only.
+        prev_pub = self.khudi("mcp", "use", "pub", "--project", str(proj_a)).stdout
+        self.assertIn("user-scope only (antigravity)", prev_pub)
+        code_pub = prev_pub.split()[-1]
+        self.khudi("mcp", "use", "pub", "--project", str(proj_a), "--apply", code_pub)
+        self.assertIn("public-lib", json.loads((proj_a / ".mcp.json").read_text())["mcpServers"])
+        self.assertIn("public-lib", json.loads((proj_a / ".cursor/mcp.json").read_text())["mcpServers"])
+        # Global user scope stays untouched (off).
+        self.assertIn("off *", self.khudi("mcp", "profiles").stdout)
+
+        # Secret-backed server in unignored git repo proj_a MUST be refused!
+        prev_bank = self.khudi("mcp", "use", "bank", "--project", str(proj_a)).stdout
+        self.assertIn("refused: add .mcp.json to .gitignore first", prev_bank)
+        code_bank = prev_bank.split()[-1]
+        self.khudi("mcp", "use", "bank", "--project", str(proj_a), "--apply", code_bank, ok=False)
+        self.assertNotIn("secretval", (proj_a / ".mcp.json").read_text())
+
+        # Once .gitignore covers .mcp.json and .codex/config.toml, it applies cleanly in proj_a
+        # while proj_b simultaneously holds pub without clobbering proj_a!
+        (proj_a / ".gitignore").write_text(".mcp.json\n.codex/config.toml\n", encoding="utf-8")
+        prev_bank2 = self.khudi("mcp", "use", "bank", "--project", str(proj_a)).stdout
+        code_bank2 = prev_bank2.split()[-1]
+        self.khudi("mcp", "use", "bank", "--project", str(proj_a), "--apply", code_bank2)
+        self.assertIn("private-bank", json.loads((proj_a / ".mcp.json").read_text())["mcpServers"])
+
+        prev_b = self.khudi("mcp", "use", "pub", "--project", str(proj_b)).stdout
+        self.khudi("mcp", "use", "pub", "--project", str(proj_b), "--apply", prev_b.split()[-1])
+        self.assertIn("public-lib", json.loads((proj_b / ".mcp.json").read_text())["mcpServers"])
+        self.assertIn("private-bank", json.loads((proj_a / ".mcp.json").read_text())["mcpServers"])
+
+    def test_import_legacy_and_secret_import_env(self):
+        self.put(self.catalogue, {
+            "servers": {
+                "Sentry": {"kind": "url", "urlEnv": "SENTRY_URL"},
+                "pixellab": {"kind": "url", "urlEnv": "PIXELLAB_URL", "headersEnv": ["Authorization"]},
+                "consensus": {"kind": "url", "defaultUrl": "https://mcp.consensus.app/mcp", "headersEnv": ["Authorization"]},
+            },
+            "profiles": {
+                "research": {"servers": ["Sentry", "consensus"]},
+                "design": {"servers": ["pixellab"], "targets": ["claude", "cursor"]},
+            },
+        })
+        self.put(".cursor/mcp-fleet/urls.env",
+                 'SENTRY_URL="https://mcp.sentry.dev/mcp?t=abc"\n'
+                 'PIXELLAB_URL="https://api.pixellab.example/mcp"\n'
+                 'PIXELLAB_AUTH="Bearer px-secret"\n'
+                 'CONSENSUS_AUTH="Bearer cs-secret"\n'
+                 'UNRELATED_SECRET="do-not-import"\n')
+
+        # Dry-run preview does not create mcp.toml.
+        dry = self.khudi("mcp", "import-legacy").stdout
+        self.assertIn("Would import 3 server(s)", dry)
+        self.assertFalse((self.home / ".khudi/mcp.toml").exists())
+
+        # Apply writes secret-free mcp.toml with normalized lowercase names.
+        imp = self.khudi("mcp", "import-legacy", "--apply").stdout
+        self.assertIn("Imported 3 server(s)", imp)
+        toml_text = (self.home / ".khudi/mcp.toml").read_text()
+        self.assertIn("[servers.sentry]", toml_text)
+        self.assertIn('url_env = "SENTRY_URL"', toml_text)
+        self.assertIn('Authorization = "CONSENSUS_AUTH"', toml_text)
+        self.assertNotIn("px-secret", toml_text)
+
+        # Import-env copies ONLY referenced keys into host-local 0600 file and prints names only.
+        sec_out = self.khudi("mcp", "secret", "import-env", str(self.home / ".cursor/mcp-fleet/urls.env")).stdout
+        self.assertIn("Imported 4 secret(s)", sec_out)
+        self.assertNotIn("UNRELATED_SECRET", sec_out)
+        self.assertNotIn("px-secret", sec_out)
+        self.assertNotIn("cs-secret", sec_out)

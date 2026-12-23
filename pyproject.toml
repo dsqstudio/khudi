@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "khudi"
-version = "0.10.0"
+version = "0.10.1"
 description = "Keep your AI setup when you change models, apps or computers. Khudi brings your memory, skills and MCP connections together in files you own, with layers inspired by Spacemacs."
 readme = "README.md"
 license = "MPL-2.0"

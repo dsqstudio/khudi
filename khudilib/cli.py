@@ -230,8 +230,8 @@ def _ask_layers() -> list[str]:
     return [x for x in names if x in picked]
 
 
-def _connections(apply: bool, pick: str | None = None, review: str | None = None) -> int:
-    lines, failed, code = connections.reconcile(apply=apply, pick=pick, review=review)
+def _connections(apply: bool, pick: str | None = None, review: str | None = None, project: Path | None = None) -> int:
+    lines, failed, code = connections.reconcile(apply=apply, pick=pick, review=review, project=project)
     if lines:
         print("MCP settings · restart the app to load changes" if apply else "MCP settings · connections untested")
         for line in lines:
@@ -239,12 +239,13 @@ def _connections(apply: bool, pick: str | None = None, review: str | None = None
     else:
         print("No AI apps detected.")
     if pick and not apply:
+        scope_flag = f" --project {project}" if project and project != Path.cwd() else (" --here" if project else "")
         if sys.stdin.isatty() and sys.stdout.isatty():
             if input("Use this MCP profile? [y/N] ").strip().lower() in ("y", "yes"):
-                return _connections(True, pick, code)
+                return _connections(True, pick, code, project=project)
             print("No changes made.")
         else:
-            print(f"Preview only. After review, run khudi mcp use {pick} --apply {code}")
+            print(f"Preview only. After review, run khudi mcp use {pick}{scope_flag} --apply {code}")
     return 2 if failed else 0
 
 
@@ -1439,19 +1440,43 @@ def build_parser() -> argparse.ArgumentParser:
     add_common(sp_mcp)
     sp_mcp.set_defaults(func=cmd_mcp)
     actions = sp_mcp.add_subparsers(dest="mcp_action")
-    actions.add_parser("list", help="Check portable servers against detected apps without connecting")
-    actions.add_parser("sync", help="Apply your MCP settings without changing hooks or rules")
+
+    def _add_scope(p: argparse.ArgumentParser) -> None:
+        p.add_argument("--here", action="store_true", help="Target workspace-scoped MCP configs in the current folder")
+        p.add_argument("--project", metavar="DIR", help="Target workspace-scoped MCP configs in DIR")
+
+    p_list = actions.add_parser("list", help="Check portable servers against detected apps without connecting")
+    _add_scope(p_list)
+    p_sync = actions.add_parser("sync", help="Apply your MCP settings without changing hooks or rules")
+    _add_scope(p_sync)
     connect = actions.add_parser("add", help="Save an HTTPS service in a local profile for review")
     connect.add_argument("name")
-    connect.add_argument("--url", required=True, help="Public provider URL, without credentials")
+    connect.add_argument("--url", help="Public provider URL, without credentials")
+    connect.add_argument("--url-env", metavar="VAR", help="Host-local secret variable name for a signed HTTPS URL (never stored in mcp.toml)")
+    connect.add_argument("--header-env", action="append", default=[], metavar="HEADER=VAR", help="Map an HTTP header to a host-local secret variable (repeatable)")
     connect.add_argument("--apps", required=True, nargs="+", choices=sorted(connections.paths()))
     connect.add_argument("--profile", dest="mcp_profile", metavar="PROFILE", default="default", help="MCP profile to add to (default: default)")
-    actions.add_parser("profiles", help="List your private MCP profiles")
+    p_prof = actions.add_parser("profiles", help="List your private MCP profiles")
+    _add_scope(p_prof)
     use = actions.add_parser("use", help="Preview a profile switch, or choose off to disconnect managed services")
     use.add_argument("name")
     use.add_argument("--apply", metavar="REVIEW", help="Apply the exact profile shown by the preview")
+    _add_scope(use)
     legacy = actions.add_parser("legacy", help="Inspect old mcp-fleet groups without importing them")
     legacy.add_argument("name", nargs="?")
+    imp_leg = actions.add_parser("import-legacy", help="Preview or import server/profile definitions from mcp-fleet into mcp.toml (zero secrets copied)")
+    imp_leg.add_argument("--apps", nargs="+", choices=sorted(connections.paths()), help="Default apps for unrestricted servers")
+    imp_leg.add_argument("--apply", action="store_true", help="Write the previewed definitions into mcp.toml")
+    sec = actions.add_parser("secret", help="Manage host-local MCP secrets (0600, never synced inside ~/.khudi)")
+    sec_act = sec.add_subparsers(dest="secret_action", required=True)
+    sec_act.add_parser("list", help="List stored secret variable names (never values)")
+    sec_set = sec_act.add_parser("set", help="Store a secret value from prompt or stdin (never as a CLI argument)")
+    sec_set.add_argument("key")
+    sec_unset = sec_act.add_parser("unset", help="Remove a stored secret variable")
+    sec_unset.add_argument("key")
+    sec_imp = sec_act.add_parser("import-env", help="Import secret variables from a local .env file into host-local 0600 storage")
+    sec_imp.add_argument("env_file", help="Path to local .env file (e.g. ~/.cursor/mcp-fleet/urls.env)")
+    sec_imp.add_argument("--all", dest="import_all", action="store_true", help="Import all valid keys, not only those referenced in mcp.toml")
 
     sp_imp = sub.add_parser("import", help="Learn from past chats, after asking you")
     add_common(sp_imp)
@@ -1758,18 +1783,45 @@ def main(argv: list[str] | None = None) -> int:
             if inspect_mcp:
                 if args.profile or args.dir:
                     raise ConfigError("Memory options do not select tools. Use khudi mcp add NAME --profile PROFILE or khudi mcp use PROFILE.")
+                ws = Path(args.project) if getattr(args, "project", None) else (Path.cwd() if getattr(args, "here", False) else None)
                 if args.mcp_action == "profiles":
-                    connections.show()
+                    connections.show(project=ws)
                     return 0
                 if args.mcp_action == "use":
-                    return _connections(args.apply is not None, args.name, args.apply)
+                    return _connections(args.apply is not None, args.name, args.apply, project=ws)
                 if args.mcp_action == "legacy":
                     connections.show_legacy(args.name)
                     return 0
-                if args.mcp_action == "add":
-                    connections.add(args.name, args.url, args.apps, args.mcp_profile)
+                if args.mcp_action == "import-legacy":
+                    for line in connections.import_legacy(apps=args.apps, apply=args.apply):
+                        print(line)
                     return 0
-                return _connections(args.mcp_action == "sync")
+                if args.mcp_action == "secret":
+                    if args.secret_action == "list":
+                        names = connections.secret_list()
+                        print("Host-local MCP secrets (names only): " + (", ".join(names) if names else "none"))
+                        return 0
+                    if args.secret_action == "set":
+                        import getpass
+                        val = getpass.getpass(f"Value for {args.key}: ") if sys.stdin.isatty() else sys.stdin.read()
+                        connections.secret_set(args.key, val)
+                        return 0
+                    if args.secret_action == "unset":
+                        connections.secret_unset(args.key)
+                        return 0
+                    if args.secret_action == "import-env":
+                        connections.secret_import_env(Path(args.env_file), only_referenced=not args.import_all)
+                        return 0
+                if args.mcp_action == "add":
+                    hdrs: dict[str, str] = {}
+                    for raw in args.header_env or []:
+                        if "=" not in raw:
+                            raise ConfigError("Use --header-env HeaderName=SECRET_VAR.")
+                        hk, sk = raw.split("=", 1)
+                        hdrs[hk.strip()] = sk.strip()
+                    connections.add(args.name, args.url, args.apps, args.mcp_profile, url_env=args.url_env, headers_env=hdrs or None)
+                    return 0
+                return _connections(args.mcp_action == "sync", project=ws)
             if preview_layers:
                 return cmd_layer(args)
             _show_help()

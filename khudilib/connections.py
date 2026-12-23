@@ -16,6 +16,173 @@ from pathlib import Path
 from .config import ConfigError, _edit, _parse_simple_toml, atomic_write, endpoint, khudi_home, server_name
 from .harnesses import HARNESSES, khudi_command, resolve_harness_paths
 
+_SECRET_KEY = re.compile(r"^[A-Z][A-Z0-9_]{0,63}$")
+_HEADER_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9-]{0,63}$")
+WORKSPACE_APPS = ("claude", "codex", "cursor", "gemini")
+
+
+def _secret_key(name: object) -> bool:
+    return isinstance(name, str) and bool(_SECRET_KEY.fullmatch(name))
+
+
+def _header_name(name: object) -> bool:
+    return isinstance(name, str) and bool(_HEADER_NAME.fullmatch(name))
+
+
+def _secret_https(url: object) -> bool:
+    """Resolved secret URL: HTTPS with valid host, query string allowed, no whitespace/control/fragment."""
+    if not isinstance(url, str) or not url.startswith("https://"):
+        return False
+    if any(c.isspace() or ord(c) < 32 or ord(c) == 127 for c in url) or "#" in url or "@" in url.split("/", 3)[2]:
+        return False
+    base = url.split("?", 1)[0]
+    return endpoint(base)
+
+
+def _secrets_path() -> Path:
+    """Host-local secret env file (0600, never inside portable ~/.khudi)."""
+    return _local_state() / "mcp-secrets.env"
+
+
+@contextmanager
+def _locked():
+    khudi_home().mkdir(parents=True, exist_ok=True)
+    with (khudi_home() / "mcp.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
+def _parse_env_file(path: Path) -> dict[str, str]:
+    out: dict[str, str] = {}
+    if not path.exists():
+        return out
+    if path.is_symlink():
+        raise ConfigError("Keep mcp-secrets.env local to this machine (symlinks refused).")
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        k = k.strip().removeprefix("export ").strip()
+        v = v.strip()
+        if len(v) >= 2 and v[0] == v[-1] and v[0] in ('"', "'"):
+            v = v[1:-1]
+        if _secret_key(k) and v:
+            out[k] = v
+    return out
+
+
+def _load_secrets() -> dict[str, str]:
+    """Host-local mcp-secrets.env, with process env fallback for referenced keys."""
+    return _parse_env_file(_secrets_path())
+
+
+def _resolve_secret(key: str, secrets: dict[str, str]) -> str | None:
+    if key in secrets:
+        return secrets[key]
+    val = os.environ.get(key)
+    return val if val else None
+
+
+def _save_secrets(secrets: dict[str, str]) -> Path:
+    path = _secrets_path()
+    if path.is_symlink():
+        raise ConfigError("Keep mcp-secrets.env local to this machine (symlinks refused).")
+    lines = ["# Host-local Khudi MCP secrets (0600, never synced inside ~/.khudi)."]
+    for k in sorted(secrets):
+        lines.append(f"{k}={json.dumps(secrets[k], ensure_ascii=False)}")
+    atomic_write(path, "\n".join(lines) + "\n", private=True)
+    return path
+
+
+def secret_list() -> list[str]:
+    return sorted(_load_secrets())
+
+
+@_locked()
+def secret_set(key: str, value: str) -> None:
+    if not _secret_key(key):
+        raise ConfigError("Secret names must be UPPER_SNAKE_CASE (for example DSQ_COMMS_URL).")
+    value = value.strip()
+    if not value or any(ord(c) < 32 or ord(c) == 127 for c in value):
+        raise ConfigError("Secret value cannot be empty or contain control characters.")
+    secrets = _load_secrets()
+    secrets[key] = value
+    path = _save_secrets(secrets)
+    print(f"Saved secret {key} locally in {path} (0600).")
+
+
+@_locked()
+def secret_unset(key: str) -> None:
+    if not _secret_key(key):
+        raise ConfigError("Secret names must be UPPER_SNAKE_CASE.")
+    secrets = _load_secrets()
+    if key not in secrets:
+        print(f"Secret {key} is not set.")
+        return
+    del secrets[key]
+    _save_secrets(secrets)
+    print(f"Removed secret {key}.")
+
+
+@_locked()
+def secret_import_env(src: Path, *, only_referenced: bool = True) -> list[str]:
+    """Import secret keys from a local .env file into host-local mcp-secrets.env (prints names only)."""
+    src = src.expanduser().resolve()
+    if not src.is_file():
+        raise ConfigError(f"Secret file not found: {src}")
+    incoming = _parse_env_file(src)
+    if only_referenced:
+        wanted: set[str] = set()
+        for members in profiles().values():
+            for entry, _ in members.values():
+                if "url_env" in entry:
+                    wanted.add(entry["url_env"])
+                for v in entry.get("headers_env", {}).values():
+                    wanted.add(v)
+                for v in entry.get("env_from", []):
+                    wanted.add(v)
+        incoming = {k: v for k, v in incoming.items() if k in wanted}
+    if not incoming:
+        print("No matching secret keys found to import.")
+        return []
+    secrets = _load_secrets()
+    secrets.update(incoming)
+    path = _save_secrets(secrets)
+    names = sorted(incoming)
+    print(f"Imported {len(names)} secret(s) into {path} (0600): {', '.join(names)}")
+    return names
+
+
+def workspace_paths(project: Path) -> dict[str, Path]:
+    root = project.expanduser().resolve()
+    return {
+        "claude": root / ".mcp.json",
+        "cursor": root / ".cursor/mcp.json",
+        "codex": root / ".codex/config.toml",
+        "gemini": root / ".gemini/settings.json",
+    }
+
+
+def _git_root(project: Path) -> Path | None:
+    try:
+        r = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=project, capture_output=True, text=True, timeout=5)
+        return Path(r.stdout.strip()).resolve() if r.returncode == 0 and r.stdout.strip() else None
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def _git_is_ignored(git_root: Path, target: Path) -> bool:
+    try:
+        rel = str(target.resolve().relative_to(git_root))
+    except ValueError:
+        return True
+    try:
+        r = subprocess.run(["git", "check-ignore", "-q", rel], cwd=git_root, capture_output=True, timeout=5)
+        return r.returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
 
 def catalogue() -> Path:
     """Legacy groups are inventory only, never authority to install a server."""
@@ -161,11 +328,22 @@ def profiles(text: str | None = None) -> dict:
             if not names or "off" in names or not apps or not set(apps) <= paths().keys():
                 raise ValueError
             fields = set(spec) - {"apps", "profiles"}
-            if fields == {"url"}:
-                if not endpoint(spec["url"]):
-                    raise ValueError
-                entry = {"url": spec["url"]}
-            elif fields in ({"command"}, {"command", "args"}):
+            if fields <= {"url", "url_env", "headers_env"} and bool("url" in fields) != bool("url_env" in fields):
+                entry: dict = {}
+                if "url" in fields:
+                    if not endpoint(spec["url"]):
+                        raise ValueError
+                    entry["url"] = spec["url"]
+                else:
+                    if not _secret_key(spec["url_env"]):
+                        raise ValueError
+                    entry["url_env"] = spec["url_env"]
+                if "headers_env" in fields:
+                    hmap = spec["headers_env"]
+                    if not isinstance(hmap, dict) or not hmap or any(not _header_name(hk) or not _secret_key(hv) for hk, hv in hmap.items()):
+                        raise ValueError
+                    entry["headers_env"] = dict(hmap)
+            elif fields <= {"command", "args", "env_from"} and "command" in fields:
                 command, args = spec["command"], spec.get("args", [])
                 if (not isinstance(command, str) or not command or not isinstance(args, list)
                         or any(not isinstance(a, str) or not a.isprintable() or "$" in a for a in [command, *args])
@@ -175,33 +353,124 @@ def profiles(text: str | None = None) -> dict:
                 if found and not Path(found).is_absolute():
                     raise ValueError
                 entry = {"command": found or command, "args": args}
+                if "env_from" in fields:
+                    ef = spec["env_from"]
+                    if not isinstance(ef, list) or not ef or any(not _secret_key(k) for k in ef):
+                        raise ValueError
+                    entry["env_from"] = list(ef)
             else:
                 raise ValueError
             for group in names:
                 groups.setdefault(group, {})[name] = (entry, apps)
     except (ValueError, AttributeError, TypeError, IndexError):
-        raise ConfigError("Check [servers.NAME] in mcp.toml. Use an HTTPS url or command and args, plus apps and optional profiles.") from None
+        raise ConfigError("Check [servers.NAME] in mcp.toml. Use url/url_env (optional headers_env) or command/args (optional env_from), plus apps and optional profiles.") from None
     return groups
 
 
-@contextmanager
-def _locked():
-    khudi_home().mkdir(parents=True, exist_ok=True)
-    with (khudi_home() / "mcp.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        yield
+def _has_secret_ref(entry: dict) -> bool:
+    return any(k in entry for k in ("url_env", "headers_env", "env_from"))
+
+
+def _resolve_entry(entry: dict, secrets: dict[str, str]) -> tuple[dict | None, list[str]]:
+    """Resolve url_env/headers_env/env_from using host-local secrets. Returns (resolved, missing_keys)."""
+    missing: list[str] = []
+    if "url" in entry or "url_env" in entry:
+        out: dict = {}
+        if "url" in entry:
+            out["url"] = entry["url"]
+        else:
+            val = _resolve_secret(entry["url_env"], secrets)
+            if not val:
+                missing.append(entry["url_env"])
+            elif not _secret_https(val):
+                raise ConfigError(f"Secret {entry['url_env']} must be a valid HTTPS URL.")
+            else:
+                out["url"] = val
+        if "headers_env" in entry:
+            hdrs: dict[str, str] = {}
+            for hk, sk in entry["headers_env"].items():
+                val = _resolve_secret(sk, secrets)
+                if not val:
+                    missing.append(sk)
+                else:
+                    hdrs[hk] = val
+            if hdrs:
+                out["headers"] = hdrs
+        return (None, missing) if missing else (out, [])
+    out = {"command": entry["command"], "args": list(entry.get("args", []))}
+    if "env" in entry:
+        out["env"] = dict(entry["env"])
+    if "env_from" in entry:
+        env_map = dict(out.get("env", {}))
+        for sk in entry["env_from"]:
+            val = _resolve_secret(sk, secrets)
+            if not val:
+                missing.append(sk)
+            else:
+                env_map[sk] = val
+        if env_map:
+            out["env"] = env_map
+    return (None, missing) if missing else (out, [])
+
+
+def _preview_target(entry: dict, secrets: dict[str, str]) -> str:
+    """Redacted preview string: never prints secret URLs, headers, or env values."""
+    parts: list[str] = []
+    if "url" in entry:
+        parts.append(entry["url"])
+    elif "url_env" in entry:
+        k = entry["url_env"]
+        state = "set" if _resolve_secret(k, secrets) else "unset"
+        parts.append(f"<secret:{k} ({state})>")
+    else:
+        parts.append(shlex.join([entry["command"], *entry.get("args", [])]))
+    if "headers_env" in entry:
+        hdesc = ", ".join(
+            f"{hk}=<secret:{sk} ({'set' if _resolve_secret(sk, secrets) else 'unset'})>"
+            for hk, sk in entry["headers_env"].items()
+        )
+        parts.append(f"headers[{hdesc}]")
+    if "env_from" in entry:
+        edesc = ", ".join(f"{sk}({'set' if _resolve_secret(sk, secrets) else 'unset'})" for sk in entry["env_from"])
+        parts.append(f"env[{edesc}]")
+    return " · ".join(parts)
 
 
 @_locked()
-def add(name: str, url: str, apps: list[str], group: str) -> None:
+def add(
+    name: str,
+    url: str | None,
+    apps: list[str],
+    group: str,
+    *,
+    url_env: str | None = None,
+    headers_env: dict[str, str] | None = None,
+) -> None:
     """Save a service for review. Never activate other pending edits."""
-    if not server_name(name) or not endpoint(url):
-        raise ConfigError("Choose a lowercase server name and a literal HTTPS URL.")
+    if not server_name(name):
+        raise ConfigError("Choose a lowercase server name (letters, digits, - or _).")
+    if bool(url) == bool(url_env):
+        raise ConfigError("Provide either --url (public HTTPS URL) or --url-env (host-local secret variable name).")
+    if url and not endpoint(url):
+        raise ConfigError("Choose a literal HTTPS URL without credentials, or use --url-env for a signed URL.")
+    if url_env and not _secret_key(url_env):
+        raise ConfigError("--url-env must be an UPPER_SNAKE_CASE variable name (for example DSQ_COMMS_URL).")
+    if headers_env:
+        for hk, sk in headers_env.items():
+            if not _header_name(hk) or not _secret_key(sk):
+                raise ConfigError("Use --header-env HeaderName=SECRET_VAR (for example Authorization=CONSENSUS_AUTH).")
     path = profile_path()
     text = path.read_text(encoding="utf-8") if path.exists() else ""
     if any(name in group_servers for group_servers in profiles(text).values()):
         raise ConfigError("That name is in use. Edit its profiles in mcp.toml.")
-    new = _edit(text, ("servers", name), {"url": url, "apps": apps, "profiles": [group]})
+    vals: dict[str, object] = {"apps": apps, "profiles": [group]}
+    if url:
+        vals["url"] = url
+    else:
+        vals["url_env"] = url_env
+    new = _edit(text, ("servers", name), vals)
+    if headers_env:
+        new = _edit(new, ("servers", name, "headers_env"), headers_env)
     profiles(new)
     if path.is_symlink() or (path.exists() and (path.stat().st_nlink != 1 or path.read_text(encoding="utf-8") != text)):
         raise ConfigError("mcp.toml changed or is managed elsewhere. Review it there.")
@@ -218,8 +487,14 @@ def _local_state() -> Path:
     return base / "khudi" / scope[:16]
 
 
-def _selection() -> tuple[str, str]:
-    path = _local_state() / "mcp-active.json"
+def _ws_state_dir(project: Path) -> Path:
+    root = str(project.expanduser().resolve())
+    h = _digest({"workspace": root})[:16]
+    return _local_state() / "workspaces" / h
+
+
+def _selection(project: Path | None = None) -> tuple[str, str]:
+    path = (_ws_state_dir(project) if project else _local_state()) / "mcp-active.json"
     if not path.exists():
         return "off", _digest({})
     try:
@@ -229,11 +504,14 @@ def _selection() -> tuple[str, str]:
         raise ConfigError("Check mcp-active.json or choose a profile with khudi mcp use NAME.") from None
 
 
-def show() -> None:
-    selected, digest = _selection()
+def show(project: Path | None = None) -> None:
+    selected, digest = _selection(project)
     groups = profiles()
-    print("Your MCP profiles · khudi mcp use NAME")
-    print(f"Local state · {_local_state()}")
+    if project:
+        print(f"Workspace MCP profiles ({project.expanduser().resolve()}) · khudi mcp use NAME --here")
+    else:
+        print("Your MCP profiles · khudi mcp use NAME")
+        print(f"Local state · {_local_state()}")
     for name, members in groups.items():
         state = " *" if selected == name else ""
         if state and digest != _digest(members):
@@ -247,12 +525,31 @@ def show() -> None:
 
 def _native(app: str, entry: dict) -> dict:
     if "url" in entry:
+        hdrs = entry.get("headers")
         if app == "gemini":
-            return {"httpUrl": entry["url"]}
+            out = {"httpUrl": entry["url"]}
+            if hdrs:
+                out["headers"] = dict(hdrs)
+            return out
         if app == "antigravity":
-            return {"serverUrl": entry["url"]}
+            out = {"serverUrl": entry["url"]}
+            if hdrs:
+                out["headers"] = dict(hdrs)
+            return out
         if app == "claude":
-            return {"type": "http", **entry}
+            out = {"type": "http", "url": entry["url"]}
+            if hdrs:
+                out["headers"] = dict(hdrs)
+            return out
+        if app == "codex":
+            out = {"url": entry["url"]}
+            if hdrs:
+                out["http_headers"] = dict(hdrs)
+            return out
+        out = {"url": entry["url"]}
+        if hdrs:
+            out["headers"] = dict(hdrs)
+        return out
     return entry
 
 
@@ -337,13 +634,21 @@ def _register(app: str, path: Path, name: str, entry: dict | None, receipt: str 
         del servers[name]
     if app == "codex":
         if entry:
-            text = _edit("", (key, name), {k: v for k, v in entry.items() if k != "env"})
+            text = _edit("", (key, name), {k: v for k, v in entry.items() if k not in ("env", "http_headers")})
+            if "http_headers" in entry:
+                text = _edit(text, (key, name, "http_headers"), entry["http_headers"])
             if "env" in entry:
                 text = _edit(text, (key, name, "env"), entry["env"])
             text = raw + ("\n" if raw else "") + text
         else:
-            # Only remove the simple top-level table we wrote. Prove the rest is unchanged.
-            text = re.sub(r"(?m)^\[mcp_servers\." + re.escape(name) + r"\]\r?\n(?:^(?:url|command|args) = .*\n?)+", "", raw, count=1)
+            # Remove the top-level table and any Khudi-written http_headers/env subtable. Prove the rest is unchanged.
+            sub = r"(?:\r?\n\[mcp_servers\." + re.escape(name) + r"\.(?:http_headers|env)\]\r?\n(?:^(?!\[)[^\n]+\n?)*)*"
+            text = re.sub(
+                r"(?m)^\[mcp_servers\." + re.escape(name) + r"\]\r?\n(?:^(?:url|command|args) = .*\n?)+" + sub,
+                "",
+                raw,
+                count=1,
+            )
             if not servers and key not in _parse_simple_toml(text):
                 del doc[key]
         if _parse_simple_toml(text) != doc:
@@ -356,28 +661,40 @@ def _register(app: str, path: Path, name: str, entry: dict | None, receipt: str 
     return "added" if entry else "removed"
 
 
-def reconcile(*, apply: bool = False, pick: str | None = None, review: str | None = None) -> tuple[list[str], bool, str]:
+def reconcile(
+    *,
+    apply: bool = False,
+    pick: str | None = None,
+    review: str | None = None,
+    project: Path | None = None,
+) -> tuple[list[str], bool, str]:
     """No tool calls or logins. A preview does not even create the lock file."""
     if not apply:
-        return _reconcile(False, pick, None)
+        return _reconcile(False, pick, None, project)
     with _locked():
-        return _reconcile(True, pick, review)
+        return _reconcile(True, pick, review, project)
 
 
-def _reconcile(apply: bool, pick: str | None, review: str | None) -> tuple[list[str], bool, str]:
-    locations = paths()
+def _reconcile(apply: bool, pick: str | None, review: str | None, project: Path | None) -> tuple[list[str], bool, str]:
+    ws_root = project.expanduser().resolve() if project else None
+    if ws_root is not None and not ws_root.is_dir():
+        raise ConfigError(f"Workspace folder does not exist: {ws_root}")
+    locations = workspace_paths(ws_root) if ws_root else paths()
+    state_dir = _ws_state_dir(ws_root) if ws_root else _local_state()
     groups = {"off": {}} if pick == "off" else profiles()
     if pick is None:
-        selected, digest = _selection()
+        selected, digest = _selection(ws_root)
         if selected not in groups or digest != _digest(groups[selected]):
-            return ["Profile changed. Review mcp.toml, then run khudi mcp use NAME. App settings unchanged."], apply, ""
+            cmd = "khudi mcp use NAME --here" if ws_root else "khudi mcp use NAME"
+            return [f"Profile changed. Review mcp.toml, then run {cmd}. App settings unchanged."], apply, ""
     else:
         selected = pick
         if selected not in groups:
             raise ConfigError("Unknown MCP profile. Run khudi mcp profiles.")
     chosen = groups[selected]
-    servers = chosen if pick else {**_memory(), **chosen}
-    ledger = _local_state() / "mcp-installed.json"
+    servers = chosen if (pick or ws_root) else {**_memory(), **chosen}
+    secrets = _load_secrets()
+    ledger = state_dir / "mcp-installed.json"
     if ledger.is_symlink():
         raise ConfigError("Keep mcp-installed.json local to this machine.")
     try:
@@ -387,59 +704,94 @@ def _reconcile(apply: bool, pick: str | None, review: str | None) -> tuple[list[
             raise ValueError
     except (ValueError, AttributeError):
         raise ConfigError("Check mcp-installed.json. Cannot verify which entries Khudi owns.") from None
-    code = _digest({"profile": selected, "servers": chosen, "paths": {a: str(p) for a, p in locations.items()},
-                    "owned": records, "state": str(_local_state())})[:16]
+
+    # Resolve secret-backed entries for digest & apply (never printed!).
+    resolved_servers: dict[str, tuple[dict | None, list[str], list[str], bool]] = {}
+    secret_digests: dict[str, str] = {}
+    for name, (entry, apps) in servers.items():
+        if _has_secret_ref(entry):
+            res, missing = _resolve_entry(entry, secrets)
+            resolved_servers[name] = (res, apps, missing, True)
+            if res is not None:
+                secret_digests[name] = _digest(res)[:16]
+        else:
+            resolved_servers[name] = (entry, apps, [], False)
+
+    code = _digest({"profile": selected, "servers": chosen, "secret_digests": secret_digests,
+                    "paths": {a: str(p) for a, p in locations.items()},
+                    "owned": records, "state": str(state_dir)})[:16]
     if pick and apply:
         if code != review:
-            raise ConfigError("The profile or its targets changed. Preview again with khudi mcp use NAME.")
+            cmd = "khudi mcp use NAME --here" if ws_root else "khudi mcp use NAME"
+            raise ConfigError(f"The profile, secrets, or targets changed. Preview again with {cmd}.")
         # Save intent first so a failed switch cannot silently restore the previous profile.
-        atomic_write(_local_state() / "mcp-active.json",
-                     json.dumps({"name": selected, "digest": _digest(chosen)}) + "\n", private=True)
-    lines, failed = [f"MCP profile · {selected}"], False
+        atomic_write(state_dir / "mcp-active.json",
+                     json.dumps({"name": selected, "digest": _digest(chosen), **({"workspace": str(ws_root)} if ws_root else {})}) + "\n",
+                     private=True)
+    header = f"Workspace MCP profile ({ws_root}) · {selected}" if ws_root else f"MCP profile · {selected}"
+    lines, failed = [header], False
     if pick and not apply:
         for name, (entry, apps) in chosen.items():
-            target = entry.get("url") or shlex.join([entry["command"], *entry["args"]])
-            lines.append(f"{name} · {target} · {', '.join(apps)}")
+            lines.append(f"{name} · {_preview_target(entry, secrets)} · {', '.join(apps)}")
     if pick is None and selected == "off" and len(groups) > 1:
         lines.append("Local profiles available. Run khudi mcp profiles.")
-    labels = {spec.id: spec.label for spec in HARNESSES if resolve_harness_paths(spec)[0] or
-              (spec.id in locations and locations[spec.id].exists())}
-    for app, var in (("codex", "CODEX_HOME"), ("hermes", "HERMES_HOME"), ("claude", "CLAUDE_CONFIG_DIR")):
-        if os.environ.get(var) and locations[app].parent.is_dir():
-            labels[app] = next(spec.label for spec in HARNESSES if spec.id == app)
-    if os.environ.get("T3CODE_HOME") and locations["t3"].parent.parent.is_dir():
-        labels["t3"] = "T3 Code"
-    if locations["gemini"].exists() or os.environ.get("GEMINI_CLI_HOME"):
-        labels["gemini"] = "Gemini CLI"
+    if ws_root:
+        labels = {
+            "claude": "Claude Code",
+            "codex": "Codex",
+            "cursor": "Cursor",
+            "gemini": "Gemini CLI",
+        }
+    else:
+        labels = {spec.id: spec.label for spec in HARNESSES if resolve_harness_paths(spec)[0] or
+                  (spec.id in locations and locations[spec.id].exists())}
+        for app, var in (("codex", "CODEX_HOME"), ("hermes", "HERMES_HOME"), ("claude", "CLAUDE_CONFIG_DIR")):
+            if os.environ.get(var) and locations[app].parent.is_dir():
+                labels[app] = next(spec.label for spec in HARNESSES if spec.id == app)
+        if os.environ.get("T3CODE_HOME") and locations["t3"].parent.parent.is_dir():
+            labels["t3"] = "T3 Code"
+        if locations["gemini"].exists() or os.environ.get("GEMINI_CLI_HOME"):
+            labels["gemini"] = "Gemini CLI"
     unmatched = [row for path, row in records.items() if row and path not in {str(locations[a]) for a in labels if a in locations}]
     if unmatched:
         names = sorted({name for row in unmatched for name in row})
         lines.append("Previous app settings outside this environment. Review separately: " + ", ".join(names))
         failed = apply
+    git_top = _git_root(ws_root) if ws_root else None
     for app, label in labels.items():
         path = locations.get(app)
         if not path:
             lines.append(f"{label}: no MCP adapter")
             continue
         owned = records.setdefault(str(path), {})
-        wanted = {name: _native(app, entry) for name, (entry, apps) in servers.items() if app in apps}
+        wanted_meta = {name: (res, missing, has_sec) for name, (res, apps, missing, has_sec) in resolved_servers.items() if app in apps}
         statuses = []
-        stale = sorted(owned.keys() - wanted.keys())
-        if pick and not wanted and not stale:
+        stale = sorted(owned.keys() - wanted_meta.keys())
+        if (pick or ws_root) and not wanted_meta and not stale:
             continue
-        for name in [*wanted, *stale]:
-            entry = wanted.get(name)
-            if entry and "command" in entry and not shutil.which(entry["command"]):
+        for name in [*wanted_meta, *stale]:
+            if name in wanted_meta:
+                res, missing, has_sec = wanted_meta[name]
+                entry = _native(app, res) if res is not None else None
+            else:
+                res, missing, has_sec, entry = None, [], False, None
+            if name in wanted_meta and missing:
+                state = f"missing secret: {', '.join(missing)}"
+            elif ws_root and git_top and has_sec and entry is not None and not _git_is_ignored(git_top, path):
+                rel = path.relative_to(git_top).as_posix()
+                state = f"refused: add {rel} to .gitignore first"
+            elif entry and "command" in entry and not shutil.which(entry["command"]):
                 state = "command unavailable"
             else:
                 try:
                     state = _register(app, path, name, entry, owned.get(name), apply)
                 except (OSError, ValueError, TypeError, AttributeError, subprocess.SubprocessError):
                     state = "check app settings"
-            if apply and name != "khudi" and entry and state not in ("added", "configured"):
+            if apply and name != "khudi" and name in wanted_meta and state not in ("added", "configured"):
                 failed = True
             if apply and (state in ("command unavailable", "check app settings") or
-                          (not entry and state not in ("removed", "absent"))):
+                          state.startswith(("missing secret:", "refused:")) or
+                          (name not in wanted_meta and state not in ("removed", "absent"))):
                 failed = True
             if apply and name != "khudi" and state in ("added", "removed", "absent"):
                 if entry:
@@ -450,6 +802,99 @@ def _reconcile(apply: bool, pick: str | None, review: str | None) -> tuple[list[
             statuses.append(f"{name} ({state})")
         lines.append(f"{label}: " + (", ".join(statuses) or "no servers selected"))
     for name, (_, apps) in servers.items():
-        if name != "khudi" and (missing := apps - labels.keys()):
-            lines.append(f"{name}: app not detected ({', '.join(sorted(missing))})")
+        if name != "khudi":
+            if ws_root:
+                user_only = sorted(a for a in apps if a not in locations)
+                if user_only:
+                    lines.append(f"{name}: user-scope only ({', '.join(user_only)}) — use khudi mcp use {selected} without --here")
+            elif (missing_apps := apps - labels.keys()):
+                lines.append(f"{name}: app not detected ({', '.join(sorted(missing_apps))})")
     return lines, failed, code
+
+
+@_locked()
+def import_legacy(*, apps: list[str] | None = None, apply: bool = False) -> list[str]:
+    """Preview or import server/profile definitions from ~/.cursor/mcp-fleet/fleet.json into mcp.toml (never imports secrets)."""
+    cat = catalogue()
+    if not cat.exists():
+        raise ConfigError(f"No legacy mcp-fleet catalogue found at {cat}.")
+    recipes = legacy_profiles()
+    doc = json.loads(cat.read_text(encoding="utf-8"))
+    raw_servers = doc.get("servers", {})
+    default_apps = sorted(set(apps)) if apps else ["claude", "codex", "cursor", "antigravity"]
+    if not set(default_apps) <= paths().keys():
+        raise ConfigError(f"Unknown app in --apps. Choose from: {', '.join(sorted(paths()))}")
+
+    # Collect profiles and target restrictions per server.
+    srv_profiles: dict[str, list[str]] = {}
+    srv_targets: dict[str, set[str]] = {}
+    srv_unrestricted: set[str] = set()
+    for pname, rec in sorted(recipes.items()):
+        has_targets = "targets" in rec
+        ptargets = set(rec.get("targets", [])) & set(paths())
+        for sname in rec.get("servers", []):
+            srv_profiles.setdefault(sname, []).append(pname)
+            if has_targets:
+                srv_targets.setdefault(sname, set()).update(ptargets)
+            else:
+                srv_unrestricted.add(sname)
+
+    path = profile_path()
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    existing = {n for g in profiles(text).values() for n in g}
+    added_names: list[str] = []
+    skipped: list[str] = []
+    new_text = text
+
+    for raw_name, spec in sorted(raw_servers.items()):
+        norm = re.sub(r"[^a-z0-9_-]+", "-", raw_name.lower()).strip("-")
+        if not server_name(norm) or norm in existing:
+            skipped.append(f"{raw_name} ({'already in mcp.toml' if norm in existing else 'invalid name'})")
+            continue
+        pnames = sorted(set(srv_profiles.get(raw_name, [])))
+        if not pnames:
+            skipped.append(f"{raw_name} (not in any profile)")
+            continue
+        chosen_apps = sorted(default_apps if raw_name in srv_unrestricted else (srv_targets.get(raw_name) or default_apps))
+        vals: dict[str, object] = {"apps": chosen_apps, "profiles": pnames}
+        if spec.get("defaultUrl") and endpoint(spec["defaultUrl"]):
+            vals["url"] = spec["defaultUrl"]
+        elif spec.get("urlEnv") and _secret_key(spec["urlEnv"]):
+            vals["url_env"] = spec["urlEnv"]
+        else:
+            skipped.append(f"{raw_name} (no valid url/urlEnv)")
+            continue
+        hdr_env: dict[str, str] = {}
+        raw_hdrs = spec.get("headersEnv")
+        if isinstance(raw_hdrs, dict):
+            for hk, sk in raw_hdrs.items():
+                if _header_name(hk) and _secret_key(sk):
+                    hdr_env[hk] = sk
+        elif isinstance(raw_hdrs, list):
+            # Legacy mcp-fleet list convention: ["Authorization"] -> <SERVER>_AUTH
+            prefix = re.sub(r"[^A-Z0-9]+", "_", raw_name.upper()).strip("_")
+            for hk in raw_hdrs:
+                sk = f"{prefix}_AUTH" if hk.lower() == "authorization" else f"{prefix}_{hk.upper().replace('-', '_')}"
+                if _header_name(hk) and _secret_key(sk):
+                    hdr_env[hk] = sk
+        new_text = _edit(new_text, ("servers", norm), vals)
+        if hdr_env:
+            new_text = _edit(new_text, ("servers", norm, "headers_env"), hdr_env)
+        added_names.append(norm)
+
+    if added_names:
+        profiles(new_text)
+    if apply and added_names:
+        if path.is_symlink():
+            raise ConfigError("mcp.toml is a symlink. Review it where it lives.")
+        atomic_write(path, new_text, private=True)
+    out = [f"{'Imported' if apply else 'Would import'} {len(added_names)} server(s) into {path} (zero secrets copied):"]
+    if added_names:
+        out.append("  servers: " + ", ".join(added_names))
+    if skipped:
+        out.append("  skipped: " + ", ".join(skipped))
+    if not apply and added_names:
+        out.append("Preview only. Run khudi mcp import-legacy --apply to write mcp.toml.")
+    elif apply and added_names:
+        out.append("Next: load host-local secrets with `khudi mcp secret import-env ~/.cursor/mcp-fleet/urls.env`, then review with `khudi mcp use NAME`.")
+    return out

@@ -2,6 +2,13 @@
 
 All notable releases of Khudi (`dsq.studio`) are documented here so `khudi update` can show clearly what improved for newer models and workflows.
 
+## v0.10.1
+
+* **Workspace-scoped MCP profiles (`--here` / `--project DIR`):** Run different MCP tool profiles concurrently across separate projects without clobbering global user settings. Writes native project configs for Claude Code (`.mcp.json`), Cursor (`.cursor/mcp.json`), Codex (`.codex/config.toml`), and Gemini CLI (`.gemini/settings.json`), with a `.gitignore` safety check that refuses to write secret-backed servers into unignored Git files.
+* **Host-local MCP secret indirection (`--url-env`, `--header-env`, `env_from`, `khudi mcp secret`):** Portable `~/.khudi/mcp.toml` stays secret-free while signed URLs and auth headers live strictly in host-local XDG state (`0600`, never printed in previews). Writes native `http_headers` for Codex and `headers` for Claude Code, Cursor, Antigravity, Gemini CLI, T3, and Hermes.
+* **Safe legacy migration (`khudi mcp import-legacy` & `khudi mcp secret import-env`):** Preview and import server/profile definitions from `~/.cursor/mcp-fleet/fleet.json` without copying secrets or activating profiles automatically.
+* Fixed GitHub's RTL paragraph alignment on the `خودی (khudi)` paragraph in `README.md`.
+
 ## v0.10.0
 
 * Skills now keep a local **Self-Improvement Memory** (`evals/sim.json`) beside their tests — recording root causes, rationales, pre-run predictions versus observed outcomes, and accepted, rejected, or reverted attempts so switching models never erases a skill's history. View the full history with `khudi test <skill> --history`.

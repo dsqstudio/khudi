@@ -3,7 +3,7 @@
   "name": "io.github.dsqstudio/khudi",
   "title": "Khudi",
   "description": "Portable AI memory, skills and MCP connections. Keep your setup when you change apps.",
-  "version": "0.10.0",
+  "version": "0.10.1",
   "websiteUrl": "https://dsqstudio.github.io/khudi/",
   "repository": {
     "url": "https://github.com/dsqstudio/khudi",
@@ -13,7 +13,7 @@
     {
       "registryType": "pypi",
       "identifier": "khudi",
-      "version": "0.10.0",
+      "version": "0.10.1",
       "packageArguments": [
         { "type": "positional", "value": "mcp" }
       ],

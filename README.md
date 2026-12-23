@@ -39,7 +39,7 @@ It does the same for what your AI can *do* and what it can *reach*. Skills in Kh
   <a href="assets/orrery/"><img src="assets/portable.gif" alt="A cat watches the moon. Models, apps and computers turn around ~/.khudi/. Khudi keeps your corrections as case law. Layers bundle skills and tools. You approve an MCP profile on each machine. Running khudi init adds hooks or rules where supported." width="720" /></a>
 </p>
 
-**خودی (*khudi*)** is an Urdu and Persian word for selfhood. The poet Muhammad Iqbal used it for a self that you build by choosing, until you are no longer carried along by somebody else's current. We think AI should help with that, and leave you more yourself than it found you.
+<p dir="ltr"><strong><bdi dir="rtl">خودی</bdi> (<em>khudi</em>)</strong> is an Urdu and Persian word for selfhood. The poet Muhammad Iqbal used it for a self that you build by choosing, until you are no longer carried along by somebody else's current. We think AI should help with that, and leave you more yourself than it found you.</p>
 
 [What travels with you](#yours) · [Three computers](docs/07-keep-it-yours.md#three-computers) · [Which apps we tested](docs/apps.md) · [Research & 6-model benchmarks](docs/09-research.md)
 
