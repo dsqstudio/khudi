@@ -45,6 +45,34 @@ An entry can also say why you chose this, which options you turned down, and whe
 
 You never have to write any of this yourself, since your AI does it when you correct it. It is only a text file, though, so you can open it and change how it is put.
 
+<details>
+<summary><b>What a full case-law entry can hold</b></summary>
+<br/>
+
+Everything above `**Read:**` is your voice (what you said, chose, or approved). `**Read:**` and the lines below it are the AI's tentative reading and trace. Empty fields are simply left out, and the `by:` line can also carry `app:` and `model:` provenance so Dreaming can tell a timeless preference from a single-model quirk.
+
+```markdown
+### 2026-05-12-warm-pages · Give pages warmth
+meta: taste · task: design · scope: global · lanes: all · tags: design, warmth · people: — · status: active
+by: agent · app: Codex · model: gpt-6.2-sol · source: chat 2026-05-12, landing page · supersedes: — · distinguishes: —
+> "For our pages I want a warmer feel. Give the headings a serif face, keep the colours muted and leave room to breathe." — User
+**Context:** Where it applies, if not everywhere.
+**Call:** Give pages warmth: a serif face for headings, muted colour, room to breathe.
+**Why:** The reason you gave, if you gave one.
+**Roads not taken:** Options you turned down, so nobody offers them again.
+**Watch for:** When this is likely to go wrong.
+**Wisdom:** The general truth under it, if one showed itself.
+**Limits:** Where it stops applying.
+**Counterexample:** A real case where the opposite was right.
+**Became:** The skill, script, or check that now enforces it.
+**Read:** *Agent's read — interpretation, not the user's words.* Reacting to coldness, not to one font.
+**Did:** Asked for a landing page. Made a grey grid in the default sans serif.
+**Cause:** Reached for the safe default, and never opened their other pages.
+**Next time:** Before designing a page, open two they like and name what makes them warm.
+```
+
+</details>
+
 ## Three files
 
 <p align="center">
@@ -79,9 +107,11 @@ Claude Code can run the lookup on each message. In apps without a hook, the AI n
 
 Some rules belong to one project only. If you say "just for this project", the entry carries that project's name. Your AI follows it there, and anywhere else it counts as no more than a hint, clearly marked as coming from another place.
 
-## Changing your mind
+## Changing your mind (and when two rules clash)
 
 People change, and a rule that was right in the autumn can feel too strict by spring. When you say something new, your AI follows the new entry, and the old one stays in the log, marked as replaced. Nothing is rewritten behind your back. You also get to keep the story of how you arrived where you are, and that is sometimes worth more than the rule.
+
+When two valid rules collide on a brand-new edge case, the AI does not just see two bare one-liners — it sees the quotes, context, `Why`, `Limits`, and `Counterexample` behind both, so it can reason about what each rule was protecting (or ask you instead of guessing in silence). Once you make the call, that edge case becomes a new precedent in `log.md`, and Dreaming formalises it using [six explicit case-law rulings](03-dreaming.md#when-two-rules-clash) (such as **Distinguished**, keeping both rules active with clear boundaries, or **Partly overruled** / **Unresolved**).
 
 If there is something you would rather not have written down at all, ask your AI to erase it, and it will.
 

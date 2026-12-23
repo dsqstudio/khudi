@@ -10,7 +10,22 @@ A fresh reader can start with `khudi dream --cases`. It shows up to twenty recen
 
 The AI looks for another way to understand what happened, then checks the full log, earlier readings and later decisions. A case can stay open. If two explanations fit, the next task may tell them apart.
 
-Then it puts things in order. It files the new entries, and when different occasions support the same lesson, it writes it into the playbook for that topic. If two entries contradict each other, it treats them the way a court would. Perhaps you changed your mind, and the newer one overrules the older. Perhaps both are right in their own place, one for work and the other for home. If it can't tell, it leaves both standing. It asks only if a choice is needed to finish your work.
+Then it puts things in order. It files the new entries, and when different occasions support the same lesson, it writes it into the playbook for that topic. If two entries contradict each other, it treats them the way a court would — never deleting history, and never picking in silence.
+
+<a id="when-two-rules-clash"></a>
+
+### When two rules clash
+
+| Ruling | When | What Khudi writes |
+| :--- | :--- | :--- |
+| **Overruled** | A newer decision replaced the older one | The new entry carries `supersedes: <old-id>`. The old entry flips `status: active` to `status: superseded` and stays in the log |
+| **Partly overruled** | Only one clause changed | `supersedes: <old-id> (tone clause only)`. The rest of the old entry remains active |
+| **Retired** | It no longer applies, and nothing replaced it | A new entry with your words, a `Call` saying it no longer applies, and `supersedes: <old-id>` |
+| **Read differently** | Two agents interpreted the same call differently | Both `Read` lines are kept, and the difference is noted in `dreams.md` |
+| **Distinguished** | Both rules hold, in different places | Both stay active with explicit boundaries (for example team chat versus client letters), linked via `distinguishes: <id>` |
+| **Unresolved** | The evidence cannot settle it yet | Both stay standing and the clash is recorded in `dreams.md`; your AI asks only if a choice is needed for the work in front of it |
+
+When a brand-new edge case brings two valid rules into tension, your decision becomes the next precedent in `log.md`, and the next Dreaming pass records the ruling cleanly.
 
 Then it looks sideways, for things in different corners of your life that share a root, and it asks what has gone quiet, in case something was dropped without anybody noticing.
 
@@ -28,7 +43,7 @@ Everything it did is written in `dreams.md`, in plain words, so that you can che
 
 Suppose you kept a bright orange save button because nobody could find the quiet one. Now there is an edge to that preference for calm. On the next page your AI might take out a row of decorations and leave the one important button bright.
 
-Dreaming revises the playbook as the evidence changes. It keeps its reasoning alongside the examples, so you can ask where it got an idea. A possible Core Principle gets a second opinion and stays in `dreams.md` until you choose to adopt it. You can leave it there for as long as you like.
+Dreaming revises the playbook as the evidence changes. It keeps its reasoning alongside the examples, so you can ask where it got an idea. Before any possible Core Principle reaches `dreams.md`, a separate fresh-context **Contrarian** attacks the proposal — checking whether an existing principle should be widened instead, whether the cited quotes truly support it, and where it would break. Every surviving proposal carries explicit **Limits** and a **Counterexample**, and stays in `dreams.md` until you say yes. You can leave it there for as long as you like.
 
 ## Does it settle, or does it only pile up?
 
