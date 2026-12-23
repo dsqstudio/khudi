@@ -1,4 +1,4 @@
-# 7 · Keep it yours
+# 8 · Keep it yours
 
 You can try another model without moving a single file. In an app you have already connected, choose the model and start a fresh chat. Ask it about something you settled last week. A different model may make something quite different of your words. That is part of the pleasure of asking.
 

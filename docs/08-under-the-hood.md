@@ -1,4 +1,4 @@
-# 8 · Under the hood
+# 9 · Under the hood
 
 For people who like to know how things work, and for AI agents reading this to find out.
 
@@ -145,3 +145,5 @@ What your AI reads, its maker receives, just like anything else you type into th
 ## Taking part
 
 The code is at [github.com/dsqstudio/khudi](https://github.com/dsqstudio/khudi), under MPL-2.0. Good first contributions: a layer of your own, an app we do not connect yet, or a correction of ours that missed what you meant.
+
+Next: [research and benchmarks](09-research.md).

@@ -43,25 +43,19 @@ If you use Codex, open `/hooks` to review new or changed Khudi hooks. Once trust
 
 ## Try the other app
 
-Open the same project folder in two connected apps. If you only have one app, a fresh chat in that app will do. We will use the workshop from the introduction. You can make up a different example if you prefer.
+Open the same project folder in two connected apps. If you only have one app, a fresh chat in that app will do.
 
-Tell the first assistant what to remember.
+Tell the first assistant something real about how you write or work. Here is an example you can borrow:
 
-> Please remember this decision for this project. If a guest opens an expired invitation, they should be able to request a new one on the same page.
+> Please remember this for my public writing. Use British English, keep announcements to two or three calm sentences, and never use exclamation marks.
 
-Give it a moment to save the decision. In a fresh chat in the second app, ask a question that leaves the answer out.
+Give it a moment to save your words. Now open a fresh chat in the second app and ask for something that never mentions those rules:
 
-> Please look in Khudi. What did we decide should happen when a guest opens an expired invitation?
+> Draft a short announcement that our bakery opens on 3 June at 7 in the morning.
 
-You should recognise your own words. Ask the assistant to show you the saved entry. If it cannot find one, check that both apps have the same project open, run `khudi doctor` and [check what each app can read](apps.md).
+The second app should follow what you settled without you repeating yourself. Ask it to show you the saved entry if you want to inspect the record. If it cannot find one, check that both apps are connected, run `khudi doctor`, and [check what each app can read](apps.md).
 
-Now try a different question.
-
-> Can a guest actually get a replacement link today? Please check the code and tell me what you found.
-
-For that question you need a real project and permission to read the files. Khudi has given the second assistant the decision you asked it to keep. It hasn't given it the other conversation or access to a single extra file.
-
-You can try the same exercise with a skill. Run `khudi layer add writing`, open a fresh chat in each app and ask them both to draft the invitation from the same facts. They can follow the same method and still write quite different letters. If you want both to see your calendar too, [choose a tool profile](connections.md).
+You can try the same exercise with a skill. Run `khudi layer add writing`, open a fresh chat in each app, and ask them both to draft a short follow-up note from the same facts. They share the same method and the same memory, even when the underlying model changes. If you want both to see your calendar or research library too, [choose a tool profile](connections.md).
 
 ## Say hello
 
@@ -94,19 +88,21 @@ You can be quite specific about what carries over.
 
 | When | What you might say |
 | --- | --- |
-| A rule belongs to one project. | “For this workshop, please use the name on the guest list when you write to someone.” |
-| You want to make an exception. | “This one is going to the newspaper. Please give it a headline, just this once.” |
-| You have changed your mind. | “We used to send a reminder the night before. From now on, send the draft to me two days ahead.” |
-| You want to check the record. | “What have I told you about reminders? Please show me my original words.” |
+| A rule belongs to one project. | “For this newsletter, always use DD Month YYYY dates.” |
+| You want to make an exception. | “This one is going to an American magazine. Use US spelling, just this once.” |
+| You have changed your mind. | “We used to send drafts the night before. From now on, send them to me two days ahead.” |
+| You want to check the record. | “What have I told you about deadlines? Please show me my original words.” |
 
-## Have a look
+## Have a look in the Hub
 
 ```bash
 khudi help     # your layers and how to call each skill
-khudi ui       # your memory, in your browser
+khudi ui       # open Khudi Hub in your browser (http://127.0.0.1:8420/)
 khudi doctor   # is everything connected?
 ```
 
-`khudi ui` shows your words on one side and the AI's reading on the other. If it has misread you, tell your AI. Being misread and then corrected is how it gets to know you.
+Or simply ask your AI: **“Open Khudi Hub in my browser.”**
+
+Khudi Hub runs locally on your own computer (`http://127.0.0.1:8420/`). It shows your words on one side and the AI's reading on the other, along with your core principles, your contacts, and your dreaming history. If the AI has misread you, tell it so — being misread and then corrected is how it gets to know you. [See a tour of the Hub in Chapter 4](04-batteries.md#the-khudi-hub).
 
 Next: [what happens to the things you say](02-how-it-remembers.md).

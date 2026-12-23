@@ -1,27 +1,21 @@
-# Connect your tools
+# 5 · Connect your tools
 
-You have been using Claude Code to check sources for your newsletter. Today you want to try Cursor. You want the new assistant to know how you write, how you check a claim and where to look for studies.
+You have been using Claude Code to check sources for your newsletter. Today you want to try Cursor. You want the new assistant to know how you write, how you check a claim, and where to look for studies.
 
 Your **memory** carries your preferences. A **layer** carries the skills that teach an assistant how to do the work. An **MCP server** gives it tools it can call. The Model Context Protocol (MCP) is the common language between those tools and the app.
 
-## Try a research question
+## Set up your first tool profile
 
-Ask your assistant “Which of my apps can search Consensus?” It should check the tools in this chat and run `khudi mcp list`. If the app already has a working Consensus connector, use it. You can enable the Research layer independently.
-
-```bash
-khudi layer add research
-```
-
-If you would like to connect [Consensus](https://docs.consensus.app/mcp-clients/other-mcp-clients), ask your assistant “Help me set up a research profile for Claude Code and Cursor.” Check the address with the provider. You can also do it yourself.
+Ask your assistant: **“Help me set up a research tool profile for Claude Code and Cursor.”** Or add a service directly in a terminal — for example, [Consensus](https://docs.consensus.app/mcp-clients/other-mcp-clients):
 
 ```bash
 khudi mcp add consensus --url https://mcp.consensus.app/mcp --apps claude cursor --profile research
 khudi mcp use research
 ```
 
-The first command saves a private draft. The second shows you the address, the apps and what would change. Read it before saying yes. In a chat the assistant gets a preview and a command for that exact choice. It should show you the details and wait for your agreement. If the choice changes, the old command will no longer work.
+The first command saves a private draft in `~/.khudi/mcp.toml`. The second shows you the exact address, the apps, and what would change — read it before saying yes. In a chat, the assistant gets a preview and a command for that exact choice, and waits for your agreement before touching any app config.
 
-You can read the whole entry in `~/.khudi/mcp.toml`.
+You can read the whole entry in `~/.khudi/mcp.toml`:
 
 ```toml
 [servers.consensus]
@@ -30,17 +24,7 @@ apps = ["claude", "cursor"]
 profiles = ["research"]
 ```
 
-Open a new session and sign in when the app asks. Then try this question.
-
-> Does spacing practice over several days help people remember new vocabulary? Find evidence that would change your answer.
-
-With Consensus connected, the Research skill starts there. It opens promising records and follows references and newer citing papers in [OpenAlex](https://help.openalex.org/how-to/api-recipes/). For one public DOI you can run the same follow-up yourself.
-
-```bash
-khudi run research openalex 10.1111/lang.12479
-```
-
-This sends the DOI to OpenAlex and returns a sample of paper metadata. It looks at up to 100 references, sorting by citation count, and samples recent citing works. The assistant still needs to read the papers. A citation can be a disagreement.
+Open a fresh chat, sign in when the app asks, and try the [Research layer walkthrough](04-batteries.md#try-a-research-question) to verify that the tool is live.
 
 ## A change of company
 
@@ -156,3 +140,5 @@ A tool can be installed, available and quite useless to you because the assistan
 A [study of the security and maintenance of MCP servers](https://doi.org/10.1145/3814959) also found problems in the servers themselves. Khudi cannot tell you whether a server is trustworthy by looking at its name.
 
 Try a question with a public answer you can check. Ask which tool the assistant used and have it show you the source. If it cannot see the tool, check the registration, open a new session and check sign-in before changing the skill.
+
+Next: [find out if a skill helps, and make it better](05-better-skills.md).

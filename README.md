@@ -172,6 +172,18 @@ One repository can hold a [collection of layers](docs/06-layers.md#put-several-l
 
 When you have made something worth passing on, [sharing it](https://dsqstudio.github.io/khudi/06-layers.html) takes one line for your friend to install. They get the method, and your notes, preferences, and results stay at home with you. They will soon correct it into something of their own, which is rather the point.
 
+<a id="hub"></a>
+
+## See your setup in the browser (`khudi ui`)
+
+You never have to dig through raw markdown files to inspect what Khudi remembers. Run `khudi ui` in a terminal — or ask any connected AI app **“Open Khudi Hub in my browser”** — to open a local-only Hub at `http://127.0.0.1:8420/`. It shows your Core Principles with their `Limits:` and `Counterexample:`, your searchable Case Law log (with your exact words kept separate from the AI's reading), your built-in **People CRM** (`http://127.0.0.1:8420/people/`), and your dreaming history.
+
+<p align="center">
+  <img src="assets/khudi-hub-home.png" alt="Khudi Hub local browser UI at http://127.0.0.1:8420/ showing Memory, People CRM, Social loop, and Dreaming" width="840" />
+</p>
+
+[Take a full tour of the Hub and bundled layers in Chapter 4](https://dsqstudio.github.io/khudi/04-batteries.html#the-khudi-hub).
+
 <a id="connections"></a>
 
 ## Connections

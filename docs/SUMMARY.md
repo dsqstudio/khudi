@@ -5,22 +5,22 @@
 # The first day
 
 - [1 · Start](01-getting-started.md)
-- [Connect your tools](connections.md)
-- [What we tested](apps.md)
-
-# The first week
-
 - [2 · How it remembers](02-how-it-remembers.md)
 - [3 · Dreaming](03-dreaming.md)
 
-# The first months
+# What's in the box
 
-- [4 · Batteries included](04-batteries.md)
-- [5 · Make a skill better](05-better-skills.md)
-- [6 · Make and share a layer](06-layers.md)
+- [4 · Batteries included & the Hub](04-batteries.md)
+- [5 · Connect your tools](connections.md)
 
-# For the long run
+# Make it yours
 
-- [7 · Keep it yours](07-keep-it-yours.md)
-- [8 · Under the hood](08-under-the-hood.md)
-- [9 · Research & benchmarks](09-research.md)
+- [6 · Make a skill better](05-better-skills.md)
+- [7 · Make and share a layer](06-layers.md)
+- [8 · Keep it yours](07-keep-it-yours.md)
+- [9 · Under the hood](08-under-the-hood.md)
+
+# Research & verification
+
+- [Research & benchmarks](09-research.md)
+- [App compatibility tests](apps.md)

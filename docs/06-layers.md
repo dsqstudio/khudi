@@ -1,4 +1,4 @@
-# 6 · Make and share a layer
+# 7 · Make and share a layer
 
 You have spent a month teaching your assistant to plan the week's dinners. By now it knows that the rice on Monday is there to make fried rice on Tuesday. It adds the quantities up before it writes the shopping list. A friend asks whether they can have a copy.
 

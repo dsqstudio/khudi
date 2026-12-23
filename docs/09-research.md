@@ -1,4 +1,4 @@
-# 9 · Research & benchmarks
+# Research & benchmarks
 
 Khudi is built as the Spacemacs of AI: one local setup of memory, skills, and tools that moves with you across apps, models, and computers. Beneath that simple surface sits a continual-alignment architecture that lands directly beside a wave of 2026 research on **non-parametric continual learning** and **recursive self-improvement (RSI)** for agent harnesses. This chapter documents how Khudi compares with that literature, what we adopted from Google DeepMind & Cloud AI's *Self-Improvement Memory* paper ([Yu et al., 2026](https://arxiv.org/abs/2611.18856)), and the reproducible experiments we ran across six frontier models to measure where Khudi beats flat `AGENTS.md` files and bare rules — and where a plain file is honestly enough.
 
@@ -142,3 +142,5 @@ python3 benchmarks/ablation.py --go --app codex --model gpt-6.2-sol --noise 600 
 python3 benchmarks/sim_crsi.py --go --source-app codex --source-model gpt-6.3-astra --target-app codex --target-model gpt-6.2-sol
 python3 benchmarks/chart.py
 ```
+
+Next: [app compatibility tests](apps.md).

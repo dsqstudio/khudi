@@ -1,4 +1,4 @@
-# What we tested
+# App compatibility tests
 
 We gave Khudi one correction. “Use the full title of each paper.” Then we looked for it in a fresh session and asked each available app which tools and skills it could see.
 

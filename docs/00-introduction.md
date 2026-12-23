@@ -4,25 +4,9 @@
   <img src="assets/khudi-hero.png" alt="خودی · khudi. Your memory, skills and tools. At home in any AI. A cat watches a dragon in the moonlight. Its shadow on the dune is a dragon too." style="max-width: 100%; border-radius: 10px;" />
 </p>
 
-You are writing an email to the sixty people who have booked a place at your workshop. Everything is going rather well until you try to finish this sentence.
+Every AI app you use starts from scratch. You explain how you write, how you work, and what you decided last Tuesday — then you open another app, switch models halfway through the morning, or sit down at a new computer, and you explain it all over again.
 
-> If your invitation link has expired, you can…
-
-You have no idea what they can do.
-
-In another window an AI agent is busy building the booking system. You could interrupt it. You could also ask the assistant helping you with the email to look in the code. You have given both apps access to the same project.
-
-The answer comes back. Anyone with an expired link has to ring the organiser.
-
-You are the organiser.
-
-*“Please remember this for the workshop. Anyone who opens an expired invitation should be able to ask for another one right there on the page.”*
-
-You have just made a decision about the software in the middle of writing an email. It would be rather nice if you could go back to the first window, ask what you decided about expired invitations and carry on from there.
-
-**That is one reason we made Khudi.** It is a small program on your computer. It keeps the words you asked it to remember, the skills you use and the settings for your tools. Each AI app you connect has a way to find them.
-
-The distinction matters here. Your decision tells the agent what you want to happen. Only the code and a working test can tell you whether it happens yet. It would be a pity to tell sixty people they can have a new link on the strength of a good idea.
+**Khudi is one small program on your computer that puts an end to that.** It keeps the words you asked it to remember, the skills you rely on, and the private settings for your tools in one local folder (`~/.khudi/`). Every AI app you connect reads from the same source of truth.
 
 ## A familiar place to work
 
@@ -54,7 +38,7 @@ Your sister tries the skill in a different app. It finds eleven papers and misse
 
 You can make that question into a test. Give the assistant a small set of papers with a disagreement you already understand. Ask it to explain where the authors part company. Khudi can try the same request several times with and without your skill, then have the answers marked without telling the grader which is which.
 
-The test can travel with the layer. When your sister changes models she can run it again. [Chapter five](05-better-skills.md) walks through a test you can try for yourself.
+The test can travel with the layer. When your sister changes models she can run it again. [Chapter six](05-better-skills.md) walks through a test you can try for yourself.
 
 ## The word
 

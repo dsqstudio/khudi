@@ -1,4 +1,4 @@
-# 5 · Find out if a skill helps, and make it better
+# 6 · Find out if a skill helps, and make it better
 
 Skills are easy to collect and hard to judge. One of them promises to make your AI brilliant at something, you install it, and the next few answers look good. Would they have looked just as good without it? Today's models are capable enough that many skills change very little, and a few get in the way, because a clever model was doing fine until somebody handed it twenty rules.
 
