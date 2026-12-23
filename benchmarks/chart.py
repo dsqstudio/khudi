@@ -343,7 +343,7 @@ def ablation_table(rows: list[dict]) -> str:
         verdicts.append(f"vs. {label}: **{ev.compare(pairs)}**")
     out += [
         "",
-        f"Pooled exact permutation tests ($p \\le 0.05$, whole-answer shuffle across all {len(rows)} models): " + " · ".join(verdicts) + ".",
+        f"Pooled exact permutation tests (p ≤ 0.05, whole-answer shuffle across all {len(rows)} models): " + " · ".join(verdicts) + ".",
         f"On boundary cases (`Limits:` / `Counterexample:`), bare rules scored **{lim_tot['rule_only'][0]}/{lim_tot['rule_only'][1]} ({share(lim_tot['rule_only']):.0%})** — worse than No Memory (**{lim_tot['no_memory'][0]}/{lim_tot['no_memory'][1]}, {share(lim_tot['no_memory']):.0%}**) — while Flat `AGENTS.md` scored **{lim_tot['flat_agents_md'][0]}/{lim_tot['flat_agents_md'][1]} ({share(lim_tot['flat_agents_md']):.0%})** and Full Khudi scored **{lim_tot['full_khudi'][0]}/{lim_tot['full_khudi'][1]} ({share(lim_tot['full_khudi']):.0%})**.",
     ]
     if any_unclean:
@@ -392,26 +392,47 @@ def cliff_table(rows: list[dict]) -> str:
         f"**{share(rev_tot['flat_agents_md']):.0%} → {share(rev_tot['full_khudi']):.0%}** |"
     )
     verdicts = [f"vs. {lbl}: **{ev.compare([(c[o], c['full_khudi']) for r in rows for c in r['cases']])}**" for lbl, o in (("No Memory", "no_memory"), ("Flat `AGENTS.md`", "flat_agents_md"), ("Bare Rules", "rule_only"))]
-    out += ["", f"Pooled exact permutation tests ($p \\le 0.05$): " + " · ".join(verdicts) + "."]
+    out += ["", "Pooled exact permutation tests (p ≤ 0.05): " + " · ".join(verdicts) + "."]
     return "\n".join(out)
+
+
+def _uni_bar(pct: float, width: int = 20) -> str:
+    filled = round(pct * width)
+    return "█" * filled + "░" * (width - filled)
 
 
 def readme_hero_ablation(abl_rows: list[dict], cliff_rows: list[dict]) -> str:
     tot = {a: [sum(r["totals"][a][0] for r in abl_rows), sum(r["totals"][a][1] for r in abl_rows)] for a in ("no_memory", "rule_only", "flat_agents_md", "full_khudi")}
     lim = {a: [sum(r["categories"]["limits"][a][0] for r in abl_rows), sum(r["categories"]["limits"][a][1] for r in abl_rows)] for a in ("no_memory", "rule_only", "flat_agents_md", "full_khudi")}
     total_answers = sum(tot[a][1] for a in tot) + (sum(sum(r["totals"][a][1] for r in cliff_rows) for a in tot) if cliff_rows else 0)
-    line = (
-        f"We benchmarked Khudi against flat `AGENTS.md`, bare rules, and zero memory across **{len(abl_rows)} frontier models** from Anthropic, OpenAI, and Google ({total_answers:,} live answers, zero errors). "
-        f"At 300 accumulated preferences, Khudi stayed under 8 KB and scored **{share(tot['full_khudi']):.0%} ({tot['full_khudi'][0]}/{tot['full_khudi'][1]})** against **{share(tot['flat_agents_md']):.0%}** for a 24.5 KB flat `AGENTS.md` and **{share(tot['rule_only']):.0%}** for bare rules without limits — where bare rules fell to **{share(lim['rule_only']):.0%}** on boundary exceptions, worse than no memory (**{share(lim['no_memory']):.0%}**)."
-    )
+    lines = [
+        f"For a short list of static notes (~60 entries, ~6 KB), a plain `AGENTS.md` file tied Khudi (`92%–94%`) and is honestly enough. Six months in — once preferences reverse, rules gain exceptions, and flat files keep growing — the gap opens across all **{len(abl_rows)} frontier models** we tested from Anthropic, OpenAI, and Google ({total_answers:,} live answers, zero errors).",
+        "",
+        "```text",
+    ]
     if cliff_rows:
-        ctot = {a: [sum(r["totals"][a][0] for r in cliff_rows), sum(r["totals"][a][1] for r in cliff_rows)] for a in ("no_memory", "flat_agents_md", "full_khudi")}
+        ctot = {a: [sum(r["totals"][a][0] for r in cliff_rows), sum(r["totals"][a][1] for r in cliff_rows)] for a in ("no_memory", "flat_agents_md", "rule_only", "full_khudi")}
         crev = [sum(r["categories"]["reversals"]["flat_agents_md"][0] for r in cliff_rows), sum(r["categories"]["reversals"]["flat_agents_md"][1] for r in cliff_rows)]
-        line += (
-            f" Past Codex's default 32 KiB cap (600 preferences, 47.8 KB), flat `AGENTS.md` silently truncated newer updates and fell to **{share(ctot['flat_agents_md']):.0%}** (**{share(crev):.0%}** on reversed rules, below no memory at **{share(ctot['no_memory']):.0%}**), while Khudi stayed at 7.94 KB and **{share(ctot['full_khudi']):.0%} ({ctot['full_khudi'][0]}/{ctot['full_khudi'][1]})**."
-        )
-    line += " For a short list (~60 notes), a flat `AGENTS.md` tied Khudi (`92%–94%`) and is enough. [Read the research & reproducible benchmarks](docs/09-research.md)."
-    return line
+        clim = [sum(r["categories"]["limits"]["rule_only"][0] for r in cliff_rows), sum(r["categories"]["limits"]["rule_only"][1] for r in cliff_rows)]
+        lines += [
+            f"600 rules · Codex default 32 KiB cap ({len(cliff_rows)} models, {ctot['full_khudi'][1]} answers/arm)",
+            f"  Flat AGENTS.md (47.8 KB)  {_uni_bar(share(ctot['flat_agents_md']))} {share(ctot['flat_agents_md']):>4.0%}  ({share(crev):.0%} on reversed rules)",
+            f"  No memory                 {_uni_bar(share(ctot['no_memory']))} {share(ctot['no_memory']):>4.0%}",
+            f"  Bare rules (no Limits)    {_uni_bar(share(ctot['rule_only']))} {share(ctot['rule_only']):>4.0%}  ({share(clim):.0%} on exceptions)",
+            f"  Full Khudi (7.94 KB)      {_uni_bar(share(ctot['full_khudi']))} {share(ctot['full_khudi']):>4.0%}",
+            "",
+        ]
+    lines += [
+        f"300 rules · boundary exceptions ({len(abl_rows)} models: Claude, Codex, Gemini · {lim['full_khudi'][1]} answers/arm)",
+        f"  Bare rules (no Limits)    {_uni_bar(share(lim['rule_only']))} {share(lim['rule_only']):>4.0%}  (worse than no memory)",
+        f"  No memory                 {_uni_bar(share(lim['no_memory']))} {share(lim['no_memory']):>4.0%}",
+        f"  Flat AGENTS.md (24.5 KB)  {_uni_bar(share(lim['flat_agents_md']))} {share(lim['flat_agents_md']):>4.0%}",
+        f"  Full Khudi (7.98 KB)      {_uni_bar(share(lim['full_khudi']))} {share(lim['full_khudi']):>4.0%}",
+        "```",
+        "",
+        f"Overall at 300 rules (below truncation), Full Khudi scored **{share(tot['full_khudi']):.0%} ({tot['full_khudi'][0]}/{tot['full_khudi'][1]})** against **{share(tot['flat_agents_md']):.0%}** for flat `AGENTS.md` and **{share(tot['rule_only']):.0%}** for bare rules (pooled exact permutation test, p ≤ 0.05). [Read the full research chapter, raw logs, and how to run it yourself](docs/09-research.md).",
+    ]
+    return "\n".join(lines)
 
 
 def readme_faq_ablation(abl_rows: list[dict], cliff_rows: list[dict]) -> str:

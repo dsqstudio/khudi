@@ -29,25 +29,15 @@
 
 ---
 
-*I wonder what the other model would make of this.*
+You probably have a favourite AI at the moment, and next year it may well be a different one. Every time you switch, and often just when you open a new chat, you go back to explaining yourself: keep it shorter, stop sounding like a brochure, nothing before ten in the morning. Whatever the last one had picked up about you stays behind, in an account that was never really yours.
 
-You'd like a second opinion on a paragraph. How much of the last six months will you have to explain before you can ask?
+Khudi moves that to your side. It keeps what you have taught your AI in plain text files on your own computer, with a fast local search index beside them, and shares it with Claude Code, Cursor, Codex, Antigravity, or whatever you decide to try next. Correct one of them and the others can learn from it too.
 
-**Khudi is the Spacemacs of AI.** It keeps **your memory**, **your skills**, and **your tools** in plain files you own — organised once, and at home across Claude Code, Codex, Cursor, Antigravity, and any machine you sit down at.
+It does the same for what your AI can *do* and what it can *reach*. Skills in Khudi come as **layers**, an idea borrowed from [Spacemacs](https://www.spacemacs.org/): the instructions, the scripts, and the programs they need, packed together and managed for you, with [Nix](https://nixos.org/) on hand to fetch whatever is missing. Your private tool connections live in separate profiles that you approve machine by machine. A workflow you are proud of keeps working on your next computer, and when you share a layer, it works on your friend's as well.
 
 <p align="center">
   <a href="assets/orrery/"><img src="assets/portable.gif" alt="A cat watches the moon. Models, apps and computers turn around ~/.khudi/. Khudi keeps your corrections as case law. Layers bundle skills and tools. You approve an MCP profile on each machine. Running khudi init adds hooks or rules where supported." width="720" /></a>
 </p>
-
-[Spacemacs](https://www.spacemacs.org/) gave us the idea. You could tell it which layers you liked, sit down at an unfamiliar computer, and get your own editor back. We wanted that freedom with AI — and we wanted it to hold up six months later, after your mind has changed and your rules have grown exceptions.
-
-Try a different model in the same app. Open another app beside it. Take your setup to the little machine that runs your personal agent. Come back after lunch if you liked the first one better.
-
-<!-- benchmark-hero:start -->
-We benchmarked Khudi against flat `AGENTS.md`, bare rules, and zero memory across **6 frontier models** from Anthropic, OpenAI, and Google (1,536 live answers, zero errors). At 300 accumulated preferences, Khudi stayed under 8 KB and scored **100% (288/288)** against **95%** for a 24.5 KB flat `AGENTS.md` and **77%** for bare rules without limits — where bare rules fell to **10%** on boundary exceptions, worse than no memory (**57%**). Past Codex's default 32 KiB cap (600 preferences, 47.8 KB), flat `AGENTS.md` silently truncated newer updates and fell to **48%** (**0%** on reversed rules, below no memory at **51%**), while Khudi stayed at 7.94 KB and **100% (96/96)**. For a short list (~60 notes), a flat `AGENTS.md` tied Khudi (`92%–94%`) and is enough. [Read the research & reproducible benchmarks](docs/09-research.md).
-<!-- benchmark-hero:end -->
-
-With Khudi, a **layer** packages a skill with the tools and tests that go with it. You can use the same layer in several apps, [find out whether it actually helps](#test), and give it to a friend. Your private notes stay with you. You choose separately which apps can use services such as your calendar.
 
 **خودی (*khudi*)** is an Urdu and Persian word for selfhood. The poet Muhammad Iqbal used it for a self that you build by choosing, until you are no longer carried along by somebody else's current. We think AI should help with that, and leave you more yourself than it found you.
 
@@ -74,6 +64,32 @@ Those are real answers. The correction was made in Codex, and the post was writt
 <!-- benchmark:start -->
 We told Khudi thirty things about an invented user, then asked for twelve everyday things in new chats, with three models in two different AI apps. With Khudi, 99% of the answers respected what that person had already settled. An AI that was never told can only guess, and it guessed right 32% of the time. [How we measured it, and what it leaves out](benchmarks/README.md)
 <!-- benchmark:end -->
+
+### Does it hold up six months later?
+
+<!-- benchmark-hero:start -->
+For a short list of static notes (~60 entries, ~6 KB), a plain `AGENTS.md` file tied Khudi (`92%–94%`) and is honestly enough. Six months in — once preferences reverse, rules gain exceptions, and flat files keep growing — the gap opens across all **6 frontier models** we tested from Anthropic, OpenAI, and Google (1,536 live answers, zero errors).
+
+```text
+600 rules · Codex default 32 KiB cap (2 models, 96 answers/arm)
+  Flat AGENTS.md (47.8 KB)  ██████████░░░░░░░░░░  48%  (0% on reversed rules)
+  No memory                 ██████████░░░░░░░░░░  51%
+  Bare rules (no Limits)    ███████████████░░░░░  76%  (4% on exceptions)
+  Full Khudi (7.94 KB)      ████████████████████ 100%
+
+300 rules · boundary exceptions (6 models: Claude, Codex, Gemini · 72 answers/arm)
+  Bare rules (no Limits)    ██░░░░░░░░░░░░░░░░░░  10%  (worse than no memory)
+  No memory                 ███████████░░░░░░░░░  57%
+  Flat AGENTS.md (24.5 KB)  █████████████████░░░  85%
+  Full Khudi (7.98 KB)      ████████████████████ 100%
+```
+
+Overall at 300 rules (below truncation), Full Khudi scored **100% (288/288)** against **95%** for flat `AGENTS.md` and **77%** for bare rules (pooled exact permutation test, p ≤ 0.05). [Read the full research chapter, raw logs, and how to run it yourself](docs/09-research.md).
+<!-- benchmark-hero:end -->
+
+<p align="center">
+  <a href="docs/09-research.md"><img src="assets/diagrams/ablation-benchmark.svg" alt="300-entry continual memory ablation across 6 models: No memory, Bare rules, Flat AGENTS.md, and Full Khudi" width="840" /></a>
+</p>
 
 <a id="start"></a>
 

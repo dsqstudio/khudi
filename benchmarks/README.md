@@ -90,7 +90,7 @@ The fair challenge is: *"Why not just append your preferences to `AGENTS.md` or 
 | Antigravity 1.6.2, Gemini Carbon ¹ | 25/48 (52%) | 39/48 (81%) | 48/48 (100%) | **48/48 (100%)** | 25% → 100% → 100% |
 | **Pooled (6 models)** | **150/288 (52%)** | **223/288 (77%)** | **275/288 (95%)** | **288/288 (100%)** | **10%** → **85%** → **100%** |
 
-Pooled exact permutation tests ($p \le 0.05$, whole-answer shuffle across all 6 models): vs. No Memory: **Clearly better** · vs. Bare Rules: **Clearly better** · vs. Flat `AGENTS.md`: **Clearly better**.
+Pooled exact permutation tests (p ≤ 0.05, whole-answer shuffle across all 6 models): vs. No Memory: **Clearly better** · vs. Bare Rules: **Clearly better** · vs. Flat `AGENTS.md`: **Clearly better**.
 On boundary cases (`Limits:` / `Counterexample:`), bare rules scored **7/72 (10%)** — worse than No Memory (**41/72, 57%**) — while Flat `AGENTS.md` scored **61/72 (85%)** and Full Khudi scored **72/72 (100%)**.
 
 ¹ This app also carried the tester's own host rules identically across all four arms (affecting at most the British-spelling case `D2`).
@@ -113,7 +113,7 @@ Codex CLI's factory default `project_doc_max_bytes` cap is **32 KiB** (`32,768` 
 | Codex 0.179.0, GPT-6.3 Astra | 21/48 (44%) | 22/48 (46%) | 36/48 (75%) | **48/48 (100%)** | 0% → **100%** |
 | **Pooled (2 models)** | **49/96 (51%)** | **46/96 (48%)** | **73/96 (76%)** | **96/96 (100%)** | **0% → 100%** |
 
-Pooled exact permutation tests ($p \le 0.05$): vs. No Memory: **Clearly better** · vs. Flat `AGENTS.md`: **Clearly better** · vs. Bare Rules: **Clearly better**.
+Pooled exact permutation tests (p ≤ 0.05): vs. No Memory: **Clearly better** · vs. Flat `AGENTS.md`: **Clearly better** · vs. Bare Rules: **Clearly better**.
 <!-- cliff:end -->
 
 <a id="continual-skill-evolution-sim"></a>
