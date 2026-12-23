@@ -347,8 +347,8 @@ def headline(rows: list[dict]) -> str:
     models, apps_n = len({r["model"] for r in rows}), len({r["app"].rsplit(" ", 1)[0] for r in rows})
     where = f"with {count.get(models, models)} models in {count.get(apps_n, apps_n)} different AI apps"
     return (
-        f"We told Khudi thirty things about an invented user, then asked for twelve everyday things in new chats, {where}. With Khudi, {high:.0%} of the answers respected "
-        f"what that person had already settled. An AI that was never told can only guess, and it guessed right {low:.0%} of the time. [How we measured it, and what it leaves out](benchmarks/README.md)"
+        f"The simplest test is a brand new chat, {where}. With Khudi, {high:.0%} of the answers respected what the AI had been told before. Without it, {low:.0%} did. "
+        "[How we measured it, and what it leaves out](benchmarks/README.md)"
     )
 
 
@@ -454,49 +454,47 @@ def readme_hero_ablation(abl_rows: list[dict], cliff_rows: list[dict]) -> str:
     lim = {a: [sum(r["categories"]["limits"][a][0] for r in abl_rows), sum(r["categories"]["limits"][a][1] for r in abl_rows)] for a in ("no_memory", "rule_only", "flat_agents_md", "full_khudi")}
     total_answers = sum(tot[a][1] for a in tot) + (sum(sum(r["totals"][a][1] for r in cliff_rows) for a in tot) if cliff_rows else 0)
     lines = [
-        f"For a short list of static notes (~60 entries, ~6 KB), a plain `AGENTS.md` file tied Khudi (`92%–94%`) and is honestly enough. Six months in — once preferences reverse, rules gain exceptions, and flat files keep growing — the gap opens across all **{len(abl_rows)} frontier models** we tested from Anthropic, OpenAI, and Google ({total_answers:,} live answers, zero errors). **Summary rules** (also called bare rules) are what people write when they tidy up a bloated `AGENTS.md`: short one-line rules stripped of your exact words, edge cases, and exceptions.",
+        f"We gave {len(abl_rows)} models from Anthropic, OpenAI and Google everyday work to do with no memory, with short summary rules, with one long rules file and with Khudi. That made {total_answers:,} answers. With 300 rules, **Khudi got every one right on every model ({tot['full_khudi'][0]} out of {tot['full_khudi'][1]})**. A long rules file got {share(tot['flat_agents_md']):.0%}, and short summary rules got {share(tot['rule_only']):.0%}.",
+        "",
+        "It matters most where rules files break. Codex reads the first [32 KiB](https://developers.openai.com/codex/guides/agents-md) by default, so once a file outgrows that, your newest rules are the first to go. That file scored below having no memory at all. Tidying it into one-line rules throws away the exceptions, and on those the short rules did worst of all.",
         "",
         "```text",
     ]
     if cliff_rows:
         ctot = {a: [sum(r["totals"][a][0] for r in cliff_rows), sum(r["totals"][a][1] for r in cliff_rows)] for a in ("no_memory", "flat_agents_md", "rule_only", "full_khudi")}
         crev = [sum(r["categories"]["reversals"]["flat_agents_md"][0] for r in cliff_rows), sum(r["categories"]["reversals"]["flat_agents_md"][1] for r in cliff_rows)]
-        clim = [sum(r["categories"]["limits"]["rule_only"][0] for r in cliff_rows), sum(r["categories"]["limits"]["rule_only"][1] for r in cliff_rows)]
         lines += [
-            f"600 rules · Codex default 32 KiB cap ({len(cliff_rows)} models, {ctot['full_khudi'][1]} answers/arm)",
-            f"  Flat AGENTS.md (47.8 KB)  {_uni_bar(share(ctot['flat_agents_md']))} {share(ctot['flat_agents_md']):>4.0%}  ({share(crev):.0%} on reversed rules)",
+            f"A file past the 32 KiB limit · 600 rules · {len(cliff_rows)} GPT models · {ctot['full_khudi'][1]} answers each",
+            f"  One rules file (47.8 KB)  {_uni_bar(share(ctot['flat_agents_md']))} {share(ctot['flat_agents_md']):>4.0%}  ({share(crev):.0%} on rules that had changed)",
             f"  No memory                 {_uni_bar(share(ctot['no_memory']))} {share(ctot['no_memory']):>4.0%}",
-            f"  Summary rules (bare)      {_uni_bar(share(ctot['rule_only']))} {share(ctot['rule_only']):>4.0%}  ({share(clim):.0%} on exceptions)",
-            f"  Full Khudi (7.94 KB)      {_uni_bar(share(ctot['full_khudi']))} {share(ctot['full_khudi']):>4.0%}",
+            f"  Short summary rules       {_uni_bar(share(ctot['rule_only']))} {share(ctot['rule_only']):>4.0%}",
+            f"  Khudi (7.94 KB)           {_uni_bar(share(ctot['full_khudi']))} {share(ctot['full_khudi']):>4.0%}",
             "",
         ]
     lines += [
-        f"300 rules · boundary exceptions ({len(abl_rows)} models: Claude, Codex, Gemini · {lim['full_khudi'][1]} answers/arm)",
-        f"  Summary rules (bare)      {_uni_bar(share(lim['rule_only']))} {share(lim['rule_only']):>4.0%}  (worse than no memory)",
+        f"Rules with an exception · 300 rules · {len(abl_rows)} models · {lim['full_khudi'][1]} answers each",
+        f"  Short summary rules       {_uni_bar(share(lim['rule_only']))} {share(lim['rule_only']):>4.0%}",
         f"  No memory                 {_uni_bar(share(lim['no_memory']))} {share(lim['no_memory']):>4.0%}",
-        f"  Flat AGENTS.md (24.5 KB)  {_uni_bar(share(lim['flat_agents_md']))} {share(lim['flat_agents_md']):>4.0%}",
-        f"  Full Khudi (7.98 KB)      {_uni_bar(share(lim['full_khudi']))} {share(lim['full_khudi']):>4.0%}",
+        f"  One rules file (24.5 KB)  {_uni_bar(share(lim['flat_agents_md']))} {share(lim['flat_agents_md']):>4.0%}",
+        f"  Khudi (7.98 KB)           {_uni_bar(share(lim['full_khudi']))} {share(lim['full_khudi']):>4.0%}",
         "```",
         "",
-        f"Overall at 300 rules (below truncation), Full Khudi scored **{share(tot['full_khudi']):.0%} ({tot['full_khudi'][0]}/{tot['full_khudi'][1]})** against **{share(tot['flat_agents_md']):.0%}** for flat `AGENTS.md` and **{share(tot['rule_only']):.0%}** for summary rules (pooled exact permutation test, p ≤ 0.05). [Read the full research chapter, raw logs, and how to run it yourself](docs/09-research.md).",
+        "A short list is different. With about 60 notes a plain rules file tied with Khudi (92% to 94%), so if that is all you have, you may not need us yet. We wrote the test ourselves, and you can [read how it works, see the answers and run it on your own AI](docs/09-research.md).",
     ]
     return "\n".join(lines)
 
 
 def readme_faq_ablation(abl_rows: list[dict], cliff_rows: list[dict]) -> str:
     tot = {a: [sum(r["totals"][a][0] for r in abl_rows), sum(r["totals"][a][1] for r in abl_rows)] for a in ("no_memory", "rule_only", "flat_agents_md", "full_khudi")}
-    lim = {a: [sum(r["categories"]["limits"][a][0] for r in abl_rows), sum(r["categories"]["limits"][a][1] for r in abl_rows)] for a in ("no_memory", "rule_only", "flat_agents_md", "full_khudi")}
     base = (
-        f"That is a good way to start, and for a short list it really is enough — in our 60-entry test (~6 KB), a flat `AGENTS.md` tied Khudi (`92%–94%`). "
-        f"The gap opens as your setup grows and rules gain exceptions. At 300 entries across {len(abl_rows)} models ({tot['full_khudi'][1]} answers per setup), "
-        f"Khudi stayed under 8 KB and scored **{share(tot['full_khudi']):.0%}** against **{share(tot['flat_agents_md']):.0%}** for a 24.5 KB flat `AGENTS.md` and **{share(tot['rule_only']):.0%}** for bare rules stripped of `Limits:` (which dropped to **{share(lim['rule_only']):.0%}** on boundary exceptions — worse than no memory at **{share(lim['no_memory']):.0%}**)."
+        f"Start there if your list is short. With about 60 notes, a plain file tied with Khudi in our test. Files get worse as they grow, because old rules sit beside the ones that replaced them. "
+        f"With 300 rules the file got {share(tot['flat_agents_md']):.0%} and Khudi got {share(tot['full_khudi']):.0%}."
     )
     if cliff_rows:
         ctot = {a: [sum(r["totals"][a][0] for r in cliff_rows), sum(r["totals"][a][1] for r in cliff_rows)] for a in ("no_memory", "flat_agents_md", "full_khudi")}
         base += (
-            f" Past Codex's default 32 KiB limit (600 entries, 47.8 KB), flat `AGENTS.md` silently truncated newer reversals and fell to **{share(ctot['flat_agents_md']):.0%}** "
-            f"(below no memory at **{share(ctot['no_memory']):.0%}**), while Khudi stayed at 7.94 KB and **{share(ctot['full_khudi']):.0%}**. "
-            "[See the full benchmark and raw logs](benchmarks/README.md#agents-md-and-case-law-ablation)."
+            f" Past the 32 KiB that Codex reads by default it got {share(ctot['flat_agents_md']):.0%}, against {share(ctot['no_memory']):.0%} for no memory at all and {share(ctot['full_khudi']):.0%} for Khudi. "
+            "You can raise that limit, though the old and new rules will still be arguing with each other. [See the full benchmark](benchmarks/README.md#agents-md-and-case-law-ablation)."
         )
     return base
 

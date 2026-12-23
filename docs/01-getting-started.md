@@ -51,7 +51,7 @@ Tell the first assistant something real about how you write or work. Here is an 
 
 Give it a moment to save your words. Now open a fresh chat in the second app and ask for something that never mentions those rules:
 
-> Draft a short announcement that our bakery opens on 3 June at 7 in the morning.
+> Write a two-sentence announcement for my next release.
 
 The second app should follow what you settled without you repeating yourself. Ask it to show you the saved entry if you want to inspect the record. If it cannot find one, check that both apps are connected, run `khudi doctor`, and [check what each app can read](apps.md).
 
@@ -88,7 +88,7 @@ You can be quite specific about what carries over.
 
 | When | What you might say |
 | --- | --- |
-| A rule belongs to one project. | “For this newsletter, always use DD Month YYYY dates.” |
+| A rule belongs to one project. | “In this project, always write dates as DD Month YYYY.” |
 | You want to make an exception. | “This one is going to an American magazine. Use US spelling, just this once.” |
 | You have changed your mind. | “We used to send drafts the night before. From now on, send them to me two days ahead.” |
 | You want to check the record. | “What have I told you about deadlines? Please show me my original words.” |

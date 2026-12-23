@@ -429,6 +429,7 @@ class TestTextMatchesTheProduct(unittest.TestCase):
         problems = []
         for f in self.FILES:
             text = f.read_text(encoding="utf-8")
+            text = re.sub(r"[\w-]+\.(?:png|gif|jpg|webp|mp4)\b|#[\w-]+", "", text)  # pictures and links to a heading are not skills
             for m in re.finditer(r"\bkhudi-([a-z]+(?:-[a-z]+)*)", text):
                 if m.group(0) == "khudi-layers" and text[:m.start()].endswith("/"):
                     continue  # owner/khudi-layers names a repository, not a bundled skill

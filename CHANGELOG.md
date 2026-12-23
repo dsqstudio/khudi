@@ -2,6 +2,14 @@
 
 All notable releases of Khudi (`dsq.studio`) are documented here so `khudi update` can show clearly what improved for newer models and workflows.
 
+## Unreleased
+
+- The README and the book now open with what Khudi does, the one-line install and the benchmark. The invented stories are gone.
+- There is a 67-second film with an original score. It plays at the front of the book, and the README shows a short loop of it. The scores in it come from the benchmark.
+- You can read the answers behind the benchmark in `benchmarks/ablation_answers.jsonl`: all 768 from the four GPT runs, and one full case from the Claude and Gemini runs.
+- The research page said every raw answer was in the repository. It wasn't, and it now says what is there and why.
+- A test mistook picture names for skill names and failed on `main`. It now ignores them.
+
 ## v0.10.1
 
 * **Workspace-scoped MCP profiles (`--here` / `--project DIR`):** Run different MCP tool profiles concurrently across separate projects without clobbering global user settings. Writes native project configs for Claude Code (`.mcp.json`), Cursor (`.cursor/mcp.json`), Codex (`.codex/config.toml`), and Gemini CLI (`.gemini/settings.json`), with a `.gitignore` safety check that refuses to write secret-backed servers into unignored Git files.

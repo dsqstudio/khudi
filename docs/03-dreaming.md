@@ -1,6 +1,6 @@
 # 3 · Dreaming
 
-By Friday your log has a handful of entries in it. You called a landing page "childish", an email "shouting", and a calendar view "too much". They look like three corrections about three different things, and they may well be one thing that you said in three ways.
+Dreaming is how your AI gets better at being yours. It reads your corrections together, finds what connects them, and changes how it works next time. You called a landing page "childish", an email "shouting", and a calendar view "too much". They look like three corrections about three different things, and they may well be one preference that you stated in three ways.
 
 People make sense of their days while they sleep. We live through the day first, and work out what it meant at night. Khudi has the same rhythm. While you work, your AI can reconsider the task as soon as you correct it. Later, in a fresh session, it reads the cases together. We call that **Dreaming**.
 
@@ -10,7 +10,7 @@ A fresh reader can start with `khudi dream --cases`. It shows up to twenty recen
 
 The AI looks for another way to understand what happened, then checks the full log, earlier readings and later decisions. A case can stay open. If two explanations fit, the next task may tell them apart.
 
-Then it puts things in order. It files the new entries, and when different occasions support the same lesson, it writes it into the playbook for that topic. If two entries contradict each other, it treats them the way a court would — never deleting history, and never picking in silence.
+Then it puts things in order. It files the new entries, and when different occasions support the same lesson, it writes it into the playbook for that topic. If two entries contradict each other, it treats them the way a court would. It never deletes history, and it never picks in silence.
 
 <a id="when-two-rules-clash"></a>
 
