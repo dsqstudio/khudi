@@ -29,6 +29,12 @@
 
 ---
 
+**tl;dr quick start — give this to your agent:**
+
+```text
+Look at https://github.com/dsqstudio/khudi, tell me how it would work for me, and if it's a good fit, set it up with me.
+```
+
 You probably have a favourite AI at the moment, and next year it may well be a different one. Every time you switch, and often just when you open a new chat, you go back to explaining yourself: keep it shorter, stop sounding like a brochure, nothing before ten in the morning. Whatever the last one had picked up about you stays behind, in an account that was never really yours.
 
 Khudi moves that to your side. It keeps what you have taught your AI in plain text files on your own computer, with a fast local search index beside them, and shares it with Claude Code, Cursor, Codex, Antigravity, or whatever you decide to try next. Correct one of them and the others can learn from it too.
