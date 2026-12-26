@@ -39,6 +39,7 @@ There is no account to make, no API key to paste and nothing else to download. [
 | Use the same tools everywhere | Profiles for your MCP servers, approved by you on each computer | [Connect your tools](connections.md) |
 | Know if a skill is any good | A blind test, with the skill and without it, on your own AI | [Make a skill better](05-better-skills.md) |
 | Pass on something you made | Layers that carry the skill, its scripts and its tests, and leave your private notes at home | [Make and share a layer](06-layers.md) |
+| Share project precedent with your team | Per-repo `.khudi/` case law in Git, reviewed in PRs, fail-closed and private-voice-safe | [Share case law in a repository](repo-mode.md) |
 | Leave, whenever you like | Plain text files you can read without us | [Keep it yours](07-keep-it-yours.md) |
 
 The idea comes from [Spacemacs](https://www.spacemacs.org/). You chose the layers you wanted, sat down at an unfamiliar computer, and had your own editor back in minutes. Khudi is that for AI.

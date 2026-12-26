@@ -16,6 +16,7 @@ from pathlib import Path
 from textwrap import fill
 
 from . import __version__, connections
+from . import repo as repo_mod
 from .append import KINDS, AppendError, append_entry, merge_inboxes, remember
 from .people import (
     contact_names,
@@ -331,6 +332,41 @@ def cmd_starters(args: argparse.Namespace) -> int:
 
 def cmd_remember(args: argparse.Namespace) -> int:
     _, brain_dir, _, _ = resolve_paths(args.profile, args.dir)
+    if args.repo:
+        if args.inbox:
+            print("refused: --inbox cannot be combined with --repo (commit shared cases via Git)", file=sys.stderr)
+            return 2
+        try:
+            eid, target, warns, sups = repo_mod.remember_repo(
+                args.repo_path or None,
+                args.quote,
+                args.call,
+                kind=args.kind or "decision",
+                topic=args.topic if args.topic != "global" else "general",
+                read=args.read,
+                source="" if args.source == "chat" else args.source,
+                author=args.author,
+                memo=args.memo,
+                supersedes=args.supersedes,
+                dry_run=args.dry_run,
+                money=args.money,
+                did=args.did,
+                cause=args.cause,
+                next_time=args.next_time,
+                context=args.context,
+                limits=args.limits,
+                counterexample=args.counterexample,
+                brain_dir=brain_dir if brain_dir.is_dir() else None,
+            )
+        except (AppendError, repo_mod.RepoError) as e:
+            print(f"refused: {e}", file=sys.stderr)
+            return 2
+        for w in warns:
+            print(f"WARN khudi: {w}", file=sys.stderr)
+        print(f"{'would record in repo' if args.dry_run else 'recorded in repo'}: {eid} ({target})")
+        for t in sups:
+            print(f"replaces: {t}")
+        return 0
     if not brain_dir.is_dir():
         print("error: no brain yet, run `khudi init` first", file=sys.stderr)
         return 1
@@ -339,7 +375,7 @@ def cmd_remember(args: argparse.Namespace) -> int:
             brain_dir,
             args.quote,
             args.call,
-            kind=args.kind,
+            kind=args.kind or "taste",
             topic=args.topic,
             read=args.read,
             scope=args.scope,
@@ -420,6 +456,12 @@ def cmd_merge_inbox(args: argparse.Namespace) -> int:
 
 def cmd_lint(args: argparse.Namespace) -> int:
     _, brain_dir, _, prof_cfg = resolve_paths(args.profile, args.dir)
+    if args.repo:
+        warns, _ = repo_mod.lint_repo(args.repo_path or None, brain_dir=brain_dir if brain_dir.is_dir() else None)
+        for w in warns:
+            safe_w, _ = repo_mod.sanitize_terminal_text(w)
+            print(f"WARN khudi: {safe_w}")
+        return 1 if warns else 0
     if args.leaks_only:
         warns = check_leaks_tree(brain_dir)
         for w in warns:
@@ -447,6 +489,193 @@ def cmd_lint(args: argparse.Namespace) -> int:
     return 1 if warns else 0
 
 
+def cmd_repo(args: argparse.Namespace) -> int:
+    _, brain_dir, _, _ = resolve_paths(getattr(args, "profile", None), getattr(args, "dir", None))
+    subcmd = args.repo_cmd
+    target = getattr(args, "path", None) or None
+    try:
+        if subcmd == "init":
+            res = repo_mod.init_repo(target)
+            print(f"initialised repo case law in {res['khudi_dir']}")
+            if res["created"]:
+                print("  created: " + ", ".join(res["created"]))
+            else:
+                print("  kept existing files untouched")
+            print("Next: share a personal case with `khudi repo share <id>` (or `--list`), or record one directly with `khudi remember \"...\" --repo`, then run `khudi lint --repo` and `khudi repo trust`.")
+            return 0
+
+        if subcmd == "status":
+            if repo_mod.find_repo_root(target) is None:
+                if args.json:
+                    print(json.dumps({"present": False, "git_repo": False}, indent=2))
+                else:
+                    print("not inside a Git repository")
+                return 0
+            state = repo_mod.inspect_repo_trust(target)
+            if state is None:
+                if args.json:
+                    print(json.dumps({"present": False, "git_repo": True}, indent=2))
+                else:
+                    print("no .khudi/ directory found in this Git repository")
+                return 0
+            db_file = repo_mod.repo_db_path(state.repo_id, state.repo_root)
+            payload = {
+                "present": True,
+                "repo_name": state.repo_name,
+                "repo_root": str(state.repo_root),
+                "khudi_dir": str(state.khudi_dir),
+                "repo_id": state.repo_id,
+                "scope": state.scope,
+                "trusted": state.trusted,
+                "mode": state.mode,
+                "cases_total": state.case_count,
+                "cases_approved": state.approved_case_count,
+                "approved_files": sorted(state.approved_contents),
+                "pending_files": state.pending_files,
+                "removed_files": state.removed_files,
+                "index_path": str(db_file),
+                "notice": state.notice,
+            }
+            if args.json:
+                print(json.dumps(payload, indent=2))
+            else:
+                safe_name, _ = repo_mod.sanitize_terminal_text(state.repo_name)
+                safe_kdir, _ = repo_mod.sanitize_terminal_text(str(state.khudi_dir))
+                safe_db, _ = repo_mod.sanitize_terminal_text(str(db_file))
+                print(f"repo/{safe_name} ({safe_kdir})")
+                print(f"  trust:   {state.mode} ({'trusted' if state.trusted else 'untrusted'})")
+                print(f"  cases:   {state.approved_case_count} approved / {state.case_count} total")
+                if state.pending_files:
+                    safe_pend = [repo_mod.sanitize_terminal_text(f)[0] for f in state.pending_files]
+                    print(f"  pending: {', '.join(safe_pend)}")
+                if state.removed_files:
+                    safe_rem = [repo_mod.sanitize_terminal_text(f)[0] for f in state.removed_files]
+                    print(f"  removed: {', '.join(safe_rem)}")
+                print(f"  index:   {safe_db}")
+                if state.notice:
+                    safe_notice, _ = repo_mod.sanitize_terminal_text(state.notice)
+                    print(f"  {safe_notice}")
+            return 0
+
+        if subcmd == "review":
+            info = repo_mod.review_repo(target)
+            if args.json:
+                print(json.dumps(info, indent=2))
+                return 0
+            safe_rname, _ = repo_mod.sanitize_terminal_text(str(info["repo_name"]))
+            print(f"repo/{safe_rname} — mode: {info['mode']} ({info['approved_count']} approved, {info['pending_count']} pending)")
+            if not info["pending"]:
+                print("Everything in .khudi/ is already approved.")
+                return 0
+            for item in info["pending"]:
+                safe_path, path_hidden = repo_mod.sanitize_terminal_text(str(item["path"]))
+                print(f"\n--- {safe_path} ({item['sha256']}) ---")
+                if item.get("had_hidden_chars") or path_hidden:
+                    print("WARNING: hidden control, escape, Bidi, or invisible Unicode characters were detected and escaped below!")
+                print(str(item["content"]).rstrip())
+            print("\nIf these look right, trust them on this computer with `khudi repo trust`.")
+            return 0
+
+        if subcmd == "trust":
+            state = repo_mod.trust_repo(target, follow=args.follow)
+            print(f"trusted repo/{state.repo_name} ({state.mode}): {len(state.approved_contents)} file(s) approved")
+            if args.follow:
+                print("note: --follow loads committed HEAD changes in .khudi/ automatically (uncommitted working-tree edits are ignored until committed). Repo case law still cannot override personal safety rules or add tools/MCP servers.")
+            return 0
+
+        if subcmd == "untrust":
+            existed, root = repo_mod.untrust_repo(target)
+            safe_rname, _ = repo_mod.sanitize_terminal_text(repo_mod.canonical_repo_name(root))
+            print(f"{'revoked trust and removed local index for' if existed else 'was not trusted:'} repo/{safe_rname}")
+            return 0
+
+        if subcmd == "share":
+            if args.list:
+                info = repo_mod.list_shareable_entries(brain_dir, target)
+                if args.json:
+                    print(json.dumps(info, indent=2))
+                    return 0
+                cands = info["candidates"]
+                if not cands:
+                    print(f"no unshared personal cases scoped to {info['scope']}")
+                    return 0
+                print(f"Personal cases for {info['scope']} not yet in .khudi/cases/:")
+                for c in cands:
+                    print(f"  {c['id']}  ({c['kind']})  {c['call']}")
+                print("\nShare one with: khudi repo share <id> --source \"PR #...\" [--dry-run]")
+                return 0
+            if not args.entry_id:
+                print("error: give an entry ID to share, or pass --list to see personal cases for this repository", file=sys.stderr)
+                return 2
+            res = repo_mod.share_entry(
+                brain_dir,
+                args.entry_id,
+                target,
+                source=args.source,
+                keep_quote=args.keep_quote,
+                author=args.author,
+                dry_run=args.dry_run,
+            )
+            for note in res["notes"]:
+                print(f"note: {note}", file=sys.stderr)
+            for w in res["warnings"]:
+                print(f"WARN khudi: {w}", file=sys.stderr)
+            if args.dry_run:
+                print(f"dry run — would write {res['path']}:\n")
+                print(res["content"], end="")
+            else:
+                print(f"shared {res['entry_id']} -> {res['path']}")
+                print("Review with `git diff`, check with `khudi lint --repo`, and run `khudi repo trust` when ready.")
+            return 0
+
+        if subcmd == "supersede":
+            if not args.call and any(
+                getattr(args, attr, "")
+                for attr in ("quote", "source", "author", "read", "did", "cause", "next_time", "context", "limits", "counterexample")
+            ):
+                print("error: give --call when supplying replacement fields (or omit replacement flags to retire the case only)", file=sys.stderr)
+                return 2
+            if args.call:
+                eid, _, warns, _ = repo_mod.remember_repo(
+                    target,
+                    args.quote or args.call,
+                    args.call,
+                    kind=args.kind,
+                    topic=args.topic,
+                    read=args.read,
+                    source=args.source,
+                    author=args.author,
+                    supersedes=args.target_id,
+                    dry_run=args.dry_run,
+                    did=args.did,
+                    cause=args.cause,
+                    next_time=args.next_time,
+                    context=args.context,
+                    limits=args.limits,
+                    counterexample=args.counterexample,
+                    brain_dir=brain_dir if brain_dir.is_dir() else None,
+                )
+                for w in warns:
+                    print(f"WARN khudi: {w}", file=sys.stderr)
+                print(f"{'would supersede' if args.dry_run else 'superseded'}: {args.target_id} -> {eid}")
+                return 0
+            res = repo_mod.supersede_repo_case(
+                target,
+                args.target_id,
+                replacement_entry=None,
+                dry_run=args.dry_run,
+                brain_dir=brain_dir if brain_dir.is_dir() else None,
+            )
+            for w in res["warnings"]:
+                print(f"WARN khudi: {w}", file=sys.stderr)
+            print(f"{'would supersede' if args.dry_run else 'superseded'}: {res['superseded_id']}")
+            return 0
+    except (repo_mod.RepoError, AppendError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    return 1
+
+
 def cmd_hydrate(args: argparse.Namespace) -> int:
     _, brain_dir, db_path, prof_cfg = resolve_paths(args.profile, args.dir)
     if not brain_dir.is_dir():
@@ -457,31 +686,64 @@ def cmd_hydrate(args: argparse.Namespace) -> int:
         return 1
     disabled = _off(prof_cfg)
     raw_query = " ".join(args.query).strip()
-    scope = args.scope or detect_workspace_scope()
+    cwd_arg = repo_mod.resolve_workspace_cwd(getattr(args, "cwd", None) or None, scope=args.scope)
+    repo_state = repo_mod.safe_inspect_repo(cwd_arg)
+    scope = args.scope or (repo_state.scope if repo_state else detect_workspace_scope(cwd_arg))
+    if repo_state and args.scope and args.scope != repo_state.scope:
+        repo_state = None
     thread = os.environ.get("CODEX_THREAD_ID") if not args.json else None
     key = conversation(brain_dir, scope, args.session or thread)
     sess = load_session(key)
     excl = {x.strip() for x in (args.exclude_ids or "").split(",") if x.strip()}
+    if args.json or args.no_core:
+        core = ""
+        repo_ids = repo_mod.repo_case_ids(repo_state)
+        personal_excl = repo_mod.scoped_personal_exclusions(brain_dir, repo_ids, repo_state.scope) if repo_state else set()
+    else:
+        core, _, personal_excl = repo_mod.combined_core(brain_dir, scope=scope, state=repo_state)
     store = SQLiteFTSStore(db_path)
     try:
         _index(store, brain_dir, prof_cfg)
         if args.json:
+            q_eff = build_turn_query(raw_query, sess) if key else raw_query
+            allow_fb = not SQLiteFTSStore._tokenize(q_eff)
             hits = store.search(
-                build_turn_query(raw_query, sess) if key else raw_query,
+                q_eff,
                 task=args.task, limit=args.limit, scope=scope, disabled_skills=disabled,
                 seen_ids=set(sess["seen_ids"]) | excl, recent_ids=set(sess["recent_ids"]) | excl,
+                exclude_ids=personal_excl or None,
+                allow_fallback=allow_fb,
             )
+            if repo_state and repo_state.trusted and repo_state.approved_contents:
+                try:
+                    rstore = repo_mod.open_repo_store(repo_state)
+                    try:
+                        rhits = rstore.search(
+                            q_eff,
+                            task=args.task, limit=args.limit, scope=repo_state.scope,
+                            seen_ids=set(sess["seen_ids"]) | excl, recent_ids=set(sess["recent_ids"]) | excl,
+                            allow_fallback=allow_fb and not hits,
+                        )
+                    finally:
+                        rstore.close()
+                    hits = sorted(
+                        [*hits, *rhits],
+                        key=lambda h: (-round(h.score, 6), -SQLiteFTSStore._date_tiebreak(h.obj.date), h.obj.id),
+                    )[:args.limit]
+                except Exception:  # noqa: BLE001
+                    pass
             shown, focus = [h.obj.id for h in hits], ""
         else:
-            out, shown, focus = recall(
-                store, brain_dir, raw_query, sess, scope=scope, task=args.task,
-                limit=args.limit, disabled=disabled, damped=excl,
+            out, shown, focus = repo_mod.run_dual_recall(
+                store, brain_dir, repo_state, raw_query, sess, scope=scope, limit=args.limit,
+                task=args.task, disabled=disabled, damped=excl, personal_exclude_ids=personal_excl or None,
             )
     finally:
         store.close()
 
     # Only an explicit raw search expands a later query using the original words.
-    record_turn(key, raw_query if args.json and args.session else "", shown, focus=focus)
+    r_notice_key = repo_state.notice_key if repo_state else ""
+    record_turn(key, raw_query if args.json and args.session else "", shown, focus=focus, repo_notice=r_notice_key)
     if args.json:
         if problem := people_problem(brain_dir):
             print(problem, file=sys.stderr)
@@ -490,6 +752,7 @@ def cmd_hydrate(args: argparse.Namespace) -> int:
             {
                 "id": h.obj.id,
                 "kind": h.obj.kind,
+                "origin": h.obj.origin,
                 "title": h.obj.title,
                 "scope": h.obj.scope,
                 "cross_scope": h.cross_scope,
@@ -504,12 +767,22 @@ def cmd_hydrate(args: argparse.Namespace) -> int:
         ]
         print(hide_blocked(brain_dir, json.dumps(payload, indent=2, ensure_ascii=False)))
     else:
+        p_prob = people_problem(brain_dir)
         if not args.no_core:
-            core, _ = build_core(brain_dir, scope=scope)
-            out = "\n\n".join(x for x in (core or REALIGN, topic_text(brain_dir, args.task, scope=scope), out) if x)
+            p_topic = topic_text(brain_dir, args.task, scope=scope, exclude_ids=personal_excl or None)
+            r_topic = (
+                repo_mod.repo_topic_text(repo_state.approved_contents, repo_state.repo_name, args.task, khudi_dir=repo_state.khudi_dir)
+                if repo_state and repo_state.trusted and repo_state.approved_contents and not p_prob
+                else ""
+            )
+            out = "\n\n".join(x for x in (core or REALIGN, p_topic, r_topic, out) if x)
+        if p_prob:
+            out = (out.rstrip() + "\n\n" + p_prob + "\n") if out.strip() else (p_prob + "\n")
         if not args.no_nudges:
             # Where a hook is running, it gives the notices. An AI that looks something up must never be sent off to do something else.
             nudges = [] if os.environ.get("CLAUDECODE") else collect_nudges(brain_dir, allow_network=not args.offline, sparing=True, moment="start")
+            if not os.environ.get("CLAUDECODE") and repo_state and repo_state.notice and (not key or sess.get("repo_notice") != r_notice_key):
+                nudges = [*nudges, repo_state.notice]
             if nudges:
                 out = out.rstrip() + "\n\n" + "\n".join(nudges) + "\n"
         print(hide_blocked(brain_dir, out), end="")
@@ -550,7 +823,7 @@ def _print_hook_context(parts: list[str], as_json: bool) -> None:
     body = "\n\n".join(p.strip() for p in parts if p and p.strip())
     if not body:
         return
-    body = body.replace("</khudi-context>", "(/khudi-context)")
+    body = re.sub(r"</?\s*khudi-[a-z-]+\b[^>]*>", lambda m: f"({m.group(0)[1:-1]})", body, flags=re.I)
     wrapped = f"<khudi-context>\n{body}\n</khudi-context>\n"
     print(json.dumps({"additionalContext": wrapped}) if as_json else wrapped, end="\n" if as_json else "")
 
@@ -572,10 +845,14 @@ def cmd_hook(args: argparse.Namespace) -> int:
         _print_hook_context(["\n".join(collect_nudges(brain_dir, allow_network=False))], args.json)
         return 0
     raw_prompt, stdin_sid, stdin_cwd, event = _read_hook_meta(args.query)
-    scope = args.scope or detect_workspace_scope(stdin_cwd or None)
+    eff_cwd = repo_mod.resolve_workspace_cwd(stdin_cwd or None, scope=args.scope)
+    repo_state = repo_mod.safe_inspect_repo(eff_cwd)
+    scope = args.scope or (repo_state.scope if repo_state else detect_workspace_scope(eff_cwd))
+    if repo_state and args.scope and args.scope != repo_state.scope:
+        repo_state = None
     session_key = conversation(brain_dir, scope, args.session or stdin_sid)
     sess = load_session(session_key)
-    core, _ = build_core(brain_dir, scope=scope)
+    core, _, personal_excl = repo_mod.combined_core(brain_dir, scope=scope, state=repo_state)
     digest = core_digest(core)
     starting = event == "SessionStart"  # also fires after compaction, when earlier context is gone
     if starting and brain_dir.resolve() == active_brain():
@@ -587,20 +864,25 @@ def cmd_hook(args: argparse.Namespace) -> int:
         store = SQLiteFTSStore(db_path)
         try:
             _index(store, brain_dir, prof_cfg)
-            out, shown, focus = recall(
-                store, brain_dir, raw_prompt, sess, scope=scope, limit=args.limit,
-                disabled=_off(prof_cfg), hook=True,
+            out, shown, focus = repo_mod.run_dual_recall(
+                store, brain_dir, repo_state, raw_prompt, sess, scope=scope, limit=args.limit,
+                disabled=_off(prof_cfg), hook=True, personal_exclude_ids=personal_excl or None,
             )
         finally:
             store.close()
 
-    record_turn(session_key, "", shown, core=digest, focus=focus, restart=starting)
+    r_notice_key = repo_state.notice_key if repo_state else ""
+    show_repo_notice = bool(repo_state and repo_state.notice and (send_core or r_notice_key != sess.get("repo_notice")))
+    record_turn(session_key, "", shown, core=digest, focus=focus, repo_notice=r_notice_key, restart=starting)
+    notices = _notices(brain_dir, sess, send_core, not args.offline)
+    if show_repo_notice and repo_state is not None:
+        notices = [*notices, repo_state.notice]
     _print_hook_context(
         [
             hide_blocked(brain_dir, core) if send_core else "",
             hide_blocked(brain_dir, out) if shown else "",
             people_problem(brain_dir) if send_core else "",
-            "\n".join(_notices(brain_dir, sess, send_core, not args.offline)),
+            "\n".join(notices),
         ],
         args.json,
     )
@@ -608,7 +890,7 @@ def cmd_hook(args: argparse.Namespace) -> int:
 
 
 def cmd_mcp(args: argparse.Namespace) -> int:
-    return serve_stdio(profile=args.profile, dir_override=args.dir)
+    return serve_stdio(profile=args.profile, dir_override=args.dir, default_cwd=getattr(args, "cwd", None) or None)
 
 
 def cmd_import(args: argparse.Namespace) -> int:
@@ -1349,9 +1631,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     sp_rem = sub.add_parser("remember", help="Log a correction or preference: the user's exact words, and what to do from now on")
     add_common(sp_rem)
-    sp_rem.add_argument("quote", help="The user's exact words")
-    sp_rem.add_argument("--call", default="", help="What the user settled. Omit with --did to keep a case without a standing instruction")
-    sp_rem.add_argument("--kind", choices=KINDS, default="taste", help="rule = never break, taste = preference, decision = settled choice (default: taste)")
+    sp_rem.add_argument("quote", help="The user's exact words (or team decision summary with --repo)")
+    sp_rem.add_argument("--call", default="", help="What was settled. Omit with --did to keep a case without a standing instruction")
+    sp_rem.add_argument("--kind", choices=KINDS, default=None, help="rule = never break, taste = preference, decision = settled choice (default: taste, or decision with --repo)")
     sp_rem.add_argument("--topic", default="global", help="Topic, for example writing or money (comma-separated for several)")
     sp_rem.add_argument("--read", default="", help="Your interpretation, stored apart from their words")
     sp_rem.add_argument("--did", default="", help="After a correction: what was asked, and what you handed over")
@@ -1361,10 +1643,17 @@ def build_parser() -> argparse.ArgumentParser:
     sp_rem.add_argument("--supersedes", default="", metavar="ID", help="Entry this replaces")
     sp_rem.add_argument("--money", default="", metavar="WHY", help="Allow an amount of money in this entry, and say why it matters")
     sp_rem.add_argument("--by", default="agent", help="Who is writing this")
-    sp_rem.add_argument("--source", default="chat", help="Where it was said")
+    sp_rem.add_argument("--source", default="chat", help="Where it was said (with --repo, cite a PR, issue, commit, doc, or dated team decision)")
     sp_rem.add_argument("--app", default="", help="Optional AI app where this happened (for example Claude Code or Codex)")
     sp_rem.add_argument("--model", default="", help="Optional model name, so Dreaming can separate timeless tastes from single-model quirks")
     sp_rem.add_argument("--inbox", help="Write to inbox-<host>.md, for a second computer")
+    sp_rem.add_argument("--repo", action="store_true", help="Write a voice-safe shared case file into this Git repository's .khudi/cases/ instead of personal log.md")
+    sp_rem.add_argument("--repo-path", default="", metavar="DIR", help="Repository directory override for --repo (default: current directory)")
+    sp_rem.add_argument("--author", default="", help="With --repo: optional named team/PR attribution for an explicit quote (never 'User'); omit for house text")
+    sp_rem.add_argument("--memo", default="", help="With --repo: optional clean record text (when using quote: house text)")
+    sp_rem.add_argument("--context", default="", help="With --repo: where this case applies")
+    sp_rem.add_argument("--limits", default="", help="With --repo: where this rule stops applying")
+    sp_rem.add_argument("--counterexample", default="", help="With --repo: a real case where breaking it was right")
     sp_rem.add_argument("--dry-run", action="store_true", help="Check without writing")
     sp_rem.set_defaults(func=cmd_remember)
 
@@ -1402,6 +1691,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     sp_lint = sub.add_parser("lint", help="Check that your memory files are consistent")
     add_common(sp_lint)
+    sp_lint.add_argument("--repo", action="store_true", help="Validate this Git repository's shared .khudi/ case law (works standalone in CI)")
+    sp_lint.add_argument("--repo-path", default="", metavar="DIR", help="Repository directory override for --repo (default: current directory)")
     sp_lint.add_argument("--leak-check", action="store_true", help="Scan for accidental emails, phone numbers, PANs, or secrets")
     sp_lint.add_argument("--leaks-only", action="store_true", help="Scan any layer or folder tree for secrets/contacts without requiring log.md")
     sp_lint.add_argument("--rebase", action="store_true", help="Reset baseline against current brain files")
@@ -1417,6 +1708,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp_hyd.add_argument("query", nargs="+", help="Search query or question")
     sp_hyd.add_argument("--task", help="Task type boost (e.g. drafting-comms)")
     sp_hyd.add_argument("--scope", help="Workspace scope override (default: detect repo/dir)")
+    sp_hyd.add_argument("--cwd", help="Workspace or repository directory to inspect for scope and trusted .khudi/ case law")
     sp_hyd.add_argument("--session", help="Rolling session id for query blending and variety damping")
     sp_hyd.add_argument("--exclude-ids", help="Comma-separated hit IDs to damp as already seen")
     sp_hyd.add_argument("--limit", type=int, default=8, help="Max results (default: 8)")
@@ -1425,6 +1717,69 @@ def build_parser() -> argparse.ArgumentParser:
     sp_hyd.add_argument("--no-nudges", action="store_true", help="Suppress Dreaming and Update nudges")
     sp_hyd.add_argument("--offline", action="store_true", help="Do not fetch upstream updates on expired cache")
     sp_hyd.set_defaults(func=cmd_hydrate)
+
+    def add_repo_common(sp: argparse.ArgumentParser) -> None:
+        sp.add_argument("--profile", default=argparse.SUPPRESS, help="Profile name")
+        sp.add_argument("--dir", default=argparse.SUPPRESS, help="Explicit brain directory override")
+
+    sp_repo = sub.add_parser("repo", help="Manage shared per-repo case law (.khudi/) in a Git repository")
+    add_common(sp_repo)
+    repo_sub = sp_repo.add_subparsers(dest="repo_cmd", required=True)
+
+    r_init = repo_sub.add_parser("init", help="Create .khudi/cases/ and repo.toml inside this Git repository")
+    add_repo_common(r_init)
+    r_init.add_argument("path", nargs="?", default=None, help="Repository path (default: current directory)")
+
+    r_status = repo_sub.add_parser("status", help="Show per-repo .khudi/ trust state, case counts, and pending files")
+    add_repo_common(r_status)
+    r_status.add_argument("path", nargs="?", default=None, help="Repository path (default: current directory)")
+    r_status.add_argument("--json", action="store_true", help="Output structured JSON")
+
+    r_rev = repo_sub.add_parser("review", help="Print untrusted or changed .khudi/ files before trusting them")
+    add_repo_common(r_rev)
+    r_rev.add_argument("path", nargs="?", default=None, help="Repository path (default: current directory)")
+    r_rev.add_argument("--json", action="store_true", help="Output structured JSON")
+
+    r_trust = repo_sub.add_parser("trust", help="Trust this repository's reviewed .khudi/ files on this computer")
+    add_repo_common(r_trust)
+    r_trust.add_argument("path", nargs="?", default=None, help="Repository path (default: current directory)")
+    r_trust.add_argument("--follow", action="store_true", help="Automatically trust future committed .khudi/ changes in this private team repository")
+
+    r_untrust = repo_sub.add_parser("untrust", help="Revoke trust for this repository and delete its local index")
+    add_repo_common(r_untrust)
+    r_untrust.add_argument("path", nargs="?", default=None, help="Repository path (default: current directory)")
+
+    r_share = repo_sub.add_parser("share", help="Share one personal log entry into .khudi/cases/ with personal voice stripped by default")
+    add_repo_common(r_share)
+    r_share.add_argument("entry_id", nargs="?", default=None, help="Personal log.md entry ID (YYYY-MM-DD-slug); omit with --list")
+    r_share.add_argument("--list", action="store_true", help="List personal cases scoped to this repository that are not shared yet")
+    r_share.add_argument("--json", action="store_true", help="Output structured JSON for --list")
+    r_share.add_argument("--path", default=None, help="Repository path (default: current directory)")
+    r_share.add_argument("--source", default="", help="Shared source reference (e.g. PR #412 or docs/adr/004.md)")
+    r_share.add_argument("--keep-quote", action="store_true", help="Keep the quote text instead of switching to house text (requires --author)")
+    r_share.add_argument("--author", default="", help="Attribution label when using --keep-quote (never 'User')")
+    r_share.add_argument("--dry-run", action="store_true", help="Preview the sanitized repo case without writing")
+
+    r_sup = repo_sub.add_parser("supersede", help="Mark a repo case status: superseded, optionally creating its replacement")
+    add_repo_common(r_sup)
+    r_sup.add_argument("target_id", help="Existing repo case ID in .khudi/cases/")
+    r_sup.add_argument("--path", default=None, help="Repository path (default: current directory)")
+    r_sup.add_argument("--call", default="", help="Optional replacement call to create a superseding case file")
+    r_sup.add_argument("--quote", default="", help="Optional replacement summary or quote text")
+    r_sup.add_argument("--kind", choices=KINDS, default="decision", help="Kind for replacement case (default: decision)")
+    r_sup.add_argument("--topic", default="general", help="Topic for replacement case")
+    r_sup.add_argument("--source", default="", help="Shared source for replacement case")
+    r_sup.add_argument("--author", default="", help="Optional non-User attribution for replacement quote")
+    r_sup.add_argument("--read", default="", help="Agent interpretation for replacement case")
+    r_sup.add_argument("--did", default="", help="Incident detail for replacement case")
+    r_sup.add_argument("--cause", default="", help="Cause for replacement case")
+    r_sup.add_argument("--next", dest="next_time", default="", help="Next-time check for replacement case")
+    r_sup.add_argument("--context", default="", help="Context for replacement case")
+    r_sup.add_argument("--limits", default="", help="Limits for replacement case")
+    r_sup.add_argument("--counterexample", default="", help="Counterexample for replacement case")
+    r_sup.add_argument("--dry-run", action="store_true", help="Validate without changing files")
+
+    sp_repo.set_defaults(func=cmd_repo)
 
     sp_hook = sub.add_parser("hook", help="Used by AI apps that run a command when a chat opens")
     add_common(sp_hook)
@@ -1438,6 +1793,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     sp_mcp = sub.add_parser("mcp", help="Serve Khudi over MCP or inspect local connection profiles")
     add_common(sp_mcp)
+    sp_mcp.add_argument("--cwd", default=None, metavar="DIR", help="Default workspace or Git repository path for this MCP server")
     sp_mcp.set_defaults(func=cmd_mcp)
     actions = sp_mcp.add_subparsers(dest="mcp_action")
 
@@ -1839,7 +2195,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "hook":
         return _run_hook(args)
     # These only read the brain or add to it, so they keep working while an upgrade waits for the user.
-    safe = {"hydrate", "mcp", "remember", "append", "lint", "doctor", "ui", "dream", "merge-inbox"}
+    safe = {"hydrate", "mcp", "remember", "append", "lint", "doctor", "ui", "dream", "merge-inbox", "repo"}
     try:
         _upgrade_if_due(sync=args.cmd not in ("init", "sync", "update"))
     except UpgradePending as e:
@@ -1849,12 +2205,12 @@ def main(argv: list[str] | None = None) -> int:
     try:
         code = int(args.func(args))
         # A command aimed at another directory must never repoint the user's installed apps.
-        if args.cmd in _TOUCHES_MEMORY and not (args.cmd == "dream" and args.cases):
+        if args.cmd in _TOUCHES_MEMORY and not (args.cmd == "dream" and args.cases) and not getattr(args, "repo", False):
             target = resolve_paths(getattr(args, "profile", None), getattr(args, "dir", None))[1]
             if target.resolve() == active_brain():
                 _refresh_memory(quiet=args.cmd == "hydrate")
         return code
-    except (PeopleError, LayerError, ConfigError) as e:
+    except (PeopleError, LayerError, ConfigError, repo_mod.RepoError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
     except OSError as e:

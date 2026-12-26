@@ -13,7 +13,7 @@ import subprocess
 from contextlib import contextmanager
 from pathlib import Path
 
-from .config import ConfigError, _edit, _parse_simple_toml, atomic_write, endpoint, khudi_home, server_name
+from .config import ConfigError, _edit, _parse_simple_toml, atomic_write, endpoint, khudi_home, local_state_dir, server_name
 from .harnesses import HARNESSES, khudi_command, resolve_harness_paths
 
 _SECRET_KEY = re.compile(r"^[A-Z][A-Z0-9_]{0,63}$")
@@ -480,11 +480,7 @@ def add(
 
 def _local_state() -> Path:
     """A copy of ~/.khudi must never authorise a tool or claim an app entry."""
-    base = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
-    if not base.is_absolute():
-        base = Path.home() / ".local/state"
-    scope = _digest({"host": socket.gethostname(), "root": str(khudi_home().resolve())})
-    return base / "khudi" / scope[:16]
+    return local_state_dir()
 
 
 def _ws_state_dir(project: Path) -> Path:

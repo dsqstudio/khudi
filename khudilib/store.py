@@ -46,6 +46,7 @@ class BrainObject:
     tags: list[str] = field(default_factory=list)
     citations: list[str] = field(default_factory=list)
     scope: str = "global"
+    origin: str = "personal"
 
 
 @dataclass
@@ -97,8 +98,9 @@ class SQLiteFTSStore(BrainStore):
             self._open(":memory:")  # an app's sandbox may only let us read. The index is rebuilt from the text files
 
     def _open(self, where: str) -> None:
-        self.conn = sqlite3.connect(where)
+        self.conn = sqlite3.connect(where, timeout=5.0)
         self.conn.row_factory = sqlite3.Row
+        self.conn.execute("PRAGMA busy_timeout=5000")
         self._init_schema()
 
     def close(self) -> None:
@@ -121,7 +123,8 @@ class SQLiteFTSStore(BrainStore):
                 lanes_json TEXT NOT NULL DEFAULT '[]',
                 tags_json TEXT NOT NULL DEFAULT '[]',
                 citations_json TEXT NOT NULL DEFAULT '[]',
-                scope TEXT NOT NULL DEFAULT 'global'
+                scope TEXT NOT NULL DEFAULT 'global',
+                origin TEXT NOT NULL DEFAULT 'personal'
             );
             CREATE VIRTUAL TABLE IF NOT EXISTS objects_fts USING fts5(
                 id UNINDEXED,
@@ -141,19 +144,22 @@ class SQLiteFTSStore(BrainStore):
         cols = {r[1] for r in self.conn.execute("PRAGMA table_info(objects)").fetchall()}
         if "scope" not in cols:
             self.conn.execute("ALTER TABLE objects ADD COLUMN scope TEXT NOT NULL DEFAULT 'global'")
+        if "origin" not in cols:
+            self.conn.execute("ALTER TABLE objects ADD COLUMN origin TEXT NOT NULL DEFAULT 'personal'")
         self.conn.commit()
 
     def upsert(self, obj: BrainObject) -> None:
         scope_val = (obj.scope or "global").strip() or "global"
         tags_tasks = " ".join(dict.fromkeys([*obj.tags, *obj.tasks, *obj.lanes, obj.kind, obj.entry_type, scope_val]))
         cites_text = " ".join(obj.citations)
+        origin_val = (obj.origin or "personal").strip() or "personal"
         with self.conn:
             self.conn.execute(
                 """
                 INSERT INTO objects (
                     id, kind, title, body, source, date, status, entry_type,
-                    tasks_json, lanes_json, tags_json, citations_json, scope
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    tasks_json, lanes_json, tags_json, citations_json, scope, origin
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET
                     kind=excluded.kind,
                     title=excluded.title,
@@ -166,7 +172,8 @@ class SQLiteFTSStore(BrainStore):
                     lanes_json=excluded.lanes_json,
                     tags_json=excluded.tags_json,
                     citations_json=excluded.citations_json,
-                    scope=excluded.scope
+                    scope=excluded.scope,
+                    origin=excluded.origin
                 """,
                 (
                     obj.id,
@@ -182,6 +189,7 @@ class SQLiteFTSStore(BrainStore):
                     json.dumps(obj.tags),
                     json.dumps(obj.citations),
                     scope_val,
+                    origin_val,
                 ),
             )
             self.conn.execute("DELETE FROM objects_fts WHERE id = ?", (obj.id,))
@@ -211,6 +219,7 @@ class SQLiteFTSStore(BrainStore):
             tags=json.loads(row["tags_json"]),
             citations=json.loads(row["citations_json"]),
             scope=row["scope"] if "scope" in row.keys() else "global",
+            origin=row["origin"] if "origin" in row.keys() else "personal",
         )
 
     def list_objects(self, *, kind: str | None = None, status: str | None = None) -> list[BrainObject]:
@@ -283,7 +292,7 @@ class SQLiteFTSStore(BrainStore):
         task_boost = 0.0
         if task:
             tnorm = task.lower()
-            if tnorm in {x.lower() for x in obj.tasks} or obj.id == f"playbook:{tnorm}":
+            if tnorm in {x.lower() for x in obj.tasks} or obj.id in (f"playbook:{tnorm}", f"repo-playbook:{tnorm}"):
                 task_boost += 3.0
             elif "global" in {x.lower() for x in obj.tasks}:
                 task_boost += 1.0
@@ -346,6 +355,7 @@ class SQLiteFTSStore(BrainStore):
         summarised_ids: set[str] | None = None,
         for_context: bool = False,
         exclude_kinds: set[str] | None = None,
+        allow_fallback: bool = True,
     ) -> list[SearchHit]:
         disabled_norm = {str(d).removeprefix("khudi-").strip() for d in (disabled_skills or ()) if str(d).strip()}
         tokens = self._tokenize(query)
@@ -389,7 +399,7 @@ class SQLiteFTSStore(BrainStore):
                     seen_cand.add(obj.id)
 
         # Pure fallback if query had no tokens or FTS returned nothing
-        if not candidates and not for_context and exclude_kinds is None:
+        if allow_fallback and not candidates and not for_context and exclude_kinds is None:
             rows = self.conn.execute(
                 "SELECT * FROM objects WHERE status != 'superseded' ORDER BY kind = 'wisdom' DESC, date DESC LIMIT ?",
                 (max(limit, 8),),
@@ -483,8 +493,7 @@ def _parse_wisdom_file(path: Path) -> list[BrainObject]:
     return out
 
 
-def _parse_playbooks_file(path: Path) -> list[BrainObject]:
-    txt = path.read_text(encoding="utf-8")
+def _parse_playbooks_text(txt: str, source: str) -> list[BrainObject]:
     out: list[BrainObject] = []
     parts = re.split(r"(?m)^(?=## )", txt)
     for part in parts[1:]:
@@ -501,7 +510,7 @@ def _parse_playbooks_file(path: Path) -> list[BrainObject]:
                 kind="playbook",
                 title=f"Playbook: {heading}",
                 body=body,
-                source=str(path),
+                source=source,
                 status="active",
                 entry_type="playbook",
                 tasks=[slug],
@@ -509,6 +518,10 @@ def _parse_playbooks_file(path: Path) -> list[BrainObject]:
             )
         )
     return out
+
+
+def _parse_playbooks_file(path: Path) -> list[BrainObject]:
+    return _parse_playbooks_text(path.read_text(encoding="utf-8", errors="replace"), str(path))
 
 
 def _parse_log_file(path: Path) -> list[BrainObject]:
@@ -1114,15 +1127,18 @@ def detect_workspace_scope(cwd: str | Path | None = None) -> str:
         cur = Path(cwd).expanduser().resolve() if cwd else Path.cwd().resolve()
     except OSError:
         return "global"
+    if cur.is_file():
+        cur = cur.parent
     for p in (cur, *cur.parents):
-        if (p / ".git").exists():
+        dotgit = p / ".git"
+        if (dotgit.is_dir() or dotgit.is_file()) and not dotgit.is_symlink():
             return f"repo/{p.name}"
     return f"dir/{cur.name}" if cur.name else "global"
 
 
-def _earlier_reading(lines: list[str]) -> str:
+def _earlier_reading(lines: list[str], *, where: str = "log.md") -> str:
     """A complete interpretation or a pointer. Never cut off a qualification or pick a side."""
-    pointer = "Check the earlier AI interpretation in log.md."
+    pointer = f"Check the earlier AI interpretation in {where}."
     readings = []
     in_reading = False
     for line in lines:
@@ -1154,25 +1170,57 @@ def _snippet(obj: BrainObject, brain_dir: Path | None) -> tuple[str, str, list[s
     body = hide_blocked(brain_dir, obj.body) if brain_dir else obj.body
     if obj.kind == "log":
         lines = body.splitlines()
-        case = W.case_evidence(lines)
-        words = case["user_quote"]
-        event = case["agent_did"] or case["context"]
+        is_repo = obj.origin == "repo"
+        where = f".khudi/cases/{obj.id}.md" if is_repo else "log.md"
         fields = _log_fields(body)
         guidance = " ".join(f"{name}: {fields[name]}" for name in ("Call", "Limits", "Counterexample")
                             if fields.get(name) and fields[name] != W.CASE_ONLY)
-        if words:
-            def clip(text: str, n: int) -> str:
-                return text if len(text) <= n else text[:n - 1].rstrip() + "…"
 
+        def clip(text: str, n: int) -> str:
+            return text if len(text) <= n else text[:n - 1].rstrip() + "…"
+
+        if is_repo:
+            case = W.shared_case_evidence(lines)
+            team_quote = case.get("team_quote", "")
+            quote_author = case.get("quote_author", "")
+            house_text = bool(case.get("house_text"))
+            memo_text = case.get("memo_text", "")
+            event = case["agent_did"] or case["context"]
             notes = [f"Earlier AI ({key.lower()}): {fields[key]}" for key in ("Next time", "Cause") if fields.get(key)]
-            if reading := _earlier_reading(lines):
+            if reading := _earlier_reading(lines, where=where):
                 notes.append(reading)
+            if team_quote:
+                tag = f"Quote ({quote_author})" if quote_author else "Quote"
+                if event:
+                    q = clip(team_quote, max(90, 185 - len(event)))
+                    label = "Incident" if case["agent_did"] else "Context"
+                    return f'{tag}: "{q}"  {label}: {clip(event, 185 - len(q))}', guidance, notes
+                return f'{tag}: "{clip(team_quote, 200)}"', guidance, notes
+            if memo_text and event:
+                m = clip(memo_text, max(90, 185 - len(event)))
+                label = "Incident" if case["agent_did"] else "Context"
+                return f'Record: {m}  {label}: {clip(event, 185 - len(m))}', guidance, notes
+            if memo_text:
+                return f"Record: {clip(memo_text, 205)}", guidance, notes
             if event:
-                words = clip(words, max(95, 190 - len(event)))
-                label = "Agent record" if case["agent_did"] else "Context"
-                return f'User: "{words}"  {label}: {clip(event, 190 - len(words))}', guidance, notes
-            return f'User: "{clip(words, 205)}"', guidance, notes
-        # A memo or older quotation has no verified user voice to pair with a reading.
+                label = "Incident" if case["agent_did"] else "Context"
+                return f"{label}: {clip(event, 205)}", guidance, notes
+            if house_text:
+                return "", guidance, notes
+        else:
+            case = W.case_evidence(lines)
+            words = case["user_quote"]
+            event = case["agent_did"] or case["context"]
+            if words:
+                notes = [f"Earlier AI ({key.lower()}): {fields[key]}" for key in ("Next time", "Cause") if fields.get(key)]
+                if reading := _earlier_reading(lines, where=where):
+                    notes.append(reading)
+                if event:
+                    words = clip(words, max(95, 190 - len(event)))
+                    label = "Agent record" if case["agent_did"] else "Context"
+                    return f'User: "{words}"  {label}: {clip(event, 190 - len(words))}', guidance, notes
+                return f'User: "{clip(words, 205)}"', guidance, notes
+        # A personal memo or older quotation has no verified user voice to pair with a reading.
         if fields:
             memo = " ".join(line for line in lines if W.QUOTE.match(line) or
                             line.startswith(("**Memo text:**", "**Did:**", "**Context:**")))
@@ -1192,13 +1240,16 @@ def format_context(
     scope: str | None = None,
     shown: list[str] | None = None,
     brain_dir: Path | None = None,
+    header: str | None = None,
 ) -> str:
     """Render compact ~1.5 KB context block with exact IDs, scope badges, and citations."""
     scope_note = f", scope={scope}" if scope and scope != "global" else ""
     # The prompt is already in the conversation. Never spend the evidence budget echoing it.
-    header = f"Khudi recall (past evidence{scope_note}):\n"
-    blocks: list[str] = [header]
-    used = len(header.encode("utf-8"))
+    header_line = header if header is not None else f"Khudi recall (past evidence{scope_note}):\n"
+    if not header_line.endswith("\n"):
+        header_line += "\n"
+    blocks: list[str] = [header_line]
+    used = len(header_line.encode("utf-8"))
     notes_at = None
 
     for hit in hits:
@@ -1228,7 +1279,8 @@ def format_context(
             continue
         choices = [full + snippet, compact + snippet]
         if evidence and guidance:
-            choices.extend([compact + guidance, compact + evidence + "\n  Check the full call in log.md."])
+            where = f".khudi/cases/{o.id}.md" if o.origin == "repo" else "log.md"
+            choices.extend([compact + guidance, compact + evidence + f"\n  Check the full call in {where}."])
         entry = next((s + "\n" for s in choices if used + len(s.encode()) + 1 <= budget_bytes), "")
         if not entry:
             continue

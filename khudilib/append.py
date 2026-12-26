@@ -6,6 +6,7 @@ import fcntl
 import os
 import re
 import secrets
+import sqlite3
 from pathlib import Path
 
 from . import wisdoms as W
@@ -59,7 +60,7 @@ def check_privacy_and_secrets(brain_dir: Path, text: str) -> list[str]:
         hits.append("possible card/account number")
     try:
         dnc_hits = find_dnc_hits(brain_dir, text)
-    except PeopleError as exc:  # without the do-not-contact list, refuse rather than risk logging someone on it
+    except (PeopleError, sqlite3.Error) as exc:  # without the do-not-contact list, refuse rather than risk logging someone on it
         raise AppendError(f"cannot check the do-not-contact list. {exc}") from exc
     if dnc_hits:
         hits.append(f"do-not-contact identifier matched ({len(dnc_hits)} hit(s))")

@@ -1,4 +1,4 @@
-# 9 · Under the hood
+# 10 · Under the hood
 
 For people who like to know how things work, and for AI agents reading this to find out.
 
@@ -57,7 +57,7 @@ Everything that differs between apps is in two small tables, `khudilib/harnesses
 
 ## What the AI is given
 
-The opening block carries Core Principles, topic names and up to about 8 KB of standing guidance. Rules come first, then tastes, wisdoms and decisions. Within a group, newer entries come first. When space runs short, entries already covered by a principle or playbook step back. The hook sends this block again when the app signals a fresh session after compaction.
+The opening block carries Core Principles, topic names and up to about 8 KB of standing guidance. Rules come first, then tastes, wisdoms and decisions. Within a group, newer entries come first. When space runs short, entries already covered by a principle or playbook step back. The hook sends this block again when the app signals a fresh session after compaction. When working inside a trusted repository that has `.khudi/` case law, Khudi splits that same 8 KB ceiling cleanly (up to 5.4 KB for personal memory and 2.5 KB reserved for shared project case law) under separate labels, and shares the 1,536-byte excerpt lookup budget across both stores so hook output stays safely below Claude Code's 10,000-character inline limit. Shared entry IDs deduplicate only personal entries scoped to that same repository (never `scope: global` personal rules).
 
 `khudi hydrate --task <topic>` opens a whole topic. The ordinary lookup has a separate 1,536-byte budget for excerpts. When a playbook line or principle leads the results, Khudi can follow a source back to a case in this project or a global one. A case can also lead back to the guidance that cites it. Skills appear in text lookups when asked for by name or as skills. The hook leaves skills to the app.
 
@@ -98,9 +98,10 @@ Entries are added under a file lock, so two sessions cannot collide. `khudi lint
 | | |
 | :--- | :--- |
 | `khudi init` | Create your brain and choose layers. `--with a,b`, `--all`, `--starters`, `--profile` |
-| `khudi remember "words" --call "..."` | Log a correction or preference. Optional `--did`, `--cause`, `--app`, `--model`, `--supersedes` |
+| `khudi remember "words" --call "..."` | Log a correction or preference. Optional `--did`, `--cause`, `--app`, `--model`, `--supersedes`, or `--repo` for shared repository case law |
+| `khudi repo` | Per-repo `.khudi/` case law: `init`, `status`, `review`, `trust` (`--follow`), `untrust`, `share` (`--list`), `supersede` |
 | `khudi test <skill>` | Test whether a skill helps (`--go`, `--split evolve\|held_out`, `--history`, `--problem`/`--what`/`--predict`, `--matrix`) |
-| `khudi hydrate "question"` | What an AI sees before it answers. `--task <topic>` for one topic |
+| `khudi hydrate "question"` | What an AI sees before it answers. `--task <topic>` for one topic, `--cwd <dir>` for repository scope and `.khudi/` |
 | `khudi starters` | Eight suggested principles, and `add` for the ones you agree with |
 | `khudi ui` | Your memory in the browser, read-only, on this computer |
 | `khudi layer` | `add` (`owner/repo@skill` for one skill), `remove`, `list`, `update`, `find`, `new`, `check`, `data`, `install-deps` |
@@ -114,7 +115,7 @@ Entries are added under a file lock, so two sessions cannot collide. `khudi lint
 | `khudi mcp list` | Inspect settings without calling servers |
 | `khudi mcp sync` | Apply only the approved connection settings |
 | `khudi update` | Check for a new version |
-| `khudi doctor`, `khudi lint` | Is it connected, and is it consistent |
+| `khudi doctor`, `khudi lint` | Is it connected, and is it consistent (`khudi lint --repo` checks a repository's `.khudi/` standalone in CI) |
 | `khudi append`, `khudi merge-inbox` | Full entries from a file, and entries from a second computer |
 | `khudi hook`, `khudi mcp` | Used by AI apps |
 
@@ -124,7 +125,12 @@ Add `--help` to any of them.
 
 Khudi does two jobs here. As a configuration tool it writes your chosen registrations to the [native settings](connections.md) of each app. The app talks directly to the server. As a server itself, Khudi offers a few ways to work with your local memory. It never forwards requests to the other servers.
 
-Khudi keeps the following two records in `~/.local/state/khudi/<id>/` (or under `$XDG_STATE_HOME`). The ID depends on the host name and the resolved Khudi home. Keep this state local. Moving the folder or renaming the machine can require a fresh review. Existing registrations in app settings remain until removed.
+Khudi keeps the following host-local records in `~/.local/state/khudi/<id>/` (or under `$XDG_STATE_HOME`). The ID depends on the host name and the resolved Khudi home. Keep this state local. Moving the folder or renaming the machine can require a fresh review. Existing registrations in app settings remain until removed.
+
+- `mcp-active.json` and `mcp-installed.json` — approved tool profiles and housekeeping digests.
+- `trusted-repos.json` and `repos/<repo-id>-<wt-hash>.sqlite` — per-repository `.khudi/` approval hashes (keyed by the repository's verified Git common directory with bidirectional worktree ownership checks, while each working tree keeps its own isolated FTS5 index so parallel worktree sessions never collide). In `--follow` mode Khudi loads committed `HEAD` blobs only, ignoring uncommitted working-tree files and symlinks. Nothing is ever written to SQLite inside a Git working tree, and one repository's index never merges into your personal `khudi.sqlite`.
+
+When calling Khudi over MCP, clients that advertise `capabilities.roots` automatically supply open workspace folders via `roots/list` (and refresh them on `notifications/roots/list_changed`), and Khudi confines `cwd` and `repo_path` arguments strictly within those active roots. (If a client pipelines its very first tool call before replying to `roots/list`, pass `cwd` on that first call or launch with `khudi mcp --cwd <dir>`.) Writing or superseding a shared repo case via MCP (`khudi_append` / `khudi_supersede` with `repo_path`) requires an already-initialised `.khudi/` folder and explicit `user_confirmed=true`. Trusting a repository (`khudi repo trust`) is deliberately terminal-only and is never exposed as an MCP tool.
 
 Each server in `mcp.toml` has an app list and can belong to several profiles. The machine keeps the selected name and a digest of its resolved server definitions in `mcp-active.json`. When these change, sync leaves the app registrations as they were until you review the profile again. A switch records your choice before writing app settings, so you can retry an incomplete switch with `khudi mcp sync`.
 

@@ -64,7 +64,24 @@ Similar advice may come from two different events. Keep both when the circumstan
 - **Describe patterns, never the person's character.** `Read` says what they tend to choose and what it protects. It is not a judgement of them.
 - **Strip secrets.** No passwords, card or account numbers, home addresses, names from the do-not-contact list, or amounts of money, unless the amount is the decision. In that case add `--money "why it matters"`. Khudi refuses the passwords, card numbers, and amounts it recognises. It cannot recognise every address or secret, so this is your job first.
 - **Never edit `WISDOM.md` from here.** Principles come later, from patterns, and only with the user's yes.
+- **Keep personal voice private.** Always log to the user's personal brain by default. Only write to a repository's `.khudi/` folder when they explicitly ask (`khudi repo share <id>`, `khudi remember "..." --repo`, `khudi repo supersede <id>`, or MCP `khudi_append` / `khudi_supersede` with `repo_path` and `user_confirmed=true`), and never commit raw `— User` chat prompts or `source: chat` lines into Git.
 - If the app you run in has its own memory, keep a pointer there at most. The log is the one true copy.
+
+## When to offer team sharing (earned disclosure)
+
+Never pitch `.khudi/` unprompted during routine tasks. Bring it up **only** right after you catch a genuine project-specific mistake or misalignment that teammates' AIs would repeat too (and you have already logged it privately to the user's personal brain).
+
+When that moment happens, offer once in two calm sentences:
+1. Say specifically what misalignment just happened and how a shared case in `.khudi/cases/` would keep teammates aligned on it.
+2. Reassure plainly how Khudi keeps it strict and safe: their raw prompt and chat source stay private (`quote: house text`), `WISDOM.md` stays personal, you will show the exact sanitized preview before writing, nothing is committed without a pull request, `khudi lint --repo` checks for secrets and leaks, and teammates only load it after reviewing and trusting it.
+
+If they say no, drop it cleanly and carry on. If they say yes, guide the whole flow in chat:
+1. **Initialise if needed:** if this Git repo has no `.khudi/` folder yet, run `khudi repo init` (or ask them to run it in a terminal if you have no shell).
+2. **Preview first — never skip preview:**
+   - Sharing a personal entry: run `khudi repo share --list` to find its ID, then `khudi repo share <id> --source "PR #42" --dry-run` (strips raw `— User` quotes and chat sources automatically).
+   - Recording a new shared project decision directly: run `khudi remember "<short summary>" --call "<settled rule>" --source "PR #42" --memo "<clean context>" --repo --dry-run` (or over MCP, call `khudi_append` with `repo_path`, `user_confirmed=false`, `call`, `memo`, and a shared `source` — never a raw user prompt).
+3. **Write or supersede only after their yes:** run `khudi repo share <id> --source "PR #42"`, `khudi repo supersede <old-id> --call "..." --source "PR #43"`, or MCP `khudi_append` / `khudi_supersede` with `repo_path` and `user_confirmed=true`.
+4. **Verify and leave trust to them:** run `khudi lint --repo` (or MCP `khudi_lint` with `repo_path`) to prove zero leaks. Tell them the new file is unstaged for a normal PR and stays quarantined on their computer until they review (`khudi repo review`) and trust (`khudi repo trust`) it. Never run `khudi repo trust` without their explicit yes after review.
 
 ## The full form
 

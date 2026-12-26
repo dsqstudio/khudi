@@ -17,8 +17,9 @@
 
 - [6 · Make a skill better](05-better-skills.md)
 - [7 · Make and share a layer](06-layers.md)
-- [8 · Keep it yours](07-keep-it-yours.md)
-- [9 · Under the hood](08-under-the-hood.md)
+- [8 · Share case law in a repository](repo-mode.md)
+- [9 · Keep it yours](07-keep-it-yours.md)
+- [10 · Under the hood](08-under-the-hood.md)
 
 # Research & verification
 

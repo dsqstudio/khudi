@@ -55,13 +55,18 @@ def edges(body: str) -> str:
 
 
 def build_core(
-    brain_dir: Path, *, scope: str | None = None, budget_bytes: int = CORE_BUDGET_BYTES
+    brain_dir: Path,
+    *,
+    scope: str | None = None,
+    budget_bytes: int = CORE_BUDGET_BYTES,
+    exclude_ids: set[str] | None = None,
 ) -> tuple[str, set[str]]:
     """Return (block, ids it covers). Principles always fit; log entries fill the rest by type, newest first.
 
     When there is more than fits, an entry that a principle already speaks for gives up its place first, and then one
     that its topic's playbook holds, because the AI opens that topic when it needs it. So Dreaming makes room here.
     """
+    excluded = exclude_ids or set()
     wisdom = _parse_wisdom_file(brain_dir / "WISDOM.md") if (brain_dir / "WISDOM.md").is_file() else []
     standing = [
         o
@@ -69,13 +74,14 @@ def build_core(
         if o.entry_type in _PRIORITY
         and _call_of(o) != CASE_ONLY
         and not o.id.startswith(STARTER_PREFIX)  # starters are already stated by WISDOM.md
+        and o.id not in excluded
         and _in_scope(o, scope)
     ]
     standing.reverse()  # within one day, the later line in the log is the newer one
     standing.sort(key=lambda o: o.date, reverse=True)
     in_principle, in_topic = cited(brain_dir / "WISDOM.md"), cited(brain_dir / "playbooks.md")
     standing.sort(key=lambda o: (o.id in in_principle, _PRIORITY[o.entry_type], o.id in in_topic))
-    names = topics(brain_dir, only=lambda o: _in_scope(o, scope))
+    names = topics(brain_dir, only=lambda o: _in_scope(o, scope) and o.id not in excluded)
     if not wisdom and not standing and not names:
         return "", set()
 
@@ -136,15 +142,30 @@ def topics(brain_dir: Path, only=lambda o: True) -> list[str]:
     return [t for t in dict.fromkeys([*named, *logged]) if t != "global" and len(t) <= 40][:40]
 
 
-def topic_text(brain_dir: Path, topic: str | None, *, scope: str | None = None) -> str:
+def topic_text(
+    brain_dir: Path,
+    topic: str | None,
+    *,
+    scope: str | None = None,
+    exclude_ids: set[str] | None = None,
+) -> str:
     """Everything settled on one topic: its playbook in full, then log entries the playbook does not cite yet."""
     want = (topic or "").strip().lower()
     if not want:
         return ""
+    excluded = exclude_ids or set()
     p = brain_dir / "playbooks.md"
     book = next((o for o in _parse_playbooks_file(p) if o.tasks[0] == want), None) if p.is_file() else None
     out = [f"Playbook: {want}\n{book.body}"] if book else []
-    loose = [o for o in _active_log(brain_dir) if want in o.tasks and _in_scope(o, scope) and _call_of(o) != CASE_ONLY and not (book and o.id in book.body)]
+    loose = [
+        o
+        for o in _active_log(brain_dir)
+        if want in {t.lower() for t in o.tasks}
+        and o.id not in excluded
+        and _in_scope(o, scope)
+        and _call_of(o) != CASE_ONLY
+        and not (book and o.id in book.body)
+    ]
     if loose:
         out.append(f"In the log on {want}:\n" + "\n".join(f"- {o.entry_type}: {_call_of(o)}{_next_of(o)}{edges(o.body)} [{o.id}]" for o in reversed(loose[-40:])))
     return "\n\n".join(out)
