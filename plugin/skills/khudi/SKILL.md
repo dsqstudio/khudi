@@ -34,6 +34,9 @@ Help alone never means install, sync, change settings or read private notes.
 Show the selected MCP profile separately from memory and layers.
 Use `khudi mcp list` for details. A saved setting does not prove this chat
 can call the tool. For connection requests use the mcp-profile skill.
+If the current Git repository has a `.khudi/` folder, run `khudi repo status`
+and show its trust state in one line alongside plain-English chat examples
+(such as "Review this repo's shared case law", "Share that lesson with this repo", or "Retire that old repo rule").
 For layer updates, run
 `khudi layer update --check`. Show the affected layers and ask before
 applying any change. An upgrade of Khudi itself is a separate choice.

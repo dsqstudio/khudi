@@ -34,11 +34,29 @@ def _line(obj: BrainObject, terms: set[str], source: str = "") -> BrainObject | 
     return best
 
 
-def _pair(store: SQLiteFTSStore, first: BrainObject, terms: set[str], scope: str,
-          ranked: list[SearchHit]) -> list[BrainObject]:
+def _has_case_evidence(obj: BrainObject) -> bool:
+    lines = obj.body.splitlines()
+    if obj.origin == "repo":
+        ev = W.shared_case_evidence(lines)
+        return bool(
+            ev.get("team_quote")
+            or ev.get("house_text")
+        )
+    return bool(W.case_evidence(lines)["user_quote"])
+
+
+def _pair(
+    store: SQLiteFTSStore,
+    first: BrainObject,
+    terms: set[str],
+    scope: str,
+    ranked: list[SearchHit],
+    exclude_ids: set[str] | None = None,
+) -> list[BrainObject]:
     """One hop in either direction. Re-read every ID against the current index."""
+    excluded = exclude_ids or set()
     if first.kind == "log":
-        lines = [_line(o, terms, first.id) for o in store.citing(first.id)]
+        lines = [_line(o, terms, first.id) for o in store.citing(first.id) if o.id not in excluded]
         matches = [line for line in lines if line]
         if len(matches) == 1:
             return [first, matches[0]]
@@ -49,19 +67,21 @@ def _pair(store: SQLiteFTSStore, first: BrainObject, terms: set[str], scope: str
         return [first]
     matched = [h.obj.id for h in ranked if h.obj.id in line.citations]
     for eid in dict.fromkeys([*matched, *line.citations]):
-        if eid.startswith(STARTER_PREFIX):
+        if eid.startswith(STARTER_PREFIX) or eid in excluded:
             continue
         case = store.active(eid)
-        if case and case.kind == "log" and _in_scope(case, scope) and W.case_evidence(case.body.splitlines())["user_quote"]:
+        if case and case.kind == "log" and _in_scope(case, scope) and _has_case_evidence(case):
             return [line, case]
     return [line]
 
 
 def recall(
-    store: SQLiteFTSStore, brain_dir: Path, prompt: str, session: dict, *, scope: str,
+    store: SQLiteFTSStore, brain_dir: Path | None, prompt: str, session: dict, *, scope: str,
     limit: int, task: str | None = None, disabled=(), damped=(), hook: bool = False,
+    exclude_ids: set[str] | None = None, budget_bytes: int = 1536, header: str | None = None,
 ) -> tuple[str, list[str], str]:
     """Return context, IDs that fitted, and a case to revisit on an ambiguous next turn."""
+    excluded = set(exclude_ids or ())
     terms = subject(prompt)
     # Resolve a requested skill before dropping conversational words such as "improve".
     skill = None if hook or task else re.fullmatch(
@@ -71,7 +91,7 @@ def recall(
     ranked = []
     revisit = False
     previous = None
-    if not task and session.get("focus") and follow_up(prompt):
+    if not task and session.get("focus") and session["focus"] not in excluded and follow_up(prompt):
         obj = store.active(session["focus"])
         if obj and _in_scope(obj, scope) and obj.kind in _MEMORY:
             previous = obj
@@ -84,7 +104,7 @@ def recall(
         ranked = store.search(
             name or " ".join(terms), task=task, scope=scope, limit=max(24, limit),
             seen_ids=set(session["seen_ids"]) | set(damped), recent_ids=set(session["recent_ids"]) | set(damped),
-            disabled_skills=disabled, exclude_kinds={"skill"} if hook else None, for_context=True,
+            disabled_skills=disabled, exclude_ids=excluded or None, exclude_kinds={"skill"} if hook else None, for_context=True,
         )
         topics = set(terms) - {"global"}
         frequency = Counter(word for h in ranked if h.obj.kind in _MEMORY for word in h.matched)
@@ -130,7 +150,7 @@ def recall(
     first = ranked[0] if ranked else None
     focus = ""
     if first and first.obj.kind in _MEMORY and _in_scope(first.obj, scope):
-        pair = _pair(store, first.obj, set(terms) | first.matched, scope, ranked)
+        pair = _pair(store, first.obj, set(terms) | first.matched, scope, ranked, exclude_ids=excluded)
         ids = {o.id for o in pair}
         # Keep room for other sources (briefs, people, tools). A single shared
         # word is a poor reason to introduce a second, unrelated personal case.
@@ -140,5 +160,12 @@ def recall(
         # The case identifies the right line even in a multi-line playbook.
         focus = next((o.id for o in pair if o.kind == "log"), first.obj.id)
     shown: list[str] = []
-    text = format_context(ranked[:max(0, limit)], scope=scope, brain_dir=brain_dir, shown=shown)
+    text = format_context(
+        ranked[:max(0, limit)],
+        budget_bytes=budget_bytes,
+        scope=scope,
+        brain_dir=brain_dir,
+        shown=shown,
+        header=header,
+    )
     return text, shown, focus if not revisit and focus in shown else ""

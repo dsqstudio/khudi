@@ -77,6 +77,7 @@ There is no account to make, no API key to paste and nothing else to download. I
 | :--- | :--- | :--- |
 | **One memory for every AI** | Keeps your corrections in your exact words, and brings the right ones into each new chat. | *"Remember I prefer short replies."* |
 | **Rules that stay current** | Change your mind and the old rule is retired. Exceptions stay attached to the rule they belong to. | *"What have I told you about deadlines?"* |
+| **Shared team case law in Git** | Put settled project decisions in `.khudi/cases/`, reviewed in PRs, fail-closed and stripped of personal prompts. | `khudi repo init` · `khudi repo share <id>` |
 | **Skills in every app** | Add a skill once, from us, from GitHub or your own, and all your apps can use it. | `khudi layer add anthropics/skills@pdf,docx` |
 | **Six layers in the box** | People, inbox and calendar, writing, research, tool building and backups. | `khudi layer list --all` |
 | **Your MCP servers, organised** | Group your tools into profiles, and decide which apps get them on each computer. | `khudi mcp list` |
@@ -265,6 +266,20 @@ Tell your AI, in your own words, and the new entry replaces the old one. Nothing
 <br/>
 
 It runs on Linux and macOS, and on Windows through WSL. You don't need Nix. If you have it, Khudi uses it to borrow missing programs, and if you don't, it tells you what to install.
+</details>
+
+<details>
+<summary><b>Can my team share case law inside a Git repository?</b></summary>
+<br/>
+
+Yes. Run `khudi repo init` to create `.khudi/cases/` in a repository, with one Markdown file per case so parallel branches never conflict. Keep logging day-to-day corrections to your personal brain, then share the ones that belong to the project with `khudi repo share <id>` (use `khudi repo share --list` to see candidates, or record a team decision directly with `khudi remember "..." --repo`) and review them in a normal pull request with `khudi lint --repo` in CI. Teammates inspect changes with `khudi repo review` and opt in locally with `khudi repo trust`. [Read the full guide and comparison matrix](docs/repo-mode.md).
+</details>
+
+<details>
+<summary><b>Is repository case law safe from prompt injection and private prompt leaks?</b></summary>
+<br/>
+
+Even plain case law is text an AI reads, so Khudi treats `.khudi/` in a repository differently from your personal folder. Nothing loads until you trust it on your computer (`khudi repo trust`), and by default Khudi pins each file's content hash so checking out an unreviewed pull request quarantines new or changed `.khudi/` files until you inspect them (with hidden ANSI/control/Bidi characters visibly escaped in `khudi repo review`). In `--follow` mode Khudi loads committed `HEAD` blobs only, ignoring uncommitted edits and symlinks. Repository case law cannot override your personal safety or privacy rules, cannot load `WISDOM.md`, cannot register tools or MCP servers, is confined to active workspace roots over MCP, and is indexed in its own isolated local database so one repository never bleeds into another. To protect teammates' privacy, `khudi repo share` strips raw `— User` chat prompts and `source: chat` lines automatically (using `quote: house text`), and `khudi lint --repo` blocks them — along with secrets and personal paths even inside code blocks — in CI. [See how the trust model works](docs/repo-mode.md#is-repository-case-law-safe-from-prompt-injection).
 </details>
 
 <details>

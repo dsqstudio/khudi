@@ -72,6 +72,21 @@ def case_evidence(lines: list[str]) -> dict[str, str]:
     return {"user_quote": words[1] if words else "", "context": field("Context"), "agent_did": field("Did")}
 
 
+def shared_case_evidence(lines: list[str]) -> dict[str, str]:
+    """Extended evidence view including house-text and named team quotes for repo case recall."""
+    base = case_evidence(lines)
+    quote = next((line for line in lines if QUOTE.match(line)), "")
+    team = None if base["user_quote"] else re.fullmatch(r'> "(.*)" — (.+)', quote)
+    memo = next((line[len("**Memo text:**"):].strip() for line in lines if line.startswith("**Memo text:**")), "")
+    return {
+        **base,
+        "team_quote": team[1] if team else "",
+        "quote_author": team[2].strip() if team else "",
+        "house_text": "1" if quote.strip() == "quote: house text" else "",
+        "memo_text": memo,
+    }
+
+
 def meta(lines: list[str]) -> dict[str, str] | None:
     """Parse 'meta: <type> · task: ... · lanes: ... · status: ...'."""
     m = next((l for l in lines if l.startswith("meta: ")), None)

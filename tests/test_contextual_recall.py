@@ -193,13 +193,21 @@ class TestContextualRecall(Isolated):
         self.assertNotIn("possible reason", format_context([first]))
 
     def test_memos_and_older_quotes_do_not_leak_unlabelled_readings(self):
-        for quote in ('> "Maybe." — Customer', "quote: house text", "quote: none on file"):
-            body = f"{quote}\n**Read:** *Agent interpretation.* Perhaps.\n    Or not.\n**Did:** Printed posters."
-            hit = SearchHit(BrainObject("1", "log", "Note", body, "log.md"), 1, cross_scope=True)
-            out = format_context([hit])
-            self.assertIn("Printed posters.", out)
-            for phrase in ("User:", "Perhaps.", "Or not."):
-                self.assertNotIn(phrase, out)
+        for cross in (True, False):
+            for quote in ('> "Maybe." — Customer', "quote: house text", "quote: none on file"):
+                body = f"{quote}\n**Read:** *Agent interpretation.* Perhaps.\n    Or not.\n**Did:** Printed posters."
+                hit = SearchHit(BrainObject("1", "log", "Note", body, "log.md"), 1, cross_scope=cross)
+                out = format_context([hit])
+                self.assertIn("Printed posters.", out)
+                for phrase in ("User:", "Perhaps.", "Or not."):
+                    self.assertNotIn(phrase, out)
+        # Single-line reading on a personal memo must also never leak tentative AI interpretation.
+        personal_memo = SearchHit(
+            BrainObject("2", "log", "Note", "quote: house text\n**Memo text:** Copied memo.\n**Read:** *Agent interpretation.* Unverified guess.", "log.md"),
+            1,
+            cross_scope=False,
+        )
+        self.assertNotIn("Unverified guess", format_context([personal_memo]))
 
     def test_the_reading_respects_a_later_block(self):
         remember(self.brain, "Try again.", "", did="I made a timetable.", read="Maybe Sam Ortiz prefers mornings.")

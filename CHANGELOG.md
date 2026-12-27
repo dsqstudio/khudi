@@ -2,13 +2,20 @@
 
 All notable releases of Khudi (`dsq.studio`) are documented here so `khudi update` can show clearly what improved for newer models and workflows.
 
-## Unreleased
+## v0.11.0
 
-- The README and the book now open with what Khudi does, the one-line install and the benchmark. The invented stories are gone.
-- There is a 67-second film with an original score. It plays at the front of the book, and the README shows a short loop of it. The scores in it come from the benchmark.
-- You can read the answers behind the benchmark in `benchmarks/ablation_answers.jsonl`: all 768 from the four GPT runs, and one full case from the Claude and Gemini runs.
-- The research page said every raw answer was in the repository. It wasn't, and it now says what is there and why.
-- A test mistook picture names for skill names and failed on `main`. It now ignores them.
+* **Per-repo shared case law (`.khudi/`):** Keep settled project decisions, exceptions, and lessons inside a Git repository (`cases/YYYY-MM-DD-slug.md`, optional `playbooks.md`, and `repo.toml` with `schema = 1`) so teammates' AIs pick up project precedent automatically alongside personal memory across CLI, hooks, and MCP.
+  * **New `khudi repo` workflow:** `init`, `status`, `review`, `trust` (`--follow`), `untrust`, `share` (`--list`, `--dry-run`, `--source`, `--keep-quote`, `--author`), and `supersede`, plus `khudi remember "..." --repo` and standalone CI linting (`khudi lint --repo`).
+  * **Fail-closed trust & PR quarantine:** Cloning a repo loads zero bytes from `.khudi/` until reviewed (`khudi repo review`) and trusted (`khudi repo trust`) on your computer. Unreviewed PR edits are quarantined while previously approved cases stay active, and `--follow` reads committed `HEAD` regular blobs only (`core.fsmonitor=false`, `core.hooksPath=/dev/null`).
+  * **Personal voice & identity stay private:** `khudi repo share` strips raw `— User` chat prompts (`quote: house text`) and private chat sources by default; `.khudi/WISDOM.md`, `skills/`, `tools/`, `mcp.toml`, and `.sqlite` files are never loaded from a repo; personal hard rules always outrank repo case law; and each Git worktree keeps its own isolated local FTS5 index in `~/.local/state/khudi/`.
+  * **MCP workspace roots & confinement:** `khudi mcp` discovers open repositories via `roots/list` (plus `khudi mcp --cwd` / `KHUDI_REPO`), confines MCP repo reads and writes inside active workspace roots, and requires `user_confirmed=true` on existing `.khudi/` folders before writing or superseding shared cases. Trust remains terminal-only.
+  * **Chat-native guidance & earned disclosure:** Agents handle setup, review, sharing, and superseding in chat, never pitch `.khudi/` unprompted, never run `khudi repo trust` without explicit user approval after review, and offer sharing only after catching a project misalignment teammates would repeat.
+* **Launch film, README overhaul & benchmark proofs:**
+  * The README and book now open directly with what Khudi does, the one-line install, and the benchmark results (invented stories removed).
+  * Added a 67-second launch film with an original score at the front of the book and a clean loop in the README, plus raw benchmark answers in `benchmarks/ablation_answers.jsonl`.
+  * Added [Chapter 8: Share case law in a repository](docs/repo-mode.md) with a comparison matrix, architecture diagram, FAQ, and future L0/layers/tools roadmap.
+
+To upgrade, run `uv tool upgrade khudi && khudi sync`, then restart your AI app.
 
 ## v0.10.1
 

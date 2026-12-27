@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import re
+import socket
 import tempfile
 from pathlib import Path
 
@@ -35,6 +36,16 @@ def khudi_home() -> Path:
     return Path(env).expanduser() if env else Path.home() / ".khudi"
 
 
+def local_state_dir() -> Path:
+    """Host-local state outside portable ~/.khudi (never synced across computers)."""
+    base = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
+    if not base.is_absolute():
+        base = Path.home() / ".local/state"
+    raw = json.dumps({"host": socket.gethostname(), "root": str(khudi_home().resolve())}, sort_keys=True, separators=(",", ":"))
+    scope = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+    return base / "khudi" / scope
+
+
 def server_name(name: str) -> bool:
     return name not in ("khudi", "t3-code", "t3-code-direct") and bool(re.fullmatch(r"[a-z][a-z0-9_-]{0,47}", name))
 
@@ -59,8 +70,14 @@ def atomic_write(target: Path, text: str, *, private: bool = False) -> None:
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
             f.write(text)
-        if not private and target.exists():
-            os.chmod(name, target.stat().st_mode & 0o777)
+        if not private:
+            if target.exists():
+                os.chmod(name, target.stat().st_mode & 0o777)
+            else:
+                # Apply normal process umask so shared files (e.g. Git-tracked .khudi/ cases) are not stuck at 0600.
+                cur_umask = os.umask(0o022)
+                os.umask(cur_umask)
+                os.chmod(name, 0o666 & ~cur_umask)
         os.replace(name, target)
     finally:
         Path(name).unlink(missing_ok=True)

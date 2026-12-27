@@ -13,6 +13,7 @@ from collections import Counter
 from pathlib import Path
 
 from . import __version__
+from . import repo as repo_mod
 from .config import REPO_ROOT, config_path, khudi_home, resolve_paths
 from .core import build_core
 from .harnesses import HARNESSES, HOOK_EVENTS, khudi_command, khudi_hooks, mcp_status, outdated_rules, published, resolve_harness_paths
@@ -117,7 +118,12 @@ def _backup_status(brain_dir: Path) -> tuple[str, str]:
     return "warn", f"no backup stamp yet; set up rclone or tar snapshots (rclone: {'installed' if rclone else 'not installed'})"
 
 
-def run_doctor(profile: str | None = None, dir_override: str | None = None) -> tuple[int, list[str]]:
+def run_doctor(
+    profile: str | None = None,
+    dir_override: str | None = None,
+    *,
+    cwd: str | Path | None = None,
+) -> tuple[int, list[str]]:
     """Run all Khudi diagnostics and return (exit_code, formatted_lines)."""
     lines: list[str] = []
     failed = False
@@ -258,6 +264,40 @@ def run_doctor(profile: str | None = None, dir_override: str | None = None) -> t
         cx_snap = _people_snapshot_status(brain_dir)
         if cx_snap is not None:
             lines.append(f"[{cx_snap[0]}] People snapshot: {cx_snap[1]}")
+
+    eff_cwd = repo_mod.resolve_workspace_cwd(cwd)
+    try:
+        rstate = repo_mod.inspect_repo_trust(eff_cwd)
+    except repo_mod.RepoError as exc:
+        rstate = None
+        lines.append(f"[WARN] Repo trust registry error: {exc}")
+    if rstate is not None:
+        if rstate.mode == "error":
+            lines.append(f"[WARN] Repo case law (repo/{rstate.repo_name}): {rstate.notice}")
+        elif not rstate.trusted:
+            lines.append(
+                f"[info] Repo case law (repo/{rstate.repo_name}): untrusted "
+                f"({rstate.case_count} case(s); run `khudi repo review` then `khudi repo trust`)"
+            )
+        elif rstate.pending_files:
+            lines.append(
+                f"[WARN] Repo case law (repo/{rstate.repo_name}): {rstate.mode}, "
+                f"{rstate.approved_case_count}/{rstate.case_count} cases approved, "
+                f"{len(rstate.pending_files)} pending review (run `khudi repo review`)"
+            )
+        else:
+            rwarns, _ = repo_mod.lint_repo(rstate.repo_root, brain_dir=brain_dir if brain_dir.is_dir() else None)
+            if rwarns:
+                lines.append(
+                    f"[WARN] Repo case law (repo/{rstate.repo_name}): {rstate.mode}, "
+                    f"{rstate.approved_case_count}/{rstate.case_count} approved, "
+                    f"{len(rwarns)} lint warning(s) (run `khudi lint --repo`)"
+                )
+            else:
+                lines.append(
+                    f"[ok] Repo case law (repo/{rstate.repo_name}): {rstate.mode}, "
+                    f"{rstate.approved_case_count}/{rstate.case_count} cases approved, lint clean"
+                )
 
     bk_state, bk_msg = _backup_status(brain_dir)
     lines.append(f"[{bk_state}] Backup: {bk_msg}")

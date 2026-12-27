@@ -95,6 +95,10 @@ Then use `khudi-distil` on `import-staging.md` in their brain folder. Show the f
 
 **8. Tell them about Dreaming.** "When your app can run a separate session, I go over your corrections together and adjust how I work. You can ask what I learnt at any time. Your principles only change with your approval."
 
+**9. Team repositories (only when relevant).** Do not pitch shared repository case law during a solo setup. Bring it up only if they mention working with teammates in a shared Git repo, or if the current repository already has a `.khudi/` folder:
+- **If `.khudi/` is already there:** disclose it plainly once, offer to show what is inside via `khudi repo review`, and reassure them how Khudi keeps it strict and safe — nothing loads until they review and trust it on their own computer, per-file hashes quarantine unreviewed PR edits, `WISDOM.md` stays personal, it never overrides personal safety or privacy rules, it cannot run code or add tools, and its search index stays isolated from other repos. Never run `khudi repo trust` without showing `khudi repo review` and getting their explicit yes (or let them run it in their terminal). "No thanks" is a complete answer.
+- **If they want to start sharing project precedent in a repo:** offer to handle setup in chat (`khudi repo init`), explain that day-to-day corrections still go privately to their personal brain, and that sharing a lesson (`khudi repo share <id> --dry-run` first) strips their raw prompt and chat source automatically (`quote: house text`) before leaving an unstaged file for a normal pull request.
+
 ## How to leave them
 
 Three lines, no more: what you will now remember, how to correct you ("just tell me, and say 'remember this' if I miss it"), and where to look (`khudi ui` opens their memory in a browser). Mention once that a weekly copy of `~/.khudi/` is worth having.

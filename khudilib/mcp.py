@@ -1,21 +1,24 @@
 """Stdio JSON-RPC 2.0 MCP server exposing 15 khudi_<verb> tools, Resources, and Prompts."""
 from __future__ import annotations
 
+import contextlib
 import datetime
 import fcntl
 import inspect
-import contextlib
 import json
 import os
 import shutil
 import sys
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterator
+from urllib.parse import unquote, urlparse
 
 from . import __version__
 from . import people as people_mod
 from . import doctor as doctor_mod
 from . import nudges as nudges_mod
+from . import repo as repo_mod
 from . import wisdoms as wisdoms_mod
 from .append import KINDS, AppendError, append_entry, remember, supersede_entry
 from .converge import converging, dream_cases
@@ -39,16 +42,61 @@ SUPPORTED_PROTOCOL_VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18", "2025-1
 SERVER_INSTRUCTIONS = (
     "Khudi is the user's own memory, kept in plain files on their computer. "
     "1) For Dreaming start with khudi_dream(action='cases'). Otherwise call khudi_hydrate before planning, drafting, "
-    "or recommending. It returns their Core Principles, standing "
+    "or recommending. Khudi reads workspace roots from the client automatically when supported; when working inside a "
+    "Git repository (especially one with `.khudi/`) on a client without roots, pass `cwd` so workspace scope and trusted "
+    "project case law load accurately. It returns their Core Principles, standing "
     "rules, and matching memory. Use the same session_id from the first lookup. On an ambiguous follow-up, "
     "look again with the subject and the choice at stake. Use task=<topic> to load a whole topic playbook. "
-    f"2) {REALIGN} Log corrections and lasting preferences with khudi_append. "
-    "When they change their mind, call khudi_supersede. "
+    "If a `[khudi]` notice reports untrusted or changed `.khudi/` repo case law, mention it once after the current task, "
+    "offer to read out what is inside (via `khudi repo review` in a shell or reading `.khudi/cases/`), and reassure them "
+    "that trusting a repo (`khudi repo trust`) is a human terminal step (never exposed over MCP, and never run without their explicit yes). "
+    f"2) {REALIGN} Log corrections and lasting preferences with khudi_append (personal brain by default). "
+    "Never pitch `.khudi/` unprompted: only suggest sharing a case into a repo's `.khudi/` right after catching a project-specific "
+    "misalignment teammates would hit too, and reassure plainly that personal voice stays private (`quote: house text`), `WISDOM.md` "
+    "stays personal, and nothing loads without review and trust. To write or retire a shared case in an existing `.khudi/` folder over MCP, "
+    "first preview with `repo_path` and `user_confirmed=false` (using `memo`, `call`, and a shared `source` like `PR #...` — never a raw user prompt), "
+    "show the preview to the user, and only call `khudi_append` or `khudi_supersede` with `user_confirmed=true` after they approve "
+    "(new `.khudi/` folders are initialised in a shell with `khudi repo init`). "
+    "When they change their mind about a personal entry, call khudi_supersede. "
     "3) Never change WISDOM.md without their yes. "
     "4) If there is no brain yet, offer khudi_init. "
     "5) If they ask whether a skill helps, or want one changed, call khudi_skill. It shows the skill, its test results, and how to test it. "
     "Extra tools appear when an optional layer is on (khudi_status shows which)."
 )
+
+
+@dataclass
+class McpSessionState:
+    """Connection-scoped MCP state: client workspace roots and optional default cwd."""
+
+    supports_roots: bool = False
+    roots: list[Path] = field(default_factory=list)
+    default_cwd: Path | None = None
+    pending_roots_id: str | None = None
+    _seq: int = 0
+
+    def effective_roots(self) -> list[Path]:
+        if self.roots:
+            return list(self.roots)
+        return [self.default_cwd] if self.default_cwd is not None else []
+
+    def next_roots_request(self) -> dict[str, Any]:
+        self._seq += 1
+        rid = f"khudi-roots-{self._seq}"
+        self.pending_roots_id = rid
+        return {"jsonrpc": "2.0", "id": rid, "method": "roots/list"}
+
+
+def _parse_root_uri(uri: str) -> Path | None:
+    parsed = urlparse(uri.strip())
+    if parsed.scheme != "file":
+        return None
+    if parsed.netloc and parsed.netloc not in ("localhost",):
+        return None
+    raw_path = unquote(parsed.path)
+    if not raw_path or "\x00" in raw_path or not raw_path.startswith("/") or raw_path.startswith("//"):
+        return None
+    return Path(raw_path)
 
 ALLOWED_BRAIN_FILES = (
     "WISDOM.md",
@@ -231,6 +279,11 @@ TOOLS = [
                     "minLength": 1,
                     "description": "Optional workspace scope (e.g. 'repo/my-app' or 'global'; auto-detected when omitted).",
                 },
+                "cwd": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Optional current repository or workspace directory path. Pass this when working inside a Git repo so workspace scope and trusted .khudi/ project case law load accurately.",
+                },
                 "session_id": {
                     "type": "string",
                     "minLength": 1,
@@ -257,8 +310,10 @@ TOOLS = [
             "If it is unclear, omit `call` and keep the case with `did`. After a correction, say what you had "
             "done (`did`) and why (`cause`) if known. Include `next` only with a settled call. Their side and yours are "
             "stored apart and never mixed. Skip one-off requests and facts you can look up. Refuses passwords, card and account numbers, and "
-            "people on the do-not-contact list, and says why. Returns the new entry's ID. If the user changed their mind "
-            "about an earlier entry, use khudi_supersede."
+            "people on the do-not-contact list, and says why. Returns the new entry's ID. To record a voice-safe shared project "
+            "case in an existing `.khudi/` folder instead, pass `repo_path` with `user_confirmed=false` first to preview "
+            "(using `memo`, `call`, and a shared `source` such as `PR #...` — never a raw user prompt), then repeat with "
+            "`user_confirmed=true` only after the user approves. If the user changed their mind about an earlier entry, use khudi_supersede."
         ),
         "annotations": {
             "title": "Remember a Correction",
@@ -293,13 +348,34 @@ TOOLS = [
                     "description": (
                         "Instead of quote and call: complete Markdown block starting with '### YYYY-MM-DD-slug · headline', followed by "
                         "'meta: <decision|taste|rule|wisdom> · task: ... · lanes: ... · status: active', "
-                        "'by: <agent> · source: <where> · supersedes: —', user quote '> \"...\" — User', "
+                        "'by: <agent> · source: <where> · supersedes: —', user quote '> \"...\" — User' (or 'quote: house text' with repo_path), "
                         "'**Call:**', and '**Read:** *...interpretation, not the user\\'s words.* ...'."
                     ),
                 },
+                "repo_path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Explicit Git repository path (already initialised with .khudi/) to write a voice-safe shared case into .khudi/cases/ instead of the personal brain (requires user_confirmed=true unless dry_run=true; never sets trust).",
+                },
+                "author": {
+                    "type": "string",
+                    "description": "With repo_path: optional named team or PR attribution for an explicit quote (never 'User'); omit for 'quote: house text'.",
+                },
+                "memo": {
+                    "type": "string",
+                    "description": "With repo_path: optional clean record summary stored as **Memo text:** when using 'quote: house text' (never copies raw user prompts).",
+                },
+                "context": {"type": "string", "description": "With repo_path: where this project case applies."},
+                "limits": {"type": "string", "description": "With repo_path: where this project rule stops applying."},
+                "counterexample": {"type": "string", "description": "With repo_path: a real case where breaking this project rule was right."},
+                "user_confirmed": {
+                    "type": "boolean",
+                    "description": "With repo_path: set true only after the user explicitly approves writing this shared repo case to .khudi/cases/ (default: false).",
+                    "default": False,
+                },
                 "dry_run": {
                     "type": "boolean",
-                    "description": "When true, validate Two-Voice schema and ID uniqueness without modifying log.md (default: false).",
+                    "description": "When true, validate Two-Voice schema and ID uniqueness without modifying files (default: false).",
                     "default": False,
                 },
             },
@@ -311,8 +387,9 @@ TOOLS = [
         "description": (
             "Replace an earlier entry when the user changes their mind. Marks the entry in `target_id` as superseded, so "
             "it stops being followed, and can add its replacement in the same step. Nothing is deleted: the old entry "
-            "stays in the log as history. Get the ID from khudi_hydrate. For something new that replaces nothing, use "
-            "khudi_append. Returns the IDs of both entries."
+            "stays in the log as history. Get the ID from khudi_hydrate. Pass `repo_path` (preview first with "
+            "`user_confirmed=false`, then `user_confirmed=true` after approval) to retire or replace a shared case in an "
+            "existing `.khudi/` folder. For something new that replaces nothing, use khudi_append. Returns the IDs of both entries."
         ),
         "annotations": {
             "title": "Replace an Earlier Entry",
@@ -335,9 +412,19 @@ TOOLS = [
                     "minLength": 1,
                     "description": "Optional full Two-Voice Markdown entry to append in the same atomic write; its 'by:' line must include 'supersedes: <target_id>'.",
                 },
+                "repo_path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Explicit Git repository path to supersede a shared case inside .khudi/cases/ instead of personal log.md (requires user_confirmed=true unless dry_run=true).",
+                },
+                "user_confirmed": {
+                    "type": "boolean",
+                    "description": "With repo_path: set true only after the user explicitly approves superseding this shared repo case (default: false).",
+                    "default": False,
+                },
                 "dry_run": {
                     "type": "boolean",
-                    "description": "When true, validate target_id and optional replacement_entry without modifying log.md (default: false).",
+                    "description": "When true, validate target_id and optional replacement_entry without modifying files (default: false).",
                     "default": False,
                 },
             },
@@ -370,6 +457,11 @@ TOOLS = [
                     "type": "boolean",
                     "description": "When true, also scan brain files for accidental emails, phone numbers, card PANs, API secrets, or DNC hits (default: false).",
                     "default": False,
+                },
+                "repo_path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Optional Git repository directory path. When set, validates that repository's shared .khudi/ case law instead of the personal brain.",
                 },
             },
         },
@@ -429,6 +521,11 @@ TOOLS = [
                     "type": "boolean",
                     "description": "Also test Python, the search index, every connected AI app, and every memory file (default: false).",
                     "default": False,
+                },
+                "cwd": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Optional workspace or Git repository path to inspect per-repo .khudi/ trust status.",
                 },
             },
         },
@@ -1281,6 +1378,9 @@ def handle_tool_call(
     db_path: Path,
     prof_cfg: dict,
     profile_name: str = "default",
+    workspace_roots: list[Path] | None = None,
+    default_cwd: Path | None = None,
+    roots_required: bool = False,
 ) -> tuple[str, bool]:
     """Execute one MCP tool call and return (text, is_error)."""
     if not isinstance(arguments, dict):
@@ -1333,6 +1433,27 @@ def handle_tool_call(
         ]
         return "\n".join(msg), False
 
+    confined_roots = list(workspace_roots or ())
+    if not confined_roots and default_cwd is not None:
+        confined_roots = [default_cwd]
+    elif not confined_roots and os.environ.get("KHUDI_REPO"):
+        with contextlib.suppress(OSError, ValueError):
+            confined_roots = [Path(os.environ["KHUDI_REPO"]).expanduser().resolve()]
+
+    def _enforce_confined(path_str: str) -> str | None:
+        if confined_roots:
+            try:
+                repo_mod.check_path_confined(path_str, confined_roots)
+            except repo_mod.RepoError as exc:
+                return f"refused: {exc}"
+            return None
+        if roots_required:
+            return (
+                "refused: MCP client supports workspace roots, but no workspace roots are active yet; "
+                "cross-repository access is blocked"
+            )
+        return None
+
     if name == "khudi_hydrate":
         query = str(arguments.get("query", "")).strip()
         if not query:
@@ -1342,7 +1463,23 @@ def handle_tool_call(
         if isinstance(raw_limit, bool) or not isinstance(raw_limit, int):
             return "error: 'limit' must be an integer between 1 and 20", True
         limit = max(1, min(20, raw_limit))
-        scope = str(arguments.get("scope") or detect_workspace_scope())
+        cwd_arg = str(arguments.get("cwd") or "").strip() or None
+        if cwd_arg:
+            if err_msg := _enforce_confined(cwd_arg):
+                return err_msg, True
+        explicit_scope = str(arguments.get("scope") or "").strip()
+        if roots_required and not confined_roots:
+            eff_cwd = None
+            repo_state = None
+            scope = explicit_scope or "global"
+        else:
+            eff_cwd = repo_mod.resolve_workspace_cwd(
+                cwd_arg, default_cwd=default_cwd, roots=workspace_roots, scope=explicit_scope or None
+            )
+            repo_state = repo_mod.safe_inspect_repo(eff_cwd)
+            scope = explicit_scope or (repo_state.scope if repo_state else detect_workspace_scope(eff_cwd))
+            if repo_state and explicit_scope and explicit_scope != repo_state.scope:
+                repo_state = None
         sess_key = conversation(brain_dir, scope, str(arguments.get("session_id") or ""))
         sess = load_session(sess_key)
         disabled = {d.removeprefix("khudi-") for d in (prof_cfg.get("disabled_skills") or ())}
@@ -1352,23 +1489,49 @@ def handle_tool_call(
             if nudges:
                 msg += "\n" + "\n".join(nudges) + "\n"
             return msg, False
+        p_prob = people_mod.people_problem(brain_dir)
+        core, _, personal_excl = repo_mod.combined_core(brain_dir, scope=scope, state=repo_state)
+        core = core or REALIGN
         store = SQLiteFTSStore(db_path)
         try:
             _sync_store(store, brain_dir, disabled)
-            out, shown, focus = recall(
-                store, brain_dir, query, sess, scope=scope, task=task, limit=limit, disabled=disabled,
+            out, shown, focus = repo_mod.run_dual_recall(
+                store, brain_dir, repo_state, query, sess, scope=scope, limit=limit,
+                task=task, disabled=disabled, personal_exclude_ids=personal_excl or None,
             )
-            core, _ = build_core(brain_dir, scope=scope)
-            core = core or REALIGN
             digest = core_digest(core)
+            p_playbook = topic_text(brain_dir, task, scope=scope, exclude_ids=personal_excl or None)
+            r_playbook = (
+                repo_mod.repo_topic_text(repo_state.approved_contents, repo_state.repo_name, task, khudi_dir=repo_state.khudi_dir)
+                if repo_state and repo_state.trusted and repo_state.approved_contents and not p_prob
+                else ""
+            )
+            # Keep strict precedence order: personal Core Principles (and core) FIRST, then personal playbook, then repo playbook, then recall.
+            sections: list[str] = []
             if core and (not sess_key or sess.get("core") != digest):
-                out = f"{core}\n\n{out}"
-            playbook = topic_text(brain_dir, task, scope=scope)
-            if playbook:
-                out = f"{playbook}\n\n{out}"
+                sections.append(core)
+            if p_playbook:
+                sections.append(p_playbook)
+            if r_playbook:
+                sections.append(r_playbook)
+            if out:
+                sections.append(out)
+            out = "\n\n".join(sections)
+
+            r_notice_key = repo_state.notice_key if repo_state else ""
+            show_repo_notice = bool(repo_state and repo_state.notice and (not sess_key or sess.get("repo_notice") != r_notice_key))
             if sess_key:
-                record_turn(sess_key, "", shown, core=digest, focus=focus)
+                record_turn(sess_key, "", shown, core=digest, focus=focus, repo_notice=r_notice_key)
             nudges = collect_nudges(brain_dir, allow_network=False, sparing=True, moment="start")
+            if p_prob:
+                nudges = [p_prob, *nudges]
+            if show_repo_notice and repo_state is not None:
+                nudges = [*nudges, repo_state.notice]
+            amb_note = repo_mod.multi_root_ambiguity_note(
+                workspace_roots, repo_state, explicit_cwd=cwd_arg, explicit_scope=explicit_scope or None
+            )
+            if amb_note and (not sess_key or not sess.get("core")):
+                nudges = [*nudges, amb_note]
             if nudges:
                 out = out.rstrip() + "\n\n" + "\n".join(nudges) + "\n"
             return people_mod.hide_blocked(brain_dir, out), False
@@ -1378,6 +1541,58 @@ def handle_tool_call(
     if name == "khudi_append":
         entry = str(arguments.get("entry") or "")
         dry_run = bool(arguments.get("dry_run", False))
+        repo_arg = str(arguments.get("repo_path") or "").strip()
+        if repo_arg:
+            if err_msg := _enforce_confined(repo_arg):
+                return err_msg, True
+            confirmed = arguments.get("user_confirmed") is True
+            effective_dry = dry_run or not confirmed
+            try:
+                if entry:
+                    eid, target_path, warns, sups = repo_mod.append_repo_entry(
+                        repo_arg,
+                        entry,
+                        dry_run=effective_dry,
+                        brain_dir=brain_dir if brain_dir.is_dir() else None,
+                        require_existing_dir=True,
+                    )
+                else:
+                    eid, target_path, warns, sups = repo_mod.remember_repo(
+                        repo_arg,
+                        str(arguments.get("quote") or ""),
+                        str(arguments.get("call") or ""),
+                        kind=str(arguments.get("kind") or "decision"),
+                        topic=str(arguments.get("topic") or "general"),
+                        read=str(arguments.get("read") or ""),
+                        source=str(arguments.get("source") or ""),
+                        author=str(arguments.get("author") or ""),
+                        memo=str(arguments.get("memo") or ""),
+                        dry_run=effective_dry,
+                        did=str(arguments.get("did") or ""),
+                        cause=str(arguments.get("cause") or ""),
+                        next_time=str(arguments.get("next") or ""),
+                        context=str(arguments.get("context") or ""),
+                        limits=str(arguments.get("limits") or ""),
+                        counterexample=str(arguments.get("counterexample") or ""),
+                        brain_dir=brain_dir if brain_dir.is_dir() else None,
+                        require_existing_dir=True,
+                    )
+            except (AppendError, repo_mod.RepoError) as e:
+                return f"refused: {e}", True
+            if not dry_run and not confirmed:
+                lines = [
+                    f"preview ok — confirmation required before writing shared repo case: {eid} ({target_path})",
+                    "Show the user what will be written to .khudi/cases/ (personal voice stays private), then call khudi_append again with user_confirmed=true once they approve.",
+                ]
+                for w in warns:
+                    lines.append(f"WARN: {w}")
+                return "\n".join(lines), False
+            lines = [f"{'dry run ok' if dry_run else 'recorded in repo'}: {eid} ({target_path})"]
+            for w in warns:
+                lines.append(f"WARN: {w}")
+            for s in sups:
+                lines.append(f"replaces: {s}")
+            return "\n".join(lines), False
         try:
             if entry:
                 eid, warns, sups = append_entry(brain_dir, entry, dry_run=dry_run)
@@ -1433,14 +1648,34 @@ def handle_tool_call(
         target_id = str(arguments.get("target_id", "")).strip()
         rep = arguments.get("replacement_entry")
         dry_run = bool(arguments.get("dry_run", False))
+        repo_arg = str(arguments.get("repo_path") or "").strip()
         try:
-            res = supersede_entry(
-                brain_dir,
-                target_id,
-                replacement_entry=str(rep) if rep is not None else None,
-                dry_run=dry_run,
-            )
-        except AppendError as e:
+            if repo_arg:
+                if err_msg := _enforce_confined(repo_arg):
+                    return err_msg, True
+                confirmed = arguments.get("user_confirmed") is True
+                effective_dry = dry_run or not confirmed
+                res = repo_mod.supersede_repo_case(
+                    repo_arg,
+                    target_id,
+                    replacement_entry=str(rep) if rep is not None else None,
+                    dry_run=effective_dry,
+                    brain_dir=brain_dir if brain_dir.is_dir() else None,
+                )
+                if not dry_run and not confirmed:
+                    return (
+                        f"preview ok — confirmation required before superseding shared repo case: {res['superseded_id']}\n"
+                        "Ask the user to confirm, then call khudi_supersede again with user_confirmed=true.",
+                        False,
+                    )
+            else:
+                res = supersede_entry(
+                    brain_dir,
+                    target_id,
+                    replacement_entry=str(rep) if rep is not None else None,
+                    dry_run=dry_run,
+                )
+        except (AppendError, repo_mod.RepoError) as e:
             return f"refused: {e}", True
         verb = "dry run ok — would supersede" if dry_run else "superseded"
         lines = [f"{verb}: {res['superseded_id']}"]
@@ -1451,6 +1686,15 @@ def handle_tool_call(
         return "\n".join(lines), False
 
     if name == "khudi_lint":
+        repo_arg = str(arguments.get("repo_path") or "").strip() or None
+        if repo_arg:
+            if err_msg := _enforce_confined(repo_arg):
+                return err_msg, True
+            warns, ids = repo_mod.lint_repo(repo_arg, brain_dir=brain_dir if brain_dir.is_dir() else None)
+            if not warns:
+                return f"clean ({len(ids)} repo case(s) checked, 0 warnings)", False
+            header = f"repo lint found {len(warns)} warning(s) across {len(ids)} repo case(s):"
+            return header + "\n" + "\n".join(f"WARN khudi: {w}" for w in warns), False
         if not brain_dir.is_dir() or not (brain_dir / "log.md").is_file():
             return (
                 f"Brain is not initialised at {brain_dir}. Call khudi_init first before running khudi_lint.",
@@ -1496,9 +1740,29 @@ def handle_tool_call(
             ui_tag = f" | ui: {l['ui_route']}" if l.get("ui_route") else ""
             lines.append(f"- layer '{l['slug']}': {', '.join(l['skills'])}{ui_tag}{hint}")
         lines.append(f"- active skills: {', '.join(k for k, _ in collect_skills(bdir, pcfg.get('disabled_skills') or ()))}")
+        cwd_arg = str(arguments.get("cwd") or "").strip() or None
+        if cwd_arg:
+            if err_msg := _enforce_confined(cwd_arg):
+                return err_msg, True
+        if roots_required and not confined_roots:
+            eff_cwd = None
+            rstate = None
+        else:
+            eff_cwd = repo_mod.resolve_workspace_cwd(cwd_arg, default_cwd=default_cwd, roots=workspace_roots)
+            rstate = repo_mod.safe_inspect_repo(eff_cwd)
+        if workspace_roots:
+            lines.append(f"- workspace roots: {', '.join(str(p) for p in workspace_roots)}")
+        if rstate is not None:
+            pend = f", pending review: {len(rstate.pending_files)}" if rstate.pending_files else ""
+            lines.append(
+                f"- repo case law: repo/{rstate.repo_name} ({rstate.mode}, "
+                f"{rstate.approved_case_count}/{rstate.case_count} cases approved{pend})"
+            )
+            if rstate.mode == "error" and rstate.notice:
+                lines.append(f"- repo warning: {rstate.notice}")
         if arguments.get("full"):
             with _offline():
-                rc, checks = doctor_mod.run_doctor(profile=prof_name, dir_override=None if prof_arg else str(bdir))
+                rc, checks = doctor_mod.run_doctor(profile=prof_name, dir_override=None if prof_arg else str(bdir), cwd=eff_cwd)
             lines += ["", f"checks ({'all passed' if rc == 0 else 'something needs fixing'}):", *checks]
         return "\n".join(lines), False
 
@@ -1959,19 +2223,48 @@ def handle_request(
     prof_cfg: dict,
     profile_name: str = "default",
     pinned: bool = False,
+    session_state: McpSessionState | None = None,
 ) -> dict[str, Any] | None:
-    """Process one JSON-RPC 2.0 request and return a response dict (or None for notifications)."""
+    """Process one JSON-RPC 2.0 request and return a response dict (or None for notifications/client replies)."""
     if not isinstance(req, dict):
         return {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "Invalid Request: expected JSON object"}}
 
-    method = req.get("method", "")
+    method = req.get("method")
     req_id = req.get("id")
 
-    if method == "notifications/initialized" or req_id is None:
+    # Handle JSON-RPC responses from the client to our own server->client requests (e.g. roots/list).
+    if method is None and ("result" in req or "error" in req):
+        if session_state is not None and req_id is not None and str(req_id) == str(session_state.pending_roots_id):
+            session_state.pending_roots_id = None
+            if "error" in req:
+                session_state.roots = []
+                return None
+            res_obj = req.get("result")
+            if isinstance(res_obj, dict) and isinstance(res_obj.get("roots"), list):
+                parsed_roots: list[Path] = []
+                for item in res_obj["roots"]:
+                    if isinstance(item, dict) and isinstance(item.get("uri"), str):
+                        p = _parse_root_uri(item["uri"])
+                        if p is not None and p not in parsed_roots:
+                            parsed_roots.append(p)
+                session_state.roots = parsed_roots
+        return None
+
+    method = str(method or "")
+
+    if method in ("notifications/initialized", "notifications/roots/list_changed"):
+        if session_state is not None and session_state.supports_roots:
+            return session_state.next_roots_request()
+        return None
+
+    if req_id is None:
         return None
 
     if method == "initialize":
         params = req.get("params") if isinstance(req.get("params"), dict) else {}
+        if session_state is not None:
+            caps = params.get("capabilities")
+            session_state.supports_roots = isinstance(caps, dict) and isinstance(caps.get("roots"), dict)
         client_ver = str(params.get("protocolVersion") or "").strip()
         proto = client_ver if client_ver in SUPPORTED_PROTOCOL_VERSIONS else SUPPORTED_PROTOCOL_VERSIONS[-1]
         return {
@@ -2040,8 +2333,11 @@ def handle_request(
                 db_path=db_path,
                 prof_cfg=prof_cfg,
                 profile_name=profile_name,
+                workspace_roots=list(session_state.roots) if session_state is not None and session_state.roots else None,
+                default_cwd=session_state.default_cwd if session_state is not None else None,
+                roots_required=bool(session_state.supports_roots) if session_state is not None else False,
             )
-            if not is_err and name.startswith(("khudi_append", "khudi_supersede", "khudi_curate", "khudi_hydrate", "khudi_people")):
+            if not is_err and name.startswith(("khudi_append", "khudi_supersede", "khudi_curate", "khudi_hydrate", "khudi_people")) and not args.get("repo_path"):
                 with contextlib.suppress(Exception):
                     refresh_memory(brain_dir)  # does nothing unless this is the brain in use
         except Exception as exc:
@@ -2097,10 +2393,15 @@ def handle_request(
     }
 
 
-def serve_stdio(profile: str | None = None, dir_override: str | None = None) -> int:
+def serve_stdio(
+    profile: str | None = None,
+    dir_override: str | None = None,
+    default_cwd: str | Path | None = None,
+) -> int:
     """Run blocking stdio JSON-RPC MCP server loop."""
     prof_name, brain_dir, db_path, prof_cfg = resolve_paths(profile, dir_override)
     pinned = bool(profile or dir_override or any(os.environ.get(k) for k in ("KHUDI_PROFILE", "KHUDI_DIR", "WISDOMS_DIR")))
+    state = McpSessionState(default_cwd=Path(default_cwd).expanduser().resolve() if default_cwd else None)
     for raw in sys.stdin:
         line = raw.strip()
         if not line:
@@ -2117,6 +2418,7 @@ def serve_stdio(profile: str | None = None, dir_override: str | None = None) -> 
                 prof_cfg=prof_cfg,
                 profile_name=prof_name,
                 pinned=pinned,
+                session_state=state,
             )
             # Follow a successful setup in this connection only. Another chat
             # changing its own active profile must not redirect this one.

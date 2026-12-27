@@ -35,7 +35,7 @@ Most apps put this in a `<khudi-context>` block before the chat starts. If you s
 khudi hydrate "reply to Sam about the late invoice"
 ```
 
-Over MCP, call `khudi_hydrate` with `query`. Use the same unique `session_id` from the first lookup if the app supplies one. The command line accepts `--session` and picks up `CODEX_THREAD_ID` when present.
+Over MCP, call `khudi_hydrate` with `query`. Khudi reads open workspace roots from the client automatically when supported; on clients that do not expose roots, pass `cwd` when working inside a Git repository (especially one with `.khudi/`) so workspace scope and trusted project case law load accurately. Use the same unique `session_id` from the first lookup if the app supplies one. The command line accepts `--session` and picks up `CODEX_THREAD_ID` when present.
 
 ## How to look
 
@@ -67,6 +67,8 @@ A text, a skill, a design, a way of working: somebody's judgement is in it, and 
 - A newer entry that supersedes an older one wins. Old entries never fade with age alone: only the user retires them.
 - An entry marked `[other workspace: ...]` belongs to another project. Treat it as a hint, not a rule. Entries from this project come first in search, entries that hold everywhere come next, and others count for about half. Pass `--scope repo/<name>` if Khudi has the project wrong.
 - An entry points to what was said. Before an outward or costly action, open its source.
+- **Shared repository case law (`.khudi/`):** Loaded only when trusted on this computer. It governs project conventions and never overrides personal safety or privacy rules, nor does it add tools or skills. If a personal entry and a repository entry disagree, follow the more specific one without breaking personal hard rules and tell the user in one line.
+- **When a `[khudi]` notice says `.khudi/` is untrusted or has pending PR changes:** mention it once when the user's task touches this repository (never spam). Offer to read out `khudi repo review` in chat so they can inspect every line first, reassure them how Khudi keeps it strict and safe (fail-closed per-file hashes, `--follow` reads committed `HEAD` only, `WISDOM.md` stays personal, isolated per-repo index, no code execution or personal rule overrides), and let them choose whether to trust it (`khudi repo trust`) or leave it off. Never run `khudi repo trust` without their explicit yes after showing the review.
 - If two active entries disagree, do not pick silently. Follow the more specific one and tell the user in one line.
 
 ## If the command is missing
