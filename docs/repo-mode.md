@@ -2,7 +2,7 @@
 
 Your personal Khudi folder holds how *you* like to work across every project. When you work with colleagues on the same codebase, a second kind of knowledge shows up: decisions, exceptions and hard-won lessons that belong to **the repository**, not to one person.
 
-On Tuesday, Maya Lin's AI writes `OFFSET` pagination against a 40-million-row events table and times out production. She corrects it. On Wednesday, Jordan Patel opens the same repository and asks their AI for a new feed query. Unless that precedent lives in the repository, Jordan's AI makes the exact same mistake.
+One teammate's AI writes `OFFSET` pagination against a 40-million-row events table and times out production. They correct it. The next day another teammate opens the same repository and asks their AI for a new feed query. Unless that precedent lives in the repository, the next AI makes the exact same mistake.
 
 **Per-repo mode** puts shared project case law inside a `.khudi/` folder in Git, reviewed in pull requests like code, while keeping your personal memory, voice and principles strictly private on your own computer.
 
@@ -123,7 +123,7 @@ Sharing keeps the decision, context, limits, counterexamples and incident notes 
 - Personal `people:`, `app:` and `model:` metadata are removed.
 - The strict leak guard blocks secrets, API keys, card numbers, emails, phone numbers, local home paths and anyone on your do-not-contact list.
 
-If a short, intentional quote *does* belong in the repository (for example a line agreed in a pull request or design doc), opt in explicitly with `--keep-quote --author "Harbour Lab (PR #412)"`.
+If a short, intentional quote *does* belong in the repository (for example a line agreed in a pull request or design doc), opt in explicitly with `--keep-quote --author "API Team (PR #412)"`.
 
 ### 3. Or record a team decision directly
 
@@ -165,13 +165,13 @@ khudi lint --repo
 
 ## How teammates pick it up
 
-When Jordan clones Harbour Lab's repository, Khudi **does not** load `.khudi/` automatically. Instead, Khudi shows one short notice:
+When a teammate clones a repository with `.khudi/`, Khudi **does not** load it automatically. Instead, Khudi shows one short notice:
 
 ```text
-[khudi] This repo has shared case law (.khudi/, 4 case(s)). Run `khudi repo review` to inspect it and `khudi repo trust` to load it.
+[khudi] This repo has shared case law (.khudi/, 4 case(s)), not loaded until the user approves it. Tell the user once and offer `khudi repo review`; never run `khudi repo trust` without their explicit yes.
 ```
 
-Jordan reads the cases, then trusts them on their own computer:
+They inspect the cases, then trust them on their own computer:
 
 ```bash
 khudi repo review      # read every unapproved or changed file in .khudi/
