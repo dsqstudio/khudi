@@ -57,6 +57,7 @@ class FirstDay(Isolated):
             ("uvx khudi@0.6.0 hook", "/new/khudi hook"),
             ("'/my dir/khudi' hook --offline", "/new/khudi hook --offline"),
             ("/usr/bin/python3 -m khudilib hook", "/new/khudi hook"),
+            ('if [ -x "$HOME/bin/khudi" ]; then "$HOME/bin/khudi" hook; fi', 'if [ -x "$HOME/bin/khudi" ]; then /new/khudi hook; fi'),
         ):
             settings.write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": old}]}]}}), encoding="utf-8")
             harnesses.install_claude_hook(settings, "/new/khudi")
