@@ -31,15 +31,15 @@ A test sees only what it can check. That is fine for sums, dates, formats, and s
 | What happened | What to do |
 |---|---|
 | The user has a preference the skill could not know | `khudi remember`. Memory already beats every skill. Stop here |
-| The preference was remembered, and the AI still got it wrong while using a skill | The skill is in the way. Go on |
+| The preference reached the AI and an instruction in the skill conflicted with it | Compare the two versions on that decision and an exception |
 | The skill gives wrong numbers, misses steps, or asks needless questions | Go on |
 | The user wonders whether a skill is worth having | Go on, and be ready to hear "no" |
 
 ## The loop
 
-**1. Find the skill.** `khudi test <skill>` takes a name or a folder. It finds skills in layers, in `brain/skills/`, and in an AI app's own skills folder. Without `--go` it only looks, and spends nothing.
+**1. Find the skill.** `khudi test <skill> --split evolve` takes a name or a folder. It finds skills in layers, in `brain/skills/`, and in an AI app's own skills folder. This previews the development requests without spending anything.
 
-**2. Write two or three requests** in `evals/evals.json`, inside the skill's folder. For a skill that came from Khudi or from someone else, use `brain/skills/<name>/evals/evals.json`. Start with the real request that went wrong, then one ordinary request.
+**2. Write two or three requests** in `evals/evals.json`, inside the skill's folder. For a skill that came from Khudi or from someone else, use `brain/skills/<name>/evals/evals.json`. Recreate the failure with invented details. Include an ordinary request and one where applying the same rule would be wrong.
 
 ```json
 {
@@ -74,7 +74,7 @@ A test sees only what it can check. That is fine for sums, dates, formats, and s
 
 **Be fair to the AI without the skill.** An assertion must be something any sensible person would want from that request. "At most seven items" is the skill's own rule, and nobody told the other AI, so it belongs under `rules`. A test that flatters the skill is worse than none.
 
-**3. Show the cost, and ask.** Run `khudi test <skill>` and show the user what it would ask and how many answers that takes. It uses their own AI account. Run `--go` only after a yes. `--model haiku` is cheaper. `--runs 1` is a quick look, and proves nothing.
+**3. Show the cost, and ask.** Preview the selected requests with `--split evolve`. Show the user the prompts, files, models and number of answers and gradings. It uses their own AI account. Run `--go` only after a yes. `--runs 1` is a quick look, and proves nothing.
 
 **4. Read the answers, not only the score.** They are in the folder it prints. Read the failures on both sides.
 - **No clear difference:** the request is too easy, or the AI never needed the skill. Try a harder, real one. If that changes nothing, say so: the user may not need this skill.
@@ -84,7 +84,7 @@ A test sees only what it can check. That is fine for sums, dates, formats, and s
 - **Right on one run, wrong on the next:** counting, dates, and sums belong in a small program, not in an AI's head. That is when a skill should grow into a layer (`khudi-make-layer`).
 - **A mark looks wrong:** it may be. The grader is an AI, and its reason is in `grading.json`. Fix the statement, and tell the user.
 
-**5. Read the history, then change one thing.** Before editing, run `khudi test <skill> --history` to read the whole `evals/sim.json` ledger (never skip or truncate it). Check *why* earlier rules were added, which model or request motivated them, and which ideas already failed or were reverted. Never edit an installed skill, because an update would undo it. For a skill that came from Khudi or from someone else, copy its folder to `brain/skills/<name>/` and edit the copy. It wins from then on, and `khudi sync` puts it in every AI app. Keep the old text until the new one has proved itself.
+**5. Read the history, then change one thing.** Run `khudi test <skill> --history` and check why earlier rules were added, which model or request motivated them, and which ideas already failed. Treat legacy decisions and scores as unverified. Show the proposed change first and keep the old text. Never edit an installed skill in place. A copy in `brain/skills/<name>/` can override the original immediately, even before a test. Get permission before putting it there or syncing apps.
 
 **Do not take detail out to make it tidy.** The reader has no context, so the thresholds, the names, the failure modes, and the examples *are* the skill. Before you remove anything, say what it was for, show the user the list, and wait for a yes. Compare the two versions line by line at the end, and not by length.
 
@@ -98,9 +98,11 @@ khudi test <skill> --split evolve --go \
   --predict a-full-week
 ```
 
-Khudi compares the two versions: yours with the original, this run with the last, and your prediction against what actually passed or missed. Keep the change only if it is clearly better, or if it mends a fault you can point to and nothing was lost. If you reject or revert an edit, record that too (`--outcome reverted` or `--outcome rejected`) so a later session or a different model never wastes quota retrying the same dead end. For shared layers that must work across models, test with `--matrix claude:haiku,codex` to pool failure patterns before editing. Two or three rounds are usually enough.
+Compare your version directly with the original in this run. A predicted fix needs a failed check on the original and all checks passing on yours. Check the other requests, rules and unwanted uses too. A win against no skill cannot prove an edit helps. A missing comparison or an incomplete test leaves the fix unverified.
 
-**7. Check the held-out requests.** You improved the skill while looking at the `evolve` requests, so it may only have learned those. Run the unseen `held_out` split (`khudi test <skill> --split held_out --go`), or write one new request if there is no held-out split yet, and tell the user what it says, whatever it says.
+The decision starts as `pending`. Record the user's choice with `--problem`, `--what` and `--outcome accepted`, `rejected` or `reverted`. Without `--go` this adds a separate note with no score. Recording a decision never installs or restores a skill. Use `--matrix` separately to compare models. Read each result.
+
+**7. Check a fresh request.** Freeze the edit. With approval, run `khudi test <skill> --split held_out --go`. A split selects requests. Anyone who can read the files can see both sets. If the editor saw them, get a fresh example. Report regressions and uncertainty.
 
 ## What to hand back
 
@@ -110,7 +112,7 @@ Four lines: what went wrong, what you changed, the result in plain words, and wh
 
 ## What must always hold
 
-- **Their corrections stay private.** A request made from something the user said lives only in `brain/skills/<name>/evals/`. Never copy that folder into a layer, or send it to anyone.
+- **Protect their corrections.** Use invented details in requests, fixtures and history. Apps can link or copy skill folders including `evals/`. Providers can receive prompts and answers.
 - **Never spend their quota without a yes.** Not from a schedule, and not in a Dreaming session.
 - **Never bend the skill to fit the test.** If a change raises the score and the user likes the result less, the user is right.
 - **Never bend the test to fit the skill.** Do not drop a request because it fails, do not run the same version again until it wins, and do not call "no clear difference" a win.

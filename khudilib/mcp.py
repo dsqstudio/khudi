@@ -470,7 +470,7 @@ TOOLS = [
         "name": "khudi_skill",
         "title": "Read a Skill and Its Results",
         "description": (
-            "Read one of the user's skills in full, with its test requests, its latest results, and what still fails. Use "
+            "Read one of the user's skills in full, with public development requests and summary results. Use "
             "it when they ask whether a skill really helps, want one changed, or name a skill that your app has not loaded. "
             "Without `skill` it lists every skill that is on. Reads only: it never runs a test, because a test uses the "
             "user's own AI account. It returns the command they can run instead. To find which memory or skill fits a "
@@ -689,17 +689,20 @@ TOOLS = [
         "title": "Write What Was Learned",
         "description": (
             "Write what a Dreaming pass learned, one checked edit at a time. 'playbook' adds a line to a topic, once two "
-            "or more entries agree. 'suggest' saves a possible Core Principle in dreams.md for review on request. "
+            "or more global entries agree or one global rule is explicit. Use dry_run with checks to test local lookup. "
+            "'withdraw' previews lines for a topic. Show the exact line and remaining effect, then submit its line_id and "
+            "expected revision with user_confirmed only if the user agrees. The source cases remain. "
+            "'suggest' saves a possible Core Principle in dreams.md for review on request. "
             "Name a `skill` if it caused a repeated correction. Keep suggestions quiet. 'principle' adds it for good, only after they saw it and said yes: set `user_confirmed`. "
             "'settle' takes a suggestion they turned down off the list. 'index' files every entry that is not indexed yet. 'dream_note' records what the pass "
             "read, changed, and suggests. Playbook lines and principles must name the log entries they come from in "
-            "`sources`, and are refused if those do not exist. Use it in a Dreaming session, not while helping the user. "
+            "`sources`, and are refused if those do not exist. Use in a Dreaming session except when the user asks for withdrawal. "
             "Returns one line saying what was written. To record what the user just said, use khudi_append."
         ),
         "annotations": {
             "title": "Write What Was Learned",
             "readOnlyHint": False,
-            "destructiveHint": False,
+            "destructiveHint": True,
             "idempotentHint": False,
             "openWorldHint": False,
         },
@@ -709,7 +712,11 @@ TOOLS = [
             "properties": {
                 "action": {"type": "string", "enum": list(CURATE_ACTIONS), "description": "Which edit to make."},
                 "text": {"type": "string", "description": "The line, principle, or note to write. For 'settle', a few words from the suggestion. Not needed for 'index'."},
-                "topic": {"type": "string", "description": "Topic name for 'playbook', in the user's own words, such as 'writing'."},
+                "topic": {"type": "string", "description": "Topic name for 'playbook' or 'withdraw', such as 'writing'."},
+                "line_id": {"type": "string", "description": "Exact playbook line from the withdrawal preview."},
+                "expected": {"type": "string", "description": "Expected revision from the withdrawal preview."},
+                "checks": {"type": "array", "items": {"type": "string"}, "minItems": 2, "maxItems": 6,
+                           "description": "For playbook dry runs. Local lookup requests in order, including an exception."},
                 "limits": {"type": "string", "description": "For 'suggest' and 'principle': where it stops applying. Always think of one."},
                 "counterexample": {"type": "string", "description": "For 'suggest' and 'principle': a real case where breaking it was right, if there is one."},
                 "skill": {"type": "string", "description": "Only for 'suggest': the skill that should change, such as 'write'."},
@@ -720,7 +727,7 @@ TOOLS = [
                 },
                 "user_confirmed": {
                     "type": "boolean",
-                    "description": "True only if the user saw this exact principle and said yes to it.",
+                    "description": "True only if the user saw and approved this exact principle, withdrawal or reopening with new evidence.",
                     "default": False,
                 },
                 "dry_run": {"type": "boolean", "description": "Check the edit without writing it.", "default": False},
@@ -1628,6 +1635,11 @@ def handle_tool_call(
 
     if name == "khudi_curate":
         raw_sources = arguments.get("sources")
+        checks = arguments.get("checks")
+        if checks is not None and (not isinstance(checks, list) or any(not isinstance(q, str) for q in checks)):
+            return "refused: checks must be a list of requests", True
+        if any(k in arguments and type(arguments[k]) is not bool for k in ("user_confirmed", "dry_run")):
+            return "refused: user_confirmed and dry_run must be booleans", True
         try:
             return curate(
                 brain_dir,
@@ -1638,6 +1650,9 @@ def handle_tool_call(
                 limits=str(arguments.get("limits") or ""),
                 counterexample=str(arguments.get("counterexample") or ""),
                 sources=[str(x) for x in raw_sources] if isinstance(raw_sources, list) else [],
+                line_id=str(arguments.get("line_id") or ""),
+                expected=str(arguments.get("expected") or ""),
+                checks=checks,
                 user_confirmed=arguments.get("user_confirmed") is True,
                 dry_run=bool(arguments.get("dry_run", False)),
             ), False
@@ -2161,7 +2176,10 @@ def _handle_prompt_get(name: str, arguments: dict[str, Any]) -> tuple[dict[str, 
                                 "them? Look for a different reading and a case that would change your mind. Then call `action='status'`.\n"
                                 "2. Read `log.md`, `WISDOM.md`, `playbooks.md`, `index.md`, and `dreams.md` via `khudi_brain_read`.\n"
                                 "3. Check your reading against the full entries and later choices. Preserve uncertainty. Use `khudi_curate` "
-                                "for guidance supported by distinct cases or an explicit rule. Include limits. Skip duplicates and hand back "
+                                "for guidance supported by distinct global cases or an explicit global rule. Keep project lessons scoped. "
+                                "Check withdrawals first. For repeats try a playbook dry_run with checks for the request and its exception. "
+                                "Note the expected next decision and compare it with later work only when there is evidence. "
+                                "Include limits. Skip duplicates and hand back "
                                 "any revision you cannot make without leaving conflicting advice. Supersede stale entries with `khudi_supersede`. "
                                 "Keep suggestions in dreams.md without prompting me. Leave my principles unchanged. "
                                 "Run `khudi_lint` and check a changed item with `khudi_hydrate`.\n"
@@ -2337,7 +2355,8 @@ def handle_request(
                 default_cwd=session_state.default_cwd if session_state is not None else None,
                 roots_required=bool(session_state.supports_roots) if session_state is not None else False,
             )
-            if not is_err and name.startswith(("khudi_append", "khudi_supersede", "khudi_curate", "khudi_hydrate", "khudi_people")) and not args.get("repo_path"):
+            preview = args.get("dry_run") or (name == "khudi_curate" and args.get("action") == "withdraw" and not args.get("user_confirmed"))
+            if not is_err and not preview and name.startswith(("khudi_append", "khudi_supersede", "khudi_curate", "khudi_hydrate", "khudi_people")) and not args.get("repo_path"):
                 with contextlib.suppress(Exception):
                     refresh_memory(brain_dir)  # does nothing unless this is the brain in use
         except Exception as exc:

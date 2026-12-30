@@ -14,6 +14,7 @@ import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
@@ -192,6 +193,10 @@ class TestCLIInitImportAndUI(unittest.TestCase):
 
     def test_hub_ui_server_endpoints(self) -> None:
         with tempfile.TemporaryDirectory(prefix="khudi-ui-") as tmp:
+            # The Hub resolves installed layers through KHUDI_HOME, independently of brain_dir.
+            config = mock.patch.dict(os.environ, {"KHUDI_HOME": str(Path(tmp) / ".khudi")})
+            config.start()
+            self.addCleanup(config.stop)
             brain = Path(tmp) / "brain"
             brain.mkdir()
             for f in ("WISDOM.md", "playbooks.md", "log.md", "index.md", "dreams.md"):

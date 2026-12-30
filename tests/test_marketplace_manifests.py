@@ -69,7 +69,7 @@ class TestMarketplaceAndFocus(unittest.TestCase):
             self.assertEqual(ann["readOnlyHint"], t["name"] in ro_expected, msg=f"{t['name']} readOnlyHint mismatch")
             self.assertEqual(
                 ann["destructiveHint"],
-                t["name"] == "khudi_people_privacy",
+                t["name"] in {"khudi_people_privacy", "khudi_curate"},
                 msg=f"{t['name']} destructiveHint mismatch",
             )
             schema = t.get("inputSchema") or {}

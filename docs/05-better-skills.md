@@ -20,7 +20,7 @@ Your AI starts by writing two or three realistic requests. If something went wro
 
 Khudi asks each request three times with the skill and three times without it, every time in a fresh folder. A second AI marks the answers without being told which is which, and the result comes back in plain words: *clearly better*, *clearly worse*, or *no clear difference*.
 
-Then your AI reads the answers that went wrong, checks the skill's improvement history (`evals/sim.json`) so it knows why earlier rules were added and what already failed, changes one thing in the skill, declares which requests it expects to fix, and tests it again. You keep whichever version did better — and even a reverted or rejected attempt stays in the history so no later session or newer model wastes your allowance retrying the same dead end.
+Then your AI reads the answers that went wrong and checks the skill's improvement history (`evals/sim.json`). It proposes one change, names the requests it expects to fix and asks before testing again. You decide what to keep.
 
 AI answers vary from one try to the next, so a small lead often means nothing. Khudi only says "clearly" when luck alone would produce a difference that large at most 1 time in 20. A score of 78 out of 78 against 76 out of 78 looks like a win, and gets called no clear difference.
 
@@ -49,22 +49,21 @@ The answers explained why. The skill told the AI to ask which folder to look in,
 
 When you correct your AI, your words go into your log and take priority over any skill from then on. That is usually the end of it.
 
-Sometimes you find yourself making the same correction again. [Dreaming](03-dreaming.md) looks for those, and when it seems that a skill got in the way, it leaves a note. If you ask your AI to test a fix, the request that went wrong becomes a private test, and you can use it again the next time you change that skill.
+Sometimes you find yourself making the same correction again. [Dreaming](03-dreaming.md) looks for those, and when it seems that a skill got in the way, it leaves a note. Ask your AI to recreate the problem with invented details and test a fix.
 
-Your version is saved in `brain/skills/<name>/`. It replaces the original in all your apps, and updates leave it alone.
+A version saved in `brain/skills/<name>/` can take precedence immediately. Keep a copy of the previous text before changing anything. Check each app after syncing.
 
 ## Do it yourself
 
 ```bash
-khudi test meeting-notes                 # shows what it would ask, and spends nothing
+khudi test meeting-notes --split evolve  # previews the development requests for free
 khudi test meeting-notes --history       # shows past problems, rationales, predictions and outcomes
 khudi test meeting-notes --split evolve --go --problem "P1" --what "Check cancelled jobs" --predict who-does-what
-khudi test meeting-notes --split held_out --go   # checks unseen requests that never guided edits
-khudi test meeting-notes --go --model <name>     # the same, with a smaller and cheaper model
-khudi test meeting-notes --go --matrix claude:haiku,codex   # pool failures across two models
+khudi test meeting-notes --split held_out --go   # checks the reserved requests
+khudi test meeting-notes --split evolve --go --matrix claude:haiku,codex   # compare models
 ```
 
-`meeting-notes` can be a skill, a layer, or a folder. If you have your own version of someone else's skill, Khudi compares all three: without it, with the original, and with yours. Every answer is saved in `~/.khudi/evals/`, on your computer only, and reading a few of them will teach you more than the score does. When you test the same version in a different app or model, Khudi also prints a cross-model check against your earlier run so a drop across models shows up straight away.
+`meeting-notes` can be a skill, a layer, or a folder. If you have your own version of someone else's skill, Khudi tries the request without the skill, with the original and with yours. It saves answers in `~/.khudi/evals/`. Your AI provider also receives the requests. When you compare models, read each result separately. A previous run may have used a different personal version, even if the layer has stayed the same.
 
 For the meeting example, put a short invented transcript in `evals/files/notes.md`. Have Maya agree to send the agenda and Jordan agree to organise the video call. Include Sam's offer and the later decision to cancel the booking. Your test can then ask a perfectly ordinary question.
 
@@ -87,13 +86,19 @@ For the meeting example, put a short invented transcript in `evals/files/notes.m
 }
 ```
 
-Save it as `evals/evals.json` beside the skill's `SKILL.md`. To test a skill you did not write, use `brain/skills/<name>/evals/evals.json`, and your requests stay yours. Add `"split": "held_out"` to requests you want to keep strictly outside the editing loop, and run `--split evolve` while revising. Good assertions are things anyone could check by reading the answer, and things anyone would want. If only your skill asks for it, such as "at most seven at a time", put it under `"rules"`. Those are counted apart, because nobody told the AI without the skill.
+Save it as `evals/evals.json` beside the skill's `SKILL.md`. To test a skill you did not write, use `brain/skills/<name>/evals/evals.json`. Good assertions are things anyone could check by reading the answer, and things anyone would want. If only your skill asks for it, such as "at most seven at a time", put it under `"rules"`. Those are counted apart, because nobody told the AI without the skill.
+
+Add `"split": "held_out"` to reserve requests. Use `--split evolve` while editing. Without a split, the terminal previews or runs both sets. The ordinary skill report omits reserved prompts, failure details and improvement history. Anyone who can open the files can still read them. Apps may copy or link the whole skill folder, including `evals/`. Use invented examples throughout. If the editor saw a reserved request, use a fresh one for the final check.
 
 ## Remembering why a skill changed
 
 A skill file shows the final rules, not why each one was written. When you switch to a new model or a new set of requests, an AI reading only `SKILL.md` can accidentally delete a safeguard that stopped a real failure, or repeat an edit that already failed.
 
-Khudi keeps that history in `evals/sim.json` beside your test requests — a **Self-Improvement Memory** adapted from [Yu and others (2026)](https://arxiv.org/abs/2611.18856) and [Li and Hu (2026)](https://arxiv.org/abs/2606.08671). Each entry groups attempts under a recurring root cause (`P1`, `P2`, …) and records what changed, why, which model and app ran the test, which requests were predicted to be fixed before evaluation, which actually passed or missed, and whether the edit was accepted, rejected, or reverted. It never affects the layer's fingerprint and is never visible to the AI being tested.
+Khudi keeps that history in `evals/sim.json` beside your test requests. It groups attempts by problem (`P1`, `P2`, …), an idea adapted from [Yu and others (2026)](https://arxiv.org/abs/2611.18856) and [Li and Hu (2026)](https://arxiv.org/abs/2606.08671).
+
+When you test a personal version, history compares it directly with the original. Khudi marks a prediction as fixed only if the original missed at least one check and your version passed every check on that request in this run. Review the separate rules and when the skill opened too. A pass against no skill alone cannot establish a fix. An incomplete run leaves predictions unverified.
+
+Decisions start as `pending`. To record your decision later, use `--problem P1 --what "Kept the cancellation check" --outcome accepted`, or describe a rejected or reverted change. Without `--go`, this adds an unscored note. Recording a decision does not install or undo anything. Older history is marked unverified because earlier versions could mark edits accepted by default. Log one skill and model at a time. Use `--matrix` separately from logging or `--record`.
 
 The file follows the open [Agent Skills](https://agentskills.io/skill-creation/evaluating-skills) layout, with a few optional extras, so it is not tied to Khudi.
 

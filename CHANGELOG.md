@@ -2,6 +2,16 @@
 
 All notable releases of Khudi (`dsq.studio`) are documented here so `khudi update` can show clearly what improved for newer models and workflows.
 
+## v0.12.1
+
+* **Follow a repeated correction to the next decision.** Dreaming checks whether the earlier advice was available, considers exceptions and looks for evidence in later work. Try a proposed playbook line locally with `khudi dream --try-playbook`. The lookup check costs no AI calls.
+* **Keep project lessons in scope.** Ordinary personal recall withholds playbook lines based on project-specific, missing or retired evidence. `khudi dream --status` identifies affected lines without deleting them.
+* **Withdraw one interpretation.** Preview with `khudi dream --withdraw TOPIC` or ask your AI. Confirm the exact line to remove it and record the objection. The source cases and your principles stay intact.
+* **Correct skill test history.** A personal version is compared with its original. New attempts start pending. Already passing checks no longer count as fixes, and a matrix cannot be recorded as a single result. Ordinary skill reports omit reserved test prompts and private improvement history.
+* **Check later answers.** A new opt-in Dreaming benchmark exercises a repeated miss, a changed preference, a confirmed choice and an unrelated task on invented cases. Preview with `python3 benchmarks/dream.py --follow-up` in the source checkout.
+
+Upgrade a standard uv tool installation with `uv tool upgrade khudi && khudi sync`, then restart your AI app. See [Dreaming](docs/03-dreaming.md) for the controls and their limits.
+
 ## v0.12.0
 
 * **Follow a principle back to your words.** Run `khudi hydrate --ref wisdom:3` to list the available personal cases behind principle 3. Then use `khudi hydrate --ref <case-id>` to see what happened, what you said and any settled guidance. The lookup works offline and respects workspace scope and blocked contacts.

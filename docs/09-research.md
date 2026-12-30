@@ -11,7 +11,7 @@ There were **1,536 live answers** and no errors, from Anthropic (`Claude Sonnet 
 - **Short lists (~60 notes, ~6 KB):** Flat `AGENTS.md` tied Khudi (`92%–94%`). If your setup is small and static, a plain file works well.
 - **Realistic six-month logs (300 preferences, 24.5 KB flat vs 7.98 KB Khudi):** Full Khudi scored **100% (288/288)** across all six models against **95% (275/288)** for flat `AGENTS.md` (`Clearly better`, p ≤ 0.05) and **77% (223/288)** for bare rules stripped of limits. On boundary exceptions (`Limits:` / `Counterexample:`), **bare rules collapsed to 10% (7/72) — 47 points worse than zero memory (57%)** — while Khudi hit **100% (72/72)**.
 - **Past the 32 KiB scaling cliff (600 preferences, 47.8 KB flat vs 7.94 KB Khudi on Codex's default cap):** Flat `AGENTS.md` silently truncated newer reversals and fell to **48% (46/96)** with **0/24 (0%) on reversals** — worse than zero memory (**51%**). Khudi stayed under 8 KB and scored **100% (96/96)**.
-- **Continual skill evolution (`evals/sim.json`):** Carrying an evolved skill across models and domains halved convergence rounds (`2 → 1`) and prevented catastrophic forgetting (`0% → 80%–90%` source retention), while `evals/sim.json` preserves full accepted, rejected, and reverted edit rationales across model swaps.
+- **Continual skill evolution.** The pilot below recorded each edit and its rationale. All variants finished at the same target score. We cannot tell from this run whether the history improved later edits.
 
 ## 1. Where Khudi sits in the 2026 literature
 
@@ -131,7 +131,7 @@ Source RSI raised held-out `release-v1` from **0%** to **100%**. Target continua
 | **Full Khudi SIM (`H_S` + `sim.json`)** | 0.0% | 100.0% | +100.0% | 80.0% |
 <!-- crsi:end -->
 
-**Honest takeaway:** Continuing from `H_S` confirmed negative direct transfer (`0%` target held-out before target RSI vs `8.3%` for the seed), halved convergence rounds (`1` round vs `2` for `cold_start`), and prevented catastrophic forgetting (`80%–90%` source retention vs `0%` for `cold_start`). On a short, single-round 200-word Markdown skill, `no_sim` and `full_sim` both reached `100%` target held-out accuracy — showing that unlike Google's 1,800-line Python harnesses, concise Markdown skills are already readable after one round, while `sim.json`'s durable value is multi-round rejected-edit memory and cross-model provenance.
+**How to read this pilot.** These are historical scores from a single transfer experiment. All variants reached the target ceiling. The cold start never received the source skill, so its source score cannot measure forgetting. The verifier also accepted a wrong release ID and swapped observed and permitted latency in a follow-up check. We cannot infer that carrying edit history improves the next skill or that Khudi improves its own editing process.
 
 ## 5. Run every benchmark yourself
 

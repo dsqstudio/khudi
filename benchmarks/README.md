@@ -64,6 +64,12 @@ This one follows Robin, who is also invented, through twelve entries from events
 
 The habit is described in different words each time, and the skill that the AI follows doesn't mention it. One of the nine checks was widened after the first Codex run, which had settled the replaced rule correctly but in a way that the script didn't recognise. One invented person and one run for each model is a small test, and it can't tell you how Dreaming will do after a year of your own life.
 
+### Does the next answer change?
+
+`python3 benchmarks/dream.py --follow-up` previews a separate pilot. It starts with two invented corrections about exhibition credits. After an unchanged pass, the same memory branches into four histories. The person accepts the result, corrects another omission, reverses the preference or discusses an unrelated task. Each branch receives three fresh requests. Only the actual answers earn credit. The report includes the delivered context, unwanted recall, exact answers and checks on what changed in memory.
+
+Add `--baseline path/to/earlier/SKILL.md` to test earlier Dream instructions on the same code in random order. Use trusted instructions. The preview shows how many calls would run. Only add `--go` after reviewing the cost and choosing an app. Each run uses one synthetic format and one ordinary CLI lookup per request. The app supplies its own account and isolation. The result cannot establish how often a person needs to repeat themselves in daily use.
+
 <a id="agents-md-and-case-law-ablation"></a>
 
 ## How does Khudi compare with a flat `AGENTS.md` and bare rules?
@@ -138,7 +144,7 @@ Source RSI raised held-out `release-v1` from **0%** to **100%**. Target continua
 | **Full Khudi SIM (`H_S` + `sim.json`)** | 0.0% | 100.0% | +100.0% | 80.0% |
 <!-- crsi:end -->
 
-**What this taught us honestly:** Continuing from `H_S` cut target convergence in half (1 round vs 2 for `cold_start`) and prevented catastrophic forgetting (`80%–90%` source retention vs `0%` for `cold_start`), even though `H_S` suffered negative direct transfer (`0%` before target RSI vs `8.3%` for the seed). On a short, single-round 200-word Markdown skill, `no_sim` and `full_sim` both reached `100%` target held-out accuracy — showing that unlike Google's 1,800-line Python harnesses, short prose skills are already largely legible after one round, while `sim.json`'s durable value is multi-round rejected-edit memory and cross-model provenance.
+**How to read this pilot.** These are historical scores from a single transfer experiment. All variants reached the target ceiling. The cold start never received the source skill, so its source score cannot measure forgetting. The verifier also accepted a wrong release ID and swapped observed and permitted latency in a follow-up check. We cannot infer that carrying edit history improves the next skill or that Khudi improves its own editing process.
 
 ## What these numbers leave out
 

@@ -37,6 +37,8 @@ _ID = re.compile(r"\b\d{4}-\d{2}-\d{2}-[\w-]+")
 
 def cited(path: Path) -> set[str]:
     """The entries that this file already speaks for."""
+    if path.name == "playbooks.md":
+        return {eid for book in _parse_playbooks_file(path) for eid in book.citations}
     return set(_ID.findall(path.read_text(encoding="utf-8", errors="replace"))) if path.is_file() else set()
 
 
@@ -69,9 +71,11 @@ def build_core(
     """
     excluded = exclude_ids or set()
     wisdom = _parse_wisdom_file(brain_dir / "WISDOM.md") if (brain_dir / "WISDOM.md").is_file() else []
+    books = _parse_playbooks_file(brain_dir / "playbooks.md")
+    log = _active_log(brain_dir)
     standing = [
         o
-        for o in _active_log(brain_dir)
+        for o in log
         if o.entry_type in _PRIORITY
         and _call_of(o) != CASE_ONLY
         and not o.id.startswith(STARTER_PREFIX)  # starters are already stated by WISDOM.md
@@ -80,9 +84,10 @@ def build_core(
     ]
     standing.reverse()  # within one day, the later line in the log is the newer one
     standing.sort(key=lambda o: o.date, reverse=True)
-    in_principle, in_topic = cited(brain_dir / "WISDOM.md"), cited(brain_dir / "playbooks.md")
+    in_principle = cited(brain_dir / "WISDOM.md")
+    in_topic = {eid for book in books for eid in book.citations}
     standing.sort(key=lambda o: (o.id in in_principle, _PRIORITY[o.entry_type], o.id in in_topic))
-    names = topics(brain_dir, only=lambda o: _in_scope(o, scope) and o.id not in excluded)
+    names = _topics(books, log, lambda o: _in_scope(o, scope) and o.id not in excluded)
     if not wisdom and not standing and not names:
         return "", set()
 
@@ -137,9 +142,12 @@ def _next_of(o: BrainObject) -> str:
 
 def topics(brain_dir: Path, only=lambda o: True) -> list[str]:
     """Topics the user has settled something about: playbook headings first, then topics used in the log."""
-    p = brain_dir / "playbooks.md"
-    named = [o.tasks[0] for o in _parse_playbooks_file(p)] if p.is_file() else []
-    logged = [t for o in reversed(_active_log(brain_dir)) if not o.id.startswith(STARTER_PREFIX) and only(o) for t in o.tasks]
+    return _topics(_parse_playbooks_file(brain_dir / "playbooks.md"), _active_log(brain_dir), only)
+
+
+def _topics(books: list[BrainObject], log: list[BrainObject], only) -> list[str]:
+    named = [o.tasks[0] for o in books]
+    logged = [t for o in reversed(log) if not o.id.startswith(STARTER_PREFIX) and only(o) for t in o.tasks]
     return [t for t in dict.fromkeys([*named, *logged]) if t != "global" and len(t) <= 40][:40]
 
 
@@ -155,8 +163,7 @@ def topic_text(
     if not want:
         return ""
     excluded = exclude_ids or set()
-    p = brain_dir / "playbooks.md"
-    book = next((o for o in _parse_playbooks_file(p) if o.tasks[0] == want), None) if p.is_file() else None
+    book = next((o for o in _parse_playbooks_file(brain_dir / "playbooks.md") if o.tasks[0] == want), None)
     out = [f"Playbook: {want}\n{book.body}"] if book else []
     loose = [
         o

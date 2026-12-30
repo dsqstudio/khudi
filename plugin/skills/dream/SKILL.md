@@ -45,7 +45,7 @@ Now open the full entries in `log.md` and follow the sources you have permission
 **2. Tidy.**
 - File every new active entry in `index.md`, by tag and by topic. `khudi dream --index` does it for you. An entry that is not in the index is an orphan: nobody will find it by browsing.
 - Keep the tags few and steady. Before you add one, look for one that means the same. Near the top of `index.md`, group tags that belong together into **tag families** (`email, voice, clarity`), so that looking up one also leads to its siblings. Tags are lowercase words joined with dashes.
-- When two or more distinct cases support a reading, or the user locked a rule, write one line in that topic's section of `playbooks.md`. Imagine a later request in a different setting. Name the situation in words the person might use before the mistake. Say what to do, what it protects and when the advice changes. Keep one concrete example that would reverse the decision. Test whether an ordinary request brings the lesson back without naming its topic. Keep the reading tentative. End each line with its own evidence, for example `(from: 2026-05-12-warm-pages, 2026-06-01-serif-titles)`. Khudi can bring that line and a source back together.
+- Personal playbooks travel to every workspace. Keep project lessons in their scoped cases. When two distinct global cases support a reading, or the user set an explicit global rule, write one line in that topic's section of `playbooks.md`. Imagine a later request in a different setting. Name the situation in words the person might use before the mistake. Say what to do, what it protects and when the advice changes. Keep one concrete example that would reverse the decision. Test whether an ordinary request brings the lesson back without naming its topic. Keep the reading tentative. End each line with its own evidence, for example `(from: 2026-05-12-warm-pages, 2026-06-01-serif-titles)`. Khudi can bring that line and a source back together.
 - **A topic is full at 20 lines.** Merge lines that say one thing, or move a detail back to the log, where search still finds it. A topic that keeps overflowing wants to become a layer (step 5). A limit is never a reason to delete.
 - **When entries clash, resolve it like case law.** Never delete history, and never pick in silence:
 
@@ -60,9 +60,11 @@ Now open the full entries in `log.md` and follow the sources you have permission
 
 - **Check the app's own memory for drift.** If a built-in memory says something that a newer entry contradicts, fix it so that it points to the entry's ID. The log is the one true copy.
 
-**3. Look for corrections they had to make twice.** A repeat is the strongest evidence there is. If they said it in new words, or about something new, that is a new entry, and the two together can carry a playbook line or a principle. If it is word for word the same, note the repeat in `dreams.md` instead.
+**3. Follow a correction to the next decision.** Start with one thing they had to say twice. Similar wording can mean the opposite. Check for two events, the same intent and the same scope. Read the withdrawals in `dreams.md` first. Never reinstate a refused interpretation, even in different words, without new evidence and explicit approval. If they said it in new words, or about something new, that is a new entry, and the two together can carry a playbook line or a principle. If it is word for word the same, note the repeat in `dreams.md` instead.
 
-Did the memory arrive? If it was buried or filed under the wrong topic, fix that. If the AI saw it and still missed the point, look at what it assumed the work was for. What would it have done differently with a better understanding? Test that against a case where the same advice would have been wrong.
+Check what reached the earlier task if you have permission and evidence. A replay today cannot establish that. Leave the cause open when you do not know. If the advice arrived, look at what the AI assumed the work was for. Check whether the person changed their mind.
+
+Before adding a line for a repeat, try a likely request, an exception and an unrelated request. Use `khudi dream --try-playbook TOPIC --text "line with its limit" --source ID --source ID --check "request" --check "exception" --check "unrelated"` or `khudi_curate` with action `playbook`, `dry_run=true`, `sources` and `checks`. Supply the line without the citation. The local check reports whether the line and a source appear in each lookup. It cannot tell whether the answer is good. If the line intrudes elsewhere or hides the limit, revise it. If you cannot check safely, leave a suggestion.
 
 Or did the rule arrive, and a *skill* got in its way? Then the skill should change, not the memory. Write it as one line under `## Suggestions` in `dreams.md`, starting with `skill` and its name: `- skill write: opens with a compliment, though the user has asked twice for none (from: 2026-05-02-no-praise, 2026-05-20-no-praise-again)`. If the user asks to improve the skill, `khudi-improve` can test the new version against the old one. Never change or test a skill in this session.
 
@@ -70,7 +72,7 @@ Or did the rule arrive, and a *skill* got in its way? Then the skill should chan
 
 When a rule is now enforced somewhere, such as a skill, a script, or a check before a commit, record it, so that the lesson stays tied to what keeps it: `**Became:** tools/check_links.py` on the entry if you are writing it now, and otherwise in `dreams.md`.
 
-Look for a better decision on a later task. Silence alone tells you little.
+In the usual dated note, cite the cases, predict one better decision and say where it would be wrong. On a later pass with new evidence, compare the actual work with that prediction. A correction can reopen the question. An explicit choice can support it. A note alone changes no answer. Silence leaves the outcome unknown. Do not scan more chats, prompt the person or add another note just to close it.
 
 **Read the close pairs.** `khudi dream --status` lists entries that are about the same thing. Read each pair. If both record the same decision with no added context, keep the clearer one, mark the other superseded, and point its playbook line at the one that stays. Keep separate events that add evidence, even when their calls match. If they contradict each other, rule on it with the table above. If they differ in a way that matters, say how in the playbook line.
 
@@ -117,7 +119,7 @@ Khudi reads these files by their shape. A line in another shape is kept, but no 
 
 The log may grow for ever, because it is the evidence. What an AI reads at the start of a chat may not, and Khudi holds it under 8 KB. When there is more than fits, an entry that a principle or a playbook already speaks for gives up its place first. So folding entries in is what makes room for new ones.
 
-A good pass often leaves fewer active lines than it found. If nothing new was logged, change nothing: mark the pass done and stop. Writing the same insight again in other words is how a memory bloats. Once a month, compare the new entries with the months before. If corrections are not becoming rarer, say so in `dreams.md`, and look for the cause in what reaches the AI, not in how much is stored.
+A good pass often leaves fewer active lines than it found. If nothing new was logged, change nothing: mark the pass done and stop. Writing the same insight again in other words is how a memory bloats. Once a month, compare the new entries with the months before. Counts of new entries cannot tell you how often someone repeated themselves. Look for distinct later decisions and report gaps honestly.
 
 ### Once a month, test the memory
 

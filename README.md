@@ -140,7 +140,9 @@ Most AI memory writes a summary of you, then summarises the summary. Each pass l
 
 Khudi works like **case law**. It keeps what you said, word for word, beside what the AI did to prompt it. The AI's own reading of what you meant goes underneath, marked as a reading, so a wrong guess can always be traced and put right. An entry can also carry the reason, the limits and a counterexample. When two rules meet in a situation neither was written for, the AI can see what each was protecting.
 
-Then comes **Dreaming**. In a fresh session, your AI reads those cases together and looks for what connects them. Repeated corrections become a playbook for that topic, and the deepest ones can become principles. Only you can approve a principle.
+Then comes **Dreaming**. In a fresh session, your AI reads those cases together and looks for what connects them. If you had to say something twice, Dreaming checks what went wrong and what a better answer would look like. Project lessons stay with their cases. Only you can approve a principle.
+
+You can ask *“Why did you do that? Stop applying that lesson.”* Khudi can show you the exact playbook line and withdraw it after you confirm. Your original words stay in the log. To preview it yourself, run `khudi dream --withdraw writing` with the topic you want.
 
 ### The memory arrives before you ask
 

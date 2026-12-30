@@ -14,7 +14,7 @@ from pathlib import Path
 from . import wisdoms as W
 from .core import STARTER_PREFIX, _active_log, _call_of, build_core, cited
 from .people import people_problem, scrub_dnc_text
-from .store import BrainObject, _parse_log_file
+from .store import BrainObject, _parse_log_file, playbook_warnings
 
 ALIKE = 0.5  # nearly the same words: worth a warning while somebody is logging
 CLOSE = 0.35  # about the same thing: a repeat, a refinement, or a clash. Dreaming reads these side by side
@@ -119,6 +119,7 @@ def converging(brain_dir: Path, today: datetime.date | None = None) -> dict:
                 if mod not in seen:
                     seen.append(mod)
     return {
+        "playbook_warnings": playbook_warnings(brain_dir),
         "active": len(active),
         "replaced": len(every) - len(active),
         "folded": sum(o.id in folded for o in active),
@@ -139,8 +140,9 @@ def _is_date(text: str) -> bool:
 
 
 def converging_lines(c: dict) -> list[str]:
+    warnings = [f"  {item}" for item in c.get("playbook_warnings", [])]
     if not c["active"]:
-        return []
+        return warnings
     out = [
         f"  entries:      {c['active']} active, {c['folded']} of them folded into a topic or principle, {c['replaced']} replaced",
         f"  new entries:  {c['months'][0]} → {c['months'][1]} → {c['months'][2]} in the last three months (30 days each). Fewer repeated corrections is the goal",
@@ -154,4 +156,4 @@ def converging_lines(c: dict) -> list[str]:
             mods = cmodels.get(why) or []
             tag = f" [across {len(mods)} models: {', '.join(mods)}]" if len(mods) > 1 else (f" [only on: {mods[0]}]" if len(mods) == 1 else "")
             out.append(f"    - {why} ({', '.join(ids)}){tag}")
-    return out
+    return warnings + out
