@@ -2340,7 +2340,7 @@ def handle_request(
                     "isError": True,
                 },
             }
-        if pinned and name == "khudi_init" and str(args.get("profile") or "").strip() not in ("", profile_name):
+        if pinned and name in ("khudi_init", "khudi_status") and str(args.get("profile") or "").strip() not in ("", profile_name):
             message = "This server is pinned to a profile or directory. Restart it with the intended settings."
             return {"jsonrpc": "2.0", "id": req_id, "result": {"content": [{"type": "text", "text": message}], "isError": True}}
         try:

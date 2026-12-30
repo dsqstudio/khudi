@@ -2,6 +2,14 @@
 
 All notable releases of Khudi (`dsq.studio`) are documented here so `khudi update` can show clearly what improved for newer models and workflows.
 
+## v0.12.2
+
+* **Check Khudi in T3 Code.** Run `khudi mcp t3` to see the connections T3 and your agents already have. Preview access for one project or the whole environment. A shared connection lets other agents read and change your memory, so it needs your approval.
+* **Keep personal guidance out of the shared T3 rule.** Sync replaces recognised older Khudi rules and preserves your own notes. It respects `T3CODE_HOME` and skips unsafe locations.
+* **Avoid duplicate connections.** Check Codex, Claude Code and Antigravity alongside T3. Existing and disabled servers stay in place. The [T3 Code guide](docs/connections.md#t3-code) explains how to check delivery in a new chat.
+
+For a standard uv installation run `uv tool upgrade khudi && khudi sync`, then restart your AI app.
+
 ## v0.12.1
 
 * **Follow a repeated correction to the next decision.** Dreaming checks whether the earlier advice was available, considers exceptions and looks for evidence in later work. Try a proposed playbook line locally with `khudi dream --try-playbook`. The lookup check costs no AI calls.

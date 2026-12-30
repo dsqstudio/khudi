@@ -13,8 +13,8 @@ import subprocess
 from contextlib import contextmanager
 from pathlib import Path
 
-from .config import ConfigError, _edit, _parse_simple_toml, atomic_write, endpoint, khudi_home, local_state_dir, server_name
-from .harnesses import HARNESSES, khudi_command, resolve_harness_paths
+from .config import ConfigError, _edit, _parse_simple_toml, atomic_write, endpoint, khudi_home, local_state_dir, resolve_paths, server_name
+from .harnesses import HARNESSES, khudi_command, resolve_harness_paths, safe_t3_home, t3_home
 
 _SECRET_KEY = re.compile(r"^[A-Z][A-Z0-9_]{0,63}$")
 _HEADER_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9-]{0,63}$")
@@ -219,7 +219,7 @@ def paths() -> dict[str, Path]:
     home = Path.home()
     return {
         "gemini": Path(os.environ.get("GEMINI_CLI_HOME") or home) / ".gemini/settings.json",
-        "t3": Path(os.environ.get("T3CODE_HOME") or home / ".t3") / "userdata/settings.json",
+        "t3": t3_home() / "userdata/settings.json",
         "codex": Path(os.environ.get("CODEX_HOME") or home / ".codex") / "config.toml",
         "claude": Path(os.environ["CLAUDE_CONFIG_DIR"]) / ".claude.json" if os.environ.get("CLAUDE_CONFIG_DIR") else home / ".claude.json",
         "cursor": home / ".cursor/mcp.json",
@@ -297,13 +297,168 @@ def show_legacy(name: str | None = None) -> None:
         print("  No supported AI apps detected.")
 
 
-def _memory() -> dict:
+def _memory_server() -> dict:
     executable, *args = shlex.split(khudi_command())
     memory = {"command": executable, "args": [*args, "mcp"]}
     if os.environ.get("KHUDI_HOME"):
         memory["env"] = {"KHUDI_HOME": str(khudi_home().resolve())}
-    # T3 forwards servers to multiple agents. Gemini can share a folder with Antigravity.
-    return {"khudi": (memory, set(paths()) - {"t3", "gemini"})}
+    return memory
+
+
+# T3 makes a shared server available alongside each agent's own settings.
+T3_PROVIDERS = ("codex", "claude", "antigravity")
+
+
+def _settings(path: Path, *, toml: bool = False) -> dict:
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        if path.is_symlink():
+            raise ValueError
+        return {}
+    data = _parse_simple_toml(text) if toml else json.loads(text, object_pairs_hook=_unique)
+    if not isinstance(data, dict):
+        raise ValueError
+    return data
+
+
+def _t3_server(server: dict) -> dict | None:
+    """A future T3 session may have a different environment or active profile."""
+    if not khudi_home().is_absolute() or any(os.environ.get(k) for k in ("KHUDI_PROFILE", "KHUDI_DIR", "WISDOMS_DIR")):
+        return None
+    profile, brain, _, _ = resolve_paths(use_overrides=False)
+    if not isinstance(profile, str) or not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", profile):
+        return None
+    args = [*server["args"], "--profile", profile, "--dir", str(brain)]
+    root = str(khudi_home().resolve())
+    if any("$" in s or not s.isprintable() for s in (root, server["command"], *args)):
+        return None  # T3 expands environment variables in settings.
+    return {"command": server["command"], "args": args, "env": {"KHUDI_HOME": root}}
+
+
+def _route(entries: dict, expected: dict, pinned: dict | None = None) -> str:
+    """Inspect the local launcher only. Never run configured commands or echo settings."""
+    if not isinstance(entries, dict) or any(not isinstance(v, dict) for v in entries.values()):
+        raise ValueError
+    aliases = []
+    for name, item in entries.items():
+        cmd, args = item.get("command"), item.get("args", [])
+        if name == "khudi" or not isinstance(cmd, str) or not isinstance(args, list):
+            continue
+        # Also recognise uvx, uv tool run, pipx, python -m and script launchers.
+        words = [cmd, *args]
+        if any(arg == "mcp" and Path(str(words[i])).name.split("@")[0] in ("khudi", "khudilib")
+               for i, arg in enumerate(args)):
+            aliases.append(name)
+    if aliases:
+        return "alias" if "khudi" not in entries and len(aliases) == 1 else "duplicate"
+    if "khudi" not in entries:
+        return "absent"
+    item = entries["khudi"]
+    if item.get("enabled", True) is not True or item.get("disabled", False) is not False:
+        return "disabled"
+    cmd = item.get("command")
+    if pinned and item.get("args") == pinned["args"]:
+        expected = pinned
+    if not isinstance(cmd, str) or item.get("args") != expected["args"] or "url" in item:
+        return "different"
+    env = item.get("env", {})
+    if not isinstance(env, dict) or {"KHUDI_PROFILE", "KHUDI_DIR", "WISDOMS_DIR", "HOME"} & env.keys():
+        return "different"
+    root = env.get("KHUDI_HOME") or str(Path.home() / ".khudi")
+    launcher = shutil.which(cmd)
+    local = shutil.which(expected["command"])
+    if (isinstance(root, str) and Path(root).is_absolute() and Path(root).resolve() == khudi_home().resolve()
+            and launcher and local and Path(launcher).resolve() == Path(local).resolve()):
+        return "matching"
+    return "different"
+
+
+def t3_report(project_id: str | None = None, environment: bool = False) -> dict:
+    """Local preflight only. The T3 client owns consent, live checks and changes."""
+    if project_id is not None and not re.fullmatch(r"[a-zA-Z0-9_.:-]{1,200}", project_id):
+        raise ConfigError("Give a T3 project ID, not a folder or a thread.")
+    home, locations, server = t3_home(), paths(), _memory_server()
+    detected = safe_t3_home(home) and home.is_dir()
+    shared, project, other, providers = "absent", None, 0, {}
+    errors = (OSError, ValueError, AttributeError, TypeError, IndexError, RuntimeError)
+    pinned = None
+    if detected:
+        try:
+            pinned = _t3_server(server)
+            settings = _settings(locations["t3"])
+            shared = _route(settings.get("mcpServers", {}), server, pinned)
+            overrides = settings.get("projectSettingsOverrides", {})
+            for key, config in overrides.items():
+                state = _route(config.get("mcpServers", {}), server, pinned)
+                if key == project_id:
+                    project = state
+                elif state != "absent":
+                    other += 1
+        except errors:
+            shared = "unknown"
+        for app in T3_PROVIDERS:
+            try:
+                doc = _settings(locations[app], toml=app == "codex")
+                providers[app] = _route(doc.get("mcp_servers" if app == "codex" else "mcpServers", {}), server)
+            except errors:
+                providers[app] = "unknown"
+    proposal = None
+    if not detected:
+        message = "T3 Code not detected at a safe local home. Check T3CODE_HOME."
+    elif shared != "absent" or project not in (None, "absent") or (not project_id and other):
+        message = "Review existing or unreadable T3 settings. Keep existing connections and opt-outs."
+    elif any(state != "absent" for state in providers.values()):
+        message = "Check the agents’ own connections first. A shared server could duplicate or override them."
+    elif not (project_id or environment):
+        message = "To preview sharing, select --project-id ID or --environment."
+    elif not pinned:
+        message = "Use an absolute Khudi home and the active profile without directory or profile overrides."
+    elif not shutil.which(server["command"]):
+        message = "The local Khudi command is unavailable."
+    else:
+        proposal = {"name": "khudi", "server": pinned}
+        if project_id:
+            proposal["projectId"] = project_id
+        message = "Check live T3 settings and get explicit approval before adding this server."
+    return {"detected": detected, "shared": shared, "project": project, "project_entries": other,
+            "providers": providers, "proposal": proposal, "message": message}
+
+
+def t3_native_hold(report: dict, app: str) -> bool:
+    """Never add another route over a connection or bypass a possible opt-out."""
+    if app not in T3_PROVIDERS:
+        return False
+    if not report["detected"]:
+        return not safe_t3_home(t3_home())
+    return (report["shared"] != "absent" or bool(report["project_entries"])
+            or report["providers"].get(app, "absent") != "absent")
+
+
+def t3_summary(report: dict) -> str:
+    return f"T3 Code memory · {report['message']} Run khudi mcp t3 for details. Delivery untested."
+
+
+def show_t3(project_id: str | None, environment: bool, as_json: bool) -> None:
+    report = t3_report(project_id, environment)
+    if as_json:
+        print(json.dumps(report, indent=2))
+        return
+    print("T3 Code memory · preview only · no changes · delivery untested")
+    if report["detected"]:
+        print("Environment:", report["shared"])
+        if project_id:
+            print(f"Project {project_id}:", report["project"] or "no override")
+        if report["project_entries"]:
+            print("Other project settings to review:", report["project_entries"])
+        print("Agent settings:", ", ".join(f"{k} ({v})" for k, v in report["providers"].items()))
+    print(report["message"])
+    if report["proposal"]:
+        scope = f"project {project_id}" if project_id else "every project in this environment"
+        print(f"Agents in {scope}, including future delegates, could read and change your personal memory.")
+        print("The approved profile and memory folder stay fixed even if you switch profiles.")
+        print("The ‘No project’ area can include unrelated chats. Verify the name and scope in Settings → Tools.")
+        print(json.dumps(report["proposal"], indent=2))
 
 
 def profile_path() -> Path:
@@ -688,7 +843,15 @@ def _reconcile(apply: bool, pick: str | None, review: str | None, project: Path 
         if selected not in groups:
             raise ConfigError("Unknown MCP profile. Run khudi mcp profiles.")
     chosen = groups[selected]
-    servers = chosen if (pick or ws_root) else {**_memory(), **chosen}
+    servers = dict(chosen)
+    t3 = None
+    if not (pick or ws_root):
+        # T3 forwards servers to several agents. Gemini can share a home with Antigravity.
+        native = set(locations) - {"t3", "gemini"}
+        if not safe_t3_home(t3_home()) or t3_home().is_dir():
+            t3 = t3_report()
+            native = {app for app in native if not t3_native_hold(t3, app)}
+        servers["khudi"] = (_memory_server(), native)
     secrets = _load_secrets()
     ledger = state_dir / "mcp-installed.json"
     if ledger.is_symlink():
@@ -744,8 +907,9 @@ def _reconcile(apply: bool, pick: str | None, review: str | None, project: Path 
         for app, var in (("codex", "CODEX_HOME"), ("hermes", "HERMES_HOME"), ("claude", "CLAUDE_CONFIG_DIR")):
             if os.environ.get(var) and locations[app].parent.is_dir():
                 labels[app] = next(spec.label for spec in HARNESSES if spec.id == app)
-        if os.environ.get("T3CODE_HOME") and locations["t3"].parent.parent.is_dir():
-            labels["t3"] = "T3 Code"
+        if not safe_t3_home(t3_home()):
+            labels.pop("t3", None)
+            lines.append("Skipped unsafe T3 Code home. Check T3CODE_HOME.")
         if locations["gemini"].exists() or os.environ.get("GEMINI_CLI_HOME"):
             labels["gemini"] = "Gemini CLI"
     unmatched = [row for path, row in records.items() if row and path not in {str(locations[a]) for a in labels if a in locations}]
@@ -797,6 +961,8 @@ def _reconcile(apply: bool, pick: str | None, review: str | None, project: Path 
                 atomic_write(ledger, json.dumps(records, indent=2) + "\n", private=True)
             statuses.append(f"{name} ({state})")
         lines.append(f"{label}: " + (", ".join(statuses) or "no servers selected"))
+    if t3:
+        lines.append(t3_summary(t3_report() if apply else t3))
     for name, (_, apps) in servers.items():
         if name != "khudi":
             if ws_root:

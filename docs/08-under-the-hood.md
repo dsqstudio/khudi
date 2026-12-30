@@ -20,13 +20,13 @@ flowchart TB
 
 ## How each app is connected
 
-`khudi sync` gives every AI app it finds three things: the skills that are on, one short rule ("read the user's memory first, and log corrections"), and your memory.
+`khudi sync` finds your AI apps and installs the skills you chose. Each app gets its own instructions for accessing memory.
 
 Khudi installs session and prompt hooks for Claude Code and for Codex when its hooks file is writable and private. Review new or changed hooks in Codex with `/hooks` before relying on them. Khudi leaves managed links, inline hook definitions and explicitly disabled hooks alone. Codex can still look up cases with `khudi_hydrate` or `khudi hydrate`.
 
 Antigravity gets `trigger: always_on` in its modular rule. For Claude Code, sync preserves shell guards and removes a redundant default hook when a supported guard already covers it. Custom matchers stay in place. `khudi doctor` checks the configuration and launchers. To test delivery, start a fresh chat and ask the AI to repeat a distinctive, harmless standing rule without using tools. Leave the answer out of the question.
 
-For Codex and apps where Khudi installs no hook, it puts your principles, standing rules and topic names in the app's rule file and renews them each time something is settled. If that file is a link, or sits in a git repository that doesn't ignore it, the memory is left out so that it can't be published by accident, and the AI looks it up instead. Some dotfile tools, such as yadm, keep their repository where Khudi can't see it. If you use one, don't add these rule files to it. Only the profile in use is written there, and `khudi doctor` tells you which way each app works.
+For Codex and other apps without a hook, except T3 Code, it puts your principles, standing rules and topic names in the app's rule file and renews them each time something is settled. If that file is a link, or sits in a git repository that doesn't ignore it, the memory is left out so that it can't be published by accident, and the AI looks it up instead. Some dotfile tools, such as yadm, keep their repository where Khudi can't see it. If you use one, don't add these rule files to it. Only the profile in use is written there, and `khudi doctor` tells you which way each app works.
 
 Some apps run commands in a sandbox that can read your home folder and not write to it. Looking things up still works there, because Khudi builds its index in memory. To save a correction, the AI uses Khudi's MCP server, which runs outside the sandbox and can do only what its few tools allow. The [MCP adapters](connections.md) register it during `khudi init` and `khudi sync`. Run `khudi mcp list` to check your settings. If a save is ever blocked, the AI is told that nothing was saved, and what to do.
 
@@ -37,9 +37,16 @@ Some apps run commands in a sandbox that can read your home folder and not write
 | Codex | `~/.codex/skills/` | a marked block in `~/.codex/AGENTS.md` when writable, plus `khudi mcp` and, where supported, offline hooks in `~/.codex/hooks.json` |
 | DeepSeek Harness | `~/.dsh/skills/` | a marked block in `~/.dsh/AGENTS.md` when writable. [MCP is optional](connections.md#deepseek-harness) |
 | Antigravity | `~/.gemini/antigravity/skills/` and `~/.gemini/config/skills/` | `~/.gemini/config/rules/khudi.md` |
-| T3 Code, Hermes, OpenClaw, Rakazo | their `skills/` folder | their `rules/` folder |
+| T3 Code | `~/.t3/skills/` | `~/.t3/rules/khudi.md` contains connection instructions only. [Preview sharing](connections.md#t3-code) |
+| Hermes, OpenClaw, Rakazo | their `skills/` folder | their `rules/` folder |
 
 It replaces only what it put there itself. If you already have a skill with the same name, yours stays.
+
+### T3 Code
+
+Khudi uses `T3CODE_HOME` when set. Otherwise it looks for `~/.t3`, `~/.t3code` and `~/.config/t3code` in order. Use an absolute home without links. Sync removes the copy of personal guidance from a recognised, previously installed T3 rule. If you edited the old rule or manage it elsewhere, review it yourself. `khudi doctor` can warn you if personal context remains.
+
+T3 can pass MCP tools to agents with different settings. A rule file on disk cannot establish which agents read it. Khudi has no T3-wide session or prompt hook. Provider hooks still work independently where supported and enabled.
 
 ### DeepSeek Harness
 

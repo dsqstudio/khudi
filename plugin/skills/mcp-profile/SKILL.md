@@ -38,3 +38,14 @@ description: >-
    agents. Ask the user to handle sign-in in the app. In a fresh session
    distinguish registration, discovery and a successful call. Never read
    private records just to test access.
+
+## Personal memory in T3 Code
+
+Use this path for a request to connect Khudi itself in T3 Code. A tool profile does not grant permission to share someone's memory.
+
+1. Run `khudi mcp t3`. Check the tools visible here and use `t3_mcp_servers_read` for this environment and again for the intended project. Check agent settings too. A working native Khudi connection is enough. Leave existing, disabled, conflicting, aliased or unreadable entries alone. Never copy their credentials.
+2. If the user wants shared access, start with a named project. Verify its name, ID and environment. “No project” includes other scratch chats. Preview with `khudi mcp t3 --project-id ID --json`. Use `--environment` only for an explicit request to cover all projects. Stop if there is no proposal. If the local machine or home differs from the target, preview on the target.
+3. Show the exact scope, command, arguments and home. The approved profile and folder stay fixed if the active profile changes. Explain that current and future agents there, including delegates, could read and change personal memory. The project selects who can call Khudi. It does not filter the contents of the personal profile. Ask for explicit approval of that choice.
+4. Repeat both live checks and the preview just before applying. Stop on any change or uncertainty. Use only `t3_mcp_server_update` with the approved proposal, including the project ID for a project. Never edit T3 settings directly. If the tool is unavailable, show the same choice in Settings → Tools. Do not widen the scope or add a second server.
+5. Read back the same scope. In a fresh session of each chosen agent, check for one connection, then call `khudi_status` and confirm the intended profile. Test a harmless, user-approved example with the answer left out of the question. Report tool discovery, explicit recall and unprompted use separately. Never use personal records as test fixtures.
+6. To disconnect, confirm the exact shared entry and scope again. Remove only that unchanged entry through T3. Check the result and explain any inherited or provider connections that remain.
