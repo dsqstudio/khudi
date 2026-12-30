@@ -26,6 +26,8 @@ In supported apps it registers Khudi’s own memory server and the tool profile 
 
 If you use Codex, open `/hooks` to review new or changed Khudi hooks. Once trusted, they can bring up relevant cases before the AI answers. If you manage those files elsewhere, Khudi leaves them alone and Codex can still use its memory tools.
 
+In T3 Code, start with `khudi mcp t3`. A connection through Codex, Claude Code or Antigravity may already be enough. [Check the scope](connections.md#t3-code) before you share memory with more agents.
+
 <details>
 <summary>Other ways to install</summary>
 

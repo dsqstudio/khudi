@@ -16,6 +16,7 @@ from . import __version__
 from . import repo as repo_mod
 from .config import REPO_ROOT, config_path, khudi_home, resolve_paths
 from .core import build_core
+from .connections import t3_native_hold, t3_report, t3_summary
 from .harnesses import HARNESSES, HOOK_EVENTS, claude_hook_program, khudi_command, khudi_hooks, mcp_status, outdated_rules, published, resolve_harness_paths
 from .layers import collect_skills, list_installed_layers
 from .migrate import NEW_DB, OLD_DB
@@ -215,6 +216,7 @@ def run_doctor(
     detected_list = []
     hook_problems: list[str] = []
     app_checks = len(lines)
+    t3 = t3_report()
     for spec in HARNESSES:
         detected, sdir, rule_file = resolve_harness_paths(spec)
         if detected:
@@ -223,7 +225,7 @@ def run_doctor(
             has_rule = "# Khudi" in rule
             rule_flag = "+rule" if has_rule else ""
             hook_flag = ""
-            if not spec.hook and not has_rule:
+            if not spec.hook and not has_rule and spec.id != "t3":
                 fix = "add Khudi's rule in the source that manages this link" if rule_file.is_symlink() else "run `khudi sync`"
                 lines.append(f"[WARN] {spec.label} has no automatic memory rule at {rule_file}. To enable it, {fix}")
             if spec.id == "antigravity" and has_rule and not rule.startswith("---\n"):
@@ -239,14 +241,20 @@ def run_doctor(
                     lines.append(f"[WARN] Codex hooks are managed elsewhere. For automatic recall, configure "
                                  f"`{khudi_command()} hook --offline` for {' and '.join(HOOK_EVENTS)} in the source of hooks.json")
                 lines.append("[info] In Codex, use `/hooks` to check whether Khudi hooks are enabled and trusted.")
-            if not spec.hook and has_rule and "</khudi-context>" not in rule and build_core(brain_dir)[0]:
+            if spec.id == "t3":
+                lines.append("[info] " + t3_summary(t3))
+                if "<khudi-context>" in rule:
+                    lines.append("[WARN] The T3 rule contains personal context. Run khudi sync and review the file.")
+            elif not spec.hook and has_rule and "</khudi-context>" not in rule and build_core(brain_dir)[0]:
                 why = "that file is a link or in a git repository, and your memory should not be published with it" if published(rule_file) else "run `khudi sync`"
                 lines.append(f"[info] {spec.label} has no memory in its rule file: {why}")
-            if any(s.id == spec.id for s, _ in outdated):
+            if spec.id != "t3" and any(s.id == spec.id for s, _ in outdated):
                 lines.append(f"[WARN] {spec.label} starts with an older copy of your memory, in {rule_file}. Run `khudi sync`, and check that the file can be written")
             status = mcp_status(spec) if spec.mcp_add else None
             if status in ("disabled", "unverified"):
                 lines.append(f"[WARN] {spec.label} may not be able to save corrections. Khudi's MCP configuration is {status}. Check [mcp_servers.khudi] in config.toml")
+            elif status == "missing" and t3_native_hold(t3, spec.id):
+                lines.append(f"[info] Before adding another {spec.label} connection, check khudi mcp t3.")
             elif status == "missing":
                 lines.append(f"[WARN] {spec.label} may not be able to save your corrections, because its sandbox protects your home folder. Connect it: {' '.join(spec.mcp_add)} -- {khudi_command()} mcp")
             if spec.hook:

@@ -51,10 +51,10 @@ HARNESSES: tuple[HarnessSpec, ...] = (
 
 
 def _resolve_root(spec: HarnessSpec) -> Path:
-    if spec.id == "deepseek":
-        home = os.environ.get("DSH_HOME", "")
+    if spec.id in ("deepseek", "t3"):
+        home = os.environ.get("DSH_HOME" if spec.id == "deepseek" else "T3CODE_HOME", "")
         if home.strip():
-            # Only a leading ~/ has the same meaning to DeepSeek and Python.
+            # Never expand a different user's home.
             return Path(home).expanduser() if home == "~" or home.startswith("~/") else Path(home)
     for cand in spec.detect_paths:
         p = Path(cand).expanduser()
@@ -63,8 +63,20 @@ def _resolve_root(spec: HarnessSpec) -> Path:
     return Path(spec.detect_paths[0]).expanduser()
 
 
+def t3_home() -> Path:
+    """The same T3 root for app detection, rules, skills and connection checks."""
+    return _resolve_root(next(spec for spec in HARNESSES if spec.id == "t3"))
+
+
+def safe_t3_home(folder: Path) -> bool:
+    """A relative override can point at a different project on the next sync."""
+    return (folder.is_absolute() and folder != folder.parent and ".." not in folder.parts
+            and not any(path.is_symlink() for path in (folder, folder / "rules", folder / "skills", folder / "userdata")))
+
+
 def _safe_home(spec: HarnessSpec, folder: Path) -> bool:
-    # A relative DSH_HOME changes with the working directory. Never put memory in a project by accident.
+    if spec.id == "t3":
+        return safe_t3_home(folder)
     return spec.id != "deepseek" or (folder.is_absolute() and not folder.is_symlink() and not (folder / "skills").is_symlink())
 
 
@@ -151,6 +163,11 @@ def _memory_for(spec: HarnessSpec, rule_file: Path, brain_dir: Path | None) -> s
 def _rule_text(
     spec: HarnessSpec, rule_file: Path, brain_dir: Path | None, *, khudi_bin: str | None = None,
 ) -> str:
+    if spec.id == "t3":
+        # T3 can share this file with agents the user has never connected to their memory.
+        return (_TITLE + "\n\nUse `khudi_hydrate` only through a Khudi connection the user has approved "
+                "for this agent and workspace. If there is no such connection, leave personal memory alone. "
+                "For setup, `khudi mcp t3` previews the options. Ask before sharing access.\n")
     text = render_always_on_rule(
         khudi_bin or khudi_command(), cursor_frontmatter=spec.cursor_frontmatter,
         memory=_memory_for(spec, rule_file, brain_dir),
@@ -179,7 +196,7 @@ def refresh_memory(brain_dir: Path) -> list[str]:
     failed = []
     for spec, rule_file in outdated_rules(brain_dir):
         try:
-            if not write_rule(rule_file, _rule_text(spec, rule_file, brain_dir)):
+            if not write_rule(rule_file, _rule_text(spec, rule_file, brain_dir), t3=spec.id == "t3"):
                 failed.append(f"{spec.label} ({rule_file})")
         except (OSError, ValueError):  # one app's file may be read-only, and the others still count
             failed.append(f"{spec.label} ({rule_file})")
@@ -337,12 +354,12 @@ _BLOCK_START = "<!-- khudi:start (managed by `khudi sync`; edit outside this blo
 _BLOCK_END = "<!-- khudi:end -->"
 
 
-def write_rule(rule_file: Path, text: str) -> bool:
-    """Write Khudi's rule. A shared AGENTS.md only has Khudi's own marked block replaced. One writer at a time."""
+def write_rule(rule_file: Path, text: str, *, t3: bool = False) -> bool:
+    """Replace only Khudi's marked block in shared files. One writer at a time."""
     khudi_home().mkdir(parents=True, exist_ok=True)
     with open(khudi_home() / "rules.lock", "a", encoding="utf-8") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        return _write_rule(rule_file, text)
+        return _write_rule(rule_file, text, t3=t3)
 
 
 def _put(rule_file: Path, text: str) -> None:
@@ -350,8 +367,8 @@ def _put(rule_file: Path, text: str) -> None:
     atomic_write(rule_file.resolve(), text)
 
 
-def _write_rule(rule_file: Path, text: str) -> bool:
-    if rule_file.name != "AGENTS.md":
+def _write_rule(rule_file: Path, text: str, *, t3: bool = False) -> bool:
+    if not t3 and rule_file.name != "AGENTS.md":
         _put(rule_file, text)
         return True
     if rule_file.is_symlink():  # managed elsewhere (Nix, dotfiles): leave it to its owner
@@ -364,6 +381,17 @@ def _write_rule(rule_file: Path, text: str) -> bool:
     if marks == (1, 1):
         head, rest = old.split(_BLOCK_START, 1)
         new = head + block + rest.split(_BLOCK_END, 1)[1]
+    elif t3 and old:
+        # Before 0.12.2 T3 had an unmarked rule with an optional copy of personal memory.
+        # Replace only the exact generated text, leaving any surrounding notes intact.
+        launcher = re.search(r"(?m)^8\. \*\*Khudi help\.\*\* Run `([^`\n]+) help`", old)
+        if not launcher or _read_record().get(_RULES, {}).get(str(rule_file)) != "t3":
+            return False
+        memory = old.partition("\n<khudi-context>\n")[2].partition("\n</khudi-context>")[0]
+        previous = render_always_on_rule(launcher[1], memory=memory)
+        if old.count(previous) != 1:
+            return False
+        new = old.replace(previous, block + "\n")
     else:
         sep = "" if not old or old.endswith("\n\n") else "\n" if old.endswith("\n") else "\n\n"
         new = f"{old}{sep}{block}\n"
@@ -506,7 +534,7 @@ def _sync_one(
     """Bring one AI app up to date."""
     skills_dir.mkdir(parents=True, exist_ok=True)
     links = record.get(str(skills_dir)) or {}
-    legacy = spec.id != "deepseek"
+    legacy = spec.id not in ("deepseek", "t3")
     originals = [Path(os.path.realpath(src)) for _, src in skills]
     sources = {f"khudi-{src.name}": src for _, src in skills}  # before 0.7, community skills had this prefix too
     active = {name for name, _ in skills}
@@ -542,7 +570,7 @@ def _sync_one(
     record[str(skills_dir)] = {n: os.readlink(skills_dir / n) for n, _ in skills if n not in info["kept"] and (skills_dir / n).is_symlink()}
 
     if install_hooks:
-        if write_rule(rule_file, _rule_text(spec, rule_file, brain_dir, khudi_bin=khudi_bin)):
+        if write_rule(rule_file, _rule_text(spec, rule_file, brain_dir, khudi_bin=khudi_bin), t3=spec.id == "t3"):
             info["rule_path"] = str(rule_file)
             record.setdefault(_RULES, {})[str(rule_file)] = spec.id
         else:
@@ -576,8 +604,9 @@ def sync_skills_to_harnesses(
         detected, skills_dir, rule_file = resolve_harness_paths(spec)
         info = {"label": spec.label, "detected": detected or force_all, "synced": 0, "path": str(skills_dir), "rule_path": "", "hook_installed": False, "kept": []}
         report[spec.id] = info
-        if not _safe_home(spec, rule_file.parent):  # even with --all-harnesses
-            info.update(detected=True, rule_note="Skipped DeepSeek Harness. Use an absolute DSH_HOME without links to another home or skills folder.")
+        if not _safe_home(spec, skills_dir.parent):  # even with --all-harnesses
+            variable = "T3CODE_HOME" if spec.id == "t3" else "DSH_HOME"
+            info.update(detected=True, rule_note=f"Skipped {spec.label}. Use an absolute {variable} without linked folders.")
             continue
         if not info["detected"]:
             continue

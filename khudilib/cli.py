@@ -1859,6 +1859,11 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--here", action="store_true", help="Target workspace-scoped MCP configs in the current folder")
         p.add_argument("--project", metavar="DIR", help="Target workspace-scoped MCP configs in DIR")
 
+    t3 = actions.add_parser("t3", help="Inspect T3 Code memory connections and preview sharing without changing settings")
+    scope = t3.add_mutually_exclusive_group()
+    scope.add_argument("--project-id", metavar="ID", help="Preview one T3 project, including its agents")
+    scope.add_argument("--environment", action="store_true", help="Preview all projects on this T3 environment")
+    t3.add_argument("--json", action="store_true", help="Show the proposed T3 tool arguments when available")
     p_list = actions.add_parser("list", help="Check portable servers against detected apps without connecting")
     _add_scope(p_list)
     p_sync = actions.add_parser("sync", help="Apply your MCP settings without changing hooks or rules")
@@ -2238,6 +2243,9 @@ def main(argv: list[str] | None = None) -> int:
                 if args.profile or args.dir:
                     raise ConfigError("Memory options do not select tools. Use khudi mcp add NAME --profile PROFILE or khudi mcp use PROFILE.")
                 ws = Path(args.project) if getattr(args, "project", None) else (Path.cwd() if getattr(args, "here", False) else None)
+                if args.mcp_action == "t3":
+                    connections.show_t3(args.project_id, args.environment, args.json)
+                    return 0
                 if args.mcp_action == "profiles":
                     connections.show(project=ws)
                     return 0

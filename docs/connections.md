@@ -79,9 +79,31 @@ An app handles its own OAuth session and permissions. For a service that require
 | `gemini` | [Gemini CLI](https://geminicli.com/docs/tools/mcp-server/) · `~/.gemini/settings.json` |
 | `t3` | [T3 Code](https://github.com/pingdotgg/t3code/blob/main/docs/user/tools.md) · `~/.t3/userdata/settings.json` |
 
-The first five apps also get Khudi's own memory server during setup. Gemini CLI and T3 only receive explicitly selected services. Gemini CLI needs an existing settings file or an explicit home. T3 can make a service available to several agents. Check which services they already inherit before adding it there. For OpenClaw and Rakazo, use the app's own connection settings.
+Khudi normally adds its memory server to the first five apps during setup. Gemini CLI and T3 only receive explicitly selected services. Gemini CLI needs an existing settings file or an explicit home. T3 can make a service available to several agents. Check which services they already inherit before adding it there. For OpenClaw and Rakazo, use the app's own connection settings.
 
 Khudi handles local standard input/output servers and public HTTPS endpoints. Never put tokens, signed URLs, account data or passwords into portable settings. An app may require OAuth, a restart or separate tool approval. Some apps support skills without an MCP adapter.
+
+## T3 Code
+
+**Start with the agent you use.** T3 can give several agents a server alongside their own connections. If your agent already has Khudi, try it in a fresh chat first. A second registration could point to a different profile.
+
+```sh
+khudi mcp t3
+khudi mcp t3 --project-id ID
+khudi mcp t3 --environment
+```
+
+These commands read local settings and preview the choice. They never start a server or change T3. The first checks T3 and the user settings for Codex, Claude Code and Antigravity. A match means the local launcher, arguments and memory location appear to agree. Other providers, remote environments and settings specific to a workspace may differ. Check [Settings → Tools](https://github.com/pingdotgg/t3code/blob/main/docs/user/tools.md) in the target environment too.
+
+**Choose who gets access.** Ask your T3 agent to “Check Khudi for this project and show me who would gain access before you change anything.” Use the T3 project ID in place of `ID`. A project can include many threads and worktrees. “No project” can cover unrelated scratch chats. Use `--environment` only if you want to include every project there. Future agents and delegates in the selected scope could read and change personal memory. A project connection points at your personal profile. It does not limit that profile to project memories.
+
+A new proposal pins the current profile, memory folder and Khudi home. If you switch profiles later, the shared server still points at the approved folder. Review the connection again to change it. For a preview, use the active profile without `KHUDI_PROFILE`, `KHUDI_DIR` or `WISDOMS_DIR` overrides. Keep the proposed paths private.
+
+**Review the proposed command.** If a connection is disabled, different, already present under another name or unclear, inspect it first. Khudi leaves it in place. When a new connection is appropriate, the agent can run the selected preview with `--json`, show you the exact proposal and add it through T3 after you approve. You can also use Settings → Tools in the selected scope. Leave other connections alone. Sync avoids adding a second memory server to agents where it detects an overlap with T3.
+
+**Check the result.** Start a new session for each agent you chose. Ask it to call `khudi_status` and confirm the profile. Then ask it to use `khudi_hydrate` for a harmless example whose answer you know. Leave the answer out of the question. Try an unrelated request too. [What we tested](apps.md#t3-code) distinguishes explicit recall from automatic recall.
+
+To stop sharing, remove the shared entry in the scope where you added it. Check again in a fresh session. Skills, including personal ones, sync separately. Agents may still have their own connections, hooks and access to local files. Previous messages stay in their chats.
 
 ## Change your mind
 

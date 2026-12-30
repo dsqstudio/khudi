@@ -20,6 +20,14 @@ These are the results for the Khudi 0.9.0 build on Linux, using disposable home 
 
 ² We tested the settings format with sample files. We did not run these apps. For the four live clients we checked discovery without asking a model to choose a skill. The test servers ran locally. Remote sign-in remains a separate step.
 
+## T3 Code
+
+We tested a Khudi 0.12.2 build with T3 Code 0.1.17 on Linux. We registered a temporary server in one isolated project under a separate name so it could be distinguished from each agent’s normal connection. It served an invented profile with a randomly chosen sign-off label.
+
+In fresh sessions, Codex (GPT-6.3 Astra), Claude Code (Opus 5.6) and Antigravity (Gemini 4 Neon) each found the project tool. We asked each agent to call `khudi_hydrate` with two requests. Each returned the exact label for the intended request. The label was absent from all three unrelated results. We checked the calls as well as the answers, then removed the test connection and project.
+
+The prompts explicitly requested the tool. This leaves automatic use, startup injection and same-name collisions untested. [Check your own setup](connections.md#t3-code).
+
 ## A second check with Hermes
 
 On a computer where Hermes was already in use, it printed a warning about its installed tools before returning valid settings. Khudi 0.9.0 stopped there. The fix in 0.9.1 handled that warning, and Hermes connected and found all ten Khudi tools. A separate test checked that Khudi still stops when Hermes reports a problem reading the settings file.

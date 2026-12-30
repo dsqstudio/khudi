@@ -69,6 +69,8 @@ Next: open your AI app and say "Set up Khudi with me".
 
 There is no account to make, no API key to paste and nothing else to download. It needs Python 3.9 or newer, and `pip install khudi` works too. If your app installs plugins, or only speaks MCP, there are [other ways in](https://dsqstudio.github.io/khudi/01-getting-started.html). In Codex, open `/hooks` once to trust the new hooks, and run `khudi doctor` whenever you want to see what is connected.
 
+**Using T3 Code?** Your agent may already have Khudi. Run `khudi mcp t3` to check. You can [preview a shared connection](https://dsqstudio.github.io/khudi/connections.html#t3-code) for one project or the whole environment before granting access.
+
 <a id="features"></a>
 
 ## What you get
