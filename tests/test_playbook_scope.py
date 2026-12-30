@@ -7,6 +7,7 @@ from test_v07_setup_layers_migration import Isolated
 
 from khudilib.append import remember
 from khudilib.core import build_core, cited, topic_text
+from khudilib.curate import curate
 from khudilib.mcp import handle_tool_call
 from khudilib.recall import personal_reference
 from khudilib.store import SQLiteFTSStore, _parse_playbooks_text, playbook_sources, playbook_warnings, sync_from_brain
@@ -98,12 +99,29 @@ class TestPlaybookScope(Isolated):
         self.book.write_text(f"## labels\n- Other. (from: {replacement}) (overrules: {self.public})\n")
         self.assertFalse(personal_reference(self.brain, self.public, "repo/beta", set()))
 
-    def test_legacy_read_is_not_permission_to_write(self):
+    def test_legacy_case_survives_ordinary_writes_in_a_mixed_log(self):
         entry = self.log.read_text().split(f"### {self.local}")[0]
         self.log.write_text(entry.replace(" · scope: global", ""))
-        self.assertIn(self.public, playbook_sources(self.brain, allow_legacy=True))
-        self.assertNotIn(self.public, playbook_sources(self.brain))
         self.assertIn("Preserve signatures.", topic_text(self.brain, "labels"))
-        for broken in ("scope: ", "scope repo/alpha", "project: repo/alpha", "workspace: repo/alpha"):
+        later = remember(self.brain, "Tuesday suits me.", "Offer Tuesday.")[0]
+        remember(self.brain, "For this project only.", "Keep local.", scope="repo/alpha")
+        self.assertIn(self.public, playbook_sources(self.brain))
+        self.assertIn("Preserve signatures.", topic_text(self.brain, "labels"))
+        curate(self.brain, "playbook", topic="writing", text="Keep it.", sources=[later, self.public])
+        self.assertIn("Keep it.", topic_text(self.brain, "writing"))
+        for broken in ("scope: ", "scope repo/alpha", "project: repo/alpha", "workspace: repo/alpha",
+                       "Scope: repo/alpha", "scope: repo/alpha · scope: global", "scope: global · project: "):
             self.log.write_text(entry.replace("scope: global", broken))
             self.assertNotIn("Preserve signatures.", topic_text(self.brain, "labels"))
+
+    def test_wrapped_bullets_stay_together_in_recall_and_overrules(self):
+        self.book.write_text(
+            f"## labels\n- Codename vermilion is\n  for the deal. (from: {self.local})\n"
+            f"- Project only. (from: {self.local})\n  - Never mention vermilion.\n"
+            f"- Keep signatures. (from: {self.public})\n  - Include the artist.\n"
+            f"- Scoped. (from: {self.local})\n  (overrules: {self.public})\n"
+        )
+        for text in (topic_text(self.brain, "labels"), self.khudi("hydrate", "--offline", "vermilion").stdout):
+            self.assertNotIn("vermilion", text)
+        self.assertIn("Include the artist.", topic_text(self.brain, "labels"))
+        self.assertEqual([w.split(":")[1] for w in playbook_warnings(self.brain)], ["2", "4", "8"])

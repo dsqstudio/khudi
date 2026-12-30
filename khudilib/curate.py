@@ -11,6 +11,7 @@ from pathlib import Path
 
 from . import playbooks, wisdoms as W
 from .append import AppendError, check_privacy_and_secrets
+from .store import playbook_slug
 
 SUGGESTED = "Suggestions"
 ACTIONS = ("playbook", "withdraw", "suggest", "settle", "principle", "index", "dream_note")
@@ -93,7 +94,7 @@ def curate(
             raise AppendError(f"not written: {', '.join(hits)}")
 
         if action == "playbook":
-            slug = re.sub(r"[^a-z0-9-]+", "-", topic.lower()).strip("-")
+            slug = playbook_slug(topic)
             if not slug:
                 raise AppendError("'topic' is required")
             path = brain_dir / "playbooks.md"
@@ -102,7 +103,7 @@ def curate(
                 raise AppendError(f"'{slug}' already has {W.L1_MAX} lines. Merge two of them first")
             row = f"- {line} (from: {', '.join(ids)})"
             try:
-                playbooks.check_proposal(brain_dir, slug, row, ids, user_confirmed)
+                playbooks.check_proposal(brain_dir, row, ids, user_confirmed)
                 if row in W.sections(old).get(slug, []):
                     return "already in the playbook, nothing changed"
                 new, done = _under(old, slug, row), f"added to playbook '{slug}'"

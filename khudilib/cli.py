@@ -1385,6 +1385,8 @@ def cmd_dream(args: argparse.Namespace) -> int:
                         print(f"To withdraw one, repeat with --line ID --expected {result['expected']} --confirm")
                     else:
                         print("No eligible lines in this topic.")
+                    for location in result["review_manually"]:
+                        print(f"Review {location} directly. Only cited bullets can be withdrawn here.")
             return 0
         if args.try_playbook is not None:
             if not args.check:

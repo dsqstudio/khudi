@@ -494,13 +494,34 @@ def _parse_wisdom_file(path: Path) -> list[BrainObject]:
     return out
 
 
+def playbook_slug(heading: str) -> str:
+    return re.sub(r"[^a-z0-9-]+", "-", heading.lower()).strip("-")
+
+
+def playbook_blocks(text: str):
+    """Yield the zero-based line number and exact text, including indented continuations."""
+    lines = text.splitlines(keepends=True)
+    i = 0
+    while i < len(lines):
+        start = i
+        i += 1
+        if lines[start].strip() and not lines[start].startswith("#"):
+            # Keep a blank inside a bullet, but leave spacing between bullets alone.
+            j = i
+            while j < len(lines) and (not lines[j].strip() or lines[j].startswith((" ", "\t"))):
+                if lines[j].strip():
+                    i = j + 1
+                j += 1
+        yield start, "".join(lines[start:i])
+
+
 def _parse_playbooks_text(txt: str, source: str) -> list[BrainObject]:
     out: list[BrainObject] = []
     parts = re.split(r"(?m)^(?=## )", txt)
     for part in parts[1:]:
         lines = part.splitlines()
         heading = lines[0][3:].strip()
-        slug = re.sub(r"[^a-z0-9-]+", "-", heading.lower()).strip("-")
+        slug = playbook_slug(heading)
         body = "\n".join(l for l in lines[1:] if l.strip())
         if not body:
             continue
@@ -528,13 +549,18 @@ def _overruled(text: str) -> set[str]:
     return {eid for group in _OVERRULES.findall(text) for eid in W.CITE.findall(group)}
 
 
+def playbook_ids(line: str) -> list[str]:
+    """Include bare citations in old bullets, without treating an overrule as support."""
+    return W.CITE.findall(_OVERRULES.sub("", line))
+
+
 def playbook_issue(line: str, sources: dict[str, BrainObject]) -> str:
     """Personal topics travel everywhere. Check the whole line, including older bare citations."""
     evidence = _OVERRULES.sub("", line)
     for group in re.findall(r"\(from:\s*([^);]*)", evidence, re.I):
         if not all(W.CITE.fullmatch(eid.strip()) for eid in group.split(",")):
             return "unrecognised source list"
-    ids = W.CITE.findall(evidence)
+    ids = playbook_ids(line)
     if not ids and _OVERRULES.search(line):
         return "an overrule needs its own evidence"
     if any(eid not in sources for eid in ids):
@@ -542,12 +568,12 @@ def playbook_issue(line: str, sources: dict[str, BrainObject]) -> str:
     return ""  # Plain, uncited legacy notes have no case to expand.
 
 
-def playbook_sources(brain: Path, *, allow_legacy: bool = False) -> dict[str, BrainObject]:
+def playbook_sources(brain: Path) -> dict[str, BrainObject]:
     """Only unambiguous global cases can support a personal playbook line."""
     log, wisdom, book = brain / "log.md", brain / "WISDOM.md", brain / "playbooks.md"
     if not log.is_file():
         return {}
-    entries = _parse_log_file(log, require_meta=True, allow_legacy=allow_legacy)
+    entries = _parse_log_file(log, require_meta=True, allow_legacy=True)
     counts = Counter(o.id for o in entries)
     retired = {eid for o in entries for eid in o.citations}
     if wisdom.is_file():
@@ -556,7 +582,7 @@ def playbook_sources(brain: Path, *, allow_legacy: bool = False) -> dict[str, Br
               and counts[o.id] == 1 and o.id not in retired}
     if book.is_file():
         # An ineligible line cannot retire another line's evidence.
-        for line in book.read_text(encoding="utf-8", errors="replace").splitlines():
+        for _, line in playbook_blocks(book.read_text(encoding="utf-8", errors="replace")):
             if _OVERRULES.search(line) and not playbook_issue(line, active):
                 retired.update(_overruled(line))
     return {eid: o for eid, o in active.items() if eid not in retired}
@@ -567,18 +593,20 @@ def _parse_playbooks_file(path: Path, *, warnings: list[str] | None = None) -> l
     if not path.is_file():
         return []
     text = path.read_text(encoding="utf-8", errors="replace")
-    first = re.search(r"(?m)^## ", text)
-    if not first:
+    if not re.search(r"(?m)^## ", text):
         return []
-    sources = playbook_sources(path.parent, allow_legacy=True)
+    sources = playbook_sources(path.parent)
     kept = []
-    for n, line in enumerate(text[first.start():].splitlines(), text.count("\n", 0, first.start()) + 1):
-        issue = playbook_issue(line, sources)
-        if line.startswith("## ") or not issue:
+    for n, line in playbook_blocks(text):
+        if line.startswith("## "):
             kept.append(line)
-        elif warnings is not None:
-            warnings.append(f"playbooks.md:{n}: line withheld, {issue}")
-    return _parse_playbooks_text("\n".join(kept), str(path))
+        elif kept:
+            issue = playbook_issue(line, sources)
+            if not issue:
+                kept.append(line)
+            elif warnings is not None:
+                warnings.append(f"playbooks.md:{n + 1}: line withheld, {issue}")
+    return _parse_playbooks_text("".join(kept), str(path))
 
 
 def playbook_warnings(brain: Path) -> list[str]:
@@ -593,8 +621,6 @@ def _parse_log_file(path: Path, *, require_meta: bool = False, allow_legacy: boo
     ents = W.entries(txt)
     heads = W.known_ids(txt)
     imp = W.implicit_superseded(ents, heads)
-    # Early logs had no scope field at all. Never infer it from a lone missing field in a scoped log.
-    legacy = allow_legacy and not re.search(r"(?mi)^meta:.*\b(?:scope|project|workspace)\b", txt)
     out: list[BrainObject] = []
     for eid, _, lines in ents:
         if not eid:
@@ -607,12 +633,16 @@ def _parse_log_file(path: Path, *, require_meta: bool = False, allow_legacy: boo
         status = "superseded" if is_sup else (explicit or "active")
         if require_meta:
             meta = [line for line in lines if line.startswith("meta: ")]
-            scoped = any(m.get(k) for k in ("scope", "project", "workspace"))
-            old_format = legacy and all(m.get(k) for k in ("task", "lanes", "tags", "people"))
-            if not explicit or len(meta) != 1 or not (scoped or old_format):
+            # A new scoped entry must not change the meaning of an older one.
+            # Accept only a complete old record. Empty or malformed scope fields are ambiguous.
+            fields = meta[0] if len(meta) == 1 else ""
+            scopes = re.findall(r"\b(?:scope|project|workspace)\s*:", fields, re.I)
+            scoped = len(scopes) == 1 and any(m.get(k) for k in ("scope", "project", "workspace"))
+            legacy_keys = {"type", "task", "lanes", "tags", "people", "status"}
+            legacy = (allow_legacy and not scopes and m.keys() - {"money"} == legacy_keys
+                      and all(m.values()) and len(fields.split(" · ")) == len(m))
+            if not explicit or not (scoped or legacy):
                 status = "invalid"
-            elif scoped and len(re.findall(r"\b(?:scope|project|workspace)\s*:", meta[0], re.I)) != 1:
-                status = "invalid"  # An ambiguous scope cannot safely default to global.
         head_line = lines[0][4:]
         _, _, headline = head_line.partition(" · ")
         split_list = lambda v: [x.strip() for x in (v or "").split(",") if x.strip() and x.strip() != "—"]

@@ -143,3 +143,32 @@ class TestControl(Isolated):
         with mock.patch("khudilib.playbooks.scrub_dnc_text", return_value="[REDACTED-DNC]"):
             self.assertNotIn(self.line, self.mcp()[0])
             self.assertTrue(self.mcp(**opts)[1])
+
+    def test_withdrawal_follows_shared_evidence_and_repeated_text_across_topics(self):
+        curate(self.brain, "playbook", **self.add)
+        self.assertFalse(self.mcp(**self.preview())[1])
+        more = [remember(self.brain, q, "Keep it.")[0] for q in ("Third case.", "Fourth case.")]
+        for ids, text in ((self.ids, "Reworded."), ([self.ids[0], more[0]], "Reworded."),
+                          (more, "  " + self.line.upper())):
+            self.assertTrue(self.mcp("playbook", topic="layout", text=text, sources=ids)[1])
+        self.assertTrue(self.mcp("playbook", topic="layout", text=self.line, sources=self.ids, user_confirmed=True)[1])
+        self.assertFalse(self.mcp("playbook", topic="layout", text="Unrelated.", sources=more)[1])
+        self.assertFalse(self.mcp("playbook", topic="layout", text=self.line, sources=more, user_confirmed=True)[1])
+
+    def test_legacy_heading_and_bare_ids_with_indented_limits_are_one_choice(self):
+        lead = "## Social Media\r\n- Uncited note.\r\n"
+        rule = f"- {self.line} {self.ids[0]}\r\n  - **Limits:** Only in print. {self.ids[1]}\r\n"
+        tail = "\r\n## Layout\r\n- Keep me."
+        self.book.write_bytes((lead + rule + tail).encode())
+        cmd = ["dream", "--withdraw", "social-media"]
+        result = json.loads(self.khudi(*cmd, "--json").stdout)
+        self.assertEqual(result["lines"][0]["text"], rule.rstrip())
+        self.assertEqual(result["lines"][0]["sources"], self.ids)
+        self.assertIn("playbooks.md:2", self.khudi(*cmd).stdout)
+        opts = ["--line", result["lines"][0]["line_id"], "--expected", result["expected"], "--confirm"]
+        self.book.write_bytes((lead + rule.replace("print", "images") + tail).encode())
+        self.assertNotEqual(self.khudi(*cmd, *opts, ok=False).returncode, 0)
+        self.book.write_bytes((lead + rule + tail).encode())
+        self.khudi(*cmd, *opts)
+        self.assertEqual(self.book.read_bytes(), (lead + tail).encode())
+        self.assertTrue(self.mcp("playbook", sources=self.ids, text="Reworded.")[1])

@@ -9,11 +9,13 @@ import sqlite3
 import tempfile
 from pathlib import Path
 
+from . import wisdoms as W
 from .config import atomic_write
 from .people import PeopleError, scrub_dnc_text
-from .recall import _sources
 from .session import load_session
-from .store import SQLiteFTSStore, playbook_issue, playbook_sources, sync_from_brain
+from .store import (
+    SQLiteFTSStore, playbook_blocks, playbook_ids, playbook_issue, playbook_slug, playbook_sources, sync_from_brain,
+)
 
 
 def revision(*parts: str) -> str:
@@ -32,25 +34,33 @@ def _visible(brain: Path, text: str) -> bool:
         raise ValueError("Cannot check blocked contacts. Preview withheld.") from exc
 
 
-def _refusals(brain: Path, topic: str):
-    prefix = f"- Withdrawn from {topic} ["
+def _wording(row: str) -> str:
+    text = re.sub(r"\((?:from|overrules):[^)]*\)", "", row, flags=re.I)
+    return " ".join(re.findall(r"\w+", W.CITE.sub("", text).casefold()))
+
+
+def _refusals(brain: Path):
     for row in _read(brain / "dreams.md").splitlines():
-        if row.startswith(prefix):
-            yield set(_sources(row))
+        if row.startswith("- Withdrawn from "):
+            _, marker, text = row.partition("Do not infer this again. ")
+            if marker:
+                yield set(playbook_ids(text)), _wording(text)
 
 
-def check_proposal(brain: Path, topic: str, row: str, ids: list[str], confirmed: bool) -> None:
+def check_proposal(brain: Path, row: str, ids: list[str], confirmed: bool) -> None:
     cases = playbook_sources(brain)
     if issue := playbook_issue(row, cases):
         raise ValueError(issue)
-    if set(_sources(row)) != set(ids) or not all(i in cases for i in ids):
+    proposed = set(ids)
+    if set(playbook_ids(row)) != proposed or not proposed <= cases.keys():
         raise ValueError("Use only the supplied active, global cases as sources.")
     if not _visible(brain, row) or any(not _visible(brain, cases[i].body) for i in ids):
         raise ValueError("This line or its evidence contains a blocked contact.")
-    if len(set(ids)) < 2 and cases[ids[0]].entry_type != "rule":
+    if len(proposed) < 2 and cases[ids[0]].entry_type != "rule":
         raise ValueError("A playbook line needs two distinct cases or one explicit rule.")
-    for refused in _refusals(brain, topic):
-        if refused and (refused <= set(ids) or set(ids) <= refused) and (not confirmed or not set(ids) - refused):
+    wording = _wording(row)
+    for refused, prior in _refusals(brain):
+        if (refused & proposed or wording == prior) and (not confirmed or not proposed - refused):
             raise ValueError("The person withdrew guidance based on these cases. Reopen only with new evidence and their explicit approval.")
 
 
@@ -66,30 +76,35 @@ def withdraw(brain: Path, topic: str, line_id: str, expected: str, confirmed: bo
     key = str(brain.resolve())
     log = _read(brain / "log.md")
     version = revision(key, topic, old, log)
-    cases = playbook_sources(brain, allow_legacy=True)
-    options = []
+    cases = playbook_sources(brain)
+    options, manual = [], []
     here = False
-    for n, raw in enumerate(lines):
+    for n, raw in playbook_blocks(old):
         line = raw.rstrip("\r\n")
         if line.startswith("## "):
-            here = line[3:].strip() == topic
-        if not here or not line.startswith("- ") or not _sources(line) or playbook_issue(line, cases):
+            here = playbook_slug(line[3:]) == topic
             continue
-        if not _visible(brain, line):
+        if not here or not line.strip() or playbook_issue(line, cases) or not _visible(brain, line):
             continue
-        options.append((n, {"line_id": revision(key, topic, raw), "text": line, "sources": _sources(line)}))
+        ids = playbook_ids(line)
+        if not ids or not line.startswith("- "):
+            manual.append(f"playbooks.md:{n + 1}")
+            continue
+        options.append((n, {"line_id": revision(key, topic, raw), "text": line, "sources": ids}))
     effect = "Only the selected interpretation will go. The original cases and any independent instructions remain available."
     if not confirmed or dry_run:
         if not confirmed and (expected or line_id) and not dry_run:
             raise ValueError("Review the preview and confirm the exact line before withdrawing it.")
-        return {"topic": topic, "expected": version, "lines": [item for _, item in options], "effect": effect}
+        return {"topic": topic, "expected": version, "lines": [item for _, item in options],
+                "review_manually": manual, "effect": effect}
     if not line_id or not expected:
         raise ValueError("Preview the topic first and supply both line_id and expected.")
     matches = [(n, item) for n, item in options if item["line_id"] == line_id]
     if version != expected or len(matches) != 1:
         raise ValueError("The preview is stale, missing or ambiguous. Nothing changed. Preview the topic again.")
     n, item = matches[0]
-    record = f"- Withdrawn from {topic} [{line_id}] on {datetime.date.today()}. Do not infer this again. {item['text'][2:]}"
+    text = " ".join(item["text"][2:].split())
+    record = f"- Withdrawn from {topic} [{line_id}] on {datetime.date.today()}. Do not infer this again. {text}"
     notes = _read(journal)
     if _read(book) != old or _read(brain / "log.md") != log:
         raise ValueError("The sources changed. Preview the topic again.")
@@ -105,7 +120,8 @@ def withdraw(brain: Path, topic: str, line_id: str, expected: str, confirmed: bo
     try:
         if _read(book) != old or _read(brain / "log.md") != log:
             raise ValueError("Objection saved. The playbook or its evidence changed. Check the active line again.")
-        atomic_write(book, "".join(lines[:n] + lines[n + 1:]), private=True)
+        del lines[n:n + len(item["text"].splitlines())]
+        atomic_write(book, "".join(lines), private=True)
     except OSError as exc:
         raise ValueError("Objection saved, but the line could still be active. Check permissions and preview again.") from exc
     return {"withdrawn": line_id, "topic": topic, "effect": "Original cases and independent instructions remain. Check in a fresh chat."}

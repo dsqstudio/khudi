@@ -73,13 +73,15 @@ Ask your AI to show what influenced the answer. You can also do it yourself.
 khudi dream --withdraw publishing
 ```
 
-The preview lists eligible lines with their sources. To withdraw one, copy its ID and the revision printed in the preview.
+The preview lists cited bullets with their sources. A bullet includes its indented limits and examples. For a heading like `## Social Media`, use `social-media`. Older notes without sources need direct review. The preview gives their line numbers. To withdraw a bullet, copy its ID and the revision printed in the preview.
 
 ```sh
 khudi dream --withdraw publishing --line ID --expected REV --confirm
 ```
 
-Only the selected line goes. A changed or ambiguous preview refuses the edit. The original cases and any independent instructions still apply. A record in `dreams.md` tells the next pass what you turned down. If your preference itself changed, say that so the old instruction can be superseded. Start a fresh chat to check the effect. An older message stays as it was.
+Only the selected line goes. A changed or ambiguous preview refuses the edit. The original cases and any independent instructions still apply. A record in `dreams.md` tells the next pass what you turned down. When a proposed line reuses any of those cases or repeats the wording, Khudi’s curation tool requires another source and your explicit approval, even in a different topic. For a paraphrase with entirely different sources, your AI needs to recognise the connection. Direct file edits bypass these checks.
+
+If your preference itself changed, say that so the old instruction can be superseded. Start a fresh chat to check the effect. An older message stays as it was.
 
 In an MCP-only app, `khudi_curate` supports `action="playbook"` with `dry_run=true` and `checks`, or `action="withdraw"` with `topic`. To confirm a withdrawal after showing it to you, the app supplies the exact `line_id`, `expected` and `user_confirmed=true`.
 
