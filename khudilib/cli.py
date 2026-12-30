@@ -766,10 +766,11 @@ def cmd_hydrate(args: argparse.Namespace) -> int:
                 except Exception:  # noqa: BLE001
                     pass
             if len(hits) < args.limit:
-                from .project_recall import example
-                hit = example(repo_state, brain_dir, raw_query, task=args.task, exclude=excl)
-                if hit:
-                    hits.append(hit)
+                from .project_recall import examples
+                # Raw JSON keeps the full local records. Cap the linked examples as one group.
+                shared, _ = examples(repo_state, brain_dir, raw_query, task=args.task, exclude=excl,
+                                     limit=args.limit - len(hits), budget=repo_mod.RECALL_TOTAL_BUDGET_BYTES)
+                hits.extend(shared)
             shown, focus = [h.obj.id for h in hits], ""
         else:
             out, shown, focus = repo_mod.run_dual_recall(

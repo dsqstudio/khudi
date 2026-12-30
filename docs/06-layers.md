@@ -223,6 +223,6 @@ Edit the list by hand or with `khudi layer add`. Run `khudi sync` to apply it to
 
 Look at those four layers. Writing and Research came with Khudi. Your friend's meal planner lives in Git, so take `khudi.lock` to get the same revision on a fresh machine. The garden is a folder you made yourself. Unless you bring `~/layers/garden` too, nobody on the new computer will know when to plant the peas.
 
-You can give a friend the garden layer. Keep your [private settings and memory](07-keep-it-yours.md) to yourself, and put team project decisions in [per-repo case law](repo-mode.md).
+You can give a friend the garden layer. Keep your [private settings and memory](07-keep-it-yours.md) to yourself, and put team project decisions in [project memory](repo-mode.md).
 
-Next: [sharing case law in a repository](repo-mode.md).
+Next: [sharing project decisions](repo-mode.md).

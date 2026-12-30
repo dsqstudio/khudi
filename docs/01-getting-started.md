@@ -43,6 +43,8 @@ In T3 Code, start with `khudi mcp t3`. A connection through Codex, Claude Code o
 
 </details>
 
+If you work across Git repositories, [try the pricing example](repo-mode.md#record-a-case). It shows how to give two apps the same decision while your personal notes stay private.
+
 ## Try the other app
 
 Open the same project folder in two connected apps. If you only have one app, a fresh chat in that app will do.
