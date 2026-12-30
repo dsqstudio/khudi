@@ -59,6 +59,25 @@ class TestNudgesAndHooks(unittest.TestCase):
             self.assertFalse(st2["due"])
             self.assertEqual(st2["new_entries"], 0)
 
+    def test_package_update_ignores_enclosing_git_checkout(self):
+        from unittest.mock import patch
+        from khudilib.updater import check_update, upgrade_hint
+
+        with tempfile.TemporaryDirectory() as tmp:
+            package = Path(tmp) / ".venv/site-packages"
+            package.mkdir(parents=True)
+            (Path(tmp) / ".git").mkdir()
+            with patch("khudilib.updater._git") as git, patch("khudilib.updater._check_pypi_update") as pypi:
+                pypi.return_value = {"upstream": "PyPI", "status": "update-available"}
+                check_update(package, fetch=False)
+                pypi.assert_not_called()
+                hint = upgrade_hint(check_update(package))
+                self.assertIn("uv tool upgrade khudi && khudi sync", hint)
+                self.assertIn("pip install --upgrade khudi", hint)
+                self.assertNotIn("--apply", hint)
+                git.assert_not_called()
+                self.assertIn("khudi update --apply", upgrade_hint({"upstream": "origin/main"}))
+
     def test_cached_update_status_ttl_and_remote_detection(self) -> None:
         with tempfile.TemporaryDirectory(prefix="khudi-updc-") as tmp:
             t = Path(tmp)

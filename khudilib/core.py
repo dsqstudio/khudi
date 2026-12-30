@@ -23,8 +23,9 @@ REALIGN = (
 )
 _REMINDER = (
     f"{REALIGN}\n"
-    'Log corrections and lasting preferences with `khudi remember "<exact words>"` or MCP `khudi_append`. '
-    "Include what happened (--did), the source and only settled guidance (--call)."
+    'Use `khudi hydrate --ref wisdom:N`, then --ref ID.\n'
+    'Log corrections or tastes via `khudi remember "<exact words>"` or khudi_append. '
+    'Give --did and --source. Only settled --call.'
 )
 STARTER_PREFIX = "2026-01-01-starter-"
 _PRIORITY = {"rule": 0, "taste": 1, "wisdom": 2, "decision": 3}

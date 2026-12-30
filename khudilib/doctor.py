@@ -16,18 +16,18 @@ from . import __version__
 from . import repo as repo_mod
 from .config import REPO_ROOT, config_path, khudi_home, resolve_paths
 from .core import build_core
-from .harnesses import HARNESSES, HOOK_EVENTS, khudi_command, khudi_hooks, mcp_status, outdated_rules, published, resolve_harness_paths
+from .harnesses import HARNESSES, HOOK_EVENTS, claude_hook_program, khudi_command, khudi_hooks, mcp_status, outdated_rules, published, resolve_harness_paths
 from .layers import collect_skills, list_installed_layers
 from .migrate import NEW_DB, OLD_DB
 from .nudges import dreaming_status
 from .store import sqlite_vec_available
-from .updater import check_update
+from .updater import check_update, upgrade_hint
 from .wisdoms import entries as parse_entries
 from .wisdoms import lint as run_lint
 
 
 def _check_claude_hook(settings_path: Path) -> tuple[bool, str]:
-    """Start the very command Claude Code would start. Returns (works, what is wrong)."""
+    """Check the installed launcher for each event without executing a shell wrapper."""
     try:
         hooks = json.loads(settings_path.read_text(encoding="utf-8")).get("hooks") or {}
         commands = {event: [c["command"] for c in khudi_hooks(hooks.get(event))] for event in HOOK_EVENTS}
@@ -36,13 +36,31 @@ def _check_claude_hook(settings_path: Path) -> tuple[bool, str]:
     absent = [event for event, found in commands.items() if not found]
     if absent:
         return False, f"Claude Code is missing the {' and '.join(absent)} hook"
-    program = shlex.split(commands[HOOK_EVENTS[0]][0])[:-1]
-    try:
-        rc = subprocess.run([*program, "--version"], capture_output=True, text=True, timeout=30)
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        return False, f"the Claude Code hook cannot start ({exc})"
-    said = (rc.stdout or rc.stderr).strip()
-    return (True, "") if rc.returncode == 0 and __version__ in said else (False, f"the Claude Code hook starts another Khudi ({said[:60] or 'no answer'}), and this is {__version__}")
+    duplicates = [event for event, found in commands.items() if len(found) > 1]
+    if duplicates:
+        return False, f"Claude Code has multiple Khudi hooks for {' and '.join(duplicates)}. Check custom matchers"
+    checked: set[str] = set()
+    for event, found in commands.items():
+        launcher = claude_hook_program(found[0])
+        if not launcher:
+            return False, f"the Claude Code {event} launcher could not be identified"
+        if launcher in checked:
+            continue
+        checked.add(launcher)
+        try:
+            program = shlex.split(launcher)
+            # Only expand a home directory prefix. Never evaluate a shell guard.
+            for prefix in ("$HOME/", "${HOME}/", "~/"):
+                if program[0].startswith(prefix):
+                    program[0] = str(Path.home() / program[0][len(prefix):])
+                    break
+            rc = subprocess.run([*program, "--version"], capture_output=True, text=True, timeout=30)
+        except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+            return False, f"the Claude Code {event} hook cannot start ({exc})"
+        said = (rc.stdout or rc.stderr).strip()
+        if rc.returncode or __version__ not in said:
+            return False, f"the Claude Code {event} hook starts another Khudi ({said[:60] or 'no answer'}), and this is {__version__}"
+    return True, ""
 
 
 def _stale_inboxes(brain_dir: Path, max_age_hours: float = 24.0) -> list[tuple[str, int]]:
@@ -201,12 +219,15 @@ def run_doctor(
         detected, sdir, rule_file = resolve_harness_paths(spec)
         if detected:
             synced = sum((sdir / name / "SKILL.md").is_file() for name, _ in active_skills)
-            has_rule = rule_file.is_file() and "# Khudi" in rule_file.read_text(encoding="utf-8", errors="replace")
+            rule = rule_file.read_text(encoding="utf-8", errors="replace") if rule_file.is_file() else ""
+            has_rule = "# Khudi" in rule
             rule_flag = "+rule" if has_rule else ""
             hook_flag = ""
             if not spec.hook and not has_rule:
                 fix = "add Khudi's rule in the source that manages this link" if rule_file.is_symlink() else "run `khudi sync`"
                 lines.append(f"[WARN] {spec.label} has no automatic memory rule at {rule_file}. To enable it, {fix}")
+            if spec.id == "antigravity" and has_rule and not rule.startswith("---\n"):
+                lines.append(f"[WARN] Antigravity needs an activation header at {rule_file}. Run `khudi sync` for a Khudi-managed rule.")
             if spec.id == "codex":
                 try:
                     hooks = json.loads((rule_file.parent / "hooks.json").read_text(encoding="utf-8"))["hooks"]
@@ -218,7 +239,7 @@ def run_doctor(
                     lines.append(f"[WARN] Codex hooks are managed elsewhere. For automatic recall, configure "
                                  f"`{khudi_command()} hook --offline` for {' and '.join(HOOK_EVENTS)} in the source of hooks.json")
                 lines.append("[info] In Codex, use `/hooks` to check whether Khudi hooks are enabled and trusted.")
-            if not spec.hook and has_rule and "</khudi-context>" not in rule_file.read_text(encoding="utf-8", errors="replace") and build_core(brain_dir)[0]:
+            if not spec.hook and has_rule and "</khudi-context>" not in rule and build_core(brain_dir)[0]:
                 why = "that file is a link or in a git repository, and your memory should not be published with it" if published(rule_file) else "run `khudi sync`"
                 lines.append(f"[info] {spec.label} has no memory in its rule file: {why}")
             if any(s.id == spec.id for s, _ in outdated):
@@ -230,14 +251,15 @@ def run_doctor(
                 lines.append(f"[WARN] {spec.label} may not be able to save your corrections, because its sandbox protects your home folder. Connect it: {' '.join(spec.mcp_add)} -- {khudi_command()} mcp")
             if spec.hook:
                 works, wrong = _check_claude_hook(rule_file.parent.parent / "settings.json")
-                hook_flag = "+hook" if works else ""
+                hook_flag = "+hooks configured" if works else ""
                 if not works:
-                    hook_problems.append(f"[WARN] {wrong}, so your memory may not arrive. Run `khudi sync`")
+                    hook_problems.append(f"[WARN] {wrong}. Check Claude Code settings and run `khudi sync`.")
             detected_list.append(f"{spec.label} ({synced} skills{rule_flag}{hook_flag})")
     lines += hook_problems
     if detected_list:
         state = "WARN" if any(line.startswith("[WARN]") for line in lines[app_checks:]) else "ok"
         lines.append(f"[{state}] AI apps: {', '.join(detected_list)}")
+        lines.append("[info] Delivery is unverified. In a fresh chat, ask the AI for a known rule without using tools.")
     else:
         lines.append("[info] AI apps: none found (~/.claude, ~/.cursor, ~/.gemini/antigravity, ~/.codex, ~/.t3, ~/.hermes, ~/.openclaw, ~/.rakazo)")
 
@@ -305,7 +327,7 @@ def run_doctor(
     if os.environ.get("KHUDI_NO_UPDATE_CHECK") != "1":
         upd = check_update(REPO_ROOT, fetch=True, timeout=3)
         if upd["status"] == "update-available":
-            lines.append(f"[info] Update: {upd['detail']} (ask user to accept/deny: khudi update --apply)")
+            lines.append(f"[info] Update: {upd['detail']} {upgrade_hint(upd)}")
         elif upd["status"] == "up-to-date":
             lines.append("[ok] Update: up to date")
         else:

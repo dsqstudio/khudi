@@ -12,6 +12,16 @@ from . import __version__
 from .config import REPO_ROOT
 
 
+PACKAGE_UPGRADE = (
+    "For uv tools run `uv tool upgrade khudi && khudi sync`. "
+    "For pip run `python -m pip install --upgrade khudi && khudi sync` in the original environment."
+)
+
+
+def upgrade_hint(info: dict) -> str:
+    return PACKAGE_UPGRADE if info.get("upstream") == "PyPI" else "Run `khudi update --apply`."
+
+
 def _ver_tuple(ver: str) -> tuple[int, ...]:
     nums = [int(x) for x in re.findall(r"\d+", ver)]
     return tuple(nums[:3]) if nums else (0,)
@@ -64,6 +74,9 @@ def _upstream_ref(repo: Path) -> str | None:
 def check_update(repo_root: Path | None = None, *, fetch: bool = True, timeout: int = 5) -> dict:
     """Check whether upstream has newer Layer 1 commits. Safe offline; never modifies files."""
     repo = (repo_root or REPO_ROOT).resolve()
+    # A package inside a project's .venv must never fetch that project's origin.
+    if not (repo / ".git").exists():
+        return _check_pypi_update(timeout=timeout) if fetch else {"status": "not-git", "behind": 0, "commits": [], "detail": "package install"}
     try:
         inside = _git(["rev-parse", "--is-inside-work-tree"], repo, timeout=timeout)
     except (OSError, subprocess.TimeoutExpired):
@@ -111,7 +124,7 @@ def apply_update(repo_root: Path | None = None, *, timeout: int = 15) -> tuple[i
     """Fast-forward Shared repo files cleanly. Refuses on dirty worktree; never touches brain/."""
     repo = (repo_root or REPO_ROOT).resolve()
     if not (repo / ".git").exists():
-        return 0, "installed from package rather than git: run `uv tool upgrade khudi && khudi sync` to upgrade the package itself (syncing skills now, community layers stay pinned)"
+        return 0, "Package version unchanged. Syncing installed skills only. " + PACKAGE_UPGRADE
     dirty = _git(["status", "--porcelain"], repo, timeout=timeout)
     if dirty.returncode != 0:
         return 1, "error: could not check git working tree"

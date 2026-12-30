@@ -9,6 +9,7 @@ import json
 import os
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
 from collections import Counter
@@ -22,6 +23,7 @@ from .people import (
     contact_names,
     hide_blocked,
     people_problem,
+    scrub_dnc_text,
     PeopleError,
     add_edge,
     add_org,
@@ -46,6 +48,7 @@ from .people import (
     verify_proof,
 )
 from .config import ConfigError, active_brain, config_path, data_root, enabled_layers, khudi_home, resolve_paths, save_profile_config, split_choice
+from .recall import personal_reference
 from .core import REALIGN, build_core, core_digest, topic_text
 from . import evals as ev
 from .curate import curate
@@ -89,7 +92,7 @@ from .recall import recall
 from .session import build_turn_query, conversation, load_session, record_turn
 from .starters import add_starters, starter_list
 from .store import SQLiteFTSStore, detect_workspace_scope, sync_from_brain
-from .updater import apply_update, check_update
+from .updater import apply_update, check_update, upgrade_hint
 from .wisdoms import accept_line, check_leaks_tree, lint as run_lint
 
 
@@ -691,6 +694,26 @@ def cmd_hydrate(args: argparse.Namespace) -> int:
     scope = args.scope or (repo_state.scope if repo_state else detect_workspace_scope(cwd_arg))
     if repo_state and args.scope and args.scope != repo_state.scope:
         repo_state = None
+    if args.ref is not None:
+        if problem := people_problem(brain_dir):
+            print(problem, file=sys.stderr)
+            return 1
+        excluded = repo_mod.scoped_personal_exclusions(brain_dir, repo_mod.repo_case_ids(repo_state), scope)
+        result = personal_reference(brain_dir, args.ref, scope, excluded)
+        if not result:
+            print("Personal reference unavailable.", file=sys.stderr)
+            return 1
+        try:
+            safe = scrub_dnc_text(brain_dir, result, strict=True)
+            if args.ref.startswith("wisdom:"):
+                header, *ids = safe.splitlines()
+                # A redacted case ID would be impossible to open.
+                safe = header + "\n" + ("\n".join(i for i in ids if "[REDACTED-DNC]" not in i) or "None available.")
+            print(safe)
+        except (PeopleError, sqlite3.Error):
+            print("Cannot check blocked contacts. Reference withheld.", file=sys.stderr)
+            return 1
+        return 0
     thread = os.environ.get("CODEX_THREAD_ID") if not args.json else None
     key = conversation(brain_dir, scope, args.session or thread)
     sess = load_session(key)
@@ -984,7 +1007,7 @@ def cmd_update(args: argparse.Namespace) -> int:
         print(f"UPDATE AVAILABLE: {info['detail']}")
         for c in info["commits"]:
             print(f"  - {c}")
-        print("Ask the user whether to accept or deny updating. To apply (never touches brain/): khudi update --apply")
+        print("Ask before upgrading. " + upgrade_hint(info))
         return 2 if args.exit_code else 0
     print(f"khudi update: {st} ({info['detail']})")
     return 0
@@ -1705,7 +1728,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     sp_hyd = sub.add_parser("hydrate", help="Show what your AI is given before it answers")
     add_common(sp_hyd)
-    sp_hyd.add_argument("query", nargs="+", help="Search query or question")
+    sp_hyd.add_argument("query", nargs="*", help="Search query or question")
+    sp_hyd.add_argument("--ref", help="List sources for wisdom:N or read an exact personal case ID offline")
     sp_hyd.add_argument("--task", help="Task type boost (e.g. drafting-comms)")
     sp_hyd.add_argument("--scope", help="Workspace scope override (default: detect repo/dir)")
     sp_hyd.add_argument("--cwd", help="Workspace or repository directory to inspect for scope and trusted .khudi/ case law")
@@ -2131,11 +2155,19 @@ def main(argv: list[str] | None = None) -> int:
         if words[:1] == ["hook"]:
             return 0  # even a mistyped hook must not block the user's message
         raise e
+    if args.cmd == "hydrate":
+        if bool(args.query) == (args.ref is not None):
+            parser.error("hydrate needs either a query or --ref ID")
+        if args.ref is not None and (args.json or args.task or args.scope):
+            parser.error("--ref uses text and the current workspace. Omit --json, --task and --scope.")
     # These previews must not trigger migrations, hook installation or a sync.
     inspect_mcp = args.cmd == "mcp" and args.mcp_action is not None
     preview_layers = args.cmd == "layer" and args.layer_cmd == "update" and not args.apply
-    if args.cmd == "help" or inspect_mcp or preview_layers:
+    lookup = args.cmd == "hydrate" and args.ref is not None
+    if args.cmd == "help" or inspect_mcp or preview_layers or lookup:
         try:
+            if lookup:
+                return cmd_hydrate(args)
             if inspect_mcp:
                 if args.profile or args.dir:
                     raise ConfigError("Memory options do not select tools. Use khudi mcp add NAME --profile PROFILE or khudi mcp use PROFILE.")

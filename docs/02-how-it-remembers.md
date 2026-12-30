@@ -109,7 +109,12 @@ Some rules belong to one project only. If you say "just for this project", the e
 
 People change, and a rule that was right in the autumn can feel too strict by spring. When you say something new, your AI follows the new entry, and the old one stays in the log, marked as replaced. Nothing is rewritten behind your back. You also get to keep the story of how you arrived where you are, and that is sometimes worth more than the rule.
 
-When two valid rules collide on a brand-new edge case, the AI does not just see two bare one-liners — it sees the quotes, context, `Why`, `Limits`, and `Counterexample` behind both, so it can reason about what each rule was protecting (or ask you instead of guessing in silence). Once you make the call, that edge case becomes a new precedent in `log.md`, and Dreaming formalises it using [six explicit case-law rulings](03-dreaming.md#when-two-rules-clash) (such as **Distinguished**, keeping both rules active with clear boundaries, or **Partly overruled** / **Unresolved**).
+An excerpt can leave out the exception that matters. When two rules seem to clash, ask your AI to read the cases behind them. You can do this yourself too.
+
+1. Run `khudi hydrate --ref wisdom:3` for the third principle in your current `WISDOM.md`. The number can change if you reorder the file.
+2. Copy one of the IDs into `khudi hydrate --ref <case-id>`. You get the recorded evidence and any settled decision, limits and counterexample. Earlier AI interpretations stay out.
+
+This lists active personal sources available here. Cases from another workspace and retired decisions stay out. If the cases leave the question open, your AI can ask you. Dreaming can record how you resolved the clash using [six case-law rulings](03-dreaming.md#when-two-rules-clash).
 
 If there is something you would rather not have written down at all, ask your AI to erase it, and it will.
 

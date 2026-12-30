@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 
 from .config import REPO_ROOT, khudi_home, load_config
-from .updater import check_update
+from .updater import check_update, upgrade_hint
 from .wisdoms import entries as parse_entries
 from .wisdoms import lint
 from .wisdoms import meta as parse_meta
@@ -155,7 +155,7 @@ def _format_update_message(res: dict) -> dict:
             detail = out.get("detail") or "newer release on PyPI"
             out["message"] = (
                 f"[khudi] Update available ({detail}) "
-                "— tell the user what changed and ask before running uv tool upgrade khudi (or pip install -U khudi)."
+                f"— tell the user what changed and ask before upgrading. {upgrade_hint(out)}"
             )
         else:
             out["message"] = (

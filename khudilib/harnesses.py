@@ -136,8 +136,15 @@ def _memory_for(spec: HarnessSpec, rule_file: Path, brain_dir: Path | None) -> s
     return hide_blocked(brain_dir, build_core(brain_dir, scope="global")[0])
 
 
-def _rule_text(spec: HarnessSpec, rule_file: Path, brain_dir: Path) -> str:
-    return render_always_on_rule(khudi_command(), cursor_frontmatter=spec.cursor_frontmatter, memory=_memory_for(spec, rule_file, brain_dir))
+def _rule_text(
+    spec: HarnessSpec, rule_file: Path, brain_dir: Path | None, *, khudi_bin: str | None = None,
+) -> str:
+    text = render_always_on_rule(
+        khudi_bin or khudi_command(), cursor_frontmatter=spec.cursor_frontmatter,
+        memory=_memory_for(spec, rule_file, brain_dir),
+    )
+    # Antigravity requires an activation trigger on modular global rules.
+    return "---\ntrigger: always_on\n---\n\n" + text if spec.id == "antigravity" else text
 
 
 def outdated_rules(brain_dir: Path) -> list[tuple[HarnessSpec, Path]]:
@@ -179,6 +186,36 @@ _HOOK_RE = re.compile(r"""(?:^|[\s/'"])(?:khudi(?:@[\w.]+)?['"]?|-m\s+khudilib)\
 
 # The program directly before `hook`, however it was started. Everything around it belongs to the user.
 _PROGRAM_RE = re.compile(r"""(?:(?:\S*uvx\S*|uv tool run|pipx run)\s+)?(?:"[^"]*"|'[^']*'|[^\s"'=;&|]+)(?:\s+-m\s+khudilib)?\s+hook\b""")
+
+
+def _claude_invocation(command: str) -> re.Match | None:
+    # An earlier command such as `echo hook` is not the programme we want.
+    hook = _HOOK_RE.search(command)
+    if hook:
+        return next((m for m in _PROGRAM_RE.finditer(command) if m.end() == hook.end()), None)
+    return None
+
+
+def claude_hook_program(command: str) -> str | None:
+    """The quoted programme without the shell wrapper, hook subcommand or its arguments."""
+    invocation = _claude_invocation(command)
+    return invocation[0].removesuffix("hook").rstrip() if invocation else None
+
+
+def _guarded_default(command: str, current: str) -> bool:
+    """The two known executable checks, with no extra arguments or shell commands."""
+    for prefix, suffix in (("if [ -x ", f" ]; then {current}; fi"), ("[ ! -x ", f" ] || {current}")):
+        if not command.startswith(prefix) or not command.endswith(suffix):
+            continue
+        guard = command[len(prefix):-len(suffix)]
+        try:
+            path, = shlex.split(guard)
+            if guard.startswith(('"$HOME/', "$HOME/")):
+                path = str(Path.home() / path[len("$HOME/"):])
+            return os.path.isabs(path) and path.endswith("/khudi") and os.access(path, os.X_OK)
+        except (OSError, ValueError):
+            return False
+    return False
 
 
 def khudi_hooks(entries: object) -> list[dict]:
@@ -261,9 +298,23 @@ def _install_hooks(settings_path: Path, khudi_bin: Path | str, *, codex_owned: d
             old = str(cmd["command"])
             if old == command:
                 continue
-            new = _PROGRAM_RE.sub(lambda m: f"{khudi_bin} hook", old, count=1)
+            invocation = _claude_invocation(old)
+            if not invocation:
+                continue
+            new = old[:invocation.start()] + command + old[invocation.end():]
             if old != new:
                 cmd["command"] = new
+                changed = True
+        if len(mine) > 1:
+            # Older sync missed `hook; fi` and appended a whole group. Only remove that exact shape.
+            default = {"matcher": "", "hooks": [{"type": "command", "command": command}]}
+            covered = any(
+                cmd.get("type") == "command" and set(cmd) <= {"type", "command", "timeout"}
+                and {"matcher": "", "hooks": [cmd]} in entries
+                and _guarded_default(str(cmd["command"]), command) for cmd in mine
+            )
+            while entries.count(default) > (0 if covered else 1):
+                entries.remove(default)
                 changed = True
     if changed:
         _put(settings_path, json.dumps(data, indent=2) + "\n")
@@ -468,7 +519,7 @@ def _sync_one(
     record[str(skills_dir)] = {n: os.readlink(skills_dir / n) for n, _ in skills if n not in info["kept"] and (skills_dir / n).is_symlink()}
 
     if install_hooks:
-        if write_rule(rule_file, render_always_on_rule(khudi_bin, cursor_frontmatter=spec.cursor_frontmatter, memory=_memory_for(spec, rule_file, brain_dir))):
+        if write_rule(rule_file, _rule_text(spec, rule_file, brain_dir, khudi_bin=khudi_bin)):
             info["rule_path"] = str(rule_file)
             record.setdefault(_RULES, {})[str(rule_file)] = spec.id
         else:
