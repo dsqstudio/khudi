@@ -48,7 +48,6 @@ from .people import (
     verify_proof,
 )
 from .config import ConfigError, active_brain, config_path, data_root, enabled_layers, khudi_home, resolve_paths, save_profile_config, split_choice
-from .recall import personal_reference
 from .core import REALIGN, build_core, core_digest, topic_text
 from . import evals as ev
 from .curate import curate
@@ -81,6 +80,7 @@ from .mcp import serve_stdio
 from .migrate import UpgradePending, migrate_or_explain
 from .names import BUNDLED_LAYERS
 from .nudges import (
+    cached_update_status,
     collect_nudges,
     dreaming_status,
     load_dream_state,
@@ -88,7 +88,7 @@ from .nudges import (
     mark_dream_handback,
 )
 from .server import serve_ui
-from .recall import recall
+from .recall import personal_reference, recall
 from .session import build_turn_query, conversation, load_session, record_turn
 from .starters import add_starters, starter_list
 from .store import SQLiteFTSStore, detect_workspace_scope, sync_from_brain
@@ -1001,7 +1001,7 @@ def cmd_update(args: argparse.Namespace) -> int:
         print("Community layers stay pinned. Check separately with khudi layer update --check.")
         return 0
 
-    info = check_update(fetch=not args.no_fetch)
+    info = check_update(fetch=False) if args.no_fetch else cached_update_status(refresh=True, timeout=5)
     st = info["status"]
     if st == "update-available":
         print(f"UPDATE AVAILABLE: {info['detail']}")

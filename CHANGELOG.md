@@ -7,7 +7,7 @@ All notable releases of Khudi (`dsq.studio`) are documented here so `khudi updat
 * **Follow a principle back to your words.** Run `khudi hydrate --ref wisdom:3` to list the available personal cases behind principle 3. Then use `khudi hydrate --ref <case-id>` to see what happened, what you said and any settled guidance. The lookup works offline and respects workspace scope and blocked contacts.
 * **Keep the original case findable.** A distinctive word can still find a case when the only other match is a playbook line citing that case alone.
 * **Repair memory delivery.** Antigravity gets an always-on rule header. Claude Code keeps supported shell guards and drops redundant default hooks when the guard is active. `khudi doctor` checks both Claude launchers and flags duplicate hooks. A fresh chat is still the way to verify what the AI received.
-* **Clearer upgrade instructions.** Package installs get package upgrade instructions. Git checkouts can still use `khudi update --apply`.
+* **Clearer upgrade instructions.** Package installs get package upgrade instructions. Explicit online checks refresh the notice used by offline apps. Upgrading clears stale notices for the old version. Git checkouts can still use `khudi update --apply`.
 
 For a uv tool install, run `uv tool upgrade khudi && khudi sync`. For pip, run `python -m pip install --upgrade khudi && khudi sync` in the original environment. Restart your AI app. In Codex, review changed hooks with `/hooks`. Check the version with `khudi --version`.
 

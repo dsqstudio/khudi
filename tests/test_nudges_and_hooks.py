@@ -78,6 +78,25 @@ class TestNudgesAndHooks(unittest.TestCase):
                 git.assert_not_called()
                 self.assertIn("khudi update --apply", upgrade_hint({"upstream": "origin/main"}))
 
+    def test_refresh_reaches_offline_apps_until_the_installed_version_changes(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp, patch("khudilib.nudges.check_update") as check:
+            cache = Path(tmp) / "update.json"
+            check.return_value = {"upstream": "PyPI", "status": "update-available", "behind": 1}
+            cached_update_status(cache_path=cache, refresh=True)
+            offline = cached_update_status(cache_path=cache, allow_network=False)
+            self.assertIn("uv tool upgrade khudi && khudi sync", offline["message"])
+            with patch.dict(os.environ, KHUDI_NO_UPDATE_CHECK="1"):
+                self.assertEqual(cached_update_status(cache_path=cache)["message"], "")
+            check.assert_called_once()
+            check.return_value = {"status": "not-git"}
+            with patch("khudilib.nudges.__version__", "9.9.9"):
+                self.assertEqual(cached_update_status(cache_path=cache, allow_network=False)["message"], "")
+                self.assertFalse(check.call_args.kwargs["fetch"])
+            check.return_value = {"status": "up-to-date"}
+            cached_update_status(cache_path=cache, refresh=True)
+            self.assertEqual(cached_update_status(cache_path=cache, allow_network=False)["message"], "")
+
     def test_cached_update_status_ttl_and_remote_detection(self) -> None:
         with tempfile.TemporaryDirectory(prefix="khudi-updc-") as tmp:
             t = Path(tmp)

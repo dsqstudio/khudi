@@ -86,7 +86,9 @@ Run `khudi mcp profiles` and review a profile with `khudi mcp use NAME`. Check e
 
 ## Updates
 
-Khudi checks for a new version at most once a day and, if there is one, your AI mentions it. It never updates anything until you agree.
+Khudi does not install releases automatically. An online Claude Code hook or a normal text lookup in the terminal can check for updates and pass a notice to your AI. Successful online checks are cached for 24 hours. Codex’s offline hook and MCP can use that cache, but neither checks PyPI itself.
+
+Run `khudi update --check` to refresh the result now. Use the same installer you used originally. For a Git checkout, run `khudi update --apply`, then `khudi sync` with the new version. If a plugin pins Khudi, update the plugin. Restart your app and verify with `khudi --version` and `khudi doctor`.
 
 ```bash
 khudi update --check

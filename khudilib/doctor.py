@@ -19,9 +19,9 @@ from .core import build_core
 from .harnesses import HARNESSES, HOOK_EVENTS, claude_hook_program, khudi_command, khudi_hooks, mcp_status, outdated_rules, published, resolve_harness_paths
 from .layers import collect_skills, list_installed_layers
 from .migrate import NEW_DB, OLD_DB
-from .nudges import dreaming_status
+from .nudges import cached_update_status, dreaming_status
 from .store import sqlite_vec_available
-from .updater import check_update, upgrade_hint
+from .updater import upgrade_hint
 from .wisdoms import entries as parse_entries
 from .wisdoms import lint as run_lint
 
@@ -325,7 +325,7 @@ def run_doctor(
     lines.append(f"[{bk_state}] Backup: {bk_msg}")
 
     if os.environ.get("KHUDI_NO_UPDATE_CHECK") != "1":
-        upd = check_update(REPO_ROOT, fetch=True, timeout=3)
+        upd = cached_update_status(REPO_ROOT, refresh=True)
         if upd["status"] == "update-available":
             lines.append(f"[info] Update: {upd['detail']} {upgrade_hint(upd)}")
         elif upd["status"] == "up-to-date":
