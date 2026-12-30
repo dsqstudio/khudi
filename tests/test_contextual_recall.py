@@ -122,12 +122,13 @@ class TestContextualRecall(Isolated):
         remember(self.brain, "Gone.", "Retire it.", supersedes=old)
         self.book.write_text(
             f"## publishing\n- Check dimensions. (from: {other})\n"
-            f"- Credit photographers. (from: {old}, {other}, {self.case})\n"
+            f"- Hidden photographers. (from: {old}, {other}, {self.case})\n"
+            f"- Credit photographers. (from: {self.case})\n"
             f"- Add captions. (from: {other}; overrules: {self.case})\n"
         )
         out = self.hook("photographers")
         self.assertIn(self.words, out)
-        for phrase in ("Replace this", "A different group", "Check dimensions", "Add captions"):
+        for phrase in ("Replace this", "A different group", "Check dimensions", "Add captions", "Hidden photographers"):
             self.assertNotIn(phrase, out)
         self.assertNotIn(self.words, self.hook("captions", sid="two"))
         self.assertNotIn("Check dimensions", self.hook("Why did you do that?"))

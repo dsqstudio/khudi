@@ -9,7 +9,10 @@ from pathlib import Path
 from . import wisdoms as W
 from .core import STARTER_PREFIX, _in_scope
 from .session import follow_up, subject
-from .store import BrainObject, SQLiteFTSStore, SearchHit, _log_fields, _parse_log_file, _parse_wisdom_file, format_context
+from .store import (
+    BrainObject, SQLiteFTSStore, SearchHit, _log_fields, _overruled, _parse_log_file,
+    _parse_playbooks_file, _parse_wisdom_file, format_context,
+)
 
 _FROM = re.compile(r"\(from:\s*([^)]*)\)", re.I)
 _GUIDANCE = ("wisdom", "playbook")
@@ -20,10 +23,6 @@ def _sources(text: str) -> list[str]:
     return W.CITE.findall(" ".join(group.partition(";")[0] for group in _FROM.findall(text)))
 
 
-def _overruled(text: str) -> set[str]:
-    return {eid for group in re.findall(r"\boverrules:\s*([^)]*)", text, re.I) for eid in W.CITE.findall(group)}
-
-
 def personal_reference(brain: Path, ref: str, scope: str, excluded: set[str]) -> str:
     """Resolve one reference from the current files. No ranking, expansion or fallback."""
     log, wisdom = brain / "log.md", brain / "WISDOM.md"
@@ -31,9 +30,10 @@ def personal_reference(brain: Path, ref: str, scope: str, excluded: set[str]) ->
     principles = _parse_wisdom_file(wisdom) if wisdom.is_file() else []
     # A retired case may still say active. Never treat an overrules link as evidence.
     retired = {eid for entry in entries for eid in entry.citations}
-    for path in (wisdom, brain / "playbooks.md"):
-        if path.is_file():
-            retired.update(_overruled(path.read_text(encoding="utf-8")))
+    if wisdom.is_file():
+        retired.update(_overruled(wisdom.read_text(encoding="utf-8")))
+    for book in _parse_playbooks_file(brain / "playbooks.md"):
+        retired.update(_overruled(book.body))
     counts = Counter(o.id for o in entries)
     cases = {o.id: o for o in entries if o.status == "active" and counts[o.id] == 1
              and o.id not in retired and o.id not in excluded and _in_scope(o, scope)}
@@ -153,8 +153,12 @@ def recall(
         def distinctive(word: str) -> bool:
             """A playbook restating its one matched case adds no independent evidence."""
             matches = sources[word]
+            if len(matches) == 1:
+                # Its old playbook line may already have been withheld.
+                case = matches[0]
+                return case.kind != "log" or not any(case.id in _overruled(o.body) for o in store.citing(case.id))
             if len(matches) != 2:
-                return len(matches) == 1
+                return False
             case, book = sorted(matches, key=lambda obj: obj.kind)
             if case.kind != "log" or book.kind != "playbook":
                 return False

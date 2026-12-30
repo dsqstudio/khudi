@@ -1033,7 +1033,12 @@ def cmd_test(args: argparse.Namespace) -> int:
 
 
 def _test(args: argparse.Namespace, target: ev.Target, brain_dir: Path) -> int:
-    if args.history and not args.go and not args.problem and not args.what and not args.record:
+    log_attempt = bool(args.problem or args.what or args.predict or args.rationale or args.log_id or args.outcome != "pending")
+    if args.matrix and (log_attempt or args.record):
+        raise LayerError("a matrix has separate results for each target. Use a single app and model to log an attempt or record scores")
+    if log_attempt and not (args.problem.strip() and args.what.strip()):
+        raise LayerError("give both --problem and --what to log an attempt")
+    if args.history and not args.go and not log_attempt and not args.record:
         print(ev.format_sim(ev.load_sim(target.tests)))
         return 0
     cases, own = ev.target_cases(target, brain_dir), target.own
@@ -1051,6 +1056,8 @@ def _test(args: argparse.Namespace, target: ev.Target, brain_dir: Path) -> int:
         cases = [c for c in cases if c.name in args.case]
         if not cases:
             raise LayerError(f"no request is called {', '.join(args.case)}")
+    if log_attempt and {c.skill for c in cases} != {target.tests.parent.name}:
+        raise LayerError("log an attempt for one skill at a time. Give its name or folder")
     if args.record and not target.author:
         raise LayerError("only a layer's author can record results in it. Give the folder of your own layer, for example ./meal-plan. To put a skill of yours in one: khudi layer new <name> --from <skill>")
     thing = "layer" if not target.skill else "skill"
@@ -1080,7 +1087,6 @@ def _test(args: argparse.Namespace, target: ev.Target, brain_dir: Path) -> int:
             print("\nPooled failures across models:")
             for line in matrix_out["shared_failures"][:10]:
                 print(f"  {line}")
-        bench = matrix_out["runs"][-1]
     elif args.go:
         app = pick_app(args.app)
         if not closed(app) and not args.open:
@@ -1090,8 +1096,7 @@ def _test(args: argparse.Namespace, target: ev.Target, brain_dir: Path) -> int:
         show = lambda r: print(f"  {r['case']}, {side[r['arm']]}, run {r['run']}: {r.get('error') or ev.of([r['passed'], r['total']])}", flush=True)  # noqa: E731
         bench = ev.run_evals(target.layer, cases, app=app, model=args.model, judge_model=args.judge_model, runs=args.runs, own=own, complete=len(cases) == every, jobs=args.jobs, brain_dir=brain_dir, progress=show)
         _print_test(bench, thing)
-    if args.problem or args.what:
-        sim_bench = bench or ev.last_run(target.layer)
+    if log_attempt:
         pid, attempt = ev.record_sim_attempt(
             target.tests,
             problem=args.problem,
@@ -1099,14 +1104,14 @@ def _test(args: argparse.Namespace, target: ev.Target, brain_dir: Path) -> int:
             rationale=args.rationale,
             predicted=args.predict,
             outcome=args.outcome,
-            bench=sim_bench,
+            bench=bench,
             log_id=args.log_id,
             brain_dir=brain_dir if brain_dir.is_dir() else None,
         )
         print(f"\nrecorded attempt in {ev.sim_path(target.tests)} under {pid} ({attempt['outcome']}).")
         if attempt["predicted"]:
-            print(f"  predicted: {', '.join(attempt['predicted'])} → fixed: {', '.join(attempt['fixed'] or ['none'])}; missed: {', '.join(attempt['missed'] or ['none'])}")
-    if args.history and (args.go or args.problem or args.what):
+            print(f"  {ev.format_predictions(attempt)}")
+    if args.history and (args.go or log_attempt):
         print("\n" + ev.format_sim(ev.load_sim(target.tests)))
     if args.record:
         bench = bench or ev.last_run(target.layer)
@@ -1118,7 +1123,7 @@ def _test(args: argparse.Namespace, target: ev.Target, brain_dir: Path) -> int:
             print(f"It joins all {len(every_run)} full runs of this version, so that nobody can pick the best one: {ev.join(every_run)['verdict']}.")
     elif bench and bench["complete"] and target.author:
         print(f"To show this result in the README: khudi test {args.target} --record")
-    if not args.go and not args.record and not (args.problem or args.what):
+    if not args.go and not args.record and not log_attempt:
         app = pick_app(args.app)
         n = args.runs * (2 * len(cases) + sum(c.skill in own for c in cases))
         print(f"{len(cases)} request(s), {args.runs} time(s) each without the {thing} and with it{', and with your own version' if own else ''}:")
@@ -1363,6 +1368,30 @@ def cmd_layer(args: argparse.Namespace) -> int:
 def cmd_dream(args: argparse.Namespace) -> int:
     _, brain_dir, _, _ = resolve_paths(getattr(args, "profile", None), getattr(args, "dir", None))
     try:
+        if args.withdraw is not None:
+            data = curate(brain_dir, "withdraw", topic=args.withdraw, line_id=args.line, expected=args.expected,
+                          user_confirmed=args.confirm)
+            if args.json:
+                print(data)
+            else:
+                result = json.loads(data)
+                if "withdrawn" in result:
+                    print(f"Withdrew {result['withdrawn']} from {result['topic']}. {result['effect']}")
+                else:
+                    print("Preview only. " + result["effect"])
+                    for row in result["lines"]:
+                        print(f"  {row['line_id']}  {row['text']}")
+                    if result["lines"]:
+                        print(f"To withdraw one, repeat with --line ID --expected {result['expected']} --confirm")
+                    else:
+                        print("No eligible lines in this topic.")
+            return 0
+        if args.try_playbook is not None:
+            if not args.check:
+                raise AppendError("Give --check for a likely request and again for an exception.")
+            print(curate(brain_dir, "playbook", topic=args.try_playbook, text=args.text, sources=args.source,
+                         dry_run=True, checks=args.check))
+            return 0
         if args.cases:
             print(dream_cases(brain_dir, as_json=args.json))
             return 0
@@ -2132,7 +2161,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp_test.add_argument("--what", default="", help="What edit was made or tried for this problem")
     sp_test.add_argument("--rationale", default="", help="Why this edit was expected to solve the root cause")
     sp_test.add_argument("--predict", action="append", default=[], metavar="CASE", help="Case name predicted to be fixed before evaluation (repeatable)")
-    sp_test.add_argument("--outcome", choices=ev.SIM_OUTCOMES, default="accepted", help="Whether the attempt was accepted, rejected, or reverted (default: accepted)")
+    sp_test.add_argument("--outcome", choices=ev.SIM_OUTCOMES, default="pending", help="Your decision about this edit (default: pending). Does not install or undo it")
     sp_test.add_argument("--log-id", default="", metavar="ID", help="Optional log.md entry ID that motivated this skill change")
     sp_test.set_defaults(func=cmd_test)
 
@@ -2143,6 +2172,14 @@ def build_parser() -> argparse.ArgumentParser:
     drm_grp.add_argument("--status", action="store_true", help="Show Dreaming state, cutoffs, and any handback")
     drm_grp.add_argument("--mark-done", action="store_true", help="Mark Dreaming pass complete and advance cutoffs")
     drm_grp.add_argument("--handback", metavar="REASON", help="Record failed/blocked run without advancing cutoffs")
+    drm_grp.add_argument("--withdraw", metavar="TOPIC", help="Preview withdrawing one playbook line. Other guidance stays intact")
+    sp_drm.add_argument("--line", default="", metavar="ID", help="Exact line from the --withdraw preview")
+    sp_drm.add_argument("--expected", default="", metavar="REV", help="Revision from the preview")
+    sp_drm.add_argument("--confirm", action="store_true", help="Withdraw the reviewed line and remember the objection")
+    drm_grp.add_argument("--try-playbook", metavar="TOPIC", help="Check a proposed global line locally. Writes nothing to memory")
+    sp_drm.add_argument("--text", default="", help="Proposed playbook line")
+    sp_drm.add_argument("--source", action="append", metavar="ID", help="An existing global case. Repeat for each source")
+    sp_drm.add_argument("--check", action="append", metavar="REQUEST", help="Trial request. Include an exception")
     drm_grp.add_argument("--index", action="store_true", help="File every new log entry in index.md, by tag and topic")
     sp_drm.add_argument("--cutoff", default=None, help="Explicit cutoff timestamp or YYYY-MM-DD for --mark-done")
     sp_drm.add_argument("--summary", default="", help="Brief summary for --mark-done")
@@ -2180,8 +2217,19 @@ def main(argv: list[str] | None = None) -> int:
     inspect_mcp = args.cmd == "mcp" and args.mcp_action is not None
     preview_layers = args.cmd == "layer" and args.layer_cmd == "update" and not args.apply
     lookup = args.cmd == "hydrate" and args.ref is not None
-    if args.cmd == "help" or inspect_mcp or preview_layers or lookup:
+    inspect_dream = args.cmd == "dream" and (args.withdraw is not None or args.try_playbook is not None)
+    if args.cmd == "dream":
+        if (args.line or args.expected or args.confirm) and args.withdraw is None:
+            parser.error("--line, --expected and --confirm require --withdraw")
+        if (args.source or args.text or args.check) and args.try_playbook is None:
+            parser.error("--source, --text and --check require --try-playbook")
+    if args.cmd == "help" or inspect_mcp or preview_layers or lookup or inspect_dream:
         try:
+            if inspect_dream:
+                code = cmd_dream(args)
+                if code == 0 and args.confirm and resolve_paths(args.profile, args.dir)[1].resolve() == active_brain():
+                    _refresh_memory()
+                return code
             if lookup:
                 return cmd_hydrate(args)
             if inspect_mcp:

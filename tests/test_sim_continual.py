@@ -107,9 +107,8 @@ class SimAndContinualTests(Isolated):
             "2026-12-22-test-log",
         )
         self.assertIn("recorded attempt in", res.stdout)
-        self.assertIn("under P1 (accepted)", res.stdout)
-        self.assertIn("fixed: evolve-one", res.stdout)
-        self.assertIn("missed: nonexistent-case", res.stdout)
+        self.assertIn("under P1 (pending)", res.stdout)
+        self.assertIn("unverified: evolve-one, nonexistent-case", res.stdout)
 
         # Fingerprint must stay identical after sim.json is created.
         self.assertEqual(ev.fingerprint(self.layer), fp_before)
@@ -142,15 +141,18 @@ class SimAndContinualTests(Isolated):
         # --history prints full SIM ledger without spending anything.
         hist = self.khudi("test", "./counts", "--history").stdout
         self.assertIn("P1 · Missing summary totals", hist)
-        self.assertIn("[accepted]", hist)
+        self.assertIn("[pending]", hist)
+        self.assertIn("against no skill", hist)
         self.assertIn("[reverted]", hist)
         self.assertIn("[rejected]", hist)
         self.assertIn("2026-12-22-test-log", hist)
 
-        # skill_report includes SIM history too.
+        # A normal skill lookup may show author development cases, but no hidden prompts or history.
         report = ev.skill_report(str(self.layer), self.brain)
-        self.assertIn("Skill Improvement Memory (SIM)", report)
-        self.assertIn("Missing summary totals", report)
+        self.assertIn("evolve-one", report)
+        self.assertNotIn("held-one", report)
+        self.assertNotIn("held-out check", report)
+        self.assertNotIn("Missing summary totals", report)
 
         # Privacy gate refuses secrets in sim.json (constructed dynamically so repo leak guard stays clean).
         fake_key = "sk-" + "testkey0000" + "1234567890ab"
@@ -161,6 +163,61 @@ class SimAndContinualTests(Isolated):
                 what=f"Use api_key={fake_key}",
                 brain_dir=self.brain,
             )
+
+    def test_prediction_needs_a_failing_original_and_a_complete_run(self) -> None:
+        def log(bench):
+            return ev.record_sim_attempt(self.evals_file.parent, problem="Totals", what="Changed totals", predicted=["one"], bench=bench)[1]
+
+        # Four answers each. Mine beats no skill, but loses to the original.
+        row = {"name": "one", "checks": 3, "without": [0] * 4, "with": [3] * 4, "mine": [2] * 4}
+        record = {"runs": 4, "cases": [row], "without": [0, 12], "with": [12, 12], "mine": [8, 12], "verdict": ev.BETTER}
+        bench = {"record": record, "complete": False, "mine_or_original": ev.WORSE}
+        result = log(bench)
+        self.assertEqual((result["comparison"], result["verdict"], result["missed"]), ("original", ev.WORSE, ["one"]))
+        self.assertEqual(result["outcome"], "pending")
+        row["mine"], record["mine"] = [3] * 4, [12, 12]
+        self.assertEqual(log(dict(bench, mine_or_original=ev.SAME))["already_passed"], ["one"])
+        row["with"], record["with"] = [2] * 4, [8, 12]
+        self.assertEqual(log(dict(bench, mine_or_original=ev.BETTER))["fixed"], ["one"])
+        for incomplete in ({"errors": ["grader failed"]}, {"record": dict(record, cases=[row, row])}, {"record": dict(record, runs=5)}):
+            self.assertEqual(log({**bench, **incomplete})["unverified"], ["one"])
+
+    def test_no_implicit_last_run_and_no_matrix_attribution(self) -> None:
+        self._write_split_cases()
+        attempt = ("--problem", "Totals", "--what", "Changed totals")
+        for flags in (attempt, ("--record",)):
+            out = self.khudi("test", "./counts", "--go", "--matrix", "claude:a,claude:b", *flags, ok=False)
+            self.assertIn("separate results", out.stderr)
+        self.assertIsNone(ev.last_run(self.layer))
+        self.khudi("test", "./counts", "--go", "--runs", "1")
+        self.khudi("test", "./counts", *attempt, "--outcome", "rejected", "--predict", "evolve-one")
+        entry = ev.load_sim(self.evals_file.parent)["problems"][0]["attempts"][0]
+        self.assertEqual((entry["total"], entry["verdict"], entry["outcome"]), (0, "", "rejected"))
+        self.assertEqual(entry["unverified"], ["evolve-one"])
+
+    def test_previous_history_is_readable_but_unverified(self) -> None:
+        old = {"what": "Added a summary", "outcome": "accepted", "predicted": ["one"], "fixed": ["one"]}
+        ev.save_sim(self.evals_file.parent, {"schema": 1, "problems": [{"id": "P1", "name": "Totals", "attempts": [old]}]})
+        history = self.khudi("test", "./counts", "--history").stdout
+        self.assertIn("legacy, unverified", history)
+        self.assertIn("Added a summary", history)
+        self.assertEqual(ev.load_sim(self.evals_file.parent)["problems"][0]["attempts"], [old])
+
+    def test_personal_comparison_uses_this_run_and_keeps_requests_out_of_reports(self) -> None:
+        skill = self.brain / "skills/improve"
+        (skill / "evals").mkdir(parents=True)
+        (skill / "SKILL.md").write_text("# GOOD", encoding="utf-8")
+        cases = [{"name": "one", "prompt": "Synthetic edit", "assertions": ["It is good"]},
+                 {"name": "two", "prompt": "Synthetic final", "split": "held_out", "assertions": ["It is good"]}]
+        (skill / "evals/evals.json").write_text(json.dumps({"skill_name": "improve", "evals": cases}), encoding="utf-8")
+        out = self.khudi("test", "improve", "--go", "--runs", "1", "--split", "evolve",
+                         "--problem", "Missing step", "--what", "Added step", "--predict", "one", "--history")
+        self.assertIn("fixed: one", out.stdout)
+        self.assertIn("against original", out.stdout)
+        report = ev.skill_report("improve", self.brain)
+        self.assertIn("# GOOD", report)
+        self.assertNotIn("Synthetic", report)
+        self.assertNotIn("Missing step", report)
 
     def test_cross_model_baseline_and_matrix(self) -> None:
         self._write_split_cases()

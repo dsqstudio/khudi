@@ -9,6 +9,7 @@ import os
 import re
 import sqlite3
 from abc import ABC, abstractmethod
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -520,15 +521,80 @@ def _parse_playbooks_text(txt: str, source: str) -> list[BrainObject]:
     return out
 
 
-def _parse_playbooks_file(path: Path) -> list[BrainObject]:
-    return _parse_playbooks_text(path.read_text(encoding="utf-8", errors="replace"), str(path))
+_OVERRULES = re.compile(r"\boverrules:\s*([^)]*)", re.I)
 
 
-def _parse_log_file(path: Path, *, require_meta: bool = False) -> list[BrainObject]:
+def _overruled(text: str) -> set[str]:
+    return {eid for group in _OVERRULES.findall(text) for eid in W.CITE.findall(group)}
+
+
+def playbook_issue(line: str, sources: dict[str, BrainObject]) -> str:
+    """Personal topics travel everywhere. Check the whole line, including older bare citations."""
+    evidence = _OVERRULES.sub("", line)
+    for group in re.findall(r"\(from:\s*([^);]*)", evidence, re.I):
+        if not all(W.CITE.fullmatch(eid.strip()) for eid in group.split(",")):
+            return "unrecognised source list"
+    ids = W.CITE.findall(evidence)
+    if not ids and _OVERRULES.search(line):
+        return "an overrule needs its own evidence"
+    if any(eid not in sources for eid in ids):
+        return "every source must be a unique, active global case"
+    return ""  # Plain, uncited legacy notes have no case to expand.
+
+
+def playbook_sources(brain: Path, *, allow_legacy: bool = False) -> dict[str, BrainObject]:
+    """Only unambiguous global cases can support a personal playbook line."""
+    log, wisdom, book = brain / "log.md", brain / "WISDOM.md", brain / "playbooks.md"
+    if not log.is_file():
+        return {}
+    entries = _parse_log_file(log, require_meta=True, allow_legacy=allow_legacy)
+    counts = Counter(o.id for o in entries)
+    retired = {eid for o in entries for eid in o.citations}
+    if wisdom.is_file():
+        retired.update(_overruled(wisdom.read_text(encoding="utf-8")))
+    active = {o.id: o for o in entries if o.status == "active" and o.scope == "global"
+              and counts[o.id] == 1 and o.id not in retired}
+    if book.is_file():
+        # An ineligible line cannot retire another line's evidence.
+        for line in book.read_text(encoding="utf-8", errors="replace").splitlines():
+            if _OVERRULES.search(line) and not playbook_issue(line, active):
+                retired.update(_overruled(line))
+    return {eid: o for eid, o in active.items() if eid not in retired}
+
+
+def _parse_playbooks_file(path: Path, *, warnings: list[str] | None = None) -> list[BrainObject]:
+    """Filter the personal file only. Repository playbooks use their own trust and scope rules."""
+    if not path.is_file():
+        return []
+    text = path.read_text(encoding="utf-8", errors="replace")
+    first = re.search(r"(?m)^## ", text)
+    if not first:
+        return []
+    sources = playbook_sources(path.parent, allow_legacy=True)
+    kept = []
+    for n, line in enumerate(text[first.start():].splitlines(), text.count("\n", 0, first.start()) + 1):
+        issue = playbook_issue(line, sources)
+        if line.startswith("## ") or not issue:
+            kept.append(line)
+        elif warnings is not None:
+            warnings.append(f"playbooks.md:{n}: line withheld, {issue}")
+    return _parse_playbooks_text("\n".join(kept), str(path))
+
+
+def playbook_warnings(brain: Path) -> list[str]:
+    """Give the local reviewer line numbers without repeating withheld content."""
+    warnings: list[str] = []
+    _parse_playbooks_file(brain / "playbooks.md", warnings=warnings)
+    return warnings
+
+
+def _parse_log_file(path: Path, *, require_meta: bool = False, allow_legacy: bool = False) -> list[BrainObject]:
     txt = path.read_text(encoding="utf-8")
     ents = W.entries(txt)
     heads = W.known_ids(txt)
     imp = W.implicit_superseded(ents, heads)
+    # Early logs had no scope field at all. Never infer it from a lone missing field in a scoped log.
+    legacy = allow_legacy and not re.search(r"(?mi)^meta:.*\b(?:scope|project|workspace)\b", txt)
     out: list[BrainObject] = []
     for eid, _, lines in ents:
         if not eid:
@@ -539,9 +605,14 @@ def _parse_log_file(path: Path, *, require_meta: bool = False) -> list[BrainObje
         explicit = m.get("status", "")
         is_sup = explicit == "superseded" or (eid in imp and not explicit)
         status = "superseded" if is_sup else (explicit or "active")
-        if require_meta and (not explicit or not any(m.get(k) for k in ("scope", "project", "workspace"))
-                             or sum(line.startswith("meta: ") for line in lines) != 1):
-            status = "invalid"  # Missing metadata must not broaden scope on a direct read.
+        if require_meta:
+            meta = [line for line in lines if line.startswith("meta: ")]
+            scoped = any(m.get(k) for k in ("scope", "project", "workspace"))
+            old_format = legacy and all(m.get(k) for k in ("task", "lanes", "tags", "people"))
+            if not explicit or len(meta) != 1 or not (scoped or old_format):
+                status = "invalid"
+            elif scoped and len(re.findall(r"\b(?:scope|project|workspace)\s*:", meta[0], re.I)) != 1:
+                status = "invalid"  # An ambiguous scope cannot safely default to global.
         head_line = lines[0][4:]
         _, _, headline = head_line.partition(" · ")
         split_list = lambda v: [x.strip() for x in (v or "").split(",") if x.strip() and x.strip() != "—"]
@@ -988,8 +1059,8 @@ def sync_from_brain(
     files: list[tuple[Path, str, Path]] = []
     for fname, fkind in (
         ("WISDOM.md", "wisdom"),
-        ("playbooks.md", "playbook"),
         ("log.md", "log"),
+        ("playbooks.md", "playbook"),  # depends on both of the above
         ("index.md", "cluster"),
         ("open-loops.md", "loop"),
         ("week-ahead.md", "horizon"),
@@ -1053,17 +1124,24 @@ def sync_from_brain(
 
     updated = 0
     total_objs = 0
+    evidence = hashlib.sha256(b"personal-playbook-v1")
     for path, fkind, root in files:
         src = str(path)
         st = path.stat()
         prev = existing_meta.get(src)
-        if prev and prev[1] == st.st_mtime_ns:
+        if prev and prev[1] == st.st_mtime_ns and fkind not in ("log", "wisdom", "playbook"):
             continue
-        raw = path.read_bytes()
-        sha = hashlib.sha256(raw).hexdigest()
+        digest = hashlib.sha256(path.read_bytes())
+        if fkind in ("log", "wisdom"):
+            evidence.update(fkind.encode() + digest.digest())
+        elif fkind == "playbook":
+            # A source edit or an upgrade can change which lines are safe without touching this file.
+            digest.update(evidence.digest())
+        sha = digest.hexdigest()
         if prev and prev[0] == sha:
-            with store.conn:
-                store.conn.execute("UPDATE sources_meta SET mtime_ns = ? WHERE source = ?", (st.st_mtime_ns, src))
+            if prev[1] != st.st_mtime_ns:
+                with store.conn:
+                    store.conn.execute("UPDATE sources_meta SET mtime_ns = ? WHERE source = ?", (st.st_mtime_ns, src))
             continue
 
         # Re-parse and replace objects from this source

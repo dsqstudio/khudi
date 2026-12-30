@@ -3,16 +3,17 @@ from __future__ import annotations
 
 import datetime
 import fcntl
+import json
 import os
 import re
 import shutil
 from pathlib import Path
 
-from . import wisdoms as W
+from . import playbooks, wisdoms as W
 from .append import AppendError, check_privacy_and_secrets
 
 SUGGESTED = "Suggestions"
-ACTIONS = ("playbook", "suggest", "settle", "principle", "index", "dream_note")
+ACTIONS = ("playbook", "withdraw", "suggest", "settle", "principle", "index", "dream_note")
 
 
 def _write(path: Path, text: str) -> None:
@@ -60,6 +61,9 @@ def curate(
     sources: list[str] | None = None,
     user_confirmed: bool = False,
     dry_run: bool = False,
+    line_id: str = "",
+    expected: str = "",
+    checks: list[str] | None = None,
 ) -> str:
     """Make one edit and return what was done. Raises AppendError with the reason when it is refused."""
     edge = [(k, " ".join(v.split())) for k, v in (("Limits", limits), ("Counterexample", counterexample)) if v.strip()]
@@ -68,6 +72,14 @@ def curate(
         raise AppendError("there is no brain yet")
     with open(brain_dir / "log.md.lock", "a", encoding="utf-8") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        if action == "withdraw":
+            try:
+                result = playbooks.withdraw(brain_dir, topic, line_id, expected, user_confirmed, dry_run)
+            except (ValueError, OSError) as exc:
+                raise AppendError(str(exc)) from exc
+            return json.dumps(result, indent=2, ensure_ascii=False)
+        if checks is not None and (action != "playbook" or not dry_run):
+            raise AppendError("Lookup checks are for playbook previews only. Set dry_run=true.")
         active = _active(brain_dir)
         if action in ("playbook", "principle", "suggest"):
             if not line:
@@ -88,7 +100,17 @@ def curate(
             old = path.read_text(encoding="utf-8") if path.is_file() else "# Topic Playbooks (L1)\n"
             if len(W.sections(old).get(slug, [])) >= W.L1_MAX:
                 raise AppendError(f"'{slug}' already has {W.L1_MAX} lines. Merge two of them first")
-            new, done = _under(old, slug, f"- {line} (from: {', '.join(ids)})"), f"added to playbook '{slug}'"
+            row = f"- {line} (from: {', '.join(ids)})"
+            try:
+                playbooks.check_proposal(brain_dir, slug, row, ids, user_confirmed)
+                if row in W.sections(old).get(slug, []):
+                    return "already in the playbook, nothing changed"
+                new, done = _under(old, slug, row), f"added to playbook '{slug}'"
+                if checks is not None:
+                    result = playbooks.probe(brain_dir, new, line, ids, checks)
+                    return json.dumps(result, indent=2)
+            except (ValueError, OSError) as exc:
+                raise AppendError(str(exc)) from exc
         elif action == "suggest":
             path = brain_dir / "dreams.md"
             old = path.read_text(encoding="utf-8") if path.is_file() else "# Dreams\n"

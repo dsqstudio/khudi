@@ -41,7 +41,7 @@ from .names import BUNDLED_LAYERS
 ARMS = {"without": "without_skill", "with": "with_skill", "mine": "my_skill"}
 CHECKS = {"says": list, "never_says": list, "runs": list, "max_words": int, "unchanged": bool}
 SPLITS = ("evolve", "held_out")
-SIM_OUTCOMES = ("accepted", "rejected", "reverted")
+SIM_OUTCOMES = ("pending", "accepted", "rejected", "reverted")
 BETTER, WORSE, SAME, FEW = "Clearly better", "Clearly worse", "No clear difference", "Too few answers to tell"
 START, END = "<!-- khudi:evals:start -->", "<!-- khudi:evals:end -->"
 STEERING = {"CLAUDE.MD", "CLAUDE.LOCAL.MD", "AGENTS.MD", "AGENTS.OVERRIDE.MD", "GEMINI.MD"}  # files an AI app obeys without being asked
@@ -576,16 +576,16 @@ def record_sim_attempt(
     what: str,
     rationale: str = "",
     predicted: list[str] | None = None,
-    outcome: str = "accepted",
+    outcome: str = "pending",
     bench: dict | None = None,
     files: list[str] | None = None,
     log_id: str = "",
     brain_dir: Path | None = None,
 ) -> tuple[str, dict]:
-    """Append one skill-improvement attempt (accepted, rejected, or reverted) to sim.json.
+    """Append one skill-improvement attempt and any explicit decision to sim.json.
 
     Groups attempts under a recurring root cause (matching by ID, alias, or normalised problem text),
-    and resolves pre-evaluation `predicted` case names against `bench` into `fixed` and `missed`.
+    and counts fixes only against a failing original in this run.
     """
     if outcome not in SIM_OUTCOMES:
         raise LayerError(f"outcome must be one of: {', '.join(SIM_OUTCOMES)}")
@@ -617,19 +617,32 @@ def record_sim_attempt(
         entry = {"id": pid, "name": problem, "opened_date": dt.date.today().isoformat(), "attempts": []}
         sim["problems"].append(entry)
 
-    pred = [x.strip() for x in (predicted or []) if x.strip()]
-    fixed: list[str] = []
-    missed: list[str] = []
-    rec = (bench or {}).get("record") or {}
+    pred = list(dict.fromkeys(x.strip() for x in (predicted or []) if x.strip()))
+    bench = bench or {}
+    rec = bench.get("record") or {}
     arm = "mine" if "mine" in rec else "with"
-    if rec and pred:
-        by_case = {c["name"]: c for c in rec.get("cases") or []}
-        for name in pred:
-            c = by_case.get(name)
-            if c and c.get(arm) and c["checks"] and sum(c[arm]) == c["checks"] * len(c[arm]):
-                fixed.append(name)
-            else:
-                missed.append(name)
+    rows, runs = rec.get("cases") or [], rec.get("runs", 0)
+    # The public README's 'complete' flag excludes personal versions and selected splits.
+    baseline = "with" if arm == "mine" else "without"
+    ready = bool(rows and runs and not bench.get("errors")) and all(
+        c.get("checks") and len(c.get(baseline, [])) == len(c.get(arm, [])) == runs for c in rows
+    )
+    verdict = bench.get("mine_or_original") if arm == "mine" else rec.get("verdict")
+    results: dict[str, list[str]] = {"fixed": [], "missed": [], "already_passed": [], "unverified": []}
+    for name in pred:
+        matches = [c for c in rows if c["name"] == name]
+        if not ready or len(matches) != 1:
+            results["unverified"].append(name)
+            continue
+        case = matches[0]
+        if any(n != case["checks"] for n in case[arm]):
+            results["missed"].append(name)
+        elif arm != "mine":
+            results["unverified"].append(name)
+        elif all(n == case["checks"] for n in case["with"]):
+            results["already_passed"].append(name)
+        else:
+            results["fixed"].append(name)
     score = rec.get(arm) or [0, 0]
     attempt = {
         "date": rec.get("date") or dt.date.today().isoformat(),
@@ -640,17 +653,22 @@ def record_sim_attempt(
         "rationale": " ".join(rationale.split()),
         "files": list(files or []),
         "predicted": pred,
-        "fixed": fixed,
-        "missed": missed,
+        **results,
         "passed": score[0],
         "total": score[1],
-        "verdict": rec.get("verdict") or "",
+        "comparison": ("original" if arm == "mine" else "no skill") if ready else "",
+        "verdict": (verdict or "") if ready else "",
         "outcome": outcome,
         "log_id": log_id.strip(),
     }
     entry["attempts"].append(attempt)
     save_sim(tests_dir, sim)
     return entry["id"], attempt
+
+
+def format_predictions(attempt: dict) -> str:
+    parts = (f"{key.replace('_', ' ')}: {', '.join(attempt[key])}" for key in ("fixed", "missed", "already_passed", "unverified") if attempt.get(key))
+    return f"Predicted: {', '.join(attempt['predicted'])} → {'; '.join(parts) or 'unverified'}"
 
 
 def format_sim(sim: dict) -> str:
@@ -665,12 +683,14 @@ def format_sim(sim: dict) -> str:
             where = ", ".join(x for x in (a.get("app"), a.get("model")) if x) or "untested"
             score = f"{a['passed']}/{a['total']}" if a.get("total") else "no eval"
             verdict = f" · {a['verdict']}" if a.get("verdict") else ""
-            lines.append(f"  {idx}. [{a.get('outcome', 'accepted')}] ({a.get('date', '?')} · {where} · {score}{verdict})")
+            comparison = f" against {a['comparison']}" if a.get("comparison") else ""
+            legacy = " · legacy, unverified" if "comparison" not in a else ""
+            lines.append(f"  {idx}. [{a.get('outcome', 'pending')}] ({a.get('date', '?')} · {where} · {score}{verdict}{comparison}{legacy})")
             lines.append(f"     What: {a.get('what', '')}")
             if a.get("rationale"):
                 lines.append(f"     Why: {a['rationale']}")
             if a.get("predicted"):
-                lines.append(f"     Predicted: {', '.join(a['predicted'])} → fixed: {', '.join(a.get('fixed') or ['none'])}; missed: {', '.join(a.get('missed') or ['none'])}")
+                lines.append(f"     {format_predictions(a)}")
             if a.get("log_id"):
                 lines.append(f"     Memory link: {a['log_id']}")
     return "\n".join(lines)
@@ -855,22 +875,20 @@ def skill_report(name: str, brain_dir: Path) -> str:
     if not skill:
         raise LayerError(f"'{name}' has several skills. Ask for one: {', '.join(skills)}")
     folder = target.own.get(skill) or skills[skill]
-    cases = [c for c in target_cases(target, brain_dir) if c.skill == skill]
-    last = last_run(target.layer)
+    # Never include personal cases, reserved prompts, failure text or the editing history.
+    cases = [c for c in load_cases(skills[skill]) if c.split == "evolve"] if target.author else []
+    last = last_run(target.layer) if target.author else None
     out = [f"# Skill: {skill}" + (" (the user's own version, which replaces the original)" if skill in target.own else ""), (folder / "SKILL.md").read_text(encoding="utf-8")]
     out += [f"# {f.name} (part of this skill)\n\n{f.read_text(encoding='utf-8')}" for f in sorted(folder.glob("*.md")) if f.name not in ("SKILL.md", "README.md")]
     out.append("# Does it help?")
     if found := tested(target.layer):
-        out.append(f"It was {found}.")
-    if last and "verdict" in last["record"]:
+        out.append(f"The original layer was {found}.")
+    if last and last.get("complete") and last["record"].get("fingerprint") == fingerprint(target.layer):
         rec = last["record"]
-        out.append(f"Last tested on this computer on {rec['date']}: {rec['verdict']}, {of(rec['mine'] if 'mine' in rec else rec['with'])} with it and {of(rec['without'])} without, {rec['model']}.")
-        out += [f"Still failed: {x}" for x in (last.get("missed") or {}).get("mine" if "mine" in rec else "with", [])[:8]]
-    sim = load_sim(target.tests)
-    if sim["problems"]:
-        out.append(format_sim(sim))
-    out.append("Its test requests:\n" + "\n".join(f"- {c.name}{' [held_out]' if c.split == 'held_out' else ''}: {' '.join(c.prompt.split())[:200]}" for c in cases) if cases else "It has no test requests yet.")
-    out.append(f"To test it, the user runs this in a terminal: khudi test {name}. It shows what it would ask, and spends nothing until they add --go.")
+        out.append(f"Last tested on this computer on {rec['date']}: {rec['verdict']}, {of(rec['with'])} with it and {of(rec['without'])} without, {rec['model']}.")
+    if cases:
+        out.append("Development requests:\n" + "\n".join(f"- {c.name}: {' '.join(c.prompt.split())[:200]}" for c in cases))
+    out.append(f"To preview development requests in a terminal, run khudi test {name} --split evolve. It spends nothing until you add --go.")
     return "\n\n".join(out)
 
 

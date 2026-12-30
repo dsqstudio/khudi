@@ -10,7 +10,7 @@ A fresh reader can start with `khudi dream --cases`. It shows up to twenty recen
 
 The AI looks for another way to understand what happened, then checks the full log, earlier readings and later decisions. A case can stay open. If two explanations fit, the next task may tell them apart.
 
-Then it puts things in order. It files the new entries, and when different occasions support the same lesson, it writes it into the playbook for that topic. If two entries contradict each other, it treats them the way a court would. It never deletes history, and it never picks in silence.
+Then it puts things in order. A personal playbook reaches every workspace. Two distinct global cases or an explicit global rule can support a line. Project cases stay scoped. If an older playbook cites missing, retired or project-specific evidence, Khudi keeps the file intact and withholds the affected line from ordinary recall. Check `khudi dream --status` for the line numbers. Raw files still contain the original text. If two entries contradict each other, it treats them the way a court would. It never deletes history, and it never picks in silence.
 
 <a id="when-two-rules-clash"></a>
 
@@ -44,6 +44,44 @@ Everything it did is written in `dreams.md`, in plain words, so that you can che
 Suppose you kept a bright orange save button because nobody could find the quiet one. Now there is an edge to that preference for calm. On the next page your AI might take out a row of decorations and leave the one important button bright.
 
 Dreaming revises the playbook as the evidence changes. It keeps its reasoning alongside the examples, so you can ask where it got an idea. Before any possible Core Principle reaches `dreams.md`, a separate fresh-context **Contrarian** attacks the proposal — checking whether an existing principle should be widened instead, whether the cited quotes truly support it, and where it would break. Every surviving proposal carries explicit **Limits** and a **Counterexample**, and stays in `dreams.md` until you say yes. You can leave it there for as long as you like.
+
+## When you have to say it twice
+
+Suppose you have twice asked for the photographer’s name to stay on an exhibition label. Did the instruction reach the earlier chat? Did a skill cut the credit to make the label shorter? Did you mean only this exhibition? Your AI looks for evidence it has permission to read. A fresh lookup tells you what reaches the AI today. The earlier cause can remain unknown.
+
+Dreaming can try a playbook line on a new label, an anonymous entry and an unrelated task before keeping it. It records what a better decision would look like in `dreams.md`. On a later pass it checks the actual work if evidence is available. Nothing needs to run in the background to watch you. Lack of feedback leaves the outcome open.
+
+### Try a line without saving it
+
+Replace the two example IDs with your own global cases. The command tries the requests in order against temporary copies of your personal memory. It makes no AI calls.
+
+```sh
+khudi dream --try-playbook publishing \
+  --text "Keep supplied photo credits on wall labels. Anonymous entries stay anonymous." \
+  --source 2026-05-01-credits --source 2026-05-02-labels \
+  --check "Shorten these wall labels" --check "Format an anonymous submission" \
+  --check "What paint suits a garden wall?"
+```
+
+Compare `before` and `proposed`. Each result tells you whether the proposed wording appeared and whether a cited source appeared. This checks personal text lookup. A named topic, project memory, app settings and an ongoing conversation can give different results. The real test is what happens in the next answer.
+
+### Take back a conclusion
+
+Ask your AI to show what influenced the answer. You can also do it yourself.
+
+```sh
+khudi dream --withdraw publishing
+```
+
+The preview lists eligible lines with their sources. To withdraw one, copy its ID and the revision printed in the preview.
+
+```sh
+khudi dream --withdraw publishing --line ID --expected REV --confirm
+```
+
+Only the selected line goes. A changed or ambiguous preview refuses the edit. The original cases and any independent instructions still apply. A record in `dreams.md` tells the next pass what you turned down. If your preference itself changed, say that so the old instruction can be superseded. Start a fresh chat to check the effect. An older message stays as it was.
+
+In an MCP-only app, `khudi_curate` supports `action="playbook"` with `dry_run=true` and `checks`, or `action="withdraw"` with `topic`. To confirm a withdrawal after showing it to you, the app supplies the exact `line_id`, `expected` and `user_confirmed=true`.
 
 ## Does it settle, or does it only pile up?
 

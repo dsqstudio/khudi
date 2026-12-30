@@ -49,6 +49,10 @@ Over MCP, call `khudi_hydrate` with `query`. Khudi reads open workspace roots fr
 3. **Read the edge, not only the rule.** The result may show an excerpt of what the user said and what the agent did. If the distinction matters, open the full entry in `log.md` and follow its source. A case on its own gives no permission to act. A principle may have `Limits:` and a `Counterexample:`. Check them before you apply it.
 4. **Be quiet in chat, and precise on paper.** Do not announce that you looked. But name the entry IDs you relied on (`2026-05-12-warm-pages`) in plans, in handoffs to other agents, and whenever you depart from one, so that anyone can open what was really said. In chat, mention an entry when it changed your answer or the user would want to know why.
 
+## When they ask you to stop applying a lesson
+
+Fix the current work first. Check the source and scope. If the unwanted advice is a personal playbook line, use `khudi dream --withdraw TOPIC --json` or `khudi_curate(action="withdraw", topic="…")`. Show the exact interpretation and what will remain. Only after approval repeat with `--line ID --expected REV --confirm` or the matching `line_id`, `expected` and `user_confirmed=true`. A stale preview needs a new review. Check the next lookup in a fresh session. Withdrawing an inference leaves the original cases and principles intact. If the person changes an instruction itself, follow the ordinary correction process.
+
 ## Before you change something they made
 
 A text, a skill, a design, a way of working: somebody's judgement is in it, and you cannot see all of it at a glance.

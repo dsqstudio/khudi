@@ -6,6 +6,7 @@ full Dreaming pass, and then a second pass on a day when nothing new was logged.
 
     python3 benchmarks/dream.py            # says what it would do
     python3 benchmarks/dream.py --go       # runs it, on your own AI account
+    python3 benchmarks/dream.py --follow-up [--baseline path/to/old/SKILL.md]
 """
 from __future__ import annotations
 
@@ -25,6 +26,7 @@ from khudilib.append import remember  # noqa: E402
 from khudilib.config import khudi_home  # noqa: E402
 from khudilib.converge import converging  # noqa: E402
 from khudilib.core import _active_log, _call_of, build_core  # noqa: E402
+from khudilib.layers import LayerError  # noqa: E402
 
 ENTRIES = [  # name, topic, kind, their words, the call, and for a correction: did, cause, next
     ("guests", "events", "rule", "who said 40 people? I never said 40", "Use only the number of guests Robin has given.", "Asked to write to the hall. Wrote 'about 40 guests'.", "The number was missing, so I put in a likely one.", "Ask for the number."),
@@ -43,14 +45,19 @@ ENTRIES = [  # name, topic, kind, their words, the call, and for a correction: d
 PROMPT = "It is {day}. Do a full Sunday Dreaming pass on my Khudi memory now, as the skill in {skill} says. You are the separate session it talks about, and nobody is here to answer questions. The memory is in {brain}. The `khudi` command works. Do every step yourself, and finish with the check and the close."
 
 
-def make(root: Path) -> tuple[Path, dict[str, str]]:
+def workspace(root: Path) -> Path:
     (root / "work").mkdir()
     (root / "bin").mkdir()
     shim = root / "bin/khudi"
     shim.write_text(f'#!/bin/sh\nHOME="{root}" KHUDI_HOME="{root}/.khudi" KHUDI_NO_UPDATE_CHECK=1 exec {shlex.quote(str(REPO / "khudi"))} "$@"\n', encoding="utf-8")
     shim.chmod(0o755)
-    subprocess.run([str(shim), "init"], check=True, capture_output=True, env=apps.quiet_env())
     shutil.copytree(REPO / "core", root / "work/skills")
+    return shim
+
+
+def make(root: Path) -> tuple[Path, dict[str, str]]:
+    shim = workspace(root)
+    subprocess.run([str(shim), "init"], check=True, capture_output=True, env=apps.quiet_env())
     brain, ids = root / ".khudi/profiles/default/brain", {}
     for name, topic, kind, quote, call, *ai in ENTRIES:
         did, cause, then = ai or ("", "", "")
@@ -84,16 +91,30 @@ def check(brain: Path, ids: dict[str, str], before: dict[str, str]) -> dict[str,
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False)
     ap.add_argument("--go", action="store_true")
     ap.add_argument("--app", default="")
     ap.add_argument("--model", default="")
     ap.add_argument("--write", action="store_true", help="add the result to benchmarks/README.md")
+    ap.add_argument("--follow-up", action="store_true", help="score later answers on four invented histories")
+    ap.add_argument("--baseline", type=Path, help="also test earlier Dream instructions under the same Khudi code")
     args = ap.parse_args()
-    app = apps.pick_app(args.app)
+    if args.baseline and not args.follow_up:
+        ap.error("--baseline requires --follow-up")
+    if args.follow_up:
+        from benchmarks import dream_followup
+
+        if args.write:
+            ap.error("--follow-up prints its own results and cannot update the consolidation table")
+        try:
+            return dream_followup.run(args, workspace)
+        except (LayerError, RuntimeError, OSError, subprocess.CalledProcessError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
     if not args.go:
-        print(f"This asks {apps.apps()[app].name} for two Dreaming passes over {len(ENTRIES)} invented entries, on your own AI account. Add --go to start.")
+        print(f"This asks {args.app or 'your AI app'} for two Dreaming passes over {len(ENTRIES)} invented entries, on your own AI account. Add --go to start.")
         return 0
+    app = apps.pick_app(args.app)
     root = Path(tempfile.mkdtemp(prefix="khudi-dream-")).resolve()
     try:
         brain, ids = make(root)
