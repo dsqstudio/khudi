@@ -174,7 +174,7 @@ _TITLE = "# Khudi: the user's own memory"
 HOOK_EVENTS = ("SessionStart", "UserPromptSubmit")
 
 
-_HOOK_RE = re.compile(r"""(?:^|[\s/'"])(?:khudi(?:@[\w.]+)?['"]?|-m\s+khudilib)\s+hook(?:\s|$)""")
+_HOOK_RE = re.compile(r"""(?:^|[\s/'"])(?:khudi(?:@[\w.]+)?['"]?|-m\s+khudilib)\s+hook(?=[\s;&|)'"]|$)""")
 
 
 # The program directly before `hook`, however it was started. Everything around it belongs to the user.
