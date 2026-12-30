@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 from unittest.mock import patch
 
 from test_v07_setup_layers_migration import Isolated
@@ -10,7 +11,7 @@ from khudilib.append import remember
 from khudilib.mcp import handle_tool_call
 from khudilib.people import dnc_add
 from khudilib.session import conversation, load_session, record_turn
-from khudilib.store import BrainObject, SearchHit, format_context
+from khudilib.store import BrainObject, SearchHit, detect_workspace_scope, format_context
 
 
 class TestContextualRecall(Isolated):
@@ -33,6 +34,64 @@ class TestContextualRecall(Isolated):
                                     db_path=self.home / "db", prof_cfg={})
         self.assertFalse(err, out)
         return out
+
+    def test_exact_personal_reference_order_scope_and_retirement(self):
+        local, *_ = remember(self.brain, "Keep the credits.", "Use bylines.", scope=detect_workspace_scope(self.home))
+        away, *_ = remember(self.brain, "Elsewhere.", "Restricted.", scope="repo/away")
+        old, *_ = remember(self.brain, "Old.", "Retire this.")
+        replacement, *_ = remember(self.brain, "New.", "Current.", supersedes=old)
+        overruled, *_ = remember(self.brain, "Earlier.", "Overruled.")
+        (self.brain / "WISDOM.md").write_text(
+            f"1. Credit writers. (from: {local}, {away}, {self.case}, {old}, {local}; overrules: {overruled})\n"
+            f"2. Other. (from: {replacement})\n")
+        listing = self.khudi("hydrate", "--ref", "wisdom:1").stdout
+        self.assertEqual(listing.splitlines()[1:], [local, self.case])
+        case = self.khudi("hydrate", "--offline", "--ref", self.case).stdout
+        self.assertIn(self.words, case)
+        self.assertIn(self.event, case)
+        self.assertNotIn("Keep the credits.", case)
+        self.assertNotIn("Maybe she dislikes surprises.", case)
+        for ref in (away, old, overruled, "wisdom:10", self.case[:-1], "../log.md"):
+            result = self.khudi("hydrate", "--ref", ref, ok=False)
+            self.assertEqual((result.returncode, result.stdout), (1, ""))
+        self.assertEqual(self.khudi("hydrate", "--ref", away, "--scope", "repo/away", ok=False).returncode, 2)
+
+    def test_exact_personal_reference_checks_blocked_contacts(self):
+        eid, *_ = remember(self.brain, "Ask Jordan Patel.", "Check with Jordan Patel.")
+        dnc_add(self.brain, kind="name", value="Jordan Patel")
+        out = self.khudi("hydrate", "--ref", eid).stdout
+        self.assertNotIn("Jordan Patel", out)
+        self.assertIn("[REDACTED-DNC]", out)
+        (self.brain / "people.sqlite").write_bytes(b"broken")
+        result = self.khudi("hydrate", "--ref", self.case, ok=False)
+        self.assertEqual((result.returncode, result.stdout), (1, ""))
+
+    def test_references_omit_blocked_ids_and_withhold_on_unreadable_hashes(self):
+        eid, *_ = remember(self.brain, "Ask Jordan Patel.", "Check with Jordan Patel.")
+        self.assertIn("jordan-patel", eid)
+        (self.brain / "WISDOM.md").write_text(f"1. Check names. (from: {eid}, {self.case})\n")
+        dnc_add(self.brain, kind="name", value="Jordan Patel")
+        listing = self.khudi("hydrate", "--ref", "wisdom:1").stdout
+        self.assertEqual(listing.splitlines()[1:], [self.case])
+        with sqlite3.connect(self.brain / "people.sqlite") as conn:
+            conn.execute("ALTER TABLE dnc_hash RENAME COLUMN key_sha256 TO old_hash")
+        self.assertEqual(self.khudi("hydrate", "--ref", eid, ok=False).stdout, "")
+
+    def test_malformed_metadata_cannot_turn_a_scoped_case_global(self):
+        away, *_ = remember(self.brain, "Private.", "Keep local.", scope="repo/away")
+        log = self.brain / "log.md"
+        log.write_text(log.read_text().replace("meta: ", "meta:"))
+        self.assertEqual(self.khudi("hydrate", "--ref", away, ok=False).stdout, "")
+
+    def test_reference_stops_before_a_legacy_case(self):
+        log = self.brain / "log.md"
+        with log.open("a") as out:
+            out.write('\n## 2026-01-01-legacy · Other project\nmeta: decision · scope: repo/away · status: active\n'
+                      '> "Hidden text" — User\n**Call:** Private decision.\n')
+        case = self.khudi("hydrate", "--ref", self.case).stdout
+        self.assertIn(self.words, case)
+        self.assertNotIn("Hidden text", case)
+        self.assertNotIn("Private decision", case)
 
     def test_topic_guidance_preserves_workspace_scope(self):
         for scope, shape in (("personal", "diamond"), ("studio", "square")):

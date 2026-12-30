@@ -86,7 +86,21 @@ Run `khudi mcp profiles` and review a profile with `khudi mcp use NAME`. Check e
 
 ## Updates
 
-Khudi checks for a new version at most once a day and, if there is one, your AI mentions it. It never updates anything until you agree.
+If you installed Khudi with `uv tool install khudi`, interactive setup or a notice to your AI can ask once on this computer. Nothing installs automatically until you say yes. You can decide later.
+
+```bash
+khudi update --auto on       # enable daily stable upgrades and sync
+khudi update --auto status   # check the setting and last recorded result
+khudi update --auto off      # stop upgrades and remove the scheduled job
+```
+
+This uses a systemd user timer on Linux or a LaunchAgent on macOS. It runs around 10 am local time when your user session is available. The job runs uv outside your chats. It excludes pre-releases and runs the new version’s `khudi sync` after an upgrade. This refreshes skills, rules, hooks and approved MCP settings. It can also connect newly detected apps. If you maintain these settings yourself, leave it off. Disable the job before uninstalling or moving the installation.
+
+Only standard unpinned uv tool installations are eligible. Use the original installer for pip, custom sources, editable installs and pinned versions. No automatic Git pulls. Community layers stay pinned. Enabling one machine leaves other machines alone.
+
+With automatic installation off, an online Claude Code hook or a normal text lookup in the terminal can check for updates and pass a notice to your AI. Successful online checks are cached for 24 hours. Codex’s offline hook and MCP can use that cache, but neither checks PyPI itself.
+
+Run `khudi update --check` to refresh the result now. Use the same installer you used originally. For a standard uv tool install, `khudi update --apply` upgrades and syncs once. For a Git checkout, run `khudi update --apply`, then `khudi sync` with the new version. If a plugin pins Khudi, update the plugin. Restart your app and verify with `khudi --version` and `khudi doctor`.
 
 ```bash
 khudi update --check
@@ -98,7 +112,7 @@ khudi layer update example --apply    # explicitly approve one source
 
 Community layers stay pinned during a Khudi upgrade. A layer check contacts the Git remote once per checkout. It reports a changed revision. Validation happens when you apply. All layers from that checkout move together. Scripts must now pass `--apply` to update layers. Add `--no-hooks` if you manage your own rules and hooks.
 
-An update never touches your brain. If you have your own version of a skill that changed, yours stays in use, and Khudi tells you how to [compare the two](05-better-skills.md). Set `KHUDI_NO_UPDATE_CHECK=1` to switch the check off.
+An update never touches your brain. If you have your own version of a skill that changed, yours stays in use, and Khudi tells you how to [compare the two](05-better-skills.md). Set `KHUDI_NO_UPDATE_CHECK=1` to skip automatic checks in that process. To stop the separate daily job, use `khudi update --auto off`.
 
 ### Coming from 0.6
 

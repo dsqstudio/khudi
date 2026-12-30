@@ -2,18 +2,55 @@
 from __future__ import annotations
 
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import replace
 from pathlib import Path
 
 from . import wisdoms as W
 from .core import STARTER_PREFIX, _in_scope
 from .session import follow_up, subject
-from .store import BrainObject, SQLiteFTSStore, SearchHit, format_context
+from .store import BrainObject, SQLiteFTSStore, SearchHit, _log_fields, _parse_log_file, _parse_wisdom_file, format_context
 
 _FROM = re.compile(r"\(from:\s*([^)]*)\)", re.I)
 _GUIDANCE = ("wisdom", "playbook")
 _MEMORY = (*_GUIDANCE, "log")
+
+
+def _sources(text: str) -> list[str]:
+    return W.CITE.findall(" ".join(group.partition(";")[0] for group in _FROM.findall(text)))
+
+
+def _overruled(text: str) -> set[str]:
+    return {eid for group in re.findall(r"\boverrules:\s*([^)]*)", text, re.I) for eid in W.CITE.findall(group)}
+
+
+def personal_reference(brain: Path, ref: str, scope: str, excluded: set[str]) -> str:
+    """Resolve one reference from the current files. No ranking, expansion or fallback."""
+    log, wisdom = brain / "log.md", brain / "WISDOM.md"
+    entries = _parse_log_file(log, require_meta=True) if log.is_file() else []
+    principles = _parse_wisdom_file(wisdom) if wisdom.is_file() else []
+    # A retired case may still say active. Never treat an overrules link as evidence.
+    retired = {eid for entry in entries for eid in entry.citations}
+    for path in (wisdom, brain / "playbooks.md"):
+        if path.is_file():
+            retired.update(_overruled(path.read_text(encoding="utf-8")))
+    counts = Counter(o.id for o in entries)
+    cases = {o.id: o for o in entries if o.status == "active" and counts[o.id] == 1
+             and o.id not in retired and o.id not in excluded and _in_scope(o, scope)}
+    if ref in cases:
+        # Keep the complete quote and qualifications, without the earlier AI's guesses.
+        body = cases[ref].body
+        evidence = [line for line in body.splitlines() if W.QUOTE.match(line)]
+        fields = _log_fields(body)
+        for key in ("Memo text", "Context", "Did", "Call", "Limits", "Counterexample"):
+            if fields.get(key):
+                evidence.append(f"{key}: {fields[key]}")
+        return "\n".join([f"[{ref}] Personal case (log.md, {cases[ref].scope})", *evidence]) if evidence else ""
+    matches = [o for o in principles if o.id == ref]
+    if len(matches) != 1:
+        return ""
+    ids = dict.fromkeys(eid for eid in _sources(matches[0].body) if eid in cases)
+    return f"[{ref}] Available sources\n" + ("\n".join(ids) or "None available.")
 
 
 def _line(obj: BrainObject, terms: set[str], source: str = "") -> BrainObject | None:
@@ -21,7 +58,7 @@ def _line(obj: BrainObject, terms: set[str], source: str = "") -> BrainObject | 
     lines = obj.body.splitlines() if obj.kind == "playbook" else [obj.body]
     choices = []
     for line in lines:
-        ids = W.CITE.findall(" ".join(group.partition(";")[0] for group in _FROM.findall(line)))
+        ids = _sources(line)
         if source and source not in ids:
             continue
         overlap = len(terms.intersection(subject(_FROM.sub("", line))))
@@ -107,7 +144,28 @@ def recall(
             disabled_skills=disabled, exclude_ids=excluded or None, exclude_kinds={"skill"} if hook else None, for_context=True,
         )
         topics = set(terms) - {"global"}
-        frequency = Counter(word for h in ranked if h.obj.kind in _MEMORY for word in h.matched)
+        sources = defaultdict(list)
+        for hit in ranked:
+            if hit.obj.kind in _MEMORY:
+                for word in hit.matched:
+                    sources[word].append(hit.obj)
+
+        def distinctive(word: str) -> bool:
+            """A playbook restating its one matched case adds no independent evidence."""
+            matches = sources[word]
+            if len(matches) != 2:
+                return len(matches) == 1
+            case, book = sorted(matches, key=lambda obj: obj.kind)
+            if case.kind != "log" or book.kind != "playbook":
+                return False
+            if case.origin != book.origin or case.id.startswith(STARTER_PREFIX):
+                return False
+            if not (_in_scope(case, scope) and _in_scope(book, scope) and _has_case_evidence(case)):
+                return False
+            if any(case.id in _overruled(o.body) for o in store.citing(case.id)):
+                return False
+            line = _line(book, {word})
+            return bool(line and word in subject(_FROM.sub("", line.body)) and line.citations == [case.id])
 
         # A single incidental word in a sentence is weak evidence. A named
         # topic, a short lookup or independent matches are better anchors.
@@ -128,7 +186,7 @@ def recall(
             if o.kind not in _MEMORY or task in o.tasks or prior_topics.intersection(o.tasks):
                 return True
             # A single, distinctive word may be the only link to an old incident.
-            unique = any(len(w) >= 6 and w in topics and frequency[w] == 1 for w in h.matched)
+            unique = any(len(w) >= 6 and w in topics and distinctive(w) for w in h.matched)
             return bool(named or len(h.matched) >= 2 or len(terms) <= 2 or (unique and not h.cross_scope))
 
         ranked = [h for h in ranked if relevant(h)]

@@ -2,6 +2,17 @@
 
 All notable releases of Khudi (`dsq.studio`) are documented here so `khudi update` can show clearly what improved for newer models and workflows.
 
+## v0.12.0
+
+* **Follow a principle back to your words.** Run `khudi hydrate --ref wisdom:3` to list the available personal cases behind principle 3. Then use `khudi hydrate --ref <case-id>` to see what happened, what you said and any settled guidance. The lookup works offline and respects workspace scope and blocked contacts.
+* **Keep the original case findable.** A distinctive word can still find a case when the only other match is a playbook line citing that case alone.
+* **Repair memory delivery.** Antigravity gets an always-on rule header. Claude Code keeps supported shell guards and drops redundant default hooks when the guard is active. `khudi doctor` checks both Claude launchers and flags duplicate hooks. A fresh chat is still the way to verify what the AI received.
+* **DeepSeek Harness.** Khudi detects `~/.dsh` or `DSH_HOME`, updates its section in `AGENTS.md` and installs skills. Existing instructions and custom skills stay in place. MCP is optional.
+* **Automatic stable upgrades, with your permission.** For a standard unpinned uv tool installation on Linux with user systemd or on macOS, use `khudi update --auto on`. The daily job upgrades Khudi and syncs skills, rules, hooks and MCP settings. Use `khudi update --auto status` or `khudi update --auto off`. The default is off.
+* **Clearer upgrade instructions.** A standard uv tool install can now use `khudi update --apply` for a one-off upgrade. Explicit online checks refresh the notice used by offline apps. Upgrading clears stale notices for the old version. Git checkouts can still use `khudi update --apply`.
+
+For a uv tool install, run `uv tool upgrade khudi && khudi sync`. For pip, run `python -m pip install --upgrade khudi && khudi sync` in the original environment. Restart your AI app. In Codex, review changed hooks with `/hooks`. Check the version with `khudi --version`.
+
 ## v0.11.0
 
 * **Per-repo shared case law (`.khudi/`):** Keep settled project decisions, exceptions, and lessons inside a Git repository (`cases/YYYY-MM-DD-slug.md`, optional `playbooks.md`, and `repo.toml` with `schema = 1`) so teammates' AIs pick up project precedent automatically alongside personal memory across CLI, hooks, and MCP.

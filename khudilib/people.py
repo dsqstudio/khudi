@@ -282,7 +282,7 @@ def _dnc_candidates(text: str) -> Iterator[tuple[str, int, int, tuple[str, ...]]
             yield "name", start, end, (span, " ".join(w.group(0) for w in words[i : j + 1]))
 
 
-def _dnc_spans(brain_dir: Path, text: str) -> list[tuple[int, int]]:
+def _dnc_spans(brain_dir: Path, text: str, *, strict: bool = False) -> list[tuple[int, int]]:
     """Return the places in text that name someone on the do-not-contact list, longest first, never overlapping."""
     if not text or not text.strip():
         return []
@@ -294,7 +294,11 @@ def _dnc_spans(brain_dir: Path, text: str) -> list[tuple[int, int]]:
         try:
             blocked = {str(r[0]) for r in conn.execute("SELECT key_sha256 FROM dnc_hash") if r and r[0]}
         except sqlite3.OperationalError:
+            if strict:
+                raise
             return []
+        if strict and blocked and not salt:
+            raise PeopleError("Cannot verify blocked contacts without a salt.")
     finally:
         conn.close()
     if not blocked:
@@ -323,9 +327,9 @@ def find_dnc_hits(brain_dir: Path, text: str) -> list[str]:
     return list({h.lower(): h for h in reversed(hits)}.values())[::-1]
 
 
-def scrub_dnc_text(brain_dir: Path, text: str) -> str:
+def scrub_dnc_text(brain_dir: Path, text: str, *, strict: bool = False) -> str:
     """Replace blocked emails, pages, and names with [REDACTED-DNC], and nothing around them."""
-    for start, end in sorted(_dnc_spans(brain_dir, text), reverse=True):
+    for start, end in sorted(_dnc_spans(brain_dir, text, strict=strict), reverse=True):
         text = f"{text[:start]}[REDACTED-DNC]{text[end:]}"
     return text
 

@@ -24,6 +24,8 @@ flowchart TB
 
 Khudi installs session and prompt hooks for Claude Code and for Codex when its hooks file is writable and private. Review new or changed hooks in Codex with `/hooks` before relying on them. Khudi leaves managed links, inline hook definitions and explicitly disabled hooks alone. Codex can still look up cases with `khudi_hydrate` or `khudi hydrate`.
 
+Antigravity gets `trigger: always_on` in its modular rule. For Claude Code, sync preserves shell guards and removes a redundant default hook when a supported guard already covers it. Custom matchers stay in place. `khudi doctor` checks the configuration and launchers. To test delivery, start a fresh chat and ask the AI to repeat a distinctive, harmless standing rule without using tools. Leave the answer out of the question.
+
 For Codex and apps where Khudi installs no hook, it puts your principles, standing rules and topic names in the app's rule file and renews them each time something is settled. If that file is a link, or sits in a git repository that doesn't ignore it, the memory is left out so that it can't be published by accident, and the AI looks it up instead. Some dotfile tools, such as yadm, keep their repository where Khudi can't see it. If you use one, don't add these rule files to it. Only the profile in use is written there, and `khudi doctor` tells you which way each app works.
 
 Some apps run commands in a sandbox that can read your home folder and not write to it. Looking things up still works there, because Khudi builds its index in memory. To save a correction, the AI uses Khudi's MCP server, which runs outside the sandbox and can do only what its few tools allow. The [MCP adapters](connections.md) register it during `khudi init` and `khudi sync`. Run `khudi mcp list` to check your settings. If a save is ever blocked, the AI is told that nothing was saved, and what to do.
@@ -33,10 +35,17 @@ Some apps run commands in a sandbox that can read your home folder and not write
 | Claude Code | `~/.claude/skills/` | `~/.claude/rules/khudi.md`, plus `SessionStart` and `UserPromptSubmit` hooks |
 | Cursor | `~/.cursor/skills/` | `~/.cursor/rules/khudi.mdc` |
 | Codex | `~/.codex/skills/` | a marked block in `~/.codex/AGENTS.md` when writable, plus `khudi mcp` and, where supported, offline hooks in `~/.codex/hooks.json` |
+| DeepSeek Harness | `~/.dsh/skills/` | a marked block in `~/.dsh/AGENTS.md` when writable. [MCP is optional](connections.md#deepseek-harness) |
 | Antigravity | `~/.gemini/antigravity/skills/` and `~/.gemini/config/skills/` | `~/.gemini/config/rules/khudi.md` |
 | T3 Code, Hermes, OpenClaw, Rakazo | their `skills/` folder | their `rules/` folder |
 
 It replaces only what it put there itself. If you already have a skill with the same name, yours stays.
+
+### DeepSeek Harness
+
+Open DeepSeek Harness once to create its home, then run `khudi sync` and start a fresh chat. If you set `DSH_HOME`, use the same absolute path in both terminals. Khudi skips relative paths and links to another home or skills folder. It leaves shared `~/.agents` files and DeepSeek's plugin settings alone.
+
+DeepSeek reads [personal instructions](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/context/agent-instructions/README.md) on the first request. A profile can turn them off. If your combined instructions exceed its size limit, DeepSeek may omit a file. Ask it for a harmless standing rule without using tools to check delivery. To load a [skill](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/skill/skill-filesystem/README.md), ask for the name inside `SKILL.md`, such as `recall`.
 
 ### Any AI app
 
@@ -58,6 +67,8 @@ Everything that differs between apps is in two small tables, `khudilib/harnesses
 ## What the AI is given
 
 The opening block carries Core Principles, topic names and up to about 8 KB of standing guidance. Rules come first, then tastes, wisdoms and decisions. Within a group, newer entries come first. When space runs short, entries already covered by a principle or playbook step back. The hook sends this block again when the app signals a fresh session after compaction. When working inside a trusted repository that has `.khudi/` case law, Khudi splits that same 8 KB ceiling cleanly (up to 5.4 KB for personal memory and 2.5 KB reserved for shared project case law) under separate labels, and shares the 1,536-byte excerpt lookup budget across both stores so hook output stays safely below Claude Code's 10,000-character inline limit. Shared entry IDs deduplicate only personal entries scoped to that same repository (never `scope: global` personal rules).
+
+Use `khudi hydrate --ref wisdom:3` to list principle 3’s available personal sources in citation order. Repeat with a listed ID, for example `khudi hydrate --ref 2026-05-12-bylines`, to read the evidence and any settled guidance without the earlier AI’s interpretation. This offline lookup uses the current workspace and global entries. It skips superseded and overruled cases. A missing ID never triggers a search.
 
 `khudi hydrate --task <topic>` opens a whole topic. The ordinary lookup has a separate 1,536-byte budget for excerpts. When a playbook line or principle leads the results, Khudi can follow a source back to a case in this project or a global one. A case can also lead back to the guidance that cites it. Skills appear in text lookups when asked for by name or as skills. The hook leaves skills to the app.
 

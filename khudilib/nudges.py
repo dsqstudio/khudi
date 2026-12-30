@@ -9,8 +9,9 @@ import re
 import time
 from pathlib import Path
 
+from . import __version__, automatic
 from .config import REPO_ROOT, khudi_home, load_config
-from .updater import check_update
+from .updater import check_update, upgrade_hint
 from .wisdoms import entries as parse_entries
 from .wisdoms import lint
 from .wisdoms import meta as parse_meta
@@ -155,7 +156,7 @@ def _format_update_message(res: dict) -> dict:
             detail = out.get("detail") or "newer release on PyPI"
             out["message"] = (
                 f"[khudi] Update available ({detail}) "
-                "— tell the user what changed and ask before running uv tool upgrade khudi (or pip install -U khudi)."
+                f"— tell the user what changed and ask before upgrading. {upgrade_hint(out)}"
             )
         else:
             out["message"] = (
@@ -305,26 +306,25 @@ def cached_update_status(
     ttl_seconds: int = 86400,
     timeout: int = 3,
     allow_network: bool = True,
+    refresh: bool = False,
 ) -> dict:
-    """Return upstream update status using a local TTL cache so hooks stay sub-10ms."""
+    """Share successful online checks with offline apps until the install changes or the cache expires."""
     cpath = cache_path or (khudi_home() / "update-check.json")
     now = time.time()
-    if cpath.is_file():
+    if not refresh and os.environ.get("KHUDI_NO_UPDATE_CHECK") == "1":
+        return _format_update_message({"status": "skipped", "behind": 0, "commits": [], "detail": "skipped via KHUDI_NO_UPDATE_CHECK"})
+    if not refresh and cpath.is_file():
         try:
             cached = json.loads(cpath.read_text(encoding="utf-8"))
             checked_at = float(cached.get("checked_at", 0))
-            if now - checked_at < ttl_seconds:
+            if cached.get("installed") == __version__ and now - checked_at < ttl_seconds:
                 return _format_update_message(cached)
         except (OSError, ValueError, TypeError):
             pass
 
-    if os.environ.get("KHUDI_NO_UPDATE_CHECK") == "1":
-        res = {"status": "skipped", "behind": 0, "commits": [], "detail": "skipped via KHUDI_NO_UPDATE_CHECK"}
-        return _format_update_message(res)
-
     res = check_update(repo_root or REPO_ROOT, fetch=allow_network, timeout=timeout)
-    if res.get("status") in {"up-to-date", "update-available"}:
-        payload = {**res, "checked_at": now}
+    if allow_network and res.get("status") in {"up-to-date", "update-available"}:
+        payload = {**res, "checked_at": now, "installed": __version__}
         try:
             cpath.parent.mkdir(parents=True, exist_ok=True)
             cpath.write_text(json.dumps(payload, indent=2), encoding="utf-8")
@@ -482,7 +482,9 @@ def collect_nudges(
         backup = backup_status(brain_dir)
         if not sparing or (backup["real_entries"] >= 5 and moment != "start"):  # not on the first day, and never on top of a quick answer
             found.append(("backup", backup["message"]))
-    found.append(("update", cached_update_status(repo_root, allow_network=allow_network)["message"]))
+    if moment != "later" and not automatic.enabled():
+        offer = automatic.invitation() if moment == "start" and brain_dir.is_dir() else ""
+        found.append(("offer" if offer else "update", offer or cached_update_status(repo_root, allow_network=allow_network)["message"]))
     if moment == "later":
         found = [x for x in found if x[0] in ("dreaming", "backup")]
-    return [text for kind, text in found if text and (not sparing or _not_lately(kind, brain_dir))]
+    return [text for kind, text in found if text and (not sparing or kind == "offer" or _not_lately(kind, brain_dir))]

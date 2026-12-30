@@ -119,6 +119,30 @@ khudi mcp secret list                   # prints variable names only, never valu
 
 Previews (`khudi mcp use NAME`) print `<secret:DSQ_COMMS_URL (set)>` and never reveal secret URLs or headers. When applied, Khudi writes each app's native header field (`http_headers` in Codex TOML, `headers` in Claude Code, Cursor, Antigravity, Gemini CLI, T3, and Hermes).
 
+## DeepSeek Harness
+
+`khudi sync` installs [memory and skills](08-under-the-hood.md#deepseek-harness) without changing DeepSeek's plugins. To let the assistant look up and save cases over MCP, you can opt in for one launch. Save this [Cordis patch](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/guide/mcp-memory.md) as a new file called `~/khudi.cordis.yml`.
+
+```yaml
+- insert:
+    - id: memory-khudi
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: khudi
+        transport: stdio
+        command: khudi
+        args: [mcp]
+        cwd: !!js process.cwd()
+```
+
+Start DeepSeek from a terminal where `khudi` works.
+
+```sh
+dsh web --patch "$HOME/khudi.cordis.yml"
+```
+
+Ask the assistant to call `mcp__khudi__khudi_hydrate` with a topic you recognise. Leave out `--patch` on the next launch to disconnect. Khudi's MCP profiles do not manage this patch, so `khudi mcp list` reports no adapter.
+
 ## Earlier setups
 
 If you used `mcp-fleet`, `khudi mcp legacy` lists your existing groups and `khudi mcp legacy NAME` compares a group against user settings. To migrate server and profile definitions safely into `~/.khudi/mcp.toml` without copying any secrets:

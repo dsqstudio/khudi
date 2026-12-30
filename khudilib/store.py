@@ -524,7 +524,7 @@ def _parse_playbooks_file(path: Path) -> list[BrainObject]:
     return _parse_playbooks_text(path.read_text(encoding="utf-8", errors="replace"), str(path))
 
 
-def _parse_log_file(path: Path) -> list[BrainObject]:
+def _parse_log_file(path: Path, *, require_meta: bool = False) -> list[BrainObject]:
     txt = path.read_text(encoding="utf-8")
     ents = W.entries(txt)
     heads = W.known_ids(txt)
@@ -533,10 +533,15 @@ def _parse_log_file(path: Path) -> list[BrainObject]:
     for eid, _, lines in ents:
         if not eid:
             continue
+        # A legacy heading can follow a current case. Its fields belong to a separate entry.
+        lines = lines[:next((i for i, line in enumerate(lines) if line.startswith("## ")), len(lines))]
         m = W.meta(lines) or {}
         explicit = m.get("status", "")
         is_sup = explicit == "superseded" or (eid in imp and not explicit)
         status = "superseded" if is_sup else (explicit or "active")
+        if require_meta and (not explicit or not any(m.get(k) for k in ("scope", "project", "workspace"))
+                             or sum(line.startswith("meta: ") for line in lines) != 1):
+            status = "invalid"  # Missing metadata must not broaden scope on a direct read.
         head_line = lines[0][4:]
         _, _, headline = head_line.partition(" · ")
         split_list = lambda v: [x.strip() for x in (v or "").split(",") if x.strip() and x.strip() != "—"]

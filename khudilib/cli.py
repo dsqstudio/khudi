@@ -9,6 +9,7 @@ import json
 import os
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
 from collections import Counter
@@ -22,6 +23,7 @@ from .people import (
     contact_names,
     hide_blocked,
     people_problem,
+    scrub_dnc_text,
     PeopleError,
     add_edge,
     add_org,
@@ -78,6 +80,7 @@ from .mcp import serve_stdio
 from .migrate import UpgradePending, migrate_or_explain
 from .names import BUNDLED_LAYERS
 from .nudges import (
+    cached_update_status,
     collect_nudges,
     dreaming_status,
     load_dream_state,
@@ -85,11 +88,11 @@ from .nudges import (
     mark_dream_handback,
 )
 from .server import serve_ui
-from .recall import recall
+from .recall import personal_reference, recall
 from .session import build_turn_query, conversation, load_session, record_turn
 from .starters import add_starters, starter_list
 from .store import SQLiteFTSStore, detect_workspace_scope, sync_from_brain
-from .updater import apply_update, check_update
+from .updater import apply_update, check_update, upgrade_hint
 from .wisdoms import accept_line, check_leaks_tree, lint as run_lint
 
 
@@ -292,6 +295,9 @@ def cmd_init(args: argparse.Namespace) -> int:
     rest = [x for x in BUNDLED_LAYERS if x not in on]
     if rest:
         print(f"More when you want it: khudi layer add <{'|'.join(rest)}>")
+    if not failed and not args.no_hooks:
+        from .automatic import ask_at_setup
+        ask_at_setup()
     print("Next: open your AI app and say \"Set up Khudi with me\".")
     return 2 if failed else 0
 
@@ -691,6 +697,26 @@ def cmd_hydrate(args: argparse.Namespace) -> int:
     scope = args.scope or (repo_state.scope if repo_state else detect_workspace_scope(cwd_arg))
     if repo_state and args.scope and args.scope != repo_state.scope:
         repo_state = None
+    if args.ref is not None:
+        if problem := people_problem(brain_dir):
+            print(problem, file=sys.stderr)
+            return 1
+        excluded = repo_mod.scoped_personal_exclusions(brain_dir, repo_mod.repo_case_ids(repo_state), scope)
+        result = personal_reference(brain_dir, args.ref, scope, excluded)
+        if not result:
+            print("Personal reference unavailable.", file=sys.stderr)
+            return 1
+        try:
+            safe = scrub_dnc_text(brain_dir, result, strict=True)
+            if args.ref.startswith("wisdom:"):
+                header, *ids = safe.splitlines()
+                # A redacted case ID would be impossible to open.
+                safe = header + "\n" + ("\n".join(i for i in ids if "[REDACTED-DNC]" not in i) or "None available.")
+            print(safe)
+        except (PeopleError, sqlite3.Error):
+            print("Cannot check blocked contacts. Reference withheld.", file=sys.stderr)
+            return 1
+        return 0
     thread = os.environ.get("CODEX_THREAD_ID") if not args.json else None
     key = conversation(brain_dir, scope, args.session or thread)
     sess = load_session(key)
@@ -978,13 +1004,13 @@ def cmd_update(args: argparse.Namespace) -> int:
         print("Community layers stay pinned. Check separately with khudi layer update --check.")
         return 0
 
-    info = check_update(fetch=not args.no_fetch)
+    info = check_update(fetch=False) if args.no_fetch else cached_update_status(refresh=True, timeout=5)
     st = info["status"]
     if st == "update-available":
         print(f"UPDATE AVAILABLE: {info['detail']}")
         for c in info["commits"]:
             print(f"  - {c}")
-        print("Ask the user whether to accept or deny updating. To apply (never touches brain/): khudi update --apply")
+        print("Ask before upgrading. " + upgrade_hint(info))
         return 2 if args.exit_code else 0
     print(f"khudi update: {st} ({info['detail']})")
     return 0
@@ -1622,7 +1648,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("help", help="Show your layers and how to ask for their skills")
     sp_init = sub.add_parser("init", help="Create your memory and connect your AI apps")
     add_common(sp_init)
-    sp_init.add_argument("--all-harnesses", action="store_true", help="Create skill/rule links for all 8 supported harnesses")
+    sp_init.add_argument("--all-harnesses", action="store_true", help="Create skill/rule links for all supported harnesses")
     sp_init.add_argument("--no-hooks", action="store_true", help="Sync skills only, skipping rules, hooks and MCP")
     sp_init.add_argument("--with", dest="with_layers", metavar="LAYERS", help="Turn on these layers too, for example people,day")
     sp_init.add_argument("--all", action="store_true", help="Turn on every bundled layer")
@@ -1671,7 +1697,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     sp_sync = sub.add_parser("sync", help="Make every AI app match khudi.toml")
     add_common(sp_sync)
-    sp_sync.add_argument("--all-harnesses", action="store_true", help="Create skill/rule links for all 8 supported harnesses")
+    sp_sync.add_argument("--all-harnesses", action="store_true", help="Create skill/rule links for all supported harnesses")
     sp_sync.add_argument("--no-hooks", action="store_true", help="Sync skills only, skipping rules, hooks and MCP")
     sp_sync.set_defaults(func=cmd_sync)
 
@@ -1705,7 +1731,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     sp_hyd = sub.add_parser("hydrate", help="Show what your AI is given before it answers")
     add_common(sp_hyd)
-    sp_hyd.add_argument("query", nargs="+", help="Search query or question")
+    sp_hyd.add_argument("query", nargs="*", help="Search query or question")
+    sp_hyd.add_argument("--ref", help="List sources for wisdom:N or read an exact personal case ID offline")
     sp_hyd.add_argument("--task", help="Task type boost (e.g. drafting-comms)")
     sp_hyd.add_argument("--scope", help="Workspace scope override (default: detect repo/dir)")
     sp_hyd.add_argument("--cwd", help="Workspace or repository directory to inspect for scope and trusted .khudi/ case law")
@@ -1856,8 +1883,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     sp_upd = sub.add_parser("update", help="Check for a new version")
     add_common(sp_upd)
-    sp_upd.add_argument("--check", action="store_true", help="Check only and report incoming commits (default)")
-    sp_upd.add_argument("--apply", action="store_true", help="Fast-forward repo files and re-sync skills (never touches brain/)")
+    mode = sp_upd.add_mutually_exclusive_group()
+    mode.add_argument("--auto", choices=("on", "off", "status"), help="Daily stable upgrades for a standard uv tool install")
+    mode.add_argument("--scheduled", action="store_true", help=argparse.SUPPRESS)
+    mode.add_argument("--check", action="store_true", help="Check only and report incoming commits (default)")
+    mode.add_argument("--apply", action="store_true", help="Upgrade a standard uv tool or fast-forward a Git checkout, then sync")
     sp_upd.add_argument("--no-fetch", action="store_true", help="Compare against cached origin refs without network fetch")
     sp_upd.add_argument("--exit-code", action="store_true", help="Exit 2 when updates are available")
     sp_upd.set_defaults(func=cmd_update)
@@ -2131,11 +2161,29 @@ def main(argv: list[str] | None = None) -> int:
         if words[:1] == ["hook"]:
             return 0  # even a mistyped hook must not block the user's message
         raise e
+    if args.cmd == "update" and (args.auto or args.scheduled or args.apply):
+        from . import automatic
+        if args.no_fetch or args.exit_code:
+            parser.error("--no-fetch and --exit-code are for checks only")
+        if args.auto or args.scheduled or automatic.uv_launcher():
+            if args.profile or args.dir:
+                parser.error("Updates apply to this installation. Omit --profile and --dir.")
+            code, message = automatic.update(args.auto or ("scheduled" if args.scheduled else "apply"))
+            print(message, file=sys.stderr if code else sys.stdout)
+            return code
+    if args.cmd == "hydrate":
+        if bool(args.query) == (args.ref is not None):
+            parser.error("hydrate needs either a query or --ref ID")
+        if args.ref is not None and (args.json or args.task or args.scope):
+            parser.error("--ref uses text and the current workspace. Omit --json, --task and --scope.")
     # These previews must not trigger migrations, hook installation or a sync.
     inspect_mcp = args.cmd == "mcp" and args.mcp_action is not None
     preview_layers = args.cmd == "layer" and args.layer_cmd == "update" and not args.apply
-    if args.cmd == "help" or inspect_mcp or preview_layers:
+    lookup = args.cmd == "hydrate" and args.ref is not None
+    if args.cmd == "help" or inspect_mcp or preview_layers or lookup:
         try:
+            if lookup:
+                return cmd_hydrate(args)
             if inspect_mcp:
                 if args.profile or args.dir:
                     raise ConfigError("Memory options do not select tools. Use khudi mcp add NAME --profile PROFILE or khudi mcp use PROFILE.")

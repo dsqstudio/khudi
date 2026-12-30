@@ -30,7 +30,7 @@
 
 # Switch AI. Keep everything.
 
-Khudi keeps your memory, your skills and your tools in files you own, and connects them to Claude Code, Codex, Cursor and Antigravity. Correct one and the others know. When a better model comes out next month, you can move to it the same afternoon and carry on.
+Khudi keeps your memory, your skills and your tools in files you own, and connects them to Claude Code, Codex, Cursor, Antigravity and DeepSeek Harness. Correct one and the others know. When a better model comes out next month, you can move to it the same afternoon and carry on.
 
 **tl;dr quick start, give this to your agent:**
 
@@ -77,6 +77,7 @@ There is no account to make, no API key to paste and nothing else to download. I
 | :--- | :--- | :--- |
 | **One memory for every AI** | Keeps your corrections in your exact words, and brings the right ones into each new chat. | *"Remember I prefer short replies."* |
 | **Rules that stay current** | Change your mind and the old rule is retired. Exceptions stay attached to the rule they belong to. | *"What have I told you about deadlines?"* |
+| **Trace a principle** | List its personal sources, then open a case to read your words and the decision. | `khudi hydrate --ref wisdom:3` · `khudi hydrate --ref <case-id>` |
 | **Shared team case law in Git** | Put settled project decisions in `.khudi/cases/`, reviewed in PRs, fail-closed and stripped of personal prompts. | `khudi repo init` · `khudi repo share <id>` |
 | **Skills in every app** | Add a skill once, from us, from GitHub or your own, and all your apps can use it. | `khudi layer add anthropics/skills@pdf,docx` |
 | **Six layers in the box** | People, inbox and calendar, writing, research, tool building and backups. | `khudi layer list --all` |
@@ -206,7 +207,13 @@ Everything is in `~/.khudi/`. Copy it to a new computer, run `khudi init`, and y
 | `khudi.lock`, if present | The exact version of each layer |
 | `mcp.toml`, if present | Your private tool definitions and the apps you chose for each |
 
-Keep the folder private, and [review your tools](docs/07-keep-it-yours.md#a-new-computer) on each new machine. Khudi checks for updates unless you set `KHUDI_NO_UPDATE_CHECK=1`. Your AI app still sends its provider whatever it reads, including the parts of your memory it uses, so think about what you would be happy to share.
+Keep the folder private, and [review your tools](docs/07-keep-it-yours.md#a-new-computer) on each new machine. Khudi can check for updates. Automatic installation is opt-in. Set `KHUDI_NO_UPDATE_CHECK=1` to skip automatic checks. Your AI app still sends its provider whatever it reads, including the parts of your memory it uses, so think about what you would be happy to share.
+
+### Getting updates
+
+Installed with `uv tool install khudi`? On Linux with user systemd or on macOS, Khudi offers once to install stable releases daily and sync your apps. Say yes or run `khudi update --auto on`. Silence leaves it off. [Check or stop automatic updates](docs/07-keep-it-yours.md#updates).
+
+Run `khudi update --check` to check now. For a uv tool install, use `uv tool upgrade khudi && khudi sync`. For pip, run `python -m pip install --upgrade khudi && khudi sync` in the original environment. A standard uv tool install or Git checkout can also use `khudi update --apply`. Restart your AI app, then check `khudi --version` and `khudi doctor`. If a plugin pins Khudi, update that plugin too.
 
 Khudi brings your decisions into a fresh chat. It does not copy a live conversation or resume a running task.
 
