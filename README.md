@@ -30,9 +30,9 @@
 
 # Switch AI. Keep everything.
 
-Khudi keeps your memory, your skills and your tools in files you own, and connects them to Claude Code, Codex, Cursor, Antigravity and DeepSeek Harness. Correct one and the others know. When a better model comes out next month, you can move to it the same afternoon and carry on.
+Khudi keeps your AI memory, skills and tools in files you own. Save a preference in Claude Code and look it up in Codex. Keep a decision in your API repository and use it while working on your mobile app. You choose what stays personal and what the team can share.
 
-**tl;dr quick start, give this to your agent:**
+**Ask your agent to help you get started**
 
 ```text
 Look at https://github.com/dsqstudio/khudi, tell me how it would work for me,
@@ -45,10 +45,6 @@ and if it's a good fit, set it up with me.
 
 <p align="center"><a href="https://dsqstudio.github.io/khudi/#the-film"><b>▶ Watch the film</b></a> (67 seconds, sound on)</p>
 
-You probably have a favourite AI at the moment, and next year it may well be a different one. Every time you switch, and often just when you open a new chat, you go back to explaining yourself: keep it shorter, stop sounding like a brochure, nothing before ten in the morning. Whatever the last one had picked up about you stays behind, in an account that was never really yours.
-
-Khudi moves that to your side. Your setup is a folder of plain text on your own computer, with a fast local search index beside it. No company can lock you in with it, and you can read every line. The idea comes from [Spacemacs](https://www.spacemacs.org/), where you choose your layers once and get your own editor back on any machine. This is the same freedom for AI.
-
 <a id="start"></a>
 
 ## Install it in one line
@@ -57,21 +53,18 @@ Khudi moves that to your side. Your setup is a folder of plain text on your own 
 uv tool install khudi && khudi init
 ```
 
-`khudi init` finds the AI apps on your computer and connects them. This is what it prints, shortened:
+Khudi uses Python 3.9 or newer. It needs no Khudi account or API key. You can also use `pip install khudi` followed by `khudi init`. [See all installation options](https://dsqstudio.github.io/khudi/01-getting-started.html).
 
-```text
-Claude Code: 10 skills + rule + hooks
-Cursor: 10 skills + rule
-Antigravity: 10 skills + rule
-Codex: 10 skills + rule + hooks + saving over MCP
-Next: open your AI app and say "Set up Khudi with me".
-```
+Open a fresh chat and say *“Set up Khudi with me.”* Run `khudi doctor` to check your connections. If you already use Khudi through uv, run `uv tool upgrade khudi && khudi sync` and restart your AI app.
 
-There is no account to make, no API key to paste and nothing else to download. It needs Python 3.9 or newer, and `pip install khudi` works too. If your app installs plugins, or only speaks MCP, there are [other ways in](https://dsqstudio.github.io/khudi/01-getting-started.html). In Codex, open `/hooks` once to trust the new hooks, and run `khudi doctor` whenever you want to see what is connected.
+### Choose how you work
 
-**Using T3 Code?** Your agent may already have Khudi. Run `khudi mcp t3` to check. You can [preview a shared connection](https://dsqstudio.github.io/khudi/connections.html#t3-code) for one project or the whole environment before granting access.
-
-**Working across repositories?** Keep a reviewed decision in one repository and name the others that can use it. [Project memory](docs/repo-mode.md#share-a-case-across-repositories) lets you review the exact cases before linking a checkout. Each repo keeps its own cases.
+| Where | What to try |
+| :--- | :--- |
+| Claude Code, Codex, Cursor or Antigravity | Save a preference in one app and ask for it in another. In Codex, review hooks with `/hooks`. |
+| DeepSeek Harness | Open the app once, then run `khudi sync`. [Connect memory and skills](https://dsqstudio.github.io/khudi/08-under-the-hood.html#deepseek-harness). |
+| T3 Code | Run `khudi mcp t3` to check what your agents already have. [Preview access](https://dsqstudio.github.io/khudi/connections.html#t3-code) before sharing a profile. |
+| Several Git repositories | [Review project decisions together](docs/repo-mode.md#review-a-workspace). Each checkout keeps its own cases. |
 
 <a id="features"></a>
 
@@ -79,10 +72,10 @@ There is no account to make, no API key to paste and nothing else to download. I
 
 | | What it does | Try it |
 | :--- | :--- | :--- |
-| **One memory for every AI** | Keeps your corrections in your exact words, and brings the right ones into each new chat. | *"Remember I prefer short replies."* |
+| **One memory across apps** | Keep corrections in your own words. Connected apps can look them up when you need them. | *"Remember I prefer short replies."* |
 | **Rules that stay current** | Change your mind and the old rule is retired. Exceptions stay attached to the rule they belong to. | *"What have I told you about deadlines?"* |
 | **Trace a principle** | List its personal sources, then open a case to read your words and the decision. | `khudi hydrate --ref wisdom:3` · `khudi hydrate --ref <case-id>` |
-| **Shared team case law in Git** | Put settled project decisions in `.khudi/cases/`, reviewed in PRs, fail-closed and stripped of personal prompts. | `khudi repo init` · `khudi repo share <id>` |
+| **Project memory** | Record a decision in Git and choose the checkouts that can use it. | `khudi repo init` · `khudi project status` |
 | **Skills in every app** | Add a skill once, from us, from GitHub or your own, and all your apps can use it. | `khudi layer add anthropics/skills@pdf,docx` |
 | **Six layers in the box** | People, inbox and calendar, writing, research, tool building and backups. | `khudi layer list --all` |
 | **Your MCP servers, organised** | Group your tools into profiles, and decide which apps get them on each computer. | `khudi mcp list` |
@@ -282,17 +275,27 @@ It runs on Linux and macOS, and on Windows through WSL. You don't need Nix. If y
 </details>
 
 <details>
-<summary><b>Can my team share case law inside a Git repository?</b></summary>
+<summary><b>Can my AI use the same rule in several Git repositories?</b></summary>
 <br/>
 
-Yes. Run `khudi repo init` to create `.khudi/cases/` in a repository, with one Markdown file per case so parallel branches never conflict. Keep logging day-to-day corrections to your personal brain, then share the ones that belong to the project with `khudi repo share <id>` (use `khudi repo share --list` to see candidates, or record a team decision directly with `khudi remember "..." --repo`) and review them in a normal pull request with `khudi lint --repo` in CI. Teammates inspect changes with `khudi repo review` and opt in locally with `khudi repo trust`. [Read the full guide and comparison matrix](docs/repo-mode.md).
+Yes. If your API sends prices in cents, both your shop and mobile app need to know that `1250` means $12.50 AUD. Keep the rule in `api/.khudi/cases/` and name `shop` and `mobile` as recipients.
+
+From the folder containing those three trusted repositories, preview both links together.
+
+```sh
+khudi project review api shop mobile
+```
+
+Read the rule and check the exact paths. Confirm if you agree. You can still link a single checkout with `khudi project link ../api` from inside `shop`. [Try the complete example](docs/repo-mode.md#record-a-case).
 </details>
 
 <details>
-<summary><b>Is repository case law safe from prompt injection and private prompt leaks?</b></summary>
+<summary><b>What can a repository change?</b></summary>
 <br/>
 
-Even plain case law is text an AI reads, so Khudi treats `.khudi/` in a repository differently from your personal folder. Nothing loads until you trust it on your computer (`khudi repo trust`), and by default Khudi pins each file's content hash so checking out an unreviewed pull request quarantines new or changed `.khudi/` files until you inspect them (with hidden ANSI/control/Bidi characters visibly escaped in `khudi repo review`). In `--follow` mode Khudi loads committed `HEAD` blobs only, ignoring uncommitted edits and symlinks. Repository case law cannot override your personal safety or privacy rules, cannot load `WISDOM.md`, cannot register tools or MCP servers, is confined to active workspace roots over MCP, and is indexed separately for each worktree. A [project link](docs/repo-mode.md#share-a-case-across-repositories) lets you approve selected cases from one other repository. To protect teammates' privacy, `khudi repo share` strips raw `— User` chat prompts and `source: chat` lines automatically (using `quote: house text`), and `khudi lint --repo` blocks them — along with secrets and personal paths even inside code blocks — in CI. [See how the trust model works](docs/repo-mode.md#is-repository-case-law-safe-from-prompt-injection).
+A project link lets an AI look up specific decisions. It cannot change your principles, install tools or share your personal profile. The decision stays in the source repository, where anyone with Git access can read it. Review the text carefully before sharing it.
+
+Khudi pins the files you approve. Changed decisions need fresh approval. Run `khudi project unlink` in a receiving checkout to disconnect it. [Read about file trust and privacy](docs/repo-mode.md#is-repository-case-law-safe-from-prompt-injection).
 </details>
 
 <details>

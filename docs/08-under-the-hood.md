@@ -81,6 +81,8 @@ Use `khudi hydrate --ref wisdom:3` to list principle 3’s available personal so
 
 Khudi keeps a decision together with its exceptions. If the full instruction cannot fit beside the case, it can point back to the log. Earlier AI notes about causes and next steps can take the remaining space. If room remains, Khudi can show one earlier AI interpretation beside a quoted case from this project or your global memory. If the reading spans several lines, exceeds 240 characters or has a competing interpretation, Khudi points back to the log. The first pass of `khudi dream --cases` omits them.
 
+A [project lookup](repo-mode.md#check-a-lookup) uses the remaining space after personal and local results. An explicit request can name several interfaces. Hooks add at most one linked case. Khudi reads the approved revision in the source checkout and keeps each decision with its qualifications.
+
 The hook uses the chat ID from the app. For MCP, supply the same unique `session_id` from the first lookup. The CLI uses `--session` or, for text output, `CODEX_THREAD_ID` when available. Without an ID, a follow-up cannot borrow another chat's context. A correction with no clear subject can recall the last matching case once. Khudi checks that it is still active. An acknowledgement such as "yes" needs no reminder.
 
 The local session cache expires after 45 minutes of inactivity. It is separate for each memory folder and workspace. Ordinary lookups and hooks keep result IDs without saving prompt text. Only raw search with both `--json` and `--session` can keep up to four short queries. If the cache is read-only, the lookup still works.
@@ -117,7 +119,8 @@ Entries are added under a file lock, so two sessions cannot collide. `khudi lint
 | :--- | :--- |
 | `khudi init` | Create your brain and choose layers. `--with a,b`, `--all`, `--starters`, `--profile` |
 | `khudi remember "words" --call "..."` | Log a correction or preference. Optional `--did`, `--cause`, `--app`, `--model`, `--supersedes`, or `--repo` for shared repository case law |
-| `khudi project` | [Link selected decisions](repo-mode.md#share-a-case-across-repositories) from one trusted repository per receiving worktree. Use `link PATH`, `status` and `unlink` |
+| `khudi project` | [Choose a source](repo-mode.md#share-a-case-across-repositories) with `link PATH` inside one checkout or `review SOURCE RECIPIENT...` from their parent. Inspect with `status` and disconnect with `unlink` |
+| `khudi project review` | [Review a workspace](repo-mode.md#review-a-workspace) by path or `--file links.json`. Use `--trust` for initial file approval only or `--remove` to withdraw workspace links. A preview changes nothing. Confirm with `--confirm TOKEN` |
 | `khudi repo` | Per-repo `.khudi/` case law: `init`, `status`, `review`, `trust` (`--follow`), `untrust`, `share` (`--list`), `supersede` |
 | `khudi test <skill>` | Test whether a skill helps (`--go`, `--split evolve\|held_out`, `--history`, `--problem`/`--what`/`--predict`, `--matrix`) |
 | `khudi hydrate "question"` | What an AI sees before it answers. `--task <topic>` for one topic, `--cwd <dir>` for repository scope and `.khudi/` |

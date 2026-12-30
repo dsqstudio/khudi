@@ -18,6 +18,7 @@ from . import __version__
 from . import people as people_mod
 from . import doctor as doctor_mod
 from . import nudges as nudges_mod
+from . import project as project_mod
 from . import repo as repo_mod
 from . import wisdoms as wisdoms_mod
 from .append import KINDS, AppendError, append_entry, remember, supersede_entry
@@ -1546,20 +1547,26 @@ def handle_tool_call(
                 sections.append(out)
             out = "\n\n".join(sections)
 
+            access = project_mod.access_note(repo_state, project_roots)
             r_notice_key = repo_state.notice_key if repo_state else ""
-            show_repo_notice = bool(repo_state and repo_state.notice and (not sess_key or sess.get("repo_notice") != r_notice_key))
+            if access:
+                r_notice_key += "|" + core_digest(access)
+            show_notice = not sess_key or sess.get("repo_notice") != r_notice_key
             if sess_key:
                 record_turn(sess_key, "", shown, core=digest, focus=focus, repo_notice=r_notice_key)
             nudges = collect_nudges(brain_dir, allow_network=False, sparing=True, moment="start")
             if p_prob:
                 nudges = [p_prob, *nudges]
-            if show_repo_notice and repo_state is not None:
+            if show_notice and repo_state and repo_state.notice:
                 nudges = [*nudges, repo_state.notice]
-            amb_note = repo_mod.multi_root_ambiguity_note(
-                workspace_roots, repo_state, explicit_cwd=cwd_arg, explicit_scope=explicit_scope or None
-            )
-            if amb_note and (not sess_key or not sess.get("core")):
-                nudges = [*nudges, amb_note]
+            if access and show_notice:
+                nudges = [*nudges, access]
+            elif not access and (not sess_key or not sess.get("core")):
+                amb_note = repo_mod.multi_root_ambiguity_note(
+                    workspace_roots, repo_state, explicit_cwd=cwd_arg, explicit_scope=explicit_scope or None
+                )
+                if amb_note:
+                    nudges = [*nudges, amb_note]
             if nudges:
                 out = out.rstrip() + "\n\n" + "\n".join(nudges) + "\n"
             return people_mod.hide_blocked(brain_dir, out), False

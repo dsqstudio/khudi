@@ -4,9 +4,7 @@
   <img src="assets/khudi-hero.png" alt="خودی · khudi. Your memory, skills and tools. At home in any AI. A cat watches a dragon in the moonlight. Its shadow on the dune is a dragon too." style="max-width: 100%; border-radius: 10px;" />
 </p>
 
-You probably have a favourite AI at the moment, and next year it may well be a different one. Everything the last one learnt about you stays behind, in an account that was never really yours. The better your setup gets, the harder it is to leave.
-
-**Khudi ends that.** It keeps your memory, your skills and your tools in one folder on your own computer, and connects that folder to Claude Code, Codex, Cursor and Antigravity. You change model, app or machine, and your setup is already there.
+Khudi keeps your AI memory, skills and tools in files you own. Save a preference in Claude Code and look it up in Codex. Keep a decision in your API repository and use it while working on your mobile app. You choose what stays personal and what the team can share.
 
 <a id="the-film"></a>
 
@@ -15,31 +13,31 @@ You probably have a favourite AI at the moment, and next year it may well be a d
   <a href="assets/film/khudi.mp4">Watch the Khudi film</a>
 </video>
 
-## Have it running in a minute
+## Get started
 
-Paste this into your AI:
+Give this to your AI app.
 
 > **Look at https://github.com/dsqstudio/khudi, tell me how it would work for me, and if it's a good fit, set it up with me.**
 
-Or do it yourself:
+Or install Khudi with uv.
 
 ```bash
 uv tool install khudi && khudi init
 ```
 
-There is no account to make, no API key to paste and nothing else to download. [Chapter one](01-getting-started.md) takes it from there.
+Khudi needs Python 3.9 or newer. You can use it without a Khudi account or API key. [Connect your first app](01-getting-started.md) or [check your existing setup in T3 Code](connections.md#t3-code).
 
 ## What you can do with it
 
 | You want to | Khudi gives you | Read |
 | :--- | :--- | :--- |
-| Stop repeating yourself | One memory, in your exact words, that reaches every new chat | [How it remembers](02-how-it-remembers.md) |
+| Stop repeating yourself | One memory, in your exact words, that connected apps can look up | [How it remembers](02-how-it-remembers.md) |
 | Have an AI that gets better at being yours | Dreaming, which finds the pattern in your corrections and asks before it becomes a principle | [Dreaming](03-dreaming.md) |
 | See what it knows | A Hub in your browser, and six ready-made layers for people, mail, writing, research, tools and backups | [Batteries included](04-batteries.md) |
 | Use the same tools everywhere | Profiles for your MCP servers, approved by you on each computer | [Connect your tools](connections.md) |
 | Know if a skill is any good | A blind test, with the skill and without it, on your own AI | [Make a skill better](05-better-skills.md) |
 | Pass on something you made | Layers that carry the skill, its scripts and its tests, and leave your private notes at home | [Make and share a layer](06-layers.md) |
-| Share project precedent with your team | Per-repo `.khudi/` case law in Git, reviewed in PRs, fail-closed and private-voice-safe | [Share case law in a repository](repo-mode.md) |
+| Share a decision across repositories | One copy of the rule, with a review of each checkout that can use it | [Share project decisions](repo-mode.md) |
 | Leave, whenever you like | Plain text files you can read without us | [Keep it yours](07-keep-it-yours.md) |
 
 The idea comes from [Spacemacs](https://www.spacemacs.org/). You chose the layers you wanted, sat down at an unfamiliar computer, and had your own editor back in minutes. Khudi is that for AI.

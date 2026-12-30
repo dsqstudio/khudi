@@ -41,3 +41,11 @@ Run `khudi init --with research` in a fresh setup, or `khudi layer add research`
 - Compare `khudi mcp list` with the app’s own tools. A saved address alone tells you very little. Try a harmless call.
 
 [Take the same test to three computers](07-keep-it-yours.md#three-computers).
+
+## Workspace review
+
+We tested [project memory](repo-mode.md#review-a-workspace) with a disposable home and local Git clones. Each of 15 parent repositories had 21 child repositories. The last parent had a different version of the same rule.
+
+In one MCP session we asked for the rule from each child, then asked about an unrelated toolbar colour. All 315 relevant lookups returned the expected decision and exceptions. All 315 unrelated lookups left the decision out. This tests what Khudi supplied to the client. It does not measure how an AI used the result.
+
+To repeat the check from a Khudi source checkout with Git and Python installed, run `python3 scripts/check_workspace.py ./khudi`. The script also checks a stale preview, a new clone at a previously approved path and a withdrawn recipient.

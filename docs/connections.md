@@ -97,7 +97,7 @@ These commands read local settings and preview the choice. They never start a se
 
 **Choose who gets access.** Ask your T3 agent to “Check Khudi for this project and show me who would gain access before you change anything.” Use the T3 project ID in place of `ID`. A project can include many threads and worktrees. “No project” can cover unrelated scratch chats. Use `--environment` only if you want to include every project there. Future agents and delegates in the selected scope could read and change personal memory. A project connection points at your personal profile. It does not limit that profile to project memories.
 
-[Sharing a reviewed case across repositories](repo-mode.md#share-a-case-across-repositories) is a separate choice. A T3 connection grants no repository trust. Linking repositories adds no T3 connection.
+**Use project memory.** [Review the repositories](repo-mode.md#review-a-workspace) separately. A T3 connection grants no repository trust. A project link adds no T3 connection. For a lookup, ask the agent to call `khudi_hydrate` with `cwd` inside the receiving repository. If the client supplies workspace roots, open both repositories or a parent folder you intend to share.
 
 A new proposal pins the current profile, memory folder and Khudi home. If you switch profiles later, the shared server still points at the approved folder. Review the connection again to change it. For a preview, use the active profile without `KHUDI_PROFILE`, `KHUDI_DIR` or `WISDOMS_DIR` overrides. Keep the proposed paths private.
 

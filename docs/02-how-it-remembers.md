@@ -103,7 +103,9 @@ Claude Code can run the lookup on each message. In apps without a hook, the AI n
 
 ## Only here, or everywhere
 
-Some rules belong to one project only. If you say "just for this project", the entry carries that project's name. Your AI follows it there, and anywhere else it counts as no more than a hint, clearly marked as coming from another place.
+A personal entry can be about one project. It stays in your own files. To give teammates a decision in Git, use [project memory](repo-mode.md) instead.
+
+If you say "just for this project", the entry carries that project's name. Your AI follows it there, and anywhere else it counts as no more than a hint, clearly marked as coming from another place.
 
 ## Changing your mind (and when two rules clash)
 

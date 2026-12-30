@@ -9,6 +9,7 @@ import os
 import re
 import secrets
 import sqlite3
+import stat
 import subprocess
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -87,7 +88,8 @@ This folder holds settled project decisions, exceptions, and lessons for this re
 
 - **Keep personal prompts private.** Use `quote: house text` (or an explicitly reviewed team/PR quote), never raw `— User` chat lines or `source: chat`.
 - **No secrets or personal data.** Run `khudi lint --repo` locally or in CI before merging.
-- **Fail-closed for teammates.** Khudi never loads `.khudi/` until you review and trust it on your computer (`khudi repo review`, then `khudi repo trust`).
+- **Review before use.** Run `khudi repo review` and, if you agree, `khudi repo trust`. Changed files need a fresh review.
+- **Working across repositories?** [Review several checkouts together](https://dsqstudio.github.io/khudi/repo-mode.html#review-a-workspace) or use `khudi project link` from one receiving checkout.
 """
 
 
@@ -418,9 +420,13 @@ def _max_bytes_for(rel: str) -> int:
 
 def _read_bounded_bytes(path: Path, max_bytes: int) -> bytes | None:
     try:
-        if path.stat().st_size > max_bytes:
-            return None
-        return path.read_bytes()
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as stream:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_size > max_bytes:
+                return None
+            data = stream.read(max_bytes + 1)
+            return data if len(data) <= max_bytes else None
     except OSError:
         return None
 
@@ -571,13 +577,42 @@ def _manifest_schema_error(khudi_dir: Path) -> str:
     if manifest.is_symlink() or not _is_within(manifest, khudi_dir):
         return f"{REPO_DIRNAME}/{MANIFEST_FILENAME}: symlink or path outside repo"
     try:
-        cfg = _parse_simple_toml(manifest.read_text(encoding="utf-8"))
+        raw = _read_bounded_bytes(manifest, MAX_CASE_BYTES)
+        if raw is None:
+            return f"{REPO_DIRNAME}/{MANIFEST_FILENAME}: expected a readable file under {MAX_CASE_BYTES} bytes"
+        cfg = _parse_simple_toml(raw.decode("utf-8"))
         schema = cfg.get("schema")
         if schema is not None and (isinstance(schema, bool) or schema != REPO_SCHEMA):
             return f"{REPO_DIRNAME}/{MANIFEST_FILENAME}: unsupported schema {schema!r} (expected {REPO_SCHEMA})"
     except (OSError, ValueError) as exc:
         return f"{REPO_DIRNAME}/{MANIFEST_FILENAME}: cannot parse TOML ({exc})"
     return ""
+
+
+def _workspace_id(root: Path, *, create: bool = False) -> list:
+    """New workspace approvals follow verified Git worktrees, never replacement clones."""
+    from .project import _admin_marker
+
+    common = git_common_dir(root)
+    if common == root:
+        raise RepoError("Cannot verify Git directory.")
+    st = common.stat()
+    marker = _admin_marker(common, "khudi-trust-id")
+    if create and not marker:
+        marker = _admin_marker(common, "khudi-trust-id", create=True)
+    return [st.st_dev, st.st_ino, marker]
+
+
+def _current_trust(root: Path, record: dict | None) -> dict:
+    if not isinstance(record, dict):
+        return {}
+    if "workspace_id" in record:
+        try:
+            if record["workspace_id"] != _workspace_id(root):
+                return {}
+        except (OSError, ValueError, RepoError):
+            return {}
+    return record
 
 
 def inspect_repo_trust(cwd: str | Path | None = None) -> RepoTrustState | None:
@@ -595,7 +630,7 @@ def inspect_repo_trust(cwd: str | Path | None = None) -> RepoTrustState | None:
     scope = f"repo/{rname}"
     all_files = list_loadable_files(kdir)
     reg = _load_registry()
-    rec = reg.get(rid)
+    rec = _current_trust(root, reg.get(rid)) or None
 
     schema_err = _manifest_schema_error(kdir)
     if schema_err:
@@ -731,18 +766,25 @@ def trust_repo(cwd: str | Path | None = None, *, follow: bool = False) -> RepoTr
     rname = canonical_repo_name(root)
     with _registry_lock():
         reg = _load_registry()
-        reg[rid] = {
-            "repo_name": rname,
-            "root": str(root),
-            "mode": "follow" if follow else "pinned",
-            "trusted_at": datetime.datetime.now().astimezone().isoformat(timespec="microseconds"),
-            "files": file_hashes(kdir),
-        }
+        old = reg.get(rid, {})
+        reg[rid] = _trust_record(root, rname, file_hashes(kdir), follow=follow)
+        if "workspace_id" in old and not follow:
+            reg[rid]["workspace_id"] = _workspace_id(root, create=True)
         prune_links(reg, rid, None if follow else reg[rid]["files"])
         _save_registry(reg)
     state = inspect_repo_trust(root)
     assert state is not None
     return state
+
+
+def _trust_record(root: Path, name: str, files: dict[str, str], *, follow: bool = False) -> dict:
+    return {
+        "repo_name": name,
+        "root": str(root),
+        "mode": "follow" if follow else "pinned",
+        "trusted_at": datetime.datetime.now().astimezone().isoformat(timespec="microseconds"),
+        "files": files,
+    }
 
 
 def untrust_repo(cwd: str | Path | None = None) -> tuple[bool, Path]:
@@ -1648,7 +1690,12 @@ def lint_repo(cwd: str | Path | None = None, *, brain_dir: Path | None = None) -
             return [f"{REPO_DIRNAME}: symlinks are not allowed for repo case law"], {}
         return [f"no {REPO_DIRNAME}/ directory found in this Git repository"], {}
 
-    root, kdir = found
+    issues, ids, _ = _lint_snapshot(*found, brain_dir=brain_dir)
+    return issues, ids
+
+
+def _lint_snapshot(root: Path, kdir: Path, *, brain_dir: Path | None) -> tuple[list[str], dict, dict[str, str]]:
+    """Return the exact contents checked so a trust preview need never reopen the files."""
     rname = canonical_repo_name(root)
     w: list[str] = []
 
@@ -1679,9 +1726,9 @@ def lint_repo(cwd: str | Path | None = None, *, brain_dir: Path | None = None) -
             if p.is_symlink() or not _is_within(p, kdir):
                 w.append(f"{rel}: symlink or path outside repo")
                 continue
-            raw_bytes = p.read_bytes()
-            if len(raw_bytes) > MAX_CASE_BYTES:
-                w.append(f"{rel}: file size ({len(raw_bytes)} bytes) exceeds limit ({MAX_CASE_BYTES} bytes)")
+            raw_bytes = _read_bounded_bytes(p, MAX_CASE_BYTES)
+            if raw_bytes is None:
+                w.append(f"{rel}: not a readable regular file or exceeds limit ({MAX_CASE_BYTES} bytes)")
                 continue
             try:
                 txt = raw_bytes.decode("utf-8")
@@ -1718,9 +1765,9 @@ def lint_repo(cwd: str | Path | None = None, *, brain_dir: Path | None = None) -
         if pb.is_symlink() or not _is_within(pb, kdir):
             w.append(f"{rel_pb}: symlink or path outside repo")
         else:
-            raw_pb = pb.read_bytes()
-            if len(raw_pb) > MAX_PLAYBOOK_BYTES:
-                w.append(f"{rel_pb}: file size ({len(raw_pb)} bytes) exceeds limit ({MAX_PLAYBOOK_BYTES} bytes)")
+            raw_pb = _read_bounded_bytes(pb, MAX_PLAYBOOK_BYTES)
+            if raw_pb is None:
+                w.append(f"{rel_pb}: not a readable regular file or exceeds limit ({MAX_PLAYBOOK_BYTES} bytes)")
             else:
                 try:
                     ptxt = raw_pb.decode("utf-8")
@@ -1786,7 +1833,7 @@ def lint_repo(cwd: str | Path | None = None, *, brain_dir: Path | None = None) -
                 f"fold related cases into {PLAYBOOKS_FILENAME} or supersede obsolete ones"
             )
 
-    return w, ids
+    return w, ids, contents
 
 
 def safe_inspect_repo(cwd: str | Path | None = None) -> RepoTrustState | None:
@@ -1958,7 +2005,7 @@ def run_dual_recall(
     personal_exclude_ids: set[str] | None = None,
     project_roots: list[Path] | None = None,
 ) -> tuple[str, list[str], str]:
-    """Recall from the two local indexes, then check for one approved project example."""
+    """Recall from the two local indexes, then check for approved project examples."""
     from .project_recall import with_example
 
     result = _local_recall(

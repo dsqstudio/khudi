@@ -36,6 +36,10 @@ def prune_links(registry: dict, rid: str, approved: dict | None = None) -> None:
             del links[root]
         elif rid == link.get("source_id") and approved is not None:
             # A withdrawn revision must not return if someone restores an old file later.
+            if link.get("workspace"):
+                # Keep only the fingerprints for the next review. Recall reads pins alone.
+                link.setdefault("withdrawn", {}).update(
+                    {path: digest for path, digest in link["pins"].items() if approved.get(path) != digest})
             link["pins"] = {path: digest for path, digest in link["pins"].items()
                             if isinstance(digest, str) and approved.get(path) == digest}
 
@@ -56,16 +60,20 @@ def _marker(root: Path, *, create: bool = False) -> str:
         admin = (root / raw.strip()).resolve(strict=True)
         if admin.parent != common / "worktrees":
             raise repo.RepoError("Invalid Git worktree directory.")
+    return _admin_marker(admin, _MARKER, create=create)
+
+
+def _admin_marker(admin: Path, name: str, *, create: bool = False) -> str:
     directory = os.open(admin, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         if create:
             value = secrets.token_hex(32)
             flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
-            with os.fdopen(os.open(_MARKER, flags, 0o600, dir_fd=directory), "w", encoding="ascii") as f:
+            with os.fdopen(os.open(name, flags, 0o600, dir_fd=directory), "w", encoding="ascii") as f:
                 f.write(value)
             return value
         try:
-            fd = os.open(_MARKER, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+            fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
         except FileNotFoundError:
             return ""
         try:
@@ -90,7 +98,7 @@ def _identity(root: Path, registry: dict) -> tuple[str, list[int]]:
         raise repo.RepoError("Use the exact Git worktree root.")
     common = repo.git_common_dir(root)
     rid = repo.repo_identity(root)
-    if common == root or registry.get(rid, {}).get("mode") != "pinned":
+    if common == root or repo._current_trust(root, registry.get(rid)).get("mode") != "pinned":
         raise repo.RepoError("Review and trust both repositories with pinned files (khudi repo trust).")
     ids = []
     for path in (root, root / ".git", common):
@@ -129,7 +137,8 @@ def _exports(state: repo.RepoTrustState, recipient: str, brain_dir: Path) -> dic
     return result
 
 
-def _proposal(member: Path, source: Path, registry: dict, brain_dir: Path, *, existing=None, roots=None):
+def _proposal(member: Path, source: Path, registry: dict, brain_dir: Path, *, existing=None, roots=None,
+              snapshots=None):
     if roots is not None:
         if not roots:
             raise repo.RepoError("No active workspace roots.")
@@ -146,7 +155,12 @@ def _proposal(member: Path, source: Path, registry: dict, brain_dir: Path, *, ex
         raise repo.RepoError("The source or recipient changed. Review the link again.")
     if not repo.find_repo_khudi(member) or repo._manifest_schema_error(member / repo.REPO_DIRNAME):
         raise repo.RepoError("The recipient's .khudi/ directory is missing or invalid.")
-    state = repo.inspect_repo_trust(source)
+    if snapshots is None:
+        state = repo.inspect_repo_trust(source)
+    else:
+        if source not in snapshots:
+            snapshots[source] = repo.inspect_repo_trust(source)
+        state = snapshots[source]
     if not state or state.mode != "pinned" or state.repo_root != source or state.repo_id != sid:
         raise repo.RepoError("The source is unavailable or no longer trusted.")
     offered = _exports(state, repo.canonical_repo_name(member), brain_dir)
@@ -160,6 +174,47 @@ def _proposal(member: Path, source: Path, registry: dict, brain_dir: Path, *, ex
     return link, offered
 
 
+def access_note(member: repo.RepoTrustState | None, roots: list[Path] | None) -> str:
+    """Explain missing MCP access using only the local link and open workspace."""
+    if not member or not member.trusted or member.mode != "pinned" or roots is None:
+        return ""
+    try:
+        registry = repo._load_registry()
+        link = registry.get(_LINKS, {}).get(str(member.repo_root))
+        if not link or not link.get("pins") or link["member_id"] != member.repo_id:
+            return ""
+        if (_identity(member.repo_root, registry)[1] != link["member_fs"]
+                or not link["member_marker"] or _marker(member.repo_root) != link["member_marker"]):
+            return ""
+        if not roots:
+            return "[khudi] Pass `cwd` inside the receiving repository to look up linked cases."
+        # Never open a closed source to discover whether its contents match.
+        source = Path(link["source"])
+        for root in roots:
+            root = root.resolve()
+            if root == source or root in source.parents or repo.find_repo_root(root) == source:
+                return ""
+        return ("[khudi] Linked cases are outside the active workspace. "
+                "Open both repositories or their shared parent, then pass `cwd` inside the receiving repository.")
+    except _ERRORS:
+        return ""
+
+
+def _unchanged(source: Path, pins: dict) -> bool:
+    """Check the selected files again after a potentially long review or lookup."""
+    found = repo.find_repo_khudi(source)
+    if not found or found[0] != source or repo._manifest_schema_error(found[1]):
+        return False
+    files = repo.list_loadable_files(found[1])
+    for rel, digest in pins.items():
+        if rel not in files:
+            return False
+        raw = repo._read_bounded_bytes(files[rel], repo._max_bytes_for(rel))
+        if raw is None or repo._sha256_bytes(raw) != digest:
+            return False
+    return True
+
+
 def linked_cases(member: repo.RepoTrustState, *, brain_dir: Path, roots=None) -> tuple[str, dict[str, str]]:
     """Look up the immediate source only. A broken link never disrupts ordinary recall."""
     if not member or member.mode != "pinned" or not member.trusted:
@@ -171,7 +226,9 @@ def linked_cases(member: repo.RepoTrustState, *, brain_dir: Path, roots=None) ->
             source = Path(link["source"])
             _, cases = _proposal(member.repo_root, source, registry, brain_dir, existing=link, roots=roots)
             # An unlink or revocation during a slow source scan wins.
-            if (cases and _marker(member.repo_root) == link["member_marker"]
+            active = {path: digest for path, digest in link["pins"].items() if Path(path).stem in cases}
+            if (cases and _unchanged(source, active)
+                    and _marker(member.repo_root) == link["member_marker"]
                     and _marker(source) == link["source_marker"]
                     and repo._load_registry().get(_LINKS, {}).get(str(member.repo_root)) == link):
                 return repo.canonical_repo_name(source), cases
@@ -186,13 +243,32 @@ def add_commands(parser: argparse.ArgumentParser) -> None:
     link = commands.add_parser("link", help="Preview the source cases offered to this repository")
     link.add_argument("source", type=Path, help="Git root containing the shared .khudi/cases/")
     link.add_argument("--confirm", metavar="TOKEN", help="Approve the exact preview, replacing any previous link")
+    review = commands.add_parser("review", help="Review several project links together")
+    review.add_argument("paths", nargs="*", metavar="PATH", help="Source Git root followed by receiving roots")
+    review.add_argument("--file", type=Path, help="Read explicit groups and removals from a JSON file")
+    review.add_argument("--remove", action="store_true", help="Remove workspace links for the given receiving roots")
+    review.add_argument("--trust", action="store_true", help="Review initial pinned trust only, without linking")
+    review.add_argument("--confirm", metavar="TOKEN", help="Apply precisely the changes shown in the preview")
     status = commands.add_parser("status", help="Show this worktree's source and available cases")
     unlink = commands.add_parser("unlink", help="Stop receiving shared cases in this worktree")
-    for child in (link, status, unlink):
+    for child in (link, review, status, unlink):
         child.add_argument("--json", action="store_true", help="Output structured JSON")
 
 
+def _consent_state(link: dict, registry: dict) -> list:
+    """Invalidate a preview after a trust change, unlink or worktree replacement."""
+    state = [registry[link[key]]["trusted_at"] for key in ("member_id", "source_id")]
+    state.append(registry[link["member_id"]].get("project_revision"))
+    # Before the first confirmation there is no marker. Also check creation
+    # metadata in case a replacement checkout reuses the old inode numbers.
+    state.extend(Path(link[k]).stat().st_ctime_ns for k in ("member", "source") if not link[k + "_marker"])
+    return state
+
+
 def _command(args: argparse.Namespace) -> tuple[dict, str]:
+    if args.project_cmd == "review":
+        from .workspace import review
+        return review(args)
     member = repo.find_repo_root(Path.cwd())
     if not member:
         raise repo.RepoError("Run this from the receiving Git repository.")
@@ -216,12 +292,13 @@ def _command(args: argparse.Namespace) -> tuple[dict, str]:
         source = Path(current["source"])
         try:
             proposal, cases = _proposal(member, source, registry, brain_dir, existing=current)
-            pending = proposal != current or not cases
+            pending = proposal["pins"] != current["pins"] or bool(current.get("withdrawn")) or not cases
         except _ERRORS:
             cases, pending = {}, True
         message = f"Source: {source}\nActive cases: {', '.join(cases) or 'none'}"
         if pending:
-            message += "\nReview the source and run khudi project link again."
+            command = "khudi project review" if current.get("workspace") else "khudi project link"
+            message += f"\nReview the source and run {command} again."
         return {"linked": True, "member": root, "source": str(source),
                 "cases": list(cases), "pending": pending}, message
 
@@ -230,12 +307,7 @@ def _command(args: argparse.Namespace) -> tuple[dict, str]:
     if not cases:
         raise repo.RepoError("No approved active cases name this repository in **Share with:**.")
     # Bind consent to the actual case revisions, both worktrees and the link being replaced.
-    approvals = [registry[proposal[key]]["trusted_at"] for key in ("member_id", "source_id")]
-    approvals.append(consent.get("project_revision"))
-    # Before the first confirmation there is no marker. Reject a stale preview
-    # if a new checkout reuses the old inode numbers in the meantime.
-    endpoints = (("member_marker", member), ("source_marker", source))
-    approvals.extend(path.stat().st_ctime_ns for field, path in endpoints if not proposal[field])
+    approvals = _consent_state(proposal, registry)
     token = hashlib.sha256(json.dumps([current, proposal, approvals], sort_keys=True).encode()).hexdigest()[:16]
     info = {"member": root, "source": str(source)}
     if args.confirm is None:
@@ -248,7 +320,7 @@ def _command(args: argparse.Namespace) -> tuple[dict, str]:
         return dict(info, token=token, cases=cases), message
     if args.confirm != token:
         raise repo.RepoError("Preview changed or confirmation is invalid. Review the link again.")
-    for field, path in endpoints:
+    for field, path in (("member_marker", member), ("source_marker", source)):
         if not proposal[field]:
             proposal[field] = _marker(path, create=True)
     consent["project_revision"] = secrets.token_hex(16)

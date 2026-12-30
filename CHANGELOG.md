@@ -2,6 +2,14 @@
 
 All notable releases of Khudi (`dsq.studio`) are documented here so `khudi update` can show clearly what improved for newer models and workflows.
 
+## v0.12.4
+
+* **Review several repositories together.** Run `khudi project review api shop mobile` to see the decision in `api` and the exact checkouts that could use it. Identical text appears once. Check the paths and revisions before you confirm. Existing individual links stay in place.
+* **Set up new clones.** Add `--trust` for a separate review of the files in fresh clones. Use `--file links.json` for several groups or nested repositories. No folder is enrolled automatically. Use `--remove` to review several disconnections together.
+* **Look up related decisions.** Name several fields or paths in one request. Khudi keeps each rule with its exceptions. Text lookups explain tied matches, and MCP can tell you when the source is outside the open workspace.
+
+[Try the pricing example](docs/repo-mode.md#record-a-case). To upgrade with uv, run `uv tool upgrade khudi && khudi sync`, then restart your AI app.
+
 ## v0.12.3
 
 * **Find a decision by its interface.** Use `--surface` on a repository case to name a path, API or operation. Keep the reason, source, limits and counterexample with the decision.
