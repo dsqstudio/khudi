@@ -97,6 +97,8 @@ These commands read local settings and preview the choice. They never start a se
 
 **Choose who gets access.** Ask your T3 agent to “Check Khudi for this project and show me who would gain access before you change anything.” Use the T3 project ID in place of `ID`. A project can include many threads and worktrees. “No project” can cover unrelated scratch chats. Use `--environment` only if you want to include every project there. Future agents and delegates in the selected scope could read and change personal memory. A project connection points at your personal profile. It does not limit that profile to project memories.
 
+[Sharing a reviewed case across repositories](repo-mode.md#share-a-case-across-repositories) is a separate choice. A T3 connection grants no repository trust. Linking repositories adds no T3 connection.
+
 A new proposal pins the current profile, memory folder and Khudi home. If you switch profiles later, the shared server still points at the approved folder. Review the connection again to change it. For a preview, use the active profile without `KHUDI_PROFILE`, `KHUDI_DIR` or `WISDOMS_DIR` overrides. Keep the proposed paths private.
 
 **Review the proposed command.** If a connection is disabled, different, already present under another name or unclear, inspect it first. Khudi leaves it in place. When a new connection is appropriate, the agent can run the selected preview with `--json`, show you the exact proposal and add it through T3 after you approve. You can also use Settings → Tools in the selected scope. Leave other connections alone. Sync avoids adding a second memory server to agents where it detects an overlap with T3.

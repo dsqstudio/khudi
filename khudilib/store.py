@@ -455,7 +455,9 @@ def _matches(obj: BrainObject, marked: str, tokens: list[str]) -> frozenset[str]
         for key, value in _log_fields(marked).items():
             if key == "Call" and value.replace("\x01", "").replace("\x02", "") == W.CASE_ONLY:
                 continue
-            if key in ("Did", "Context", "Call", "Memo text", "Limits", "Counterexample", "Cause", "Next time"):
+            if key in ("Did", "Context", "Call", "Memo text", "Limits", "Counterexample", "Cause", "Next time") or (
+                key == "Surface" and obj.origin == "repo"
+            ):
                 lines.append(value)
         marked = "\n".join(lines)
     elif obj.kind in ("wisdom", "playbook"):
@@ -1293,6 +1295,8 @@ def _snippet(obj: BrainObject, brain_dir: Path | None) -> tuple[str, str, list[s
             return text if len(text) <= n else text[:n - 1].rstrip() + "…"
 
         if is_repo:
+            if fields.get("Surface") and guidance:
+                guidance = f"Surface: {fields['Surface']}. {guidance}"
             case = W.shared_case_evidence(lines)
             team_quote = case.get("team_quote", "")
             quote_author = case.get("quote_author", "")

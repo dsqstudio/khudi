@@ -20,7 +20,7 @@ from .config import _parse_simple_toml, atomic_write, local_state_dir
 from .core import CASE_ONLY, CORE_BUDGET_BYTES, _PRIORITY, _call_of, _next_of, build_core, edges
 from .people import PeopleError, find_dnc_hits, people_problem
 from .recall import recall as run_recall
-from .store import BrainObject, SQLiteFTSStore, _parse_playbooks_text
+from .store import BrainObject, SQLiteFTSStore, _log_fields, _parse_playbooks_text
 
 REPO_SCHEMA = 1
 REPO_DIRNAME = ".khudi"
@@ -721,6 +721,8 @@ def inspect_repo_trust(cwd: str | Path | None = None) -> RepoTrustState | None:
 
 def trust_repo(cwd: str | Path | None = None, *, follow: bool = False) -> RepoTrustState:
     """Trust the enclosing repository's .khudi/ folder (per-file hashes by default, or --follow for committed HEAD)."""
+    from .project import prune_links
+
     found = find_repo_khudi(cwd)
     if found is None:
         raise RepoError("no .khudi/ directory found in this Git repository")
@@ -733,9 +735,10 @@ def trust_repo(cwd: str | Path | None = None, *, follow: bool = False) -> RepoTr
             "repo_name": rname,
             "root": str(root),
             "mode": "follow" if follow else "pinned",
-            "trusted_at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
+            "trusted_at": datetime.datetime.now().astimezone().isoformat(timespec="microseconds"),
             "files": file_hashes(kdir),
         }
+        prune_links(reg, rid, None if follow else reg[rid]["files"])
         _save_registry(reg)
     state = inspect_repo_trust(root)
     assert state is not None
@@ -744,6 +747,8 @@ def trust_repo(cwd: str | Path | None = None, *, follow: bool = False) -> RepoTr
 
 def untrust_repo(cwd: str | Path | None = None) -> tuple[bool, Path]:
     """Revoke local trust for the enclosing repo and delete all local indexes for its worktrees."""
+    from .project import prune_links
+
     root = find_repo_root(cwd)
     if root is None:
         raise RepoError("not inside a Git repository")
@@ -753,6 +758,7 @@ def untrust_repo(cwd: str | Path | None = None) -> tuple[bool, Path]:
         existed = rid in reg
         if existed:
             del reg[rid]
+            prune_links(reg, rid)
             _save_registry(reg)
     repos_dir = local_state_dir() / "repos"
     if repos_dir.is_dir():
@@ -849,7 +855,7 @@ def _parse_case_lines(eid: str, lines: list[str], source_path: str, repo_name: s
     lanes = split_list(m.get("lanes"))
     tags = split_list(m.get("tags"))
     sups = W.supersedes(lines)
-    body_lines = [l for l in lines[1:] if not l.startswith(("meta: ", "by: ", "via: "))]
+    body_lines = [l for l in lines[1:] if not l.startswith(("meta: ", "by: ", "via: ", "**Share with:**"))]
     return BrainObject(
         id=eid,
         kind="log",
@@ -985,7 +991,9 @@ def build_repo_core(
     shown: set[str] = set()
     left_out = 0
     for o in active:
-        line = f"- {o.entry_type}: {_call_of(o)}{edges(o.body)} [repo:{o.id}]"
+        surface = _log_fields(o.body).get("Surface", "")
+        prefix = f" ({surface})" if surface else ""
+        line = f"- {o.entry_type}{prefix}: {_call_of(o)}{edges(o.body)} [repo:{o.id}]"
         size = len(line.encode("utf-8")) + 1
         if used + size > budget_bytes:
             left_out += 1
@@ -1094,6 +1102,32 @@ def _contains_user_quote(lines: list[str]) -> bool:
     return False
 
 
+def share_targets(text: str) -> list[str]:
+    """An explicit audience for a reviewed case. Never infer one from paths, tags or prose."""
+    prefix = "**Share with:**"
+    lines = [line for line in text.splitlines() if line.lstrip().startswith(prefix)]
+    if not lines:
+        return []
+    # The recall parser recognises fields only at column zero. Never interpret a
+    # Markdown example as consent or discard an earlier limit during extraction.
+    allowed = {"Share with", "Surface", "Memo text", "Call", "Context", "Limits",
+               "Counterexample", "Read", "Did", "Cause", "Next time"}
+    fields = set()
+    for line in text.splitlines():
+        if line.lstrip().startswith(("```", "~~~", ">")):
+            raise ValueError("use house text without quotes or fenced examples for project sharing")
+        match = re.match(r"^\s*\*\*([^*]+):\*\*", line)
+        if line.lstrip().startswith("**"):
+            if not match or match[1] not in allowed or match[1] in fields or not line.startswith("**"):
+                raise ValueError("use each project field once, with its exact label at the start of the line")
+            fields.add(match[1])
+    names = [item.strip() for item in lines[0][len(prefix):].split(",")]
+    if (len(lines) != 1 or len(set(names)) != len(names)
+            or any(n in (".", "..") or not re.fullmatch(r"[A-Za-z0-9_.-]+", n) for n in names)):
+        raise ValueError("use one **Share with:** line with distinct repository names, no paths or wildcards")
+    return names
+
+
 def check_repo_entry_text(
     text: str,
     *,
@@ -1113,6 +1147,11 @@ def check_repo_entry_text(
     tag = eid or label
     probs = W.check_entry(eid, n, lines, require_read_label=require_read_label)
     probs += W.money(lines, tag, W.meta(lines))
+    try:
+        if share_targets(cleaned) and [l for l in lines if l.lstrip().startswith("quote:")] != ["quote: house text"]:
+            probs.append(f"{tag}: use house text without quotes for project sharing")
+    except ValueError as exc:
+        probs.append(f"{tag}: {exc}")
 
     # Voice-privacy guard: never allow raw personal prompts ('— User') or private chat metadata in Git.
     if _contains_user_quote(lines):
@@ -1164,6 +1203,8 @@ def remember_repo(
     context: str = "",
     limits: str = "",
     counterexample: str = "",
+    surface: str = "",
+    share_with: list[str] | None = None,
     brain_dir: Path | None = None,
     require_existing_dir: bool = False,
 ) -> tuple[str, Path, list[str], list[str]]:
@@ -1224,7 +1265,11 @@ def remember_repo(
         if memo_line:
             lines.append(f"**Memo text:** {memo_line}")
     lines.append(f"**Call:** {call_line}")
-    for label, val in (("Context", context), ("Limits", limits), ("Counterexample", counterexample)):
+    if share_with:
+        if any(not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+", name) for name in share_with):
+            raise AppendError("give one repository name per --share-with, no paths or wildcards")
+        lines.append("**Share with:** " + ", ".join(share_with))
+    for label, val in (("Surface", surface), ("Context", context), ("Limits", limits), ("Counterexample", counterexample)):
         if _flat(val):
             lines.append(f"**{label}:** {_flat(val)}")
     if any(_flat(x) for x in (read, did, cause, next_time)):
@@ -1898,6 +1943,33 @@ def recall_repo(
 
 
 def run_dual_recall(
+    personal_store: SQLiteFTSStore,
+    brain_dir: Path,
+    repo_state: RepoTrustState | None,
+    prompt: str,
+    session: dict,
+    *,
+    scope: str,
+    limit: int,
+    task: str | None = None,
+    disabled=(),
+    damped=(),
+    hook: bool = False,
+    personal_exclude_ids: set[str] | None = None,
+    project_roots: list[Path] | None = None,
+) -> tuple[str, list[str], str]:
+    """Recall from the two local indexes, then check for one approved project example."""
+    from .project_recall import with_example
+
+    result = _local_recall(
+        personal_store, brain_dir, repo_state, prompt, session, scope=scope, limit=limit,
+        task=task, disabled=disabled, damped=damped, hook=hook, personal_exclude_ids=personal_exclude_ids,
+    )
+    return with_example(result, repo_state, brain_dir, prompt, session, limit=limit, task=task,
+                        roots=project_roots, damped=damped, hook=hook)
+
+
+def _local_recall(
     personal_store: SQLiteFTSStore,
     brain_dir: Path,
     repo_state: RepoTrustState | None,

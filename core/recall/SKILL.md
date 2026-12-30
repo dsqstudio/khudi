@@ -39,6 +39,8 @@ Over MCP, call `khudi_hydrate` with `query`. Khudi reads open workspace roots fr
 
 ## How to look
 
+When working across linked repositories, include the affected interface or changed path in the query. If a check fails, look again with the relevant failure and omit secrets. Pass the active repository's `cwd` over MCP. A **Project example** names its source and why it matched. Check the outcome, limits and counterexample against the current task. A previous method is optional. A board message alone cannot establish a decision. If the example is unsuitable, leave it aside.
+
 1. **Read the topic names and pick by meaning.** If the request touches one, even loosely, load it whole: `khudi hydrate --task home "what should I cook tonight"`.
 2. **Search again when the subject changes,** and with different words. Repeating one query starves you: the same few entries come back. Change the angle as the work moves on:
    - Framing it: `khudi hydrate --task writing "invoice email to a client"`

@@ -2,6 +2,15 @@
 
 All notable releases of Khudi (`dsq.studio`) are documented here so `khudi update` can show clearly what improved for newer models and workflows.
 
+## v0.12.3
+
+* **Find a decision by its interface.** Use `--surface` on a repository case to name a path, API or operation. Keep the reason, source, limits and counterexample with the decision.
+* **Share selected cases across repositories.** Name each recipient with `--share-with`. In a receiving checkout, `khudi project link ../source` previews the exact cases. Both repositories need local, pinned trust. Confirm to link this worktree to one source. Use `khudi project status` to inspect the link and `khudi project unlink` to remove it.
+* **Check a relevant example while working.** Prompt hooks and explicit lookups can return one linked case with its source and the reason it matched. The existing recall budget still applies. New and changed cases require fresh approval. Personal notes and project links stay out of the shared files.
+* **Respect workspace changes.** When an MCP client refreshes its folder list, Khudi suspends repository lookups until the new list arrives. A default folder cannot restore access to a closed repository.
+
+See the [project memory guide](docs/repo-mode.md#share-a-case-across-repositories). To upgrade a standard uv installation, run `uv tool upgrade khudi && khudi sync`, then restart your AI app.
+
 ## v0.12.2
 
 * **Check Khudi in T3 Code.** Run `khudi mcp t3` to see the connections T3 and your agents already have. Preview access for one project or the whole environment. A shared connection lets other agents read and change your memory, so it needs your approval.

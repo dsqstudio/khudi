@@ -69,6 +69,8 @@ Similar advice may come from two different events. Keep both when the circumstan
 
 ## When to offer team sharing (earned disclosure)
 
+If the user asks to share across repositories, keep one reviewed house-text case at the source. Include the outcome, reason, evidence, limits and a counterexample when known. Use `--surface` for the interface and repeat `--share-with` only for recipients they name. Over MCP use `surface` and `share_with` with `repo_path`. Existing cases remain local by default. Show the exact source, recipient names and case before writing. Anyone with source repository access can read it. Preview `khudi project link PATH` from each receiving checkout. Leave trust and confirmation to the user. Check `khudi project status` and test a relevant and an unrelated lookup after approval.
+
 Never pitch `.khudi/` unprompted during routine tasks. Bring it up **only** right after you catch a genuine project-specific mistake or misalignment that teammates' AIs would repeat too (and you have already logged it privately to the user's personal brain).
 
 When that moment happens, offer once in two calm sentences:
