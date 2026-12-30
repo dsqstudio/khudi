@@ -338,6 +338,9 @@ def cmd_starters(args: argparse.Namespace) -> int:
 
 def cmd_remember(args: argparse.Namespace) -> int:
     _, brain_dir, _, _ = resolve_paths(args.profile, args.dir)
+    if (args.surface or args.share_with) and not args.repo:
+        print("refused: --surface and --share-with require --repo", file=sys.stderr)
+        return 2
     if args.repo:
         if args.inbox:
             print("refused: --inbox cannot be combined with --repo (commit shared cases via Git)", file=sys.stderr)
@@ -362,6 +365,8 @@ def cmd_remember(args: argparse.Namespace) -> int:
                 context=args.context,
                 limits=args.limits,
                 counterexample=args.counterexample,
+                surface=args.surface,
+                share_with=args.share_with,
                 brain_dir=brain_dir if brain_dir.is_dir() else None,
             )
         except (AppendError, repo_mod.RepoError) as e:
@@ -637,7 +642,7 @@ def cmd_repo(args: argparse.Namespace) -> int:
         if subcmd == "supersede":
             if not args.call and any(
                 getattr(args, attr, "")
-                for attr in ("quote", "source", "author", "read", "did", "cause", "next_time", "context", "limits", "counterexample")
+                for attr in ("quote", "source", "author", "read", "did", "cause", "next_time", "context", "limits", "counterexample", "surface", "share_with")
             ):
                 print("error: give --call when supplying replacement fields (or omit replacement flags to retire the case only)", file=sys.stderr)
                 return 2
@@ -659,6 +664,8 @@ def cmd_repo(args: argparse.Namespace) -> int:
                     context=args.context,
                     limits=args.limits,
                     counterexample=args.counterexample,
+                    surface=args.surface,
+                    share_with=args.share_with,
                     brain_dir=brain_dir if brain_dir.is_dir() else None,
                 )
                 for w in warns:
@@ -758,6 +765,11 @@ def cmd_hydrate(args: argparse.Namespace) -> int:
                     )[:args.limit]
                 except Exception:  # noqa: BLE001
                     pass
+            if len(hits) < args.limit:
+                from .project_recall import example
+                hit = example(repo_state, brain_dir, raw_query, task=args.task, exclude=excl)
+                if hit:
+                    hits.append(hit)
             shown, focus = [h.obj.id for h in hits], ""
         else:
             out, shown, focus = repo_mod.run_dual_recall(
@@ -1780,6 +1792,8 @@ def build_parser() -> argparse.ArgumentParser:
         sp.add_argument("--profile", default=argparse.SUPPRESS, help="Profile name")
         sp.add_argument("--dir", default=argparse.SUPPRESS, help="Explicit brain directory override")
 
+    from . import project
+    project.add_commands(sub.add_parser("project", help="Link reviewed cases across trusted repositories on this computer"))
     sp_repo = sub.add_parser("repo", help="Manage shared per-repo case law (.khudi/) in a Git repository")
     add_common(sp_repo)
     repo_sub = sp_repo.add_subparsers(dest="repo_cmd", required=True)
@@ -1835,6 +1849,9 @@ def build_parser() -> argparse.ArgumentParser:
     r_sup.add_argument("--context", default="", help="Context for replacement case")
     r_sup.add_argument("--limits", default="", help="Limits for replacement case")
     r_sup.add_argument("--counterexample", default="", help="Counterexample for replacement case")
+    for command in (sp_rem, r_sup):
+        command.add_argument("--surface", default="", help="Repository case: affected path or interface, e.g. events/feed")
+        command.add_argument("--share-with", action="append", metavar="REPO", help="Offer a case to this repository for local review. Repeat for each recipient.")
     r_sup.add_argument("--dry-run", action="store_true", help="Validate without changing files")
 
     sp_repo.set_defaults(func=cmd_repo)
@@ -2300,6 +2317,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.cmd == "hook":
         return _run_hook(args)
+    if args.cmd == "project":
+        return args.func(args)  # Only the local link may change. Never run a migration or sync.
     # These only read the brain or add to it, so they keep working while an upgrade waits for the user.
     safe = {"hydrate", "mcp", "remember", "append", "lint", "doctor", "ui", "dream", "merge-inbox", "repo"}
     try:

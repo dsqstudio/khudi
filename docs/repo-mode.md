@@ -14,7 +14,7 @@ Any team project mixes three distinct things. Khudi keeps them apart on purpose.
 | :--- | :--- | :--- | :--- |
 | **What it holds** | Your own preferences, rules, tastes and principles across life and work | Settled decisions, exceptions and lessons for **one repository** | Reusable skills, scripts and tests for a craft or workflow |
 | **Who owns it** | You alone, on your computer | The repository's maintainers, reviewed via pull requests | The layer's author, pinned in your `khudi.lock` |
-| **Where it applies** | Everywhere (or privately scoped to one project via `scope: repo/<name>`) | **Only inside this repository**, following the active Git branch | Everywhere you turn the layer on |
+| **Where it applies** | Everywhere (or privately scoped to one project via `scope: repo/<name>`) | The active repository. Selected cases can also reach [linked repositories](#share-a-case-across-repositories) | Everywhere you turn the layer on |
 | **File layout** | One append-only `log.md`, plus `playbooks.md` and `WISDOM.md` | One file per case in `cases/YYYY-MM-DD-slug.md`, plus optional `playbooks.md` (zero merge conflicts on parallel branches) | `layer.toml`, `skills/`, `tools/`, `tests/` |
 | **Voice & quotes** | Your raw, exact words (`> "..." — User`), kept private | **`quote: house text`** by default, or an intentionally reviewed team/PR quote — never raw `— User` chat prompts | Written for a stranger; zero personal notes |
 | **Core principles (`WISDOM.md`)** | Yes (up to 15, approved only by you) | **Never loaded from a repo** — a repository cannot claim your personal identity | Never |
@@ -185,11 +185,54 @@ Trust lets Khudi use approved cases in this clone. How they reach a chat depends
 - **Claude Code and Codex (with hooks):** Khudi reads the working directory from the hook and injects approved project case law alongside your personal memory, keeping the combined opening block (8 KB) and lookup excerpts (1,536 bytes shared across personal and repo) safely below Claude Code's 10,000-character inline ceiling.
 - **Command line (`khudi hydrate` and `khudi doctor`):** Detects the enclosing repository from your current directory, `--cwd`, or `KHUDI_REPO`.
 - **MCP clients:** An agent can call `khudi_hydrate` to look up cases. When the client supplies workspace roots, Khudi tracks changes and confines `cwd` and `repo_path` to those roots. To choose among open repositories, pass a directory inside the intended one as `cwd`. On clients without roots, pass `cwd` or start the server with `khudi mcp --cwd .` inside the repository.
-- **[T3 Code](connections.md#t3-code):** Sharing Khudi with a T3 project lets agents in that project read and change the connected personal profile. Each lookup uses cases from at most one repository, even if the project contains several. The [T3 test](apps.md#t3-code) checked explicit lookups. There is no T3-wide prompt hook.
+- **[T3 Code](connections.md#t3-code):** Sharing Khudi with a T3 project lets agents in that project read and change the connected personal profile. A T3 project cannot link repositories or grant repository trust. The [T3 test](apps.md#t3-code) checked explicit lookups. There is no T3-wide prompt hook.
 
 Review and trust each independent clone separately. Linked worktrees share a trust record through their verified Git common directory. Each worktree has its own local search index.
 
 After you confirm, an agent can draft or supersede an unstaged case with `khudi_append` or `khudi_supersede`. It must supply `user_confirmed=true` and a `repo_path` inside a repository where you have already initialised `.khudi/`. Only you can grant trust by running `khudi repo trust` in a terminal.
+
+## Share a case across repositories
+
+Use one Git repository as the source of a decision that affects several others. Each receiving checkout can link to one source. Its own cases stay in place. You can use this with the CLI, supported prompt hooks or MCP, without installing a specific AI app.
+
+**1. Name the recipients in the source.** In this example, `contracts`, `web` and `mobile` are neighbouring Git repositories. Run these commands inside `contracts`. Use the exact receiving repository names shown by `khudi repo status`. Choose a shared source your team can check.
+
+```bash
+khudi repo init
+khudi remember "Live feed pagination" --repo --topic pagination \
+  --call "Keep the cursor between requests." --surface events/feed \
+  --context "New events can move rows while a reader scrolls." \
+  --limits "Applies to live lists." --counterexample "A frozen export can use offsets." \
+  --source "PR #412" --share-with web --share-with mobile
+khudi lint --repo
+khudi repo review
+```
+
+For an existing case, add `**Surface:** events/feed` and `**Share with:** web, mobile` on separate lines below the call. A surface is optional. Use `quote: house text` and leave personal quotations and fenced examples out. Write each field once, with its exact capitalisation at the start of a line. Review changes in Git as usual. The names are a filter for recall. Anyone with access to the source repository can already read its files. Keep confidential cases in a repository with the right access controls.
+
+**2. Review both checkouts on this computer.** In the source, run `khudi repo trust` only after checking the files. Then run `khudi repo init`, `khudi repo review` and, if satisfied, `khudi repo trust` in the recipient. Project links require pinned revisions at both ends. Using `--follow` or revoking trust at either end removes the link.
+
+**3. Preview and approve the link.** Inside `web`, run the following command.
+
+```bash
+khudi project link ../contracts
+```
+
+Read the source, recipient and cases. If they are correct, run the printed command with its `--confirm` token. A changed preview needs another review. Repeat in `mobile` if wanted. Each independent clone and each linked worktree needs its own link. Khudi records the approvals on this machine. Confirmation needs write access to each Git administrative directory to save a random checkout ID. It contains no case text. It never copies cases into the receiving repository or forwards them through another link.
+
+**4. Verify delivery.** Run both queries from the receiving repository.
+
+```bash
+khudi project status
+khudi hydrate --offline --no-core "repair pagination in events/feed"
+khudi hydrate --offline --no-core "choose a toolbar colour"
+```
+
+The first lookup should show a **Project example** with a case ID, the matching interface, the decision, its limits and PR #412. The second should omit that example. Local matches have priority. If space remains in the 1,536-byte lookup budget, Khudi can show one project example. A named interface or topic must match. For an otherwise unlabelled case without either, at least three words in the decision or observation must match. Tied matches and cases whose qualifications do not fit are skipped.
+
+Supported prompt hooks look at the current prompt. After an interface changes or a check fails, include its path or error in a new lookup. Khudi does not monitor your files or build logs. Over MCP, pass the receiving directory as `cwd` when multiple folders are open. If workspace roots are enforced, they must cover both repositories. Approval and removal are local terminal commands.
+
+**5. Change or stop sharing.** Run `khudi project unlink` in the recipient. To withdraw a case at the source, remove its recipient or run `khudi repo supersede ID`. Once that change reaches a local checkout, the old revision stops matching. Review and trust any replacement, then preview and confirm the link again. Offline clones need to receive the change. Previous chat messages stay in those chats.
 
 ## Why personal voice stays private
 
@@ -207,7 +250,7 @@ Khudi puts four guards around per-repo mode so it is safer than auto-loading an 
    - For small private internal teams where you trust your colleagues' merged commits, you can opt into `khudi repo trust --follow`. In `--follow` mode Khudi loads **committed `HEAD` blobs only** (ignoring uncommitted working-tree edits and symlinks), so neither an AI edit nor an MCP call can self-activate an unreviewed rule.
 2. **Clear privilege separation.** Repository case law is rendered in its own labelled section (`Shared project case law`) **after** your personal Core Principles, never blended into your personal rules. It governs project conventions, **never overrides personal safety or privacy rules**, never suppresses `scope: global` personal entries by ID collision, and `.khudi/WISDOM.md` is never loaded.
 3. **No code execution or connections.** Per-repo mode reads Markdown precedent only. Nothing in `.khudi/` can run scripts, install skills, modify hooks or register MCP servers, and MCP `cwd`/`repo_path` calls are confined strictly to open workspace roots.
-4. **Strict cross-repo isolation.** Each working tree is indexed in its own host-local SQLite file (`~/.local/state/khudi/<id>/repos/`). Confidential case law from Repo A can never surface while you are working in Repo B, and Do-Not-Contact redaction runs before snippet clipping on both personal and repository recall.
+4. **Separate indexes.** Each worktree has its own local SQLite file. A project link checks approved source revisions on each lookup and keeps them out of both the personal and receiving indexes. Blocked contact checks also apply to project cases.
 
 ## Built to grow safely
 

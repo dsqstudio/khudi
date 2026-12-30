@@ -71,6 +71,8 @@ There is no account to make, no API key to paste and nothing else to download. I
 
 **Using T3 Code?** Your agent may already have Khudi. Run `khudi mcp t3` to check. You can [preview a shared connection](https://dsqstudio.github.io/khudi/connections.html#t3-code) for one project or the whole environment before granting access.
 
+**Working across repositories?** Keep a reviewed decision in one repository and name the others that can use it. [Project memory](docs/repo-mode.md#share-a-case-across-repositories) lets you review the exact cases before linking a checkout. Each repo keeps its own cases.
+
 <a id="features"></a>
 
 ## What you get
@@ -290,7 +292,7 @@ Yes. Run `khudi repo init` to create `.khudi/cases/` in a repository, with one M
 <summary><b>Is repository case law safe from prompt injection and private prompt leaks?</b></summary>
 <br/>
 
-Even plain case law is text an AI reads, so Khudi treats `.khudi/` in a repository differently from your personal folder. Nothing loads until you trust it on your computer (`khudi repo trust`), and by default Khudi pins each file's content hash so checking out an unreviewed pull request quarantines new or changed `.khudi/` files until you inspect them (with hidden ANSI/control/Bidi characters visibly escaped in `khudi repo review`). In `--follow` mode Khudi loads committed `HEAD` blobs only, ignoring uncommitted edits and symlinks. Repository case law cannot override your personal safety or privacy rules, cannot load `WISDOM.md`, cannot register tools or MCP servers, is confined to active workspace roots over MCP, and is indexed in its own isolated local database so one repository never bleeds into another. To protect teammates' privacy, `khudi repo share` strips raw `— User` chat prompts and `source: chat` lines automatically (using `quote: house text`), and `khudi lint --repo` blocks them — along with secrets and personal paths even inside code blocks — in CI. [See how the trust model works](docs/repo-mode.md#is-repository-case-law-safe-from-prompt-injection).
+Even plain case law is text an AI reads, so Khudi treats `.khudi/` in a repository differently from your personal folder. Nothing loads until you trust it on your computer (`khudi repo trust`), and by default Khudi pins each file's content hash so checking out an unreviewed pull request quarantines new or changed `.khudi/` files until you inspect them (with hidden ANSI/control/Bidi characters visibly escaped in `khudi repo review`). In `--follow` mode Khudi loads committed `HEAD` blobs only, ignoring uncommitted edits and symlinks. Repository case law cannot override your personal safety or privacy rules, cannot load `WISDOM.md`, cannot register tools or MCP servers, is confined to active workspace roots over MCP, and is indexed separately for each worktree. A [project link](docs/repo-mode.md#share-a-case-across-repositories) lets you approve selected cases from one other repository. To protect teammates' privacy, `khudi repo share` strips raw `— User` chat prompts and `source: chat` lines automatically (using `quote: house text`), and `khudi lint --repo` blocks them — along with secrets and personal paths even inside code blocks — in CI. [See how the trust model works](docs/repo-mode.md#is-repository-case-law-safe-from-prompt-injection).
 </details>
 
 <details>

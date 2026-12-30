@@ -76,11 +76,14 @@ class McpSessionState:
     _seq: int = 0
 
     def effective_roots(self) -> list[Path]:
-        if self.roots:
+        if self.supports_roots or self.roots:
             return list(self.roots)
         return [self.default_cwd] if self.default_cwd is not None else []
 
     def next_roots_request(self) -> dict[str, Any]:
+        # A changed workspace can withdraw access. Old roots expire immediately,
+        # including while a new list is pending or if its reply is malformed.
+        self.roots = []
         self._seq += 1
         rid = f"khudi-roots-{self._seq}"
         self.pending_roots_id = rid
@@ -282,7 +285,7 @@ TOOLS = [
                 "cwd": {
                     "type": "string",
                     "minLength": 1,
-                    "description": "Optional current repository or workspace directory path. Pass this when working inside a Git repo so workspace scope and trusted .khudi/ project case law load accurately.",
+                    "description": "Current repository directory. Pass cwd for linked project examples when several roots are open. Both the active repository and the linked source must be in the allowed workspace.",
                 },
                 "session_id": {
                     "type": "string",
@@ -326,7 +329,7 @@ TOOLS = [
             "type": "object",
             "additionalProperties": False,
             "properties": {
-                "quote": {"type": "string", "minLength": 1, "description": "The user's exact words."},
+                "quote": {"type": "string", "minLength": 1, "description": "Personal memory only. For a repository, supply a clean call or did and omit the user's words."},
                 "call": {"type": "string", "minLength": 1, "description": "What the user settled. Optional with did."},
                 "source": {"type": "string", "description": "Where to reopen the exchange, such as a chat date and subject."},
                 "kind": {
@@ -366,6 +369,11 @@ TOOLS = [
                     "description": "With repo_path: optional clean record summary stored as **Memo text:** when using 'quote: house text' (never copies raw user prompts).",
                 },
                 "context": {"type": "string", "description": "With repo_path: where this project case applies."},
+                "surface": {"type": "string", "description": "With repo_path: an affected interface or path."},
+                "share_with": {
+                    "type": "array", "items": {"type": "string"}, "uniqueItems": True,
+                    "description": "With repo_path and house text only: offer the case to these repositories. Each recipient must review and link locally.",
+                },
                 "limits": {"type": "string", "description": "With repo_path: where this project rule stops applying."},
                 "counterexample": {"type": "string", "description": "With repo_path: a real case where breaking this project rule was right."},
                 "user_confirmed": {
@@ -1441,9 +1449,9 @@ def handle_tool_call(
         return "\n".join(msg), False
 
     confined_roots = list(workspace_roots or ())
-    if not confined_roots and default_cwd is not None:
+    if not roots_required and not confined_roots and default_cwd is not None:
         confined_roots = [default_cwd]
-    elif not confined_roots and os.environ.get("KHUDI_REPO"):
+    elif not roots_required and not confined_roots and os.environ.get("KHUDI_REPO"):
         with contextlib.suppress(OSError, ValueError):
             confined_roots = [Path(os.environ["KHUDI_REPO"]).expanduser().resolve()]
 
@@ -1461,11 +1469,22 @@ def handle_tool_call(
             )
         return None
 
+    def _workspace(cwd: str | None, scope: str | None = None) -> Path | None:
+        if roots_required and not confined_roots:
+            return None
+        path = repo_mod.resolve_workspace_cwd(cwd, default_cwd=default_cwd, roots=workspace_roots, scope=scope)
+        # A default directory or KHUDI_REPO must not select a closed workspace.
+        if confined_roots and (path is None or _enforce_confined(str(path))):
+            return None
+        return path
+
     if name == "khudi_hydrate":
         query = str(arguments.get("query", "")).strip()
         if not query:
             return "error: 'query' is required and must be a non-empty string", True
         task = arguments.get("task")
+        if task is not None and not isinstance(task, str):
+            return "error: 'task' must be a topic name", True
         raw_limit = arguments.get("limit", 8)
         if isinstance(raw_limit, bool) or not isinstance(raw_limit, int):
             return "error: 'limit' must be an integer between 1 and 20", True
@@ -1475,14 +1494,11 @@ def handle_tool_call(
             if err_msg := _enforce_confined(cwd_arg):
                 return err_msg, True
         explicit_scope = str(arguments.get("scope") or "").strip()
-        if roots_required and not confined_roots:
-            eff_cwd = None
+        eff_cwd = _workspace(cwd_arg, explicit_scope or None)
+        if eff_cwd is None and (roots_required or confined_roots):
             repo_state = None
             scope = explicit_scope or "global"
         else:
-            eff_cwd = repo_mod.resolve_workspace_cwd(
-                cwd_arg, default_cwd=default_cwd, roots=workspace_roots, scope=explicit_scope or None
-            )
             repo_state = repo_mod.safe_inspect_repo(eff_cwd)
             scope = explicit_scope or (repo_state.scope if repo_state else detect_workspace_scope(eff_cwd))
             if repo_state and explicit_scope and explicit_scope != repo_state.scope:
@@ -1502,9 +1518,14 @@ def handle_tool_call(
         store = SQLiteFTSStore(db_path)
         try:
             _sync_store(store, brain_dir, disabled)
+            # A client's first open folder is not evidence of which project it meant.
+            project_roots = confined_roots or None
+            if not cwd_arg and (len(confined_roots) != 1 or explicit_scope):
+                project_roots = []
             out, shown, focus = repo_mod.run_dual_recall(
                 store, brain_dir, repo_state, query, sess, scope=scope, limit=limit,
                 task=task, disabled=disabled, personal_exclude_ids=personal_excl or None,
+                project_roots=project_roots,
             )
             digest = core_digest(core)
             p_playbook = topic_text(brain_dir, task, scope=scope, exclude_ids=personal_excl or None)
@@ -1549,6 +1570,11 @@ def handle_tool_call(
         entry = str(arguments.get("entry") or "")
         dry_run = bool(arguments.get("dry_run", False))
         repo_arg = str(arguments.get("repo_path") or "").strip()
+        audience = arguments.get("share_with", [])
+        if not isinstance(audience, list) or any(not isinstance(n, str) for n in audience):
+            return "refused: share_with must be a list of repository names", True
+        if (audience or arguments.get("surface")) and (not repo_arg or entry):
+            return "refused: use surface and share_with with repo_path and structured case fields", True
         if repo_arg:
             if err_msg := _enforce_confined(repo_arg):
                 return err_msg, True
@@ -1563,7 +1589,10 @@ def handle_tool_call(
                         brain_dir=brain_dir if brain_dir.is_dir() else None,
                         require_existing_dir=True,
                     )
+                    audience = repo_mod.share_targets(entry)
                 else:
+                    if arguments.get("quote") and (audience or not str(arguments.get("author") or "").strip()):
+                        return "refused: omit the personal quote and supply a clean call or did for the repository", True
                     eid, target_path, warns, sups = repo_mod.remember_repo(
                         repo_arg,
                         str(arguments.get("quote") or ""),
@@ -1581,6 +1610,8 @@ def handle_tool_call(
                         context=str(arguments.get("context") or ""),
                         limits=str(arguments.get("limits") or ""),
                         counterexample=str(arguments.get("counterexample") or ""),
+                        surface=str(arguments.get("surface") or ""),
+                        share_with=audience,
                         brain_dir=brain_dir if brain_dir.is_dir() else None,
                         require_existing_dir=True,
                     )
@@ -1591,6 +1622,8 @@ def handle_tool_call(
                     f"preview ok — confirmation required before writing shared repo case: {eid} ({target_path})",
                     "Show the user what will be written to .khudi/cases/ (personal voice stays private), then call khudi_append again with user_confirmed=true once they approve.",
                 ]
+                if audience:
+                    lines.append("Offer this case for local review in: " + ", ".join(audience))
                 for w in warns:
                     lines.append(f"WARN: {w}")
                 return "\n".join(lines), False
@@ -1678,8 +1711,11 @@ def handle_tool_call(
                     brain_dir=brain_dir if brain_dir.is_dir() else None,
                 )
                 if not dry_run and not confirmed:
+                    audience = repo_mod.share_targets(str(rep or ""))
+                    offer = "Offer this case for local review in: " + ", ".join(audience) + "\n" if audience else ""
                     return (
                         f"preview ok — confirmation required before superseding shared repo case: {res['superseded_id']}\n"
+                        f"{offer}"
                         "Ask the user to confirm, then call khudi_supersede again with user_confirmed=true.",
                         False,
                     )
@@ -1759,11 +1795,12 @@ def handle_tool_call(
         if cwd_arg:
             if err_msg := _enforce_confined(cwd_arg):
                 return err_msg, True
-        if roots_required and not confined_roots:
-            eff_cwd = None
+        eff_cwd = _workspace(cwd_arg)
+        if eff_cwd is None and (roots_required or confined_roots):
             rstate = None
+            if arguments.get("full"):
+                return "refused: select an active workspace before running full repository checks", True
         else:
-            eff_cwd = repo_mod.resolve_workspace_cwd(cwd_arg, default_cwd=default_cwd, roots=workspace_roots)
             rstate = repo_mod.safe_inspect_repo(eff_cwd)
         if workspace_roots:
             lines.append(f"- workspace roots: {', '.join(str(p) for p in workspace_roots)}")
@@ -2252,7 +2289,7 @@ def handle_request(
 
     # Handle JSON-RPC responses from the client to our own server->client requests (e.g. roots/list).
     if method is None and ("result" in req or "error" in req):
-        if session_state is not None and req_id is not None and str(req_id) == str(session_state.pending_roots_id):
+        if session_state is not None and session_state.pending_roots_id is not None and req_id == session_state.pending_roots_id:
             session_state.pending_roots_id = None
             if "error" in req:
                 session_state.roots = []
@@ -2282,6 +2319,8 @@ def handle_request(
         params = req.get("params") if isinstance(req.get("params"), dict) else {}
         if session_state is not None:
             caps = params.get("capabilities")
+            session_state.roots = []
+            session_state.pending_roots_id = None
             session_state.supports_roots = isinstance(caps, dict) and isinstance(caps.get("roots"), dict)
         client_ver = str(params.get("protocolVersion") or "").strip()
         proto = client_ver if client_ver in SUPPORTED_PROTOCOL_VERSIONS else SUPPORTED_PROTOCOL_VERSIONS[-1]
