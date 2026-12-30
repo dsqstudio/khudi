@@ -180,13 +180,16 @@ khudi repo status      # see trust mode, approved/pending counts and local index
 khudi repo untrust     # revoke trust and delete the local search index
 ```
 
-Once trusted, every AI app picks up the repository's approved cases automatically:
+Trust lets Khudi use approved cases in this clone. How they reach a chat depends on the app.
 
 - **Claude Code and Codex (with hooks):** Khudi reads the working directory from the hook and injects approved project case law alongside your personal memory, keeping the combined opening block (8 KB) and lookup excerpts (1,536 bytes shared across personal and repo) safely below Claude Code's 10,000-character inline ceiling.
 - **Command line (`khudi hydrate` and `khudi doctor`):** Detects the enclosing repository from your current directory, `--cwd`, or `KHUDI_REPO`.
-- **Antigravity, Cursor and MCP-only apps:** When a client supports MCP workspace roots (`roots/list`), `khudi mcp` discovers your open repository automatically and tracks workspace switches via `notifications/roots/list_changed` (confining MCP `cwd` and `repo_path` strictly inside those open roots). On clients without roots, pass `cwd` to `khudi_hydrate` or start a workspace-scoped server with `khudi mcp --cwd .`. Sandboxed agents can also draft or supersede unstaged repo cases via `khudi_append` or `khudi_supersede` with an explicit `repo_path` inside an already-initialised `.khudi/` folder once you confirm (`user_confirmed=true`). Trusting a repository always stays a human terminal command (`khudi repo trust`), never an MCP tool.
+- **MCP clients:** An agent can call `khudi_hydrate` to look up cases. When the client supplies workspace roots, Khudi tracks changes and confines `cwd` and `repo_path` to those roots. To choose among open repositories, pass a directory inside the intended one as `cwd`. On clients without roots, pass `cwd` or start the server with `khudi mcp --cwd .` inside the repository.
+- **[T3 Code](connections.md#t3-code):** Sharing Khudi with a T3 project lets agents in that project read and change the connected personal profile. Each lookup uses cases from at most one repository, even if the project contains several. The [T3 test](apps.md#t3-code) checked explicit lookups. There is no T3-wide prompt hook.
 
-If you use Git worktrees, trust is keyed to the repository's verified Git common directory (with bidirectional ownership checks so a crafted `.git` file can never spoof another repo), while each working tree gets its own isolated local SQLite index so parallel sessions on different branches never collide.
+Review and trust each independent clone separately. Linked worktrees share a trust record through their verified Git common directory. Each worktree has its own local search index.
+
+After you confirm, an agent can draft or supersede an unstaged case with `khudi_append` or `khudi_supersede`. It must supply `user_confirmed=true` and a `repo_path` inside a repository where you have already initialised `.khudi/`. Only you can grant trust by running `khudi repo trust` in a terminal.
 
 ## Why personal voice stays private
 

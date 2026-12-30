@@ -2,7 +2,7 @@
 
 We gave Khudi one correction. “Use the full title of each paper.” Then we looked for it in a fresh session and asked each available app which tools and skills it could see.
 
-These are the results for the Khudi 0.9.0 build on Linux, using disposable home folders. **File only** means we inspected what Khudi wrote. It leaves the question of what the app reads open.
+The table covers Khudi 0.9.0 on Linux, using disposable home folders. **File only** means we inspected what Khudi wrote. For the later test with Codex, Claude and Gemini, see [T3 Code on Khudi 0.12.2](#t3-code).
 
 | App | Memory | MCP | Research skill |
 | --- | --- | --- | --- |
