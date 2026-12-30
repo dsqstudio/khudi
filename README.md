@@ -30,7 +30,7 @@
 
 # Switch AI. Keep everything.
 
-Khudi keeps your memory, your skills and your tools in files you own, and connects them to Claude Code, Codex, Cursor and Antigravity. Correct one and the others know. When a better model comes out next month, you can move to it the same afternoon and carry on.
+Khudi keeps your memory, your skills and your tools in files you own, and connects them to Claude Code, Codex, Cursor, Antigravity and DeepSeek Harness. Correct one and the others know. When a better model comes out next month, you can move to it the same afternoon and carry on.
 
 **tl;dr quick start, give this to your agent:**
 
@@ -207,11 +207,13 @@ Everything is in `~/.khudi/`. Copy it to a new computer, run `khudi init`, and y
 | `khudi.lock`, if present | The exact version of each layer |
 | `mcp.toml`, if present | Your private tool definitions and the apps you chose for each |
 
-Keep the folder private, and [review your tools](docs/07-keep-it-yours.md#a-new-computer) on each new machine. Khudi can check for updates, but installing a release is up to you. Set `KHUDI_NO_UPDATE_CHECK=1` to skip automatic checks. Your AI app still sends its provider whatever it reads, including the parts of your memory it uses, so think about what you would be happy to share.
+Keep the folder private, and [review your tools](docs/07-keep-it-yours.md#a-new-computer) on each new machine. Khudi can check for updates. Automatic installation is opt-in. Set `KHUDI_NO_UPDATE_CHECK=1` to skip automatic checks. Your AI app still sends its provider whatever it reads, including the parts of your memory it uses, so think about what you would be happy to share.
 
 ### Getting updates
 
-Run `khudi update --check` to check now. For a uv tool install, use `uv tool upgrade khudi && khudi sync`. For pip, run `python -m pip install --upgrade khudi && khudi sync` in the original environment. Only Git checkouts can upgrade with `khudi update --apply`. Restart your AI app, then check `khudi --version` and `khudi doctor`. If a plugin pins Khudi, update that plugin too.
+Installed with `uv tool install khudi`? On Linux with user systemd or on macOS, Khudi offers once to install stable releases daily and sync your apps. Say yes or run `khudi update --auto on`. Silence leaves it off. [Check or stop automatic updates](docs/07-keep-it-yours.md#updates).
+
+Run `khudi update --check` to check now. For a uv tool install, use `uv tool upgrade khudi && khudi sync`. For pip, run `python -m pip install --upgrade khudi && khudi sync` in the original environment. A standard uv tool install or Git checkout can also use `khudi update --apply`. Restart your AI app, then check `khudi --version` and `khudi doctor`. If a plugin pins Khudi, update that plugin too.
 
 Khudi brings your decisions into a fresh chat. It does not copy a live conversation or resume a running task.
 

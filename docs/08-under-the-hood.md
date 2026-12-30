@@ -35,10 +35,17 @@ Some apps run commands in a sandbox that can read your home folder and not write
 | Claude Code | `~/.claude/skills/` | `~/.claude/rules/khudi.md`, plus `SessionStart` and `UserPromptSubmit` hooks |
 | Cursor | `~/.cursor/skills/` | `~/.cursor/rules/khudi.mdc` |
 | Codex | `~/.codex/skills/` | a marked block in `~/.codex/AGENTS.md` when writable, plus `khudi mcp` and, where supported, offline hooks in `~/.codex/hooks.json` |
+| DeepSeek Harness | `~/.dsh/skills/` | a marked block in `~/.dsh/AGENTS.md` when writable. [MCP is optional](connections.md#deepseek-harness) |
 | Antigravity | `~/.gemini/antigravity/skills/` and `~/.gemini/config/skills/` | `~/.gemini/config/rules/khudi.md` |
 | T3 Code, Hermes, OpenClaw, Rakazo | their `skills/` folder | their `rules/` folder |
 
 It replaces only what it put there itself. If you already have a skill with the same name, yours stays.
+
+### DeepSeek Harness
+
+Open DeepSeek Harness once to create its home, then run `khudi sync` and start a fresh chat. If you set `DSH_HOME`, use the same absolute path in both terminals. Khudi skips relative paths and links to another home or skills folder. It leaves shared `~/.agents` files and DeepSeek's plugin settings alone.
+
+DeepSeek reads [personal instructions](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/context/agent-instructions/README.md) on the first request. A profile can turn them off. If your combined instructions exceed its size limit, DeepSeek may omit a file. Ask it for a harmless standing rule without using tools to check delivery. To load a [skill](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/skill/skill-filesystem/README.md), ask for the name inside `SKILL.md`, such as `recall`.
 
 ### Any AI app
 

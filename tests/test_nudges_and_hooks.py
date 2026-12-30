@@ -1,4 +1,4 @@
-"""Unit tests for pull-based Dreaming nudges, cached update hints, `./khudi hook`, and 8-harness wiring."""
+"""Unit tests for pull-based Dreaming nudges, cached update hints, `./khudi hook`, and harness wiring."""
 from __future__ import annotations
 
 import datetime
@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -133,16 +134,14 @@ class TestNudgesAndHooks(unittest.TestCase):
             self.assertEqual(u2["status"], "update-available")
             self.assertIn("[khudi] Update available", u2["message"])
 
-    def test_all_eight_harnesses_rules_and_claude_hook(self) -> None:
+    def test_all_harnesses_rules_and_claude_hook(self) -> None:
         self.assertEqual(
             [h.id for h in HARNESSES],
-            ["claude", "cursor", "antigravity", "codex", "t3", "hermes", "openclaw", "rakazo"],
+            ["claude", "cursor", "antigravity", "codex", "deepseek", "t3", "hermes", "openclaw", "rakazo"],
         )
         with tempfile.TemporaryDirectory(prefix="khudi-allh-") as tmp:
             home = Path(tmp)
-            old_home = os.environ.get("HOME")
-            try:
-                os.environ["HOME"] = str(home)
+            with mock.patch.dict(os.environ, {**isolated_env(), "HOME": str(home), "KHUDI_HOME": str(home / ".khudi")}, clear=True):
                 # Pre-create Claude settings.json with unrelated key to confirm preservation + idempotency
                 (home / ".claude").mkdir(parents=True)
                 (home / ".claude/settings.json").write_text(json.dumps({"model": "sonnet"}), encoding="utf-8")
@@ -166,6 +165,8 @@ class TestNudgesAndHooks(unittest.TestCase):
                 self.assertTrue(codex_rule.startswith("My own Codex notes."))
                 self.assertIn("# Khudi: the user's own memory", codex_rule)
                 self.assertFalse((home / ".codex/rules/khudi.md").exists())
+                self.assertTrue((home / ".dsh/AGENTS.md").is_file())
+                self.assertTrue((home / ".dsh/skills/khudi-remember/SKILL.md").is_file())
                 self.assertTrue((home / ".t3/rules/khudi.md").is_file())
                 self.assertTrue((home / ".hermes/rules/khudi.md").is_file())
                 self.assertTrue((home / ".openclaw/rules/khudi.md").is_file())
@@ -182,9 +183,6 @@ class TestNudgesAndHooks(unittest.TestCase):
                 self.assertEqual(len(settings2["hooks"]["UserPromptSubmit"]), 1)
                 self.assertEqual(len(settings2["hooks"]["SessionStart"]), 1)
                 self.assertEqual((home / ".codex/AGENTS.md").read_text(encoding="utf-8").count("khudi:start"), 1)
-            finally:
-                if old_home is not None:
-                    os.environ["HOME"] = old_home
 
     def test_khudi_hook_cli(self) -> None:
         with tempfile.TemporaryDirectory(prefix="khudi-hook-") as tmp:
@@ -416,9 +414,9 @@ class TestNudgesAndHooks(unittest.TestCase):
             self.assertEqual(st_b["cutoffs"], {})
             self.assertTrue((brain_a.parent / "dream-state.json").is_file())
 
-            # Non-git wheel update returns rc=0 with uv tool upgrade hint
+            # An unsupported package install must not report a successful upgrade
             rc_upd, msg_upd = apply_update(home / "not-a-git-repo")
-            self.assertEqual(rc_upd, 0)
+            self.assertEqual(rc_upd, 1)
             self.assertIn("uv tool upgrade khudi && khudi sync", msg_upd)
 
             # Doctor checks: false +hook eliminated, stale inbox, weekly spike, codex snapshot age

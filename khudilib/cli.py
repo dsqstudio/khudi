@@ -295,6 +295,9 @@ def cmd_init(args: argparse.Namespace) -> int:
     rest = [x for x in BUNDLED_LAYERS if x not in on]
     if rest:
         print(f"More when you want it: khudi layer add <{'|'.join(rest)}>")
+    if not failed and not args.no_hooks:
+        from .automatic import ask_at_setup
+        ask_at_setup()
     print("Next: open your AI app and say \"Set up Khudi with me\".")
     return 2 if failed else 0
 
@@ -1645,7 +1648,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("help", help="Show your layers and how to ask for their skills")
     sp_init = sub.add_parser("init", help="Create your memory and connect your AI apps")
     add_common(sp_init)
-    sp_init.add_argument("--all-harnesses", action="store_true", help="Create skill/rule links for all 8 supported harnesses")
+    sp_init.add_argument("--all-harnesses", action="store_true", help="Create skill/rule links for all supported harnesses")
     sp_init.add_argument("--no-hooks", action="store_true", help="Sync skills only, skipping rules, hooks and MCP")
     sp_init.add_argument("--with", dest="with_layers", metavar="LAYERS", help="Turn on these layers too, for example people,day")
     sp_init.add_argument("--all", action="store_true", help="Turn on every bundled layer")
@@ -1694,7 +1697,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     sp_sync = sub.add_parser("sync", help="Make every AI app match khudi.toml")
     add_common(sp_sync)
-    sp_sync.add_argument("--all-harnesses", action="store_true", help="Create skill/rule links for all 8 supported harnesses")
+    sp_sync.add_argument("--all-harnesses", action="store_true", help="Create skill/rule links for all supported harnesses")
     sp_sync.add_argument("--no-hooks", action="store_true", help="Sync skills only, skipping rules, hooks and MCP")
     sp_sync.set_defaults(func=cmd_sync)
 
@@ -1880,8 +1883,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     sp_upd = sub.add_parser("update", help="Check for a new version")
     add_common(sp_upd)
-    sp_upd.add_argument("--check", action="store_true", help="Check only and report incoming commits (default)")
-    sp_upd.add_argument("--apply", action="store_true", help="Fast-forward repo files and re-sync skills (never touches brain/)")
+    mode = sp_upd.add_mutually_exclusive_group()
+    mode.add_argument("--auto", choices=("on", "off", "status"), help="Daily stable upgrades for a standard uv tool install")
+    mode.add_argument("--scheduled", action="store_true", help=argparse.SUPPRESS)
+    mode.add_argument("--check", action="store_true", help="Check only and report incoming commits (default)")
+    mode.add_argument("--apply", action="store_true", help="Upgrade a standard uv tool or fast-forward a Git checkout, then sync")
     sp_upd.add_argument("--no-fetch", action="store_true", help="Compare against cached origin refs without network fetch")
     sp_upd.add_argument("--exit-code", action="store_true", help="Exit 2 when updates are available")
     sp_upd.set_defaults(func=cmd_update)
@@ -2155,6 +2161,16 @@ def main(argv: list[str] | None = None) -> int:
         if words[:1] == ["hook"]:
             return 0  # even a mistyped hook must not block the user's message
         raise e
+    if args.cmd == "update" and (args.auto or args.scheduled or args.apply):
+        from . import automatic
+        if args.no_fetch or args.exit_code:
+            parser.error("--no-fetch and --exit-code are for checks only")
+        if args.auto or args.scheduled or automatic.uv_launcher():
+            if args.profile or args.dir:
+                parser.error("Updates apply to this installation. Omit --profile and --dir.")
+            code, message = automatic.update(args.auto or ("scheduled" if args.scheduled else "apply"))
+            print(message, file=sys.stderr if code else sys.stdout)
+            return code
     if args.cmd == "hydrate":
         if bool(args.query) == (args.ref is not None):
             parser.error("hydrate needs either a query or --ref ID")

@@ -47,7 +47,7 @@ flowchart LR
 | **Conflict resolution** | Overwrite, append, or flat string merge | **Six case-law rulings** (*Overruled, Partly overruled, Retired, Read differently, Distinguished, Unresolved*) |
 | **Non-scoreable craft** | Frozen verifiers or scalar LLM judges | Explicit split between **Exact work** (evals), **Craft** (blind human A/B eye), and **World results** |
 | **Rejected edit history** | SIM logs accepted edits only (RRSI/SkillHone add rejected) | `evals/sim.json` logs `accepted`, `rejected`, and `reverted` attempts with pre-run `predicted` vs `fixed`/`missed` |
-| **Portability & privacy** | Single benchmark harness container | Pure Python stdlib across 8 AI apps; local-first files; secret & DNC leak gates |
+| **Portability & privacy** | Single benchmark harness container | Pure Python stdlib across 9 AI apps; local-first files; secret & DNC leak gates |
 
 ## 3. Experiment 1: Four-Arm Continual Memory Ablation
 

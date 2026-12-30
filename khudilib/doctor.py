@@ -261,7 +261,7 @@ def run_doctor(
         lines.append(f"[{state}] AI apps: {', '.join(detected_list)}")
         lines.append("[info] Delivery is unverified. In a fresh chat, ask the AI for a known rule without using tools.")
     else:
-        lines.append("[info] AI apps: none found (~/.claude, ~/.cursor, ~/.gemini/antigravity, ~/.codex, ~/.t3, ~/.hermes, ~/.openclaw, ~/.rakazo)")
+        lines.append("[info] AI apps: none found (~/.claude, ~/.cursor, ~/.gemini/antigravity, ~/.codex, ~/.t3, ~/.hermes, ~/.openclaw, ~/.rakazo, ~/.dsh)")
 
     if brain_dir.is_dir():
         dr = dreaming_status(brain_dir)
@@ -324,6 +324,12 @@ def run_doctor(
     bk_state, bk_msg = _backup_status(brain_dir)
     lines.append(f"[{bk_state}] Backup: {bk_msg}")
 
+    from . import automatic
+    if automatic.uv_launcher():
+        try:
+            lines.append("[info] " + automatic.status().strip() + " See khudi update --auto status.")
+        except (ValueError, OSError):
+            lines.append("[WARN] Could not read local automatic update settings.")
     if os.environ.get("KHUDI_NO_UPDATE_CHECK") != "1":
         upd = cached_update_status(REPO_ROOT, refresh=True)
         if upd["status"] == "update-available":

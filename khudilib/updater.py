@@ -124,7 +124,7 @@ def apply_update(repo_root: Path | None = None, *, timeout: int = 15) -> tuple[i
     """Fast-forward Shared repo files cleanly. Refuses on dirty worktree; never touches brain/."""
     repo = (repo_root or REPO_ROOT).resolve()
     if not (repo / ".git").exists():
-        return 0, "Package version unchanged. Syncing installed skills only. " + PACKAGE_UPGRADE
+        return 1, "Package version unchanged. " + PACKAGE_UPGRADE
     dirty = _git(["status", "--porcelain"], repo, timeout=timeout)
     if dirty.returncode != 0:
         return 1, "error: could not check git working tree"

@@ -9,7 +9,7 @@ import re
 import time
 from pathlib import Path
 
-from . import __version__
+from . import __version__, automatic
 from .config import REPO_ROOT, khudi_home, load_config
 from .updater import check_update, upgrade_hint
 from .wisdoms import entries as parse_entries
@@ -482,7 +482,9 @@ def collect_nudges(
         backup = backup_status(brain_dir)
         if not sparing or (backup["real_entries"] >= 5 and moment != "start"):  # not on the first day, and never on top of a quick answer
             found.append(("backup", backup["message"]))
-    found.append(("update", cached_update_status(repo_root, allow_network=allow_network)["message"]))
+    if moment != "later" and not automatic.enabled():
+        offer = automatic.invitation() if moment == "start" and brain_dir.is_dir() else ""
+        found.append(("offer" if offer else "update", offer or cached_update_status(repo_root, allow_network=allow_network)["message"]))
     if moment == "later":
         found = [x for x in found if x[0] in ("dreaming", "backup")]
-    return [text for kind, text in found if text and (not sparing or _not_lately(kind, brain_dir))]
+    return [text for kind, text in found if text and (not sparing or kind == "offer" or _not_lately(kind, brain_dir))]

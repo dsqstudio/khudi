@@ -1,4 +1,4 @@
-"""Harness detection, skill projection, always-on rules, and hook wiring across 8 AI harnesses."""
+"""Harness detection, skill projection, always-on rules, and hook wiring across AI harnesses."""
 from __future__ import annotations
 
 import fcntl
@@ -42,6 +42,7 @@ HARNESSES: tuple[HarnessSpec, ...] = (
         "~/.gemini/config/rules/khudi.md",
     ),
     HarnessSpec("codex", "Codex", ("~/.codex", "~/.agents"), "~/.codex/skills", "~/.codex/AGENTS.md", mcp_add=("codex", "mcp", "add", "khudi")),
+    HarnessSpec("deepseek", "DeepSeek Harness", ("~/.dsh",), "{root}/skills", "{root}/AGENTS.md"),
     HarnessSpec("t3", "T3 Code", ("~/.t3", "~/.t3code", "~/.config/t3code"), "{root}/skills", "{root}/rules/khudi.md"),
     HarnessSpec("hermes", "Hermes", ("~/.hermes", "~/.config/hermes"), "{root}/skills", "{root}/rules/khudi.md"),
     HarnessSpec("openclaw", "OpenClaw", ("~/.openclaw", "~/.config/openclaw"), "{root}/skills", "{root}/rules/khudi.md"),
@@ -50,6 +51,11 @@ HARNESSES: tuple[HarnessSpec, ...] = (
 
 
 def _resolve_root(spec: HarnessSpec) -> Path:
+    if spec.id == "deepseek":
+        home = os.environ.get("DSH_HOME", "")
+        if home.strip():
+            # Only a leading ~/ has the same meaning to DeepSeek and Python.
+            return Path(home).expanduser() if home == "~" or home.startswith("~/") else Path(home)
     for cand in spec.detect_paths:
         p = Path(cand).expanduser()
         if p.exists():
@@ -57,12 +63,18 @@ def _resolve_root(spec: HarnessSpec) -> Path:
     return Path(spec.detect_paths[0]).expanduser()
 
 
+def _safe_home(spec: HarnessSpec, folder: Path) -> bool:
+    # A relative DSH_HOME changes with the working directory. Never put memory in a project by accident.
+    return spec.id != "deepseek" or (folder.is_absolute() and not folder.is_symlink() and not (folder / "skills").is_symlink())
+
+
 def resolve_harness_paths(spec: HarnessSpec) -> tuple[bool, Path, Path]:
     """Return (detected, skills_dir, rule_file) for a harness spec."""
-    detected = any(Path(p).expanduser().exists() for p in spec.detect_paths)
-    root = str(_resolve_root(spec))
-    skills_dir = Path(spec.skills_dir.replace("{root}", root)).expanduser()
-    rule_file = Path(spec.rule_path.replace("{root}", root)).expanduser()
+    folder = _resolve_root(spec)
+    detected = _safe_home(spec, folder) and folder.is_dir()
+    root = str(folder)
+    skills_dir = Path(os.path.expanduser(spec.skills_dir).replace("{root}", root))
+    rule_file = Path(os.path.expanduser(spec.rule_path).replace("{root}", root))
     return detected, skills_dir, rule_file
 
 
@@ -353,7 +365,8 @@ def _write_rule(rule_file: Path, text: str) -> bool:
         head, rest = old.split(_BLOCK_START, 1)
         new = head + block + rest.split(_BLOCK_END, 1)[1]
     else:
-        new = f"{old.rstrip()}\n\n{block}\n" if old.strip() else f"{block}\n"
+        sep = "" if not old or old.endswith("\n\n") else "\n" if old.endswith("\n") else "\n\n"
+        new = f"{old}{sep}{block}\n"
     _put(rule_file, new)
     return True
 
@@ -413,13 +426,17 @@ def _read_record() -> dict[str, dict[str, str]]:
     return data if isinstance(data, dict) else {}
 
 
-def _is_ours(dst: Path, links: dict[str, str]) -> bool:
+def _is_ours(dst: Path, links: dict[str, str], legacy: bool) -> bool:
     """True for a skill Khudi installed: its links, its marked copies, and names shipped before 0.7."""
     if dst.is_symlink():
+        if links.get(dst.name) == os.readlink(dst):
+            return True
+        if not legacy:
+            return False
         target = Path(os.path.realpath(dst))
         roots = (REPO_ROOT, data_root(), khudi_home())
-        return links.get(dst.name) == os.readlink(dst) or any(target.is_relative_to(r.resolve()) for r in roots) or dst.name in _SHIPPED
-    return (dst / MARKER).is_file() or dst.name in _SHIPPED
+        return any(target.is_relative_to(r.resolve()) for r in roots) or dst.name in _SHIPPED
+    return (dst / MARKER).is_file() or (legacy and dst.name in _SHIPPED)
 
 
 _SHIPPED = {f"khudi-{n}" for n in SHIPPED_BEFORE_07}
@@ -450,6 +467,8 @@ def _skip_in_copy(folder: str, names: list[str]) -> set[str]:
 def adopt_old_copies(names: set[str], backup: Path) -> None:
     """Mark the unmarked `khudi-<name>` copies an earlier version made, so `khudi sync` can keep them up to date."""
     for spec in HARNESSES:
+        if spec.id == "deepseek":  # no unmarked installs here before 0.7
+            continue
         found, skills_dir, _ = resolve_harness_paths(spec)
         for name in sorted(names) if found else ():
             dst = skills_dir / f"khudi-{name}"
@@ -487,10 +506,14 @@ def _sync_one(
     """Bring one AI app up to date."""
     skills_dir.mkdir(parents=True, exist_ok=True)
     links = record.get(str(skills_dir)) or {}
+    legacy = spec.id != "deepseek"
     originals = [Path(os.path.realpath(src)) for _, src in skills]
     sources = {f"khudi-{src.name}": src for _, src in skills}  # before 0.7, community skills had this prefix too
+    active = {name for name, _ in skills}
     for old in sorted(skills_dir.iterdir()):
-        if old.name not in {name for name, _ in skills} and (old.is_symlink() or old.is_dir()) and (_is_ours(old, links) or (old.name in sources and _same_skill(old, sources[old.name]))):
+        if old.name in active or not (old.is_symlink() or old.is_dir()):
+            continue
+        if _is_ours(old, links, legacy) or (legacy and old.name in sources and _same_skill(old, sources[old.name])):
             _drop(old, originals)
     for name, src in skills:
         dst = skills_dir / name
@@ -498,7 +521,7 @@ def _sync_one(
             info["synced"] += 1  # this app already reads the original itself
             continue
         if dst.is_symlink() or dst.exists():
-            if not (_is_ours(dst, links) or _same_skill(dst, src)):
+            if not (_is_ours(dst, links, legacy) or (legacy and _same_skill(dst, src))):
                 info["kept"].append(name)  # the user's own skill of that name stays
                 continue
             if not copy and dst.is_symlink() and dst.resolve() == src.resolve():
@@ -553,6 +576,9 @@ def sync_skills_to_harnesses(
         detected, skills_dir, rule_file = resolve_harness_paths(spec)
         info = {"label": spec.label, "detected": detected or force_all, "synced": 0, "path": str(skills_dir), "rule_path": "", "hook_installed": False, "kept": []}
         report[spec.id] = info
+        if not _safe_home(spec, rule_file.parent):  # even with --all-harnesses
+            info.update(detected=True, rule_note="Skipped DeepSeek Harness. Use an absolute DSH_HOME without links to another home or skills folder.")
+            continue
         if not info["detected"]:
             continue
         try:
