@@ -51,7 +51,7 @@ def exercise(exe, home):
 
     def git(*args, **kwargs):
         run("git", "-c", "core.hooksPath=/dev/null", "-c", "user.name=Release Test",
-            "-c", "user.email=test@example.invalid", *args, **kwargs)
+            "-c", "user.email=test@example.com", *args, **kwargs)
 
     def clone(origin, dest):
         git("clone", "-q", "--no-hardlinks", origin, dest)
