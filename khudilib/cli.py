@@ -256,6 +256,20 @@ def _connections(apply: bool, pick: str | None = None, review: str | None = None
 def cmd_init(args: argparse.Namespace) -> int:
     first = not config_path().exists()
     profile, brain_dir, db_path, _ = resolve_paths(args.profile, args.dir)
+    _, existing_brain, _, _ = resolve_paths(profile, None, use_overrides=False)
+    if (
+        not args.replace_brain
+        and (existing_brain / "log.md").is_file()
+        and brain_dir.resolve() != existing_brain.resolve()
+    ):
+        env_hint = ""
+        if not args.dir and (os.environ.get("KHUDI_DIR") or os.environ.get("WISDOMS_DIR")):
+            env_hint = " (unset KHUDI_DIR/WISDOMS_DIR if you did not mean to override the directory)"
+        raise ConfigError(
+            f"Profile '{profile}' already has a brain at {existing_brain}{env_hint}.\n"
+            f"To initialise a separate brain without touching '{profile}', pass --profile <name>.\n"
+            f"To intentionally move '{profile}' to {brain_dir}, pass --replace-brain."
+        )
     if args.dir:
         db_path = brain_dir.parent / "khudi.sqlite"
     if args.all:
@@ -1696,6 +1710,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp_init.add_argument("--no-hooks", action="store_true", help="Sync skills only, skipping rules, hooks and MCP")
     sp_init.add_argument("--with", dest="with_layers", metavar="LAYERS", help="Turn on these layers too, for example people,day")
     sp_init.add_argument("--all", action="store_true", help="Turn on every bundled layer")
+    sp_init.add_argument("--replace-brain", action="store_true", help="Allow moving an existing profile to a different brain directory")
     sp_init.add_argument("--starters", nargs="?", const="all", metavar="NAMES", help="Start with Khudi's eight suggested principles, or only the ones named")
     sp_init.set_defaults(func=cmd_init)
 

@@ -2,6 +2,13 @@
 
 All notable releases of Khudi (`dsq.studio`) are documented here so `khudi update` can show clearly what improved for newer models and workflows.
 
+## v0.12.5
+
+* **Protect existing brains on `khudi init`.** Running `khudi init --dir <folder>` (or setting `KHUDI_DIR` / `WISDOMS_DIR`) when the target profile already has a brain at a different path now fails closed instead of silently repointing the profile and stranding your existing memory. Pass `--profile <name>` for a separate brain, or `--replace-brain` to move the profile intentionally. Re-running `khudi init --dir <same-dir>` stays idempotent.
+* **Warn on shadowed default brains in `khudi doctor`.** When a profile uses a custom `brain_dir` while its usual default brain directory also contains `log.md` entries, `khudi doctor` now prints a `[WARN]` naming both paths and their entry counts.
+
+To upgrade with uv, run `uv tool upgrade khudi && khudi sync`, then restart your AI app.
+
 ## v0.12.4
 
 * **Review several repositories together.** Run `khudi project review api shop mobile` to see the decision in `api` and the exact checkouts that could use it. Identical text appears once. Check the paths and revisions before you confirm. Existing individual links stay in place.
