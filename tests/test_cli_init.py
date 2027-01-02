@@ -308,6 +308,123 @@ class TestCLIInitImportAndUI(unittest.TestCase):
             up2 = check_update(clone, fetch=False)
             self.assertEqual(up2["status"], "up-to-date")
 
+    def test_init_guards_existing_brain_and_doctor_warns_when_shadowed(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="khudi-guard-") as tmp:
+            home = Path(tmp)
+            env = {
+                **isolated_env(),
+                "HOME": str(home),
+                "KHUDI_HOME": str(home / ".khudi"),
+                "XDG_DATA_HOME": str(home / ".local/share"),
+                "KHUDI_NO_UPDATE_CHECK": "1",
+            }
+            cli = str(REPO_ROOT / "khudi")
+
+            def run(*args: str, extra_env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+                return subprocess.run(
+                    [cli, *args],
+                    capture_output=True,
+                    text=True,
+                    env={**env, **(extra_env or {})},
+                    timeout=20,
+                )
+
+            # Fresh KHUDI_HOME init succeeds normally.
+            r_init = run("init", "--no-hooks")
+            self.assertEqual(r_init.returncode, 0, msg=r_init.stdout + r_init.stderr)
+            default_brain = (home / ".khudi/profiles/default/brain").resolve()
+            cfg_path = home / ".khudi/khudi.toml"
+
+            # Record a real entry in the default brain.
+            r_rem = run("remember", "Keep lab briefs short.", "--call", "Maya Lin prefers concise Harbour Lab briefs.")
+            self.assertEqual(r_rem.returncode, 0, msg=r_rem.stdout + r_rem.stderr)
+            cfg_before = cfg_path.read_text(encoding="utf-8")
+            log_before = (default_brain / "log.md").read_text(encoding="utf-8")
+
+            # Passing --dir for default fails closed without modifying khudi.toml or creating the new directory.
+            stray = home / "stray-brain"
+            r_block = run("init", "--no-hooks", "--dir", str(stray))
+            self.assertEqual(r_block.returncode, 2, msg=r_block.stdout + r_block.stderr)
+            self.assertIn("already has a brain", r_block.stderr)
+            self.assertIn(str(default_brain), r_block.stderr)
+            self.assertIn("--profile <name>", r_block.stderr)
+            self.assertIn("--replace-brain", r_block.stderr)
+            self.assertFalse(stray.exists())
+            self.assertEqual(cfg_path.read_text(encoding="utf-8"), cfg_before)
+            self.assertEqual((default_brain / "log.md").read_text(encoding="utf-8"), log_before)
+
+            # Stale KHUDI_DIR / WISDOMS_DIR env overrides also fail closed.
+            for var in ("KHUDI_DIR", "WISDOMS_DIR"):
+                r_env = run("init", "--no-hooks", extra_env={var: str(stray)})
+                self.assertEqual(r_env.returncode, 2, msg=r_env.stdout + r_env.stderr)
+                self.assertIn("KHUDI_DIR/WISDOMS_DIR", r_env.stderr)
+                self.assertFalse(stray.exists())
+                self.assertEqual(cfg_path.read_text(encoding="utf-8"), cfg_before)
+
+            # Re-running init with --dir pointing at the same default brain remains idempotent.
+            r_same = run("init", "--no-hooks", "--dir", str(default_brain))
+            self.assertEqual(r_same.returncode, 0, msg=r_same.stdout + r_same.stderr)
+            self.assertEqual((default_brain / "log.md").read_text(encoding="utf-8"), log_before)
+
+            # Separate --profile succeeds cleanly without touching [profiles.default].
+            def expand_fake_home(raw: str) -> Path:
+                return (home / raw[2:]).resolve() if raw.startswith("~/") else Path(raw).resolve()
+
+            lab_brain = home / "lab-brain"
+            r_lab = run("init", "--no-hooks", "--profile", "lab", "--dir", str(lab_brain))
+            self.assertEqual(r_lab.returncode, 0, msg=r_lab.stdout + r_lab.stderr)
+            self.assertTrue((lab_brain / "log.md").is_file())
+            from khudilib.config import _parse_simple_toml
+            cfg_after_lab = _parse_simple_toml(cfg_path.read_text(encoding="utf-8"))
+            self.assertEqual(cfg_after_lab["khudi"]["active_profile"], "lab")
+            self.assertNotIn("brain_dir", cfg_after_lab.get("profiles", {}).get("default", {}))
+            self.assertEqual(expand_fake_home(cfg_after_lab["profiles"]["lab"]["brain_dir"]), lab_brain.resolve())
+
+            # A usual default brain with 0 entries (stub only) does not trigger a shadowing warning.
+            lab_usual = home / ".khudi/profiles/lab/brain"
+            lab_usual.mkdir(parents=True)
+            (lab_usual / "log.md").write_text((REPO_ROOT / "stubs/log.md").read_text(encoding="utf-8"), encoding="utf-8")
+            r_doc_stub = run("doctor", "--profile", "lab")
+            self.assertEqual(r_doc_stub.returncode, 0, msg=r_doc_stub.stdout + r_doc_stub.stderr)
+            self.assertNotIn("shadowing populated default brain", r_doc_stub.stdout)
+
+            # Intentional move of default profile requires --replace-brain.
+            moved_brain = home / "moved-default"
+            r_move = run("init", "--no-hooks", "--profile", "default", "--dir", str(moved_brain), "--replace-brain")
+            self.assertEqual(r_move.returncode, 0, msg=r_move.stdout + r_move.stderr)
+            self.assertTrue((moved_brain / "log.md").is_file())
+            cfg_after_move = _parse_simple_toml(cfg_path.read_text(encoding="utf-8"))
+            self.assertEqual(expand_fake_home(cfg_after_move["profiles"]["default"]["brain_dir"]), moved_brain.resolve())
+
+            # khudi doctor warns when a custom brain_dir shadows a populated default profile brain.
+            r_doc = run("doctor", "--profile", "default")
+            self.assertEqual(r_doc.returncode, 0, msg=r_doc.stdout + r_doc.stderr)
+            self.assertIn("[WARN]", r_doc.stdout)
+            self.assertIn(str(moved_brain.resolve()), r_doc.stdout)
+            self.assertIn(str(default_brain), r_doc.stdout)
+            self.assertIn("0 entries", r_doc.stdout)
+            self.assertIn("1 entry", r_doc.stdout)
+            self.assertIn("--replace-brain", r_doc.stdout)
+
+            # Moving default back with --replace-brain clears the warning.
+            r_back = run("init", "--no-hooks", "--profile", "default", "--dir", str(default_brain), "--replace-brain")
+            self.assertEqual(r_back.returncode, 0, msg=r_back.stdout + r_back.stderr)
+            r_doc_clean = run("doctor", "--profile", "default")
+            self.assertEqual(r_doc_clean.returncode, 0, msg=r_doc_clean.stdout + r_doc_clean.stderr)
+            self.assertNotIn("shadowing populated default brain", r_doc_clean.stdout)
+
+            # A custom brain_dir also stays protected against a later accidental --dir change.
+            r_move2 = run("init", "--no-hooks", "--profile", "default", "--dir", str(moved_brain), "--replace-brain")
+            self.assertEqual(r_move2.returncode, 0, msg=r_move2.stdout + r_move2.stderr)
+            r_block2 = run("init", "--no-hooks", "--profile", "default", "--dir", str(home / "another-brain"))
+            self.assertEqual(r_block2.returncode, 2, msg=r_block2.stdout + r_block2.stderr)
+            self.assertIn(str(moved_brain.resolve()), r_block2.stderr)
+
+            # KHUDI_PROFILE targeting an already-populated profile also fails closed.
+            r_env_prof = run("init", "--no-hooks", "--dir", str(home / "another-brain"), extra_env={"KHUDI_PROFILE": "default"})
+            self.assertEqual(r_env_prof.returncode, 2, msg=r_env_prof.stdout + r_env_prof.stderr)
+            self.assertIn(str(moved_brain.resolve()), r_env_prof.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -115,6 +115,33 @@ def _people_snapshot_status(brain_dir: Path, max_age_days: int = 7) -> tuple[str
     return "ok", f"people snapshot fresh ({int(age_days)}d old)"
 
 
+def _log_entry_count(brain_dir: Path) -> int:
+    """Count '### ' entries in brain_dir/log.md (0 if absent)."""
+    log_path = brain_dir / "log.md"
+    if not log_path.is_file():
+        return 0
+    return len(parse_entries(log_path.read_text(encoding="utf-8", errors="replace")))
+
+
+def _shadowed_brain_warning(profile: str, brain_dir: Path) -> str | None:
+    """Warn when a custom brain_dir shadows a populated default profile brain."""
+    usual = (khudi_home() / "profiles" / profile / "brain").resolve()
+    active = brain_dir.resolve()
+    if active == usual:
+        return None
+    usual_count = _log_entry_count(usual)
+    if usual_count <= 0:
+        return None
+    active_count = _log_entry_count(active)
+    usual_label = "entry" if usual_count == 1 else "entries"
+    active_label = "entry" if active_count == 1 else "entries"
+    return (
+        f"[WARN] Profile '{profile}' uses custom brain {active} ({active_count} {active_label}), "
+        f"shadowing populated default brain {usual} ({usual_count} {usual_label}). "
+        f"To switch back intentionally, run `khudi init --profile {profile} --dir {usual} --replace-brain`."
+    )
+
+
 def _check_fts5() -> tuple[bool, str]:
     try:
         conn = sqlite3.connect(":memory:")
@@ -162,6 +189,9 @@ def run_doctor(
     cfg_exists = config_path().exists()
     lines.append(f"[{'ok' if cfg_exists else 'info'}] Config: {config_path()} ({'present' if cfg_exists else 'not created yet; run khudi init'})")
     lines.append(f"[{'ok' if brain_dir.is_dir() else 'FAIL'}] Profile '{prof_name}' brain: {brain_dir}")
+    shadow_warn = _shadowed_brain_warning(prof_name, brain_dir)
+    if shadow_warn:
+        lines.append(shadow_warn)
     disabled = list(prof_cfg.get("disabled_skills") or ())
     user_skills_dir = brain_dir / "skills"
     custom_skills = sorted(p.parent.name for p in user_skills_dir.glob("*/SKILL.md")) if user_skills_dir.is_dir() else []
